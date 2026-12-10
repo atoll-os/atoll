@@ -1,0 +1,7 @@
+priel (0.0.1~git20261210.be5783e-1) unstable; urgency=medium
+
+  * Atoll: Priel's main at be5783e (2026-12-10) as Debian packages, so that
+    Debian's GNOME apps patched in Atoll can link it. Priel has no release tag
+    yet; a tag replaces this commit in the commit file, and 0.0.1 the version.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 10 Dec 2026 12:00:00 +0100
