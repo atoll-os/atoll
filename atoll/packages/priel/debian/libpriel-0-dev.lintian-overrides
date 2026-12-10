@@ -1,0 +1,2 @@
+# Atoll's own archive, not Debian's: there is no ITP bug to close.
+libpriel-0-dev: initial-upload-closes-no-bugs
