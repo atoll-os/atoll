@@ -87,7 +87,8 @@ APT_HELPER=/usr/lib/apt/apt-helper
 TMPBASE=/var/tmp
 PROC=/proc
 MIN_BATTERY=30
-ADMINDIR=/var/lib/dpkg
+# dpkg's own database unless a test names another
+ADMINDIR=
 DEVICE_RE='^(atoll|vibeos)-device-'
 VERSION_PKG=atoll-session
 # The test's hooks: the paths and limits above, and the PATH its stand-ins for apt and dpkg are on. Read only when
@@ -122,7 +123,7 @@ state() { S_STATE=$1; S_PERCENT=${2:-$S_PERCENT}; S_PHASE=${3:-$S_PHASE}; S_DETA
 stop() {
 	S_STATE=$1 S_REASON=$2 S_NAMES=$(printf '%s' "${3:-}" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//') S_DETAIL=
 	# dpkg's work cut short stays marked; anything else left nothing half done, unless dpkg says otherwise
-	[ "$2" = dpkg ] || [ -z "$MARKED" ] || [ -n "$(dpkg --admindir="$ADMINDIR" --audit 2> /dev/null)" ] || unmark
+	[ "$2" = dpkg ] || [ -z "$MARKED" ] || [ -n "$(dpkg ${ADMINDIR:+"--admindir=$ADMINDIR"} --audit 2> /dev/null)" ] || unmark
 	status_write
 	say "$1 ($2): ${3:-}"
 	cleanup_tmp
@@ -209,7 +210,7 @@ archive_versions() {
 # unpacked, half-configured, half-installed or waiting on triggers (an update cut short leaves them). One already at
 # its new version is not in the set (apt's --fix-broken configures it); one at its old version moves like the others.
 installed() {
-	dpkg-query --admindir="$ADMINDIR" -W -f '${db:Status-Abbrev}|${Package}|${Version}\n' 2> /dev/null |
+	dpkg-query ${ADMINDIR:+"--admindir=$ADMINDIR"} -W -f '${db:Status-Abbrev}|${Package}|${Version}\n' 2> /dev/null |
 		awk -F'|' '$1 ~ /^[ih][iUFHWt]/ { print (substr($1, 1, 1) == "h" ? "hi" : "ii"), $2, $3 }'
 }
 
@@ -278,7 +279,7 @@ check_sim() {
 	grep '^inst ' "$sim.lines" >> "$out"
 	cat "$sim.remv" >> "$out"
 	# a held package the transaction would change
-	held=$(dpkg-query --admindir="$ADMINDIR" -W -f '${db:Status-Abbrev}|${Package}\n' 2> /dev/null |
+	held=$(dpkg-query ${ADMINDIR:+"--admindir=$ADMINDIR"} -W -f '${db:Status-Abbrev}|${Package}\n' 2> /dev/null |
 		awk -F'|' '$1 ~ /^h/ { print $2 }')
 	hc=
 	for n in $(awk '{ print $2 }' "$sim.lines"); do
@@ -386,9 +387,9 @@ apt_run() {
 }
 
 # true while dpkg has work left unfinished: a package unpacked and not configured, half installed, ...
-unfinished() { [ -n "$(dpkg --admindir="$ADMINDIR" --audit 2> /dev/null)" ]; }
+unfinished() { [ -n "$(dpkg ${ADMINDIR:+"--admindir=$ADMINDIR"} --audit 2> /dev/null)" ]; }
 # the packages dpkg --audit names
-audit_names() { dpkg --admindir="$ADMINDIR" --audit 2> /dev/null | awk '/^ [^ ]/ { print $1 }' | head -20; }
+audit_names() { dpkg ${ADMINDIR:+"--admindir=$ADMINDIR"} --audit 2> /dev/null | awk '/^ [^ ]/ { print $1 }' | head -20; }
 
 recover_dpkg() {
 	if unfinished; then
@@ -420,7 +421,7 @@ mark_running() {
 # snapshot: NAME VERSION STATUS of every package dpkg knows, sorted; a package configured, unpacked or removed since
 # is a line that differs
 snapshot() {
-	dpkg-query --admindir="$ADMINDIR" -W -f '${Package} ${Version} ${db:Status-Abbrev}\n' 2> /dev/null | LC_ALL=C sort -u
+	dpkg-query ${ADMINDIR:+"--admindir=$ADMINDIR"} -W -f '${Package} ${Version} ${db:Status-Abbrev}\n' 2> /dev/null | LC_ALL=C sort -u
 }
 
 # restart_names NAME...: those of NAMES whose change needs the phone restarted, what only a new boot or a new session
