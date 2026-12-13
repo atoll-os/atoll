@@ -11,6 +11,9 @@
 //   G  the mark taken away in the meantime (another session set the PIN): no dialog
 //   H  the mark, but no atoll-set-own-password to answer it with: nothing to ask (a question nothing can answer
 //      would be a phone its owner cannot get into)
+//   I  the mark and atoll-first-start's vendor.conf, no setup stamp: no dialog, the lock screen opened for the setup
+//   J  the same with the setup's stamp (done, but no PIN set): the dialog asks as without the setup
+//   K  I with the part's own way to open the lock screen, on a locked session: the session is unlocked
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -102,11 +105,17 @@ export async function run() {
         calls.push(`${argv.join(' ')} <${new TextDecoder().decode(input).replace(/\0/g, '|')}`);
         return argv[0] === rekey ? {status: 0, stderr: ''} : result;
     };
-    const make = formDir => new FirstPin({gettext, formDir, user: 'user', helper, rekey, spawn,
+    // no first-start setup unless a case makes one: its vendor.conf and stamp are files in a directory of the test's
+    const setup = GLib.dir_make_tmp('setup-XXXXXX');
+    const setupConf = `${setup}/vendor.conf`;
+    const setupStamp = `${setup}/atoll-first-start-done`;
+    let opened = 0;
+    const make = formDir => new FirstPin({gettext, formDir, user: 'user', helper, rekey, spawn, setupConf, setupStamp,
         unlock: secret => {
             unlocked.push(secret);
             return true;
-        }});
+        },
+        open: () => opened++});
     const type = (part, text) => part.entry.set_text(text);
 
     const none = make(forms(null));
@@ -196,6 +205,37 @@ export async function run() {
     await sleep(300);
     check('H: and no dialog', helperless.dialog === null, `${helperless.dialog}`);
     helperless.destroy();
+    check('A-H: the lock screen was never opened for a setup', opened === 0, `${opened}`);
+
+    GLib.file_set_contents(setupConf, '[existing_user]\nenabled=true\n');
+    calls = [];
+    const handed = make(forms('first\n'));
+    check('I: the mark and the setup: still a first PIN to set', handed.needed === true);
+    handed.ask();
+    await sleep(300);
+    check('I: no dialog', handed.dialog === null, `${handed.dialog}`);
+    check('I: the lock screen opened for the setup, once', opened === 1, `${opened}`);
+    check('I: nothing set by this part', calls.length === 0, calls.join(';'));
+    handed.destroy();
+
+    GLib.file_set_contents(setupStamp, 'yes');
+    const after = make(forms('first\n'));
+    after.ask();
+    await until(() => after.dialog, 5000);
+    check('J: the setup done but the mark still there: the dialog asks', after.dialog !== null &&
+        after.words.startsWith('Choose a PIN|'), `${after.dialog} / ${after.words}`);
+    check('J: and the lock screen stays shut', opened === 1, `${opened}`);
+    after.destroy();
+
+    GLib.unlink(setupStamp);
+    Main.screenShield.lock(false);
+    check('K: the session locked', await until(() => Main.screenShield.locked, 10000));
+    const own = new FirstPin({gettext, formDir: forms('first\n'), user: 'user', helper, rekey, spawn, setupConf,
+        setupStamp, unlock: () => true});
+    check('K: the part\'s own open unlocks it for the setup', await until(() => !Main.screenShield.locked, 10000),
+        `locked ${Main.screenShield.locked}`);
+    check('K: with no dialog', own.dialog === null, `${own.dialog}`);
+    own.destroy();
 
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
     Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
