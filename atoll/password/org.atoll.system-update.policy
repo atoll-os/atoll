@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Atoll's system update: pkexec runs atoll-system-update, and only it. The helper takes no package names: it moves
+  what is installed to the newer versions Atoll's archive (and, second, VibeOS's) has, from the configured, signed
+  sources. The phone's own user in the active local session is asked as for a package update; nobody else may.
+  Origin: VibeOS's org.vibeos.system-update.policy.in (MIT, pulpoff), renamed and shortened.
+-->
+<policyconfig>
+  <vendor>Atoll</vendor>
+  <action id="org.atoll.system-update">
+    <description>Update Atoll</description>
+    <message>Installing the system update requires authentication</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/atoll-system-update</annotate>
+  </action>
+</policyconfig>

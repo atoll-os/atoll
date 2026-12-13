@@ -1,0 +1,588 @@
+#!/bin/sh
+# atoll-system-update: Atoll's system update. A client (GNOME Software's plugin, later; a terminal now) starts it
+# through pkexec (polkit action org.atoll.system-update); nothing here takes a package name from outside: what moves
+# is worked out on the phone, from apt's indices.
+#
+# Ported from vibeos-system-update (VibeOS, apps/installer/helper/, the MIT-licensed tree 6f1972ca), without its App
+# Installer self-update, GNOME Software retirement, boot-time recovery units and keyring preplan; with Atoll's
+# archive first among the origins, `plan --json`, and a test hook that is off unless ATOLL_SU_TEST=1.
+#
+# MIT License
+#
+# Copyright (c) 2026 pulpoff (VibeOS)
+# Copyright (c) 2026 Pascal Garber <pascal@artandcode.studio>
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+#
+#   start     (root) starts `run` in a transient system unit, atoll-system-update.service, and returns: the update
+#             goes on when the client or the shell stop, as their own packages are replaced. Started already: nothing.
+#   run       (root, in that unit) the update. --dry-run stops once the plan is made, nothing changed.
+#   plan [--json] [STEP]   the plan of the apt configuration as it is, on stdout; no root, nothing changed. STEP
+#             limits the dry run: all (default), system, device. The plan only knows the indices apt has fetched.
+#   check-power   exit 0 when the battery or a charger allows an update (no root).
+#   check-space BYTES   exit 0 when a download of BYTES fits (no root).
+#   snapshot  dpkg's packages as the restart rule compares them; restart-check FILE: that rule for what changed
+#             since the snapshot FILE, "yes NAMES" or "no" (no root).
+#   alive     exit 0 while the update's unit runs (no root): a client asks when the state stops changing.
+#   status    prints the state below.
+#
+# The origins, /etc/atoll/system-update.origins (one ORIGIN or ORIGIN:COMPONENT a line, # comments); without the
+# file "Atoll" and "VibeOS:system". An ORIGIN is the Origin: field of a Release file, so the packages come from
+# the sources apt has configured and verified. A package that two origins have is taken from the first: Atoll's
+# own builds replace VibeOS's and Debian's. VibeOS stays second because phones still carry its packages.
+#
+# The set: every installed package whose version in an origin's index is newer than the installed one. Each moves
+# to that EXACT version (pkg=version): apt's pins do not choose it, and Debian's newer versions of the same names
+# are never taken. Debian's packages move only as the set's dependencies need them; there is never a full-upgrade.
+# A package held by anyone stays as it is.
+#
+# Refused, before anything changed: a removal no package of the transaction replaces (Replaces together with
+# Conflicts or Breaks), a package of the set that would not reach its version, a held package that would change,
+# apt finding no solution, a battery under 30 % without a charger, too little free space.
+#
+# The order, each its own apt transaction, a dry run before each:
+#   0  dpkg --configure -a when dpkg says something was left unfinished; apt-get update; the plan.
+#   1  everything of the set but the device packages: downloaded first (a cut network changes nothing then), then
+#      installed. The automatic/manual marks stay as they were.
+#   2  the device packages (*-device-*: the kernel's modules, firmware, the device's settings), alone.
+# From step 1 to the end /var/lib/atoll-system-update/running is there; a cut leaves it, and the next run keeps
+# the marks and the restart snapshot from before the cut.
+#
+# The restart: an update that is over asks for one only when what it changed needs it (restart_names below).
+#
+# The state, /run/atoll-system-update/status (readable by all, replaced whole), one key=value a line:
+#   state    starting checking downloading installing done refused failed planned
+#   percent  0-100   phase  plan download system device   detail  the package apt is on
+#   reason   (refused, failed) battery space network removal missing held resolve dpkg
+#   names    the packages the reason is about     version  the atoll-session version the update brings
+#   restart  yes once the update is over and needs the phone restarted, else no
+#   size     the download, bytes
+# The journal (journalctl -u atoll-system-update) has apt's own output.
+# shellcheck disable=SC1010,SC2221,SC2222
+set -u
+umask 022
+
+RUN=/run/atoll-system-update
+LIB=/var/lib/atoll-system-update
+POWER=/sys/class/power_supply
+CONF=/etc/atoll/system-update.origins
+DEFAULT_ORIGINS="Atoll VibeOS:system"
+APT_HELPER=/usr/lib/apt/apt-helper
+TMPBASE=/var/tmp
+PROC=/proc
+MIN_BATTERY=30
+ADMINDIR=/var/lib/dpkg
+DEVICE_RE='^(atoll|vibeos)-device-'
+VERSION_PKG=atoll-session
+# The test's hooks: the paths and limits above, and the PATH its stand-ins for apt and dpkg are on. Read only when
+# ATOLL_SU_TEST=1, which nothing sets in production (pkexec and systemd pass no environment on).
+if [ "${ATOLL_SU_TEST:-}" = 1 ]; then
+	RUN=${ATOLL_SU_RUN:-$RUN} LIB=${ATOLL_SU_LIB:-$LIB} POWER=${ATOLL_SU_POWER:-$POWER}
+	CONF=${ATOLL_SU_CONF:-$CONF} APT_HELPER=${ATOLL_SU_APT_HELPER:-$APT_HELPER}
+	TMPBASE=${ATOLL_SU_TMP:-$TMPBASE} PROC=${ATOLL_SU_PROC:-$PROC} MIN_BATTERY=${ATOLL_SU_MIN_BATTERY:-$MIN_BATTERY}
+	ADMINDIR=${ATOLL_SU_ADMINDIR:-$ADMINDIR}
+else
+	PATH=/usr/sbin:/usr/bin:/sbin:/bin
+	export PATH
+fi
+UNIT=atoll-system-update
+SELF=$(command -v "$0" 2> /dev/null || echo "$0")
+APTGET="apt-get -q -o DPkg::Lock::Timeout=600"
+INSTALL="install -y --only-upgrade --fix-broken -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+
+say() { printf 'atoll-system-update: %s\n' "$*"; }
+
+# ---- the state ---------------------------------------------------------------------------------------------------
+# shellcheck disable=SC1007
+S_STATE= S_PERCENT=0 S_PHASE= S_DETAIL= S_REASON= S_NAMES= S_VERSION= S_RESTART=no S_SIZE=0
+status_write() {
+	mkdir -p "$RUN" && chmod 0755 "$RUN" || return 0
+	printf 'state=%s\npercent=%s\nphase=%s\ndetail=%s\nreason=%s\nnames=%s\nversion=%s\nrestart=%s\nsize=%s\n' \
+		"$S_STATE" "$S_PERCENT" "$S_PHASE" "$S_DETAIL" "$S_REASON" "$S_NAMES" "$S_VERSION" "$S_RESTART" "$S_SIZE" \
+		> "$RUN/status.new" && chmod 0644 "$RUN/status.new" && mv -f "$RUN/status.new" "$RUN/status"
+}
+state() { S_STATE=$1; S_PERCENT=${2:-$S_PERCENT}; S_PHASE=${3:-$S_PHASE}; S_DETAIL=; status_write; }
+# ends the run: refused or failed, with the reason and the names
+stop() {
+	S_STATE=$1 S_REASON=$2 S_NAMES=$(printf '%s' "${3:-}" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//') S_DETAIL=
+	# dpkg's work cut short stays marked; anything else left nothing half done, unless dpkg says otherwise
+	[ "$2" = dpkg ] || [ -z "$MARKED" ] || [ -n "$(dpkg --admindir="$ADMINDIR" --audit 2> /dev/null)" ] || unmark
+	status_write
+	say "$1 ($2): ${3:-}"
+	cleanup_tmp
+	exit 0
+}
+
+# shellcheck disable=SC1007
+TMPD= MARKED=
+# the update's marks gone: it is over (done), or it left nothing half done
+unmark() { rm -f "${LIB:?}/running" "${LIB:?}/auto-before" "${LIB:?}/before"; }
+cleanup_tmp() { [ -z "$TMPD" ] || rm -rf "${TMPD:?}"; TMPD=; }
+
+# ---- what the archives have --------------------------------------------------------------------------------------
+native_arch() {
+	SU_A=
+	eval "$(apt-config shell SU_A APT::Architecture 2> /dev/null)"
+	[ -z "$SU_A" ] || { echo "$SU_A"; return; }
+	dpkg --print-architecture
+}
+
+# the configured origins, ORIGIN or ORIGIN:COMPONENT, one a line, in the order that decides which one wins
+origins() {
+	if [ -r "$CONF" ]; then
+		sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$CONF"
+	else
+		for o in $DEFAULT_ORIGINS; do echo "$o"; done
+	fi
+}
+
+# cat_index ORIGIN [FILTER...]: the Packages files of the configured sources that match, uncompressed
+cat_index() {
+	o=$1; shift
+	# shellcheck disable=SC2016
+	apt-get indextargets --format '$(FILENAME)' "Origin: $o" 'Identifier: Packages' "$@" 2> /dev/null |
+		while read -r f; do
+			[ -n "$f" ] || continue
+			if [ -x "$APT_HELPER" ]; then
+				"$APT_HELPER" cat-file "$f" 2> /dev/null || true
+			elif [ -r "$f" ]; then
+				cat "$f"
+			fi
+			# the next file's first stanza never runs into this one's last
+			echo
+		done
+}
+
+# newest ARCH: NAME VERSION, the newest version of each name, of the stanzas on stdin for ARCH (or all)
+newest() {
+	awk -v arch="$1" '
+		/^Package:/ { p = $2 } /^Version:/ { v = $2 } /^Architecture:/ { a = $2 }
+		/^$/ { if (p != "" && (a == arch || a == "all")) print p, v; p = v = a = "" }
+		END { if (p != "" && (a == arch || a == "all")) print p, v }' |
+	LC_ALL=C sort -s -k1,1 |
+	{
+		# shellcheck disable=SC1007
+		last= best=
+		while read -r p v; do
+			if [ "$p" = "$last" ]; then
+				! dpkg --compare-versions "$v" gt "$best" || best=$v
+			else
+				[ -z "$last" ] || echo "$last $best"
+				last=$p best=$v
+			fi
+		done
+		[ -z "$last" ] || echo "$last $best"
+	}
+}
+
+# archive_versions FILE: NAME VERSION ORIGIN of the newest version each origin has; a name of two origins is the first's
+archive_versions() {
+	arch=$(native_arch)
+	: > "$1"
+	for spec in $(origins); do
+		o=${spec%%:*} c=
+		case $spec in *:*) c=${spec#*:} ;; esac
+		if [ -n "$c" ]; then cat_index "$o" "Component: $c"; else cat_index "$o"; fi | newest "$arch" |
+			awk -v o="$o" 'FILENAME == ARGV[1] { seen[$1] = 1; next } !($1 in seen) { print $1, $2, o }' "$1" - > "$1.new"
+		cat "$1.new" >> "$1"
+		rm -f "${1:?}.new"
+	done
+}
+
+# installed STATUS NAME VERSION ("hi" held, "ii" any other) of every package dpkg has files of: installed, and also
+# unpacked, half-configured, half-installed or waiting on triggers (an update cut short leaves them). One already at
+# its new version is not in the set (apt's --fix-broken configures it); one at its old version moves like the others.
+installed() {
+	dpkg-query --admindir="$ADMINDIR" -W -f '${db:Status-Abbrev}|${Package}|${Version}\n' 2> /dev/null |
+		awk -F'|' '$1 ~ /^[ih][iUFHWt]/ { print (substr($1, 1, 1) == "h" ? "hi" : "ii"), $2, $3 }'
+}
+
+# ---- the plan ----------------------------------------------------------------------------------------------------
+# plan OUT [STEP]: writes OUT with lines
+#   set NAME OLD NEW ORIGIN   the system set (device packages included)
+#   held NAME OLD NEW ORIGIN  newer in the archive, held: stays
+#   inst NAME OLD NEW         what the dry run installs or upgrades (OLD "-": new), set or not
+#   remv NAME OLD BY          a removal, BY the package that replaces it ("-": none)
+#   refuse REASON NAME...     why it cannot be done
+#   rc N                      the dry run's exit status
+# STEP limits the dry run: "all" (default), "system" (set minus device), "device".
+plan() {
+	out=$1 step=${2:-all}
+	: > "$out"
+	archive_versions "$out.arch"
+	installed > "$out.inst"
+	awk 'NR == FNR { a[$1] = $2; o[$1] = $3; next } ($2 in a) { print $1, $2, $3, a[$2], o[$2] }' "$out.arch" "$out.inst" |
+		while read -r st p old new org; do
+			dpkg --compare-versions "$new" gt "$old" || continue
+			if [ "$st" = hi ]; then echo "held $p $old $new $org"; else echo "set $p $old $new $org"; fi
+		done >> "$out"
+	names=$(names_of "$out" "$step")
+	if [ -n "$names" ]; then
+		# shellcheck disable=SC2086
+		LANG=C $APTGET -s -o Debug::NoLocking=1 -o APT::Get::Show-Versions=0 $INSTALL $names > "$out.sim" 2>&1
+		echo "rc $?" >> "$out"
+		check_sim "$out" "$out.sim" "$names"
+	fi
+	rm -f "${out:?}.arch" "${out:?}.inst"
+}
+
+# names_of PLAN WHICH: NAME=VERSION of the set's packages for WHICH: all, system (not device), device, download
+names_of() {
+	awk -v w="$2" -v re="$DEVICE_RE" '$1 == "set" {
+		d = ($2 ~ re)
+		if (w == "all" || w == "download" || (w == "device" && d) || (w == "system" && !d))
+			printf "%s=%s ", $2, $4 }' "$1"
+}
+
+# the names a stanza field lists, one a line, without versions or architectures (the blank after a comma goes first:
+# every name but a field's first would come out empty otherwise)
+field_names() { tr ',|' '\n\n' | sed -e 's/^[[:space:]]*//' -e 's/[ (].*//' -e 's/:.*//' | grep -v '^$' || true; }
+
+# check_sim OUT SIM NAMES: the dry run's lines into OUT, and the refusals
+check_sim() {
+	out=$1 sim=$2 names=$3
+	awk '/^Inst / { n = $2; if ($3 ~ /^\[/) { o = $3; gsub(/[][]/, "", o); v = $4 } else { o = "-"; v = $3 }
+			sub(/^\(/, "", v); print "inst", n, o, v }
+		/^Remv / { o = $3; gsub(/[][]/, "", o); print "remv", $2, o, "-" }' "$sim" > "$sim.lines"
+	# a removal is allowed when a package of the transaction replaces it: Replaces, and Conflicts or Breaks
+	while read -r kind n o v; do
+		[ "$kind" = remv ] || continue
+		by=-
+		for p in $(awk '$1 == "inst" { print $2 "=" $4 }' "$sim.lines"); do
+			fields=$(apt-cache show "$p" 2> /dev/null | awk '/^$/ { exit } { print }')
+			rep=$(printf '%s\n' "$fields" | sed -n 's/^Replaces: //p' | field_names)
+			con=$(printf '%s\n' "$fields" | sed -n -e 's/^Conflicts: //p' -e 's/^Breaks: //p' | field_names)
+			if printf '%s\n' "$rep" | grep -qxF "$n" && printf '%s\n' "$con" | grep -qxF "$n"; then
+				by=${p%%=*}
+				break
+			fi
+		done
+		echo "remv $n $o $by"
+	done < "$sim.lines" > "$sim.remv"
+	grep '^inst ' "$sim.lines" >> "$out"
+	cat "$sim.remv" >> "$out"
+	# a held package the transaction would change
+	held=$(dpkg-query --admindir="$ADMINDIR" -W -f '${db:Status-Abbrev}|${Package}\n' 2> /dev/null |
+		awk -F'|' '$1 ~ /^h/ { print $2 }')
+	hc=
+	for n in $(awk '{ print $2 }' "$sim.lines"); do
+		! printf '%s\n' "$held" | grep -qxF "$n" || hc="$hc $n"
+	done
+	[ -z "$hc" ] || echo "refuse held$hc" >> "$out"
+	bad=$(awk '$4 == "-" { printf " %s", $2 }' "$sim.remv")
+	[ -z "$bad" ] || echo "refuse removal$bad" >> "$out"
+	grep -q '^rc 0$' "$out" || echo "refuse resolve $(grep -E '^E: ' "$sim" | head -3 | tr '\n' ' ')" >> "$out"
+	# every package asked for reaches its version
+	miss=
+	for nv in $names; do
+		awk -v n="${nv%%=*}" -v v="${nv#*=}" '$1 == "inst" && $2 == n && $4 == v { f = 1 } END { exit !f }' \
+			"$sim.lines" || miss="$miss ${nv%%=*}"
+	done
+	[ -z "$miss" ] || echo "refuse missing$miss" >> "$out"
+	rm -f "${sim:?}.lines" "${sim:?}.remv" "${sim:?}"
+}
+
+# the plan's first refusal: REASON NAMES, or nothing
+refusal() { awk '$1 == "refuse" { $1 = ""; sub(/^ /, ""); print; exit }' "$1"; }
+
+# the version of VERSION_PKG the plan brings
+plan_version() { awk -v k="$VERSION_PKG" '$1 == "set" && $2 == k { print $4 }' "$1"; }
+
+# plan_json PLAN: the plan as one JSON object on stdout
+plan_json() {
+	awk -v re="$DEVICE_RE" '
+		function q(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+		function add(k, s) { a[k] = a[k] (a[k] == "" ? "" : ",") s }
+		function pkg(n, o, v, x) { return "{\"name\":" q(n) ",\"old\":" q(o) ",\"new\":" q(v) x "}" }
+		$1 == "set" { add("set", pkg($2, $3, $4, ",\"origin\":" q($5) ",\"step\":" q(($2 ~ re) ? "device" : "system"))) }
+		$1 == "held" { add("held", pkg($2, $3, $4, ",\"origin\":" q($5))) }
+		$1 == "inst" { add("install", pkg($2, $3, $4, "")) }
+		$1 == "remv" { add("remove", "{\"name\":" q($2) ",\"old\":" q($3) ",\"by\":" q($4) "}") }
+		$1 == "refuse" && r == "" { n = $0; sub(/^refuse [^ ]* ?/, "", n); r = "{\"reason\":" q($2) ",\"names\":" q(n) "}" }
+		$1 == "rc" { rc = $2 }
+		END { printf "{\"set\":[%s],\"held\":[%s],\"install\":[%s],\"remove\":[%s],\"refuse\":%s,\"rc\":%d}\n",
+			a["set"], a["held"], a["install"], a["remove"], (r == "" ? "null" : r), rc + 0 }' "$1"
+}
+
+# ---- preconditions -----------------------------------------------------------------------------------------------
+# a charger, or the battery at MIN_BATTERY % or more; a phone without a battery (a desk) is fine
+power_ok() {
+	# shellcheck disable=SC1007
+	bat= charger=
+	for d in "$POWER"/*; do
+		[ -r "$d/type" ] || continue
+		case $(cat "$d/type") in
+		Battery)
+			[ "$(cat "$d/scope" 2> /dev/null)" = Device ] && continue
+			c=$(cat "$d/capacity" 2> /dev/null) || continue
+			bat=$c
+			case $(cat "$d/status" 2> /dev/null) in Charging | Full) charger=1 ;; esac ;;
+		Mains | USB | USB_*)
+			[ "$(cat "$d/online" 2> /dev/null)" = 1 ] && charger=1 ;;
+		esac
+	done
+	[ -z "$bat" ] || [ -n "$charger" ] || [ "$bat" -ge "$MIN_BATTERY" ]
+}
+
+# the download's size in bytes for NAMES (apt's URIs)
+download_size() {
+	# shellcheck disable=SC2086
+	$APTGET -qq --print-uris $INSTALL "$@" 2> /dev/null | awk '{ s += $3 } END { printf "%d\n", s }'
+}
+
+space_ok() {
+	need=$1
+	for d in /var/cache/apt/archives /usr; do
+		free=$(df -Pk "$d" 2> /dev/null | awk 'NR == 2 { print $4 }')
+		[ -z "$free" ] && continue
+		# the download, its unpacked files, and 200 MB to spare
+		[ $((free * 1024)) -ge $((need * 3 + 209715200)) ] || return 1
+	done
+	return 0
+}
+
+# ---- doing it ----------------------------------------------------------------------------------------------------
+# apt_run LOW HIGH PHASE ARGS...: apt-get ARGS, its progress mapped into LOW..HIGH percent; its exit status.
+# apt's status lines: "dlstatus:ITEM:PERCENT:TEXT", "pmstatus:PACKAGE[:ARCH]:PERCENT:TEXT"; PERCENT has a decimal point.
+# The download phase follows dlstatus alone, the others pmstatus alone: an install of debs already downloaded still
+# reports them as downloaded at 100 % first, which put the bar at HIGH and then back at LOW.
+apt_run() {
+	low=$1 high=$2 phase=$3; shift 3
+	S_PHASE=$phase
+	rcf=$RUN/apt-rc
+	{ { ATOLL_SYSTEM_UPDATE=1 DEBIAN_FRONTEND=noninteractive $APTGET -o APT::Status-Fd=3 "$@" 3>&1 1>&4 2>&4
+	    echo $? > "$rcf"; } |
+	  awk -F: -v want="$([ "$phase" = download ] && echo dlstatus || echo pmstatus)" '$1 == want {
+			for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+$/) break
+			if (i > NF) next
+			print int($i), ($1 == "pmstatus" ? $2 : "-"); fflush() }' |
+	  { while read -r p pkg; do
+		n=$((low + (high - low) * p / 100))
+		[ "$pkg" != - ] || pkg=
+		[ "$n" = "$S_PERCENT" ] && [ "$pkg" = "$S_DETAIL" ] && continue
+		S_PERCENT=$n S_DETAIL=$pkg
+		status_write
+	  done; }; } 4>&1
+	rc=$(cat "$rcf" 2> /dev/null || echo 1)
+	rm -f "${rcf:?}"
+	S_PERCENT=$high
+	return "$rc"
+}
+
+# true while dpkg has work left unfinished: a package unpacked and not configured, half installed, ...
+unfinished() { [ -n "$(dpkg --admindir="$ADMINDIR" --audit 2> /dev/null)" ]; }
+# the packages dpkg --audit names
+audit_names() { dpkg --admindir="$ADMINDIR" --audit 2> /dev/null | awk '/^ [^ ]/ { print $1 }' | head -20; }
+
+recover_dpkg() {
+	if unfinished; then
+		say "dpkg left work unfinished: dpkg --configure -a"
+		DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold
+	fi
+}
+
+# the automatic/manual marks as they were before the update: apt marks what it is asked for by name as installed by
+# hand
+restore_marks() {
+	[ -f "$LIB/auto-before" ] || return 0
+	apt-mark showmanual > "$TMPD/manual" 2> /dev/null || return 0
+	auto=$(grep -xF -f "$LIB/auto-before" "$TMPD/manual" || true)
+	# shellcheck disable=SC2086
+	[ -z "$auto" ] || apt-mark auto $auto > /dev/null || true
+}
+
+# the mark of an update under way; an update cut short before keeps the marks from before it began
+mark_running() {
+	[ -e "$LIB/running" ] && [ -f "$LIB/auto-before" ] ||
+		apt-mark showauto > "$LIB/auto-before" 2> /dev/null || : > "$LIB/auto-before"
+	# and dpkg's list, for the restart (restart_decide): an earlier try's is kept
+	[ -e "$LIB/running" ] || snapshot > "$LIB/before"
+	touch "$LIB/running"; MARKED=1
+}
+
+# ---- whether the phone restarts ----------------------------------------------------------------------------------
+# snapshot: NAME VERSION STATUS of every package dpkg knows, sorted; a package configured, unpacked or removed since
+# is a line that differs
+snapshot() {
+	dpkg-query --admindir="$ADMINDIR" -W -f '${Package} ${Version} ${db:Status-Abbrev}\n' 2> /dev/null | LC_ALL=C sort -u
+}
+
+# restart_names NAME...: those of NAMES whose change needs the phone restarted, what only a new boot or a new session
+# loads:
+#   the kernel and the device layer (its modules, firmware and settings), firmware;
+#   the shell: GNOME Shell, Mutter, the Atoll extension, the JavaScript engine they run on, GNOME Shell Mobile;
+#   the session: Atoll's and VibeOS's session, GNOME's session and settings daemons, the display manager;
+#   what every process of the session has loaded: glibc, GLib, systemd, udev, D-Bus;
+#   WebKit while a process still has the replaced library loaded (the browser or an app with a web view open).
+restart_names() {
+	for n; do
+		case $n in
+		atoll-device-* | vibeos-device-* | linux-image-* | linux-modules-* | firmware-* | *-firmware | linux-firmware) echo "$n" ;;
+		gnome-shell | gnome-shell-common | gnome-shell-extension-* | mutter | mutter-common | mutter-common-bin | \
+		libmutter-* | gir1.2-mutter-* | gjs | libgjs0* | libmozjs-* | atoll-mobile-shell | vibeos-mobile-shell) echo "$n" ;;
+		atoll-session | vibeos-session | vibeos-launcher | vibeos-daemons | gnome-session | gnome-session-* | \
+		gnome-settings-daemon | gnome-settings-daemon-* | gdm3 | libgdm1) echo "$n" ;;
+		libc6 | libglib2.0-0 | libglib2.0-0t64 | systemd | libsystemd0 | libsystemd-shared | udev | libudev1 | dbus | \
+		dbus-bin | dbus-daemon | dbus-broker | dbus-system-bus-common | dbus-session-bus-common | dbus-user-session | \
+		libdbus-1-3) echo "$n" ;;
+		libwebkitgtk-* | libjavascriptcoregtk-* | libwebkit2gtk-*) ! webkit_in_use || echo "$n" ;;
+		esac
+	done
+}
+
+# a process has a WebKit library loaded that dpkg has replaced: its maps name the old file "(deleted)"
+webkit_in_use() {
+	grep -qsE '/lib(webkit|javascriptcore)[^/ ]*\.so[^/ ]* \(deleted\)$' "$PROC"/[0-9]*/maps
+}
+
+# restart_check BEFORE: "yes NAMES" when what changed since the snapshot BEFORE needs a restart, else "no"; no
+# snapshot: "yes", what changed is not known
+restart_check() {
+	[ -f "$1" ] || { echo yes; return 0; }
+	# the lines in only one of the two lists: each list is sorted -u, so a line both have comes twice
+	# shellcheck disable=SC2046
+	why=$(restart_names $({ snapshot; LC_ALL=C sort -u "$1"; } | LC_ALL=C sort | uniq -u | awk '{ print $1 }' |
+		LC_ALL=C sort -u) | tr '\n' ' ' | sed 's/ $//')
+	if [ -n "$why" ]; then echo "yes $why"; else echo no; fi
+}
+
+# S_RESTART for the update now over (before unmark: the snapshot goes with the mark)
+restart_decide() {
+	r=$(restart_check "$LIB/before")
+	S_RESTART=${r%% *}
+	case $r in
+	no) say "no restart needed" ;;
+	yes) say "restart: what the update changed is not known" ;;
+	*) say "restart for: ${r#yes }" ;;
+	esac
+}
+restart_note() { [ "$S_RESTART" != yes ] || echo "; restart to finish"; }
+
+# step 1 and 2, each after a dry run of its own against the state the step before left; the mark goes when dpkg
+# has nothing left unfinished
+install_steps() {
+	for step in system device; do
+		plan "$TMPD/step" "$step"
+		r=$(refusal "$TMPD/step")
+		[ -z "$r" ] || stop refused "${r%% *}" "$(printf '%s' "$r" | cut -s -d' ' -f2-)"
+		names=$(names_of "$TMPD/step" "$step")
+		[ -n "$names" ] || continue
+		if [ "$step" = system ]; then low=45 high=90; else low=90 high=99; fi
+		state installing "$low" "$step"
+		# shellcheck disable=SC2086
+		apt_run "$low" "$high" "$step" $INSTALL $names ||
+			stop failed dpkg "$(printf '%s' "$names" | sed 's/=[^ ]*//g')"
+	done
+	! unfinished || stop failed dpkg "$(audit_names)"
+	restore_marks
+	restart_decide
+	unmark
+}
+
+run() {
+	dry=
+	[ "${1:-}" != --dry-run ] || dry=1
+	[ "$(id -u)" = 0 ] || { say "run: not root"; exit 1; }
+	mkdir -p "$RUN" "$LIB" && chmod 0755 "$RUN"
+	exec 9> "$RUN/lock"
+	flock -n 9 || { say "already running"; exit 0; }
+	TMPD=$(mktemp -d "$TMPBASE/atoll-system-update.XXXXXX") || exit 1
+	trap 'cleanup_tmp' EXIT
+	state checking 1 plan
+	power_ok || stop refused battery
+	recover_dpkg || true
+	! unfinished || stop failed dpkg "$(audit_names)"
+	$APTGET update || stop failed network
+	state checking 4 plan
+	plan "$TMPD/plan" all
+	cp "$TMPD/plan" "$LIB/plan"
+	S_VERSION=$(plan_version "$TMPD/plan")
+	r=$(refusal "$TMPD/plan")
+	[ -z "$r" ] || stop refused "${r%% *}" "$(printf '%s' "$r" | cut -s -d' ' -f2-)"
+	if ! grep -q '^set ' "$TMPD/plan"; then
+		if [ -e "$LIB/running" ]; then
+			# an earlier try did the rest
+			MARKED=1; restore_marks; restart_decide; unmark
+			say "done: nothing more to install$(restart_note)"
+		else
+			say "nothing to update"
+		fi
+		S_PERCENT=100; state done 100 ""
+		cp "$RUN/status" "$LIB/last" 2> /dev/null || true
+		exit 0
+	fi
+	if [ -n "$dry" ]; then state planned 5; exit 0; fi
+
+	mark_running
+	dl=$(names_of "$TMPD/plan" download)
+	# shellcheck disable=SC2086
+	S_SIZE=$(download_size $dl)
+	space_ok "$S_SIZE" || stop refused space
+	state downloading 10 download
+	# shellcheck disable=SC2086
+	apt_run 10 45 download $INSTALL --download-only $dl || stop failed network
+	install_steps
+	state done 100 ""
+	cp "$RUN/status" "$LIB/last" 2> /dev/null || true
+	say "done: Atoll ${S_VERSION:-}$(restart_note)"
+}
+
+start() {
+	[ "$(id -u)" = 0 ] || { say "start: not root"; exit 1; }
+	if systemctl is-active --quiet "$UNIT.service"; then
+		say "already running"
+		exit 0
+	fi
+	systemctl reset-failed "$UNIT.service" > /dev/null 2>&1 || true
+	S_STATE=starting; status_write
+	exec systemd-run --quiet --collect --unit="$UNIT" --description="Atoll system update" \
+		--setenv=LANG=C.UTF-8 --setenv=DEBIAN_FRONTEND=noninteractive --setenv=ATOLL_SYSTEM_UPDATE=1 \
+		-p KillMode=mixed -p TimeoutStopSec=30min \
+		systemd-inhibit --what=sleep:idle:handle-lid-switch --who="System update" \
+		--why="Atoll is being updated" --mode=block "$SELF" run
+}
+
+case ${1:-} in
+start) start ;;
+run) shift; run "$@" ;;
+plan)
+	# shellcheck disable=SC1007
+	json= step=all
+	shift
+	for a; do
+		case $a in
+		--json) json=1 ;;
+		all | system | device) step=$a ;;
+		*) echo "usage: atoll-system-update plan [--json] [all|system|device]" >&2; exit 2 ;;
+		esac
+	done
+	TMPD=$(mktemp -d "${TMPDIR:-/var/tmp}/atoll-system-update.XXXXXX") || exit 1
+	trap 'cleanup_tmp' EXIT
+	plan "$TMPD/plan" "$step"
+	if [ -n "$json" ]; then plan_json "$TMPD/plan"; else cat "$TMPD/plan"; fi ;;
+check-power) power_ok ;;
+check-space) [ -n "${2:-}" ] || { echo "check-space BYTES" >&2; exit 2; }; space_ok "$2" ;;
+snapshot) snapshot ;;
+restart-check) [ -n "${2:-}" ] || { echo "restart-check FILE" >&2; exit 2; }; restart_check "$2" ;;
+alive) systemctl is-active --quiet "$UNIT.service" ;;
+status) cat "$RUN/status" 2> /dev/null || echo "state=" ;;
+*) echo "usage: atoll-system-update start|run [--dry-run]|plan [--json] [STEP]|check-power|check-space BYTES|\
+snapshot|restart-check FILE|alive|status" >&2
+	exit 2 ;;
+esac

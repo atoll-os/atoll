@@ -27,6 +27,15 @@ Comment: Copied from VibeOS Settings (apps/settings: vibeos-set-own-password.c,
  renamed; the changes are noted in each file.
 License: GPL-3+
 
+Files: password/atoll-system-update
+       password/org.atoll.system-update.policy
+Copyright: 2026 pulpoff (VibeOS)
+           2026 Pascal Garber <pascal@artandcode.studio>
+Comment: Ported from VibeOS's vibeos-system-update and its polkit policy
+ (apps/installer, the MIT-licensed tree 6f1972ca) and renamed; the changes
+ are noted in the helper.
+License: Expat
+
 Files: speech/moonshine-api.h
        speech/speech-library.c
        speech/speech-models.c

@@ -47,4 +47,5 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh tests/try-session.sh
 	sh tests/password.sh --refusals build/atoll-set-own-password password
 	sh tests/speech-recognizer.sh build/speech/atoll-speech build/speech/atoll-speech-recognize build/speech
+	sh tests/system-update.sh
 endif
