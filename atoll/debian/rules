@@ -41,4 +41,5 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh tests/branding.sh branding
 	sh tests/try-session.sh
 	sh tests/password.sh --refusals build/atoll-set-own-password password
+	sh tests/first-start.sh first-start
 endif

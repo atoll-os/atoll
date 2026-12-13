@@ -20,6 +20,18 @@ atoll (0.1.16) unstable; urgency=medium
     off through the SIM's gsm connection. The build adds mm-glib and turns
     the page on; CI runs all four of the fork's tests on the installed
     deb. Atoll does not turn existing-user mode on yet.
+  * first-start: new package atoll-first-start turns that mode on: a
+    vendor.conf (the stamp atoll-first-start-done, the time zone and PIN
+    pages, atoll-initial-setup-password for the PIN, no account, software
+    or parental controls pages) and a drop-in for the first-login service
+    whose ExecCondition, atoll-first-start-due, runs the setup only while
+    the phone has no PIN yet, in the Atoll session, until the setup is
+    done. tests/first-start.sh checks the three files.
+  * shell: firstpin.js hands the first PIN to that setup where
+    atoll-first-start is installed: it opens the lock screen for it
+    instead of asking, and asks again only when the setup ended without
+    a PIN. first-pin.sh checks both, and the opening on a locked session.
+    The image does not carry atoll-first-start yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 18:45:00 +0100
 
