@@ -1,5 +1,10 @@
 atoll (0.1.19) unstable; urgency=medium
 
+  * gnome-shell-extension-atoll: the shell is told of the volume keys'
+    releases. gnome-settings-daemon grabs the volume keys without asking
+    for their releases, so the shell never heard that a volume key was let
+    go, and a key that was held was held from its first press on
+    (volumegrabs.js). tests/volumegrabs.sh checks the logic.
   * gnome-shell-extension-atoll: the shell knows which keys are held
     down. A key whose release never reached the shell was held for ever,
     and a key that another key took the repeat from is held until its
