@@ -34,7 +34,7 @@ done
 [ "$(sed 's/#.*//' "$table" | awk '$1 == "hide" && $2 == "settings"' | wc -l)" = 1 ] && ok "VibeOS Settings is hidden in the Atoll session" || fail "no hide line for settings"
 dup=$(sed 's/#.*//' "$table" | awk 'NF {print $1}' | sort | uniq -d)
 [ -z "$dup" ] && ok "every role once" || fail "twice: $dup"
-for r in dialer messaging; do
+for r in messaging; do
 	[ "$(rows later | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r stays VibeOS's (later)" || fail "$r is not a later row"
 done
 [ "$(rows switch | awk '$4 == "org.gnome.Epiphany.desktop"' | wc -l)" = 1 ] && ok "Epiphany is the browser" || fail "no browser row for Epiphany"
@@ -46,6 +46,9 @@ grep -qE '^ +gnome-clocks \(>= 51\.0-1\+atoll4\),$' "$ctl" && ok "atoll-apps wan
 grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll3\),$' "$ctl" && ok "atoll-apps wants Atoll's GNOME Settings (>= 1:51.1-2+atoll3), not Debian's 1:51.1-2" || fail "no versioned gnome-control-center Depends"
 [ "1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")" = 1:51.1-2+atoll3 ] && ok "that is the VERSION atoll/settings/build.sh builds" || fail "the Depends and settings/build.sh's VERSION differ"
 [ "$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")" = 51.0-1+atoll4 ] && ok "that is the VERSION atoll/clocks/build.sh builds" || fail "the Depends and clocks/build.sh's VERSION differ"
+grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll1\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll1), not Debian's" || fail "no versioned gnome-calls Depends"
+[ "$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")" = 51.1-1+atoll1 ] && ok "that is the VERSION atoll/calls/build.sh builds" || fail "the Depends and calls/build.sh's VERSION differ"
+[ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)
 for p in $(cat "$t/apps"); do

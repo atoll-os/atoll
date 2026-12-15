@@ -189,6 +189,7 @@ Depends: epiphany-browser,
          firefox-esr-mobile-config,
          gnome-calculator,
          gnome-calendar,
+         gnome-calls (>= 51.1-1+atoll1),
          gnome-clocks (>= 51.0-1+atoll4),
          gnome-console,
          gnome-contacts,
@@ -200,10 +201,10 @@ Depends: epiphany-browser,
          ${misc:Depends},
 Description: GNOME's apps and two browsers, in place of VibeOS's apps
  GNOME Web (Epiphany) and Firefox ESR with postmarketOS's mobile
- configuration as the browsers, and GNOME's Calculator, Console, Contacts,
- Files (Nautilus), Software and Weather, and Atoll's fork of GNOME Settings
- (gnome-control-center, which replaces VibeOS Settings). The Atoll session
- shows these instead of VibeOS's apps of the same roles
+ configuration as the browsers, and GNOME's Calculator, Calls, Console,
+ Contacts, Files (Nautilus), Software and Weather, and Atoll's fork of GNOME
+ Settings (gnome-control-center, which replaces VibeOS Settings). The Atoll
+ session shows these instead of VibeOS's apps of the same roles
  (/usr/share/atoll/apps lists the roles); VibeOS's own session keeps its
  apps.
  .
