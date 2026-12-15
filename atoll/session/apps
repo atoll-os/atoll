@@ -37,7 +37,7 @@ hide settings
 # VibeOS's alarms come along: atoll-migrate-alarms (atoll-session, wanted by the session target) appends alarms.ini's
 # alarms to the fork's org.gnome.clocks key once, then stamps ~/.local/state/atoll. vibeos-clock-alarms, VibeOS's own
 # background alarmer, is skipped in this session (50-atoll.conf), so the fork rings alone; VibeOS's session keeps it.
-# The settings app is Atoll's fork of GNOME Settings (atoll/settings, gnome-control-center 1:51.1-2+atoll1; atoll-apps
+# The settings app is Atoll's fork of GNOME Settings (atoll/settings, gnome-control-center 1:51.1-2+atoll2; atoll-apps
 # depends on that version). It owns org.gnome.Settings and the command gnome-control-center: atoll/settings/
 # repack-vibeos-settings.sh makes vibeos-settings 1:0.1.8+atoll1 without them, so the two install together, and the
 # VibeOS app (vibeos-settings, vibeos.Settings.desktop) is hidden in the Atoll session. The fork lacks what VibeOS

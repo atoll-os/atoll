@@ -7,6 +7,10 @@ GNOME Settings from the [atoll-os/gnome-control-center](https://github.com/atoll
 four-digit PIN. It accepts a PIN of 4 to 12 digits, keeps pwquality's rules for passwords and shows the helpers' errors in
 the dialog. Without `/usr/libexec/atoll-set-own-password` the dialog behaves as upstream.
 
+The Sound panel has a "Vibration" group with a slider for the strength of the vibration and a "Sound mode" group with a row
+that picks between Sound, Vibrate and Silent. They write feedbackd's `max-haptic-strength` and `profile` and show only
+where feedbackd's schema is installed, so a desktop without feedbackd is as upstream.
+
 `build.sh` clones the fork at a pinned commit, adds upstream's `gvc` and `libgxdp` subprojects at the commits 51.1 pins (a git archive of
 the fork has no submodules), takes Debian's own `debian/` directory of the same upstream release (checked against a
 sha256) and applies its patches to the tree, adds a changelog entry and builds Debian's packages. The packages have
