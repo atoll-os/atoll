@@ -1,0 +1,92 @@
+name: Desktop
+
+# Atoll's system image for a computer (amd64, Debian sid, Atoll's own packages from Atoll's apt archive), booted in
+# qemu-system-x86_64. The point of it is the one question a phone's image cannot answer: does Atoll come up as a
+# DESKTOP? The shell runs (shell@atoll), the machine's chassis is a computer's, and the phone's parts (the torch, the
+# bootloader, the session switch, the keyboard's overlap and words, the first PIN) are left out.
+#
+# Nothing is published: the logs stay three days, the image itself is not kept. atoll/image/ has the scripts.
+on:
+  pull_request:
+    paths:
+      - "atoll/image/desktop.sh"
+      - "atoll/image/check-desktop.sh"
+      - "atoll/image/qemu-boot-amd64.sh"
+      - "atoll/session/**"
+      - "atoll/shell-atoll/**"
+      - "atoll/schemas/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+    inputs:
+      boot_wait:
+        description: Seconds qemu runs before the power-down request
+        default: "600"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OUT: /mnt/desktop-out
+
+jobs:
+  desktop:
+    name: Desktop image, booted in qemu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disk
+        run: |
+          # the image build needs about 25 GB: the preinstalled toolchains go, the work goes to the big /mnt
+          df -h / /mnt | tail -n 2
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/local/julia* /usr/local/share/powershell /usr/share/swift 2>/dev/null || true
+          sudo mkdir -p "$OUT"; sudo chown "$(id -u):$(id -g)" "$OUT"
+          df -h / /mnt | tail -n 2
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mmdebstrap e2fsprogs gpg python3 qemu-system-x86 dpkg-dev \
+            systemd curl ca-certificates debian-archive-keyring
+          # Ubuntu's debian-archive-keyring is older than sid's signing keys: take Debian's own (unpacked, not installed)
+          d=$RUNNER_TEMP/debian-keyring; mkdir -p "$d"
+          p=https://deb.debian.org/debian/pool/main/d/debian-archive-keyring
+          f=$(curl -fsSL "$p/" | grep -o 'debian-archive-keyring_[0-9.]*_all\.deb' | sort -uV | tail -n 1)
+          curl -fsSLo "$d/k.deb" "$p/$f"
+          dpkg-deb -x "$d/k.deb" "$d/x"
+          echo "DEBIAN_KEYRING=$d/x/usr/share/keyrings/debian-archive-keyring.gpg" >> "$GITHUB_ENV"
+      - name: System image (atoll/image/desktop.sh)
+        run: |
+          sudo env DEBIAN_KEYRING="$DEBIAN_KEYRING" atoll/image/desktop.sh "$OUT"
+          ls -l "$OUT/rootfs.img"; df -h / | tail -n 1
+      - name: Boot in qemu (atoll/image/qemu-boot-amd64.sh)
+        run: |
+          sudo rm -rf "$OUT/boot"
+          BOOT_WAIT=${{ inputs.boot_wait || '600' }} atoll/image/qemu-boot-amd64.sh "$OUT/rootfs.img" "$OUT/boot"
+      - name: What the boot has to show (atoll/image/check-desktop.sh)
+        run: sh atoll/image/check-desktop.sh "$OUT/boot" "$OUT/rootfs.img"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Desktop image"
+            [ ! -f "$OUT/rootfs.img" ] || echo "- image: $(stat -c %s "$OUT/rootfs.img") bytes"
+            [ ! -f "$OUT/boot/result.txt" ] || { echo '```'; cat "$OUT/boot/result.txt"; echo '```'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Console's tail
+        if: failure()
+        run: tail -n 60 "$OUT/boot/console.txt" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-logs
+          retention-days: 3
+          path: |
+            /mnt/desktop-out/logs
+            /mnt/desktop-out/boot/result.txt
+            /mnt/desktop-out/boot/journal.txt
+            /mnt/desktop-out/boot/console.txt
