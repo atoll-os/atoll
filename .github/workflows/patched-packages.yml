@@ -11,6 +11,7 @@ name: Patched packages
 on:
   pull_request:
     paths:
+      - "patches/iio-sensor-proxy/**"
       - "patches/libcamera/**"
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
