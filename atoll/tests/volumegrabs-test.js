@@ -8,10 +8,12 @@
 //   F  the user's setting as it was, the others at their defaults
 //   G  no settings to tell it by: the grab made again is made once more for its client and modes, no release asked
 //   H  a grab its client made through the part stays as it is
+//   I  the shell's D-Bus service comes late: the part waits for it, and then does its work
+//   J  given up before the service came: nothing is left behind
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {VolumeGrabs, GSD_VOLUME_KEYS, MEDIA_KEYS} from '../shell-atoll/volumegrabs.js';
+import {VolumeGrabs, GSD_VOLUME_KEYS, MEDIA_KEYS, RETRY_MS} from '../shell-atoll/volumegrabs.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -154,10 +156,34 @@ async function main() {
     const RELEASE = META.flags.TRIGGER_RELEASE;
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+    // I: the shell's D-Bus service is made after the extensions are enabled: the part waits for it
+    {
+        const {display, dbus, wm} = volumeGrabs();
+        let service = null;
+        const grabs = new VolumeGrabs({dbus: () => service, display, wm, meta: META, settings: null});
+        check('I: no service yet: nothing is grabbed', display.grabbed.size === 0, `${display.grabbed.size}`);
+        service = dbus;
+        await wait(RETRY_MS + 100);
+        const down = dbus._grabAcceleratorForSender('XF86AudioLowerVolume', 5, 0, ':1.7');
+        check('I: the service came: the volume key\'s grab reports its release',
+            display.grabbed.get(down).flags === RELEASE, `flags ${display.grabbed.get(down).flags}`);
+        grabs.destroy();
+    }
+
+    // J: given up before the service came: nothing is left behind
+    {
+        const {display, dbus, wm} = volumeGrabs();
+        const grabs = new VolumeGrabs({dbus: () => null, display, wm, meta: META, settings: null});
+        grabs.destroy();
+        await wait(RETRY_MS + 100);
+        check('J: given up before the service came: nothing was grabbed', display.grabbed.size === 0,
+            `${display.grabbed.size}`);
+    }
+
     // A: a grab of a volume key made from now on reports its release; another key's grab does not
     {
         const {display, dbus, wm} = volumeGrabs();
-        const grabs = new VolumeGrabs({dbus, display, wm, meta: META, settings: null});
+        const grabs = new VolumeGrabs({dbus: () => dbus, display, wm, meta: META, settings: null});
         const down = dbus._grabAcceleratorForSender('<Shift>XF86AudioLowerVolume', 5, 0, ':1.7');
         const play = dbus._grabAcceleratorForSender('XF86AudioPlay', 5, 0, ':1.7');
         check('A: a volume key\'s grab reports its release', display.grabbed.get(down).flags === RELEASE,
@@ -173,7 +199,7 @@ async function main() {
     {
         const {display, dbus, wm} = volumeGrabs();
         const before = dbus._grabAcceleratorForSender('XF86AudioRaiseVolume', 5, 0, ':1.7');
-        const grabs = new VolumeGrabs({dbus, display, wm, meta: META, settings: null});
+        const grabs = new VolumeGrabs({dbus: () => dbus, display, wm, meta: META, settings: null});
         const up = [...display.grabbed].filter(([, g]) => g.accelerator === 'XF86AudioRaiseVolume');
         check('B: the old grab is let go', !display.grabbed.has(before));
         check('B: the key is grabbed again with the release reported',
@@ -190,7 +216,7 @@ async function main() {
     // C: given up: the service grabs as asked again
     {
         const {display, dbus, wm} = volumeGrabs();
-        const grabs = new VolumeGrabs({dbus, display, wm, meta: META, settings: null});
+        const grabs = new VolumeGrabs({dbus: () => dbus, display, wm, meta: META, settings: null});
         grabs.destroy();
         const later = dbus._grabAcceleratorForSender('XF86AudioLowerVolume', 5, 0, ':1.7');
         check('C: the service grabs as asked again', display.grabbed.get(later).flags === 0,
@@ -203,7 +229,7 @@ async function main() {
         const gsd = new Gsd(dbus, ':1.8');
         // what the user had before the part ran: the part must leave every key as it was
         const before = GSD_VOLUME_KEYS.map(k => gsd.settings.get_user_value(k));
-        const grabs = new VolumeGrabs({dbus, display, wm, meta: META, settings: gsd.settings});
+        const grabs = new VolumeGrabs({dbus: () => dbus, display, wm, meta: META, settings: gsd.settings});
         gsd.grabAll();
         const all = (flags, known) => Object.fromEntries(Object.values(GSD_STATIC).map(a => [a, [flags, known]]).sort());
         check('D: gnome-settings-daemon grabbing after the part: every volume key reports its release, known to it',
@@ -225,7 +251,7 @@ async function main() {
         const {display, dbus, wm} = volumeGrabs();
         const gsd = new Gsd(dbus, ':1.8');
         gsd.grabAll();
-        const grabs = new VolumeGrabs({dbus, display, wm, meta: META, settings: null});
+        const grabs = new VolumeGrabs({dbus: () => dbus, display, wm, meta: META, settings: null});
         const ctrl = dbus._grabAcceleratorForSender('<Ctrl>XF86AudioRaiseVolume', 9, 0, ':1.8');
         gsd.changed = 0;
         grabs.destroy();
