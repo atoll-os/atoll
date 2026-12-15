@@ -8,12 +8,16 @@
 #   - KIT is make-kit.sh's (the GNOME apps of session/apps' switched roles stay: atoll-apps)
 #   - EXTRA_DEBS carries Atoll's packages (fetch.sh), so atoll-session, the extension, the Flatpak defaults and the
 #     archive's key and source are in the image
-#   - gnome-clocks 51.0-1+atoll4 (Atoll's fork) is among EXTRA_DEBS, so build-system.sh installs it with atoll-apps,
-#     whose Depends wants that version; the kit keeps it because the clock role is switched
+#   - gnome-clocks 51.0-1+atoll4 (Atoll's fork) is among EXTRA_DEBS, so build-system.sh installs it before atoll-apps
+#     (below), whose Depends wants that version; the kit keeps it because the clock role is switched
 #   - atoll-mobile-shell (fetch.sh's atoll-shell/) is installed over vibeos-mobile-shell after build-system.sh: that
 #     script takes no other name, so it gets VibeOS's package, and the swap is Atoll's own step (the new package
 #     Conflicts/Replaces/Provides the old; both are Protected, so apt's solver removes the old one only when named,
 #     vibeos-mobile-shell-, and with --allow-remove-essential)
+#   - GNOME Settings (Atoll's fork) and atoll-apps, which depends on it, come after build-system.sh, from inputs/late:
+#     that script removes gnome-control-center, aborts if it is installed, and has vibeos-settings Conflict with it.
+#     vibeos-settings goes first, repacked as +atoll1 without the Conflicts and the files the fork owns
+#     (settings/repack-vibeos-settings.sh), then the fork and atoll-apps in one apt run
 #   - the packages of system-packages.atoll at Debian's version, at least the one named there (the 6T's device zip
 #     relies on them)
 #   - Plymouth's theme is atoll (atoll-branding's, /etc/plymouth/plymouthd.conf), os-release says ID=atoll
@@ -78,18 +82,24 @@ mount -o loop "$O/system/rootfs.img" "$M"
 # atoll-mobile-shell in place of vibeos-mobile-shell (the image's apt has no lists: update first, with the host's resolv.conf),
 # and in the same step the packages of system-packages.atoll at Debian's version (the 6T's libcamera needs them newer)
 ADD=$(awk '$1 == "pkg" { printf "%s ", $2 }' "$here/system-packages.atoll")
-mkdir -p "$M/tmp/ams"; cp "$AMS" "$M/tmp/ams/"
+mkdir -p "$M/tmp/ams" "$M/tmp/late"; cp "$AMS" "$M/tmp/ams/"; cp "$IN"/late/*.deb "$M/tmp/late/"
 [ ! -e "$M/etc/resolv.conf" ] && [ ! -L "$M/etc/resolv.conf" ] || mv "$M/etc/resolv.conf" "$M/etc/resolv.conf.atoll"
 cp -L /etc/resolv.conf "$M/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"
 chroot "$M" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive \
-	ADD="$ADD" sh -c 'apt-get -q update && apt-get -y -q --no-install-recommends --allow-remove-essential -o Dpkg::Options::=--force-confdef install /tmp/ams/*.deb vibeos-mobile-shell- $ADD'
-rm -rf "$M/tmp/ams" "$M/usr/sbin/policy-rc.d" "$M"/var/lib/apt/lists/*_*
+	ADD="$ADD" sh -c 'apt-get -q update &&
+		apt-get -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef install /tmp/late/vibeos-settings_*.deb &&
+		apt-get -y -q --no-install-recommends --allow-remove-essential -o Dpkg::Options::=--force-confdef install /tmp/ams/*.deb /tmp/late/gnome-control-center*.deb /tmp/late/atoll-apps_*.deb vibeos-mobile-shell- $ADD'
+rm -rf "$M/tmp/ams" "$M/tmp/late" "$M/usr/sbin/policy-rc.d" "$M"/var/lib/apt/lists/*_*
 chroot "$M" apt-get -q clean
 rm -f "$M/etc/resolv.conf"; [ ! -e "$M/etc/resolv.conf.atoll" ] && [ ! -L "$M/etc/resolv.conf.atoll" ] || mv "$M/etc/resolv.conf.atoll" "$M/etc/resolv.conf"
 [ "$(chroot "$M" dpkg-query -W -f '${db:Status-Abbrev}' vibeos-mobile-shell 2>/dev/null || true)" != "ii " ] ||
 	{ echo "vibeos-mobile-shell is still installed" >&2; exit 1; }
 echo "system: atoll-mobile-shell $(chroot "$M" dpkg-query -W -f '${Version}' atoll-mobile-shell) in place of vibeos-mobile-shell"
+for p in gnome-control-center gnome-control-center-data vibeos-settings atoll-apps; do
+	[ "$(chroot "$M" dpkg-query -W -f '${db:Status-Abbrev}' "$p" 2>/dev/null || true)" = "ii " ] || { echo "$p is not installed" >&2; exit 1; }
+done
+echo "system: GNOME Settings $(chroot "$M" dpkg-query -W -f '${Version}' gnome-control-center) next to vibeos-settings $(chroot "$M" dpkg-query -W -f '${Version}' vibeos-settings)"
 awk '$1 == "pkg" { print $2, $3 }' "$here/system-packages.atoll" | while read -r p min; do
 	v=$(chroot "$M" dpkg-query -W -f '${Version}' "$p")
 	dpkg --compare-versions "$v" ge "$min" || { echo "$p $v: system-packages.atoll wants $min or newer" >&2; exit 1; }

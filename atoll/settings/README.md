@@ -16,8 +16,16 @@ Debian's epoch (`1:`), because a tag cannot hold a colon.
 The fork's own test (`meson test test-atoll-password`, fake `pkexec`, helper and keyring helper) is not run by `build.sh`
 (`nocheck`); upstream's `test-keyboard` fails in a bare container (no `en_US.UTF-8` locale).
 
-Not wired in yet: the settings role in `atoll/session/apps` still names the Settings of VibeOS, and no `atoll-apps`
-dependency points here. That waits for a measurement on the phone.
+The settings role in `atoll/session/apps` is switched to this package (`atoll-apps` depends on its version). VibeOS's
+`vibeos-settings` conflicts with GNOME Settings and ships its command, desktop entry and D-Bus service, so Atoll's image
+installs a repack of it: `repack-vibeos-settings.sh` (tested by `atoll/tests/repack-settings.sh`) makes
+`vibeos-settings 1:0.1.8+atoll1` without Conflicts, Replaces and Provides and without `/usr/bin/gnome-control-center`,
+`org.gnome.Settings.desktop`, `org.gnome.Settings.service` and the `gnome-*-panel.desktop` entries. The fork owns those;
+VibeOS Settings keeps `/usr/bin/vibeos-settings`, `vibeos.Settings.desktop` and the service `vibeos.Settings`. The Atoll
+session hides VibeOS Settings (`hide settings` in the table) and its shell never starts it
+(`atoll/tests/settings-launch.sh`), so it never claims `org.gnome.Settings`, which VibeOS Settings' own code does while
+it runs. The fork lacks what VibeOS Settings has beyond GNOME's (the network mode, wallpaper and parallax sets, icon
+packs): those are ported later.
 
 ## Build locally
 

@@ -104,6 +104,14 @@ jobs:
         run: sh atoll/tests/software-center.sh --apt
       - name: "apps.sh (GNOME's apps in the Atoll session: role table, kit, hide script, profile.d, apt's resolver)"
         run: sh atoll/tests/apps.sh --apt
+      - name: settings-launch.sh (no VibeOS module of the extension opens VibeOS Settings)
+        run: sh atoll/tests/settings-launch.sh
+      - name: repack-settings.sh (vibeos-settings beside the GNOME Settings fork, on VibeOS's released package)
+        run: |
+          u=https://github.com/pulpoff/vibeos/releases/download/v0.1.8
+          curl -fsSL -o /tmp/vibeos-settings_0.1.8_arm64.deb "$u/vibeos-settings_0.1.8_arm64.deb"
+          curl -fsSL "$u/SHA256SUMS" | awk '$2 == "vibeos-settings_0.1.8_arm64.deb"' | (cd /tmp && sha256sum -c -)
+          sh atoll/tests/repack-settings.sh /tmp/vibeos-settings_0.1.8_arm64.deb
       - name: session-mode.sh (GNOME Shell in the atoll mode, with the tree's VibeOS extension)
         run: |
           # GNOME Shell has a lock screen, which Atoll's session starts on, only on a systemd system
