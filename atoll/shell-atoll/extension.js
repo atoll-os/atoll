@@ -33,6 +33,7 @@ import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
 import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
 import {PowerKeyWake} from './powerkey.js';
+import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -72,6 +73,19 @@ const PARTS = [
         part.watch(global.stage);
         return part;
     }],
+    // Atoll's own: the volume keys' grabs made to report the keys' releases (volumegrabs.js). gnome-settings-daemon
+    // grabs the volume keys without asking for their releases, so the shell was never told that a volume key was let
+    // go, and a key that was held was held from its first press on
+    ['volumegrabs', null, () => new VolumeGrabs({
+        dbus: Main.shellDBusService,
+        display: global.display,
+        wm: Main.wm,
+        meta: {
+            flags: {TRIGGER_RELEASE: Meta.KeyBindingFlags.TRIGGER_RELEASE, NONE: Meta.KeyBindingFlags.NONE},
+            action: {NONE: Meta.KeyBindingAction.NONE, ALL: Shell.ActionMode.ALL},
+            bindingName: action => Meta.external_binding_name_for_action(action),
+        },
+    })],
     // The shell's components kept to the session mode: GNOME Shell's ComponentManager left the keyring's prompter on
     // under the lock screen, and a session that starts locked had GNOME's standalone gcr-prompter ask for the
     // keyring's password in a window of its own, over the apps, with no keyboard (measured on the 6T, 2026-12-05: two
