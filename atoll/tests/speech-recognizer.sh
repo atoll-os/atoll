@@ -220,7 +220,7 @@ pid=
 
 # the image: fetch.sh's package loop carries atoll-speech, and check-image.sh really checks it (rules runs this, so the
 # package build fails on a tree that drops either)
-if awk '/^for p in atoll-apps/,/; do$/' "$here/../image/fetch.sh" | grep -qw atoll-speech; then
+if awk '/^for p in atoll-/,/; do$/' "$here/../image/fetch.sh" | grep -qw atoll-speech; then
 	ok "fetch.sh's package loop carries atoll-speech onto the image"
 else
 	fail "fetch.sh's package loop does not carry atoll-speech"
