@@ -1,5 +1,12 @@
 atoll (0.1.21) unstable; urgency=medium
 
+  * atoll-apps: GNOME Calls (Atoll's fork, gnome-calls 51.1-1+atoll1) is
+    the phone of the Atoll session and opens tel: links. atoll-session
+    skips VibeOS's call service (vibeos-dialer-calls) in that session once
+    gnome-calls is installed, and Calls' daemon in VibeOS's session, so
+    one service answers the calls in each. The shell's call window over
+    the lock screen and its proximity blanking know only org.gnome.Calls.
+    Not yet tried with a call on the 6T.
   * gnome-shell-extension-atoll: the phone stays awake while something
     plays, as Android's media wakelock does. While an MPRIS player plays,
     the shell holds a suspend inhibitor and takes the power key (it locks
