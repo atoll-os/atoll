@@ -32,6 +32,10 @@ execute_after_dh_install:
 	meson install -C build/speech --no-rebuild --destdir $(CURDIR)/debian/atoll-speech
 	install -D -m 644 session/vibe-login.conf \
 		'debian/atoll-session/usr/lib/systemd/user/app-vibeos.Agent\x2dlogin@autostart.service.d/50-atoll.conf'
+	install -D -m 644 session/dialer-calls.conf \
+		debian/atoll-session/usr/lib/systemd/user/vibeos-dialer-calls.service.d/50-atoll.conf
+	install -D -m 644 session/calls-daemon.conf \
+		debian/atoll-session/usr/lib/systemd/user/calls-daemon.service.d/50-atoll.conf
 
 override_dh_clean:
 	dh_clean

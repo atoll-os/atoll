@@ -22,6 +22,7 @@ contacts   switch  gnome-contacts    org.gnome.Contacts.desktop    vibeos.Contac
 calendar   switch  gnome-calendar    org.gnome.Calendar.desktop    vibeos.Calendar.desktop    text/calendar
 camera     switch  gnome-snapshot    org.gnome.Snapshot.desktop    vibeos.Camera.desktop      -
 clock      switch  gnome-clocks      org.gnome.clocks.desktop      vibeos.Clock.desktop       -
+dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      x-scheme-handler/tel
 
 # The Calendar's reminders stay VibeOS's: vibeos-calendar-reminders, a user service apart from the app, reads them
 # from evolution-data-server and wakes the phone for them (vibeos-wakeup) in either session.
@@ -32,9 +33,13 @@ clock      switch  gnome-clocks      org.gnome.clocks.desktop      vibeos.Clock.
 # VibeOS's alarms come along: atoll-migrate-alarms (atoll-session, wanted by the session target) appends alarms.ini's
 # alarms to the fork's org.gnome.clocks key once, then stamps ~/.local/state/atoll. vibeos-clock-alarms, VibeOS's own
 # background alarmer, is skipped in this session (50-atoll.conf), so the fork rings alone; VibeOS's session keeps it.
-# later: calls and SMS are the phone's own (callaudiod, ModemManager); Navi has offline
-# maps, saved routes and keeps the screen on while navigating; Settings owns org.gnome.Settings and the network mode
-dialer     later   gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      -
+# The phone is Atoll's fork of GNOME Calls (atoll/calls, gnome-calls 51.1-1+atoll1; atoll-apps depends on that
+# version). In this session its daemon (calls-daemon.service) answers the calls and VibeOS's call service
+# (vibeos-dialer-calls) is skipped once gnome-calls is installed (dialer-calls.conf); VibeOS's session keeps its own
+# and skips Calls' daemon (calls-daemon.conf). The shell's call window over the lock screen and its proximity blanking
+# (screenShield.js, sensorDaemon) know only org.gnome.Calls. Not yet tried with a call on the 6T.
+# later: SMS is the phone's own (ModemManager); Navi has offline maps, saved routes and keeps the screen on while
+# navigating; Settings owns org.gnome.Settings and the network mode
 messaging  later   -                 -                             vibeos.Messaging.desktop   -
 maps       later   gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        -
 settings   later   gnome-control-center  org.gnome.Settings.desktop  vibeos.Settings.desktop  -
