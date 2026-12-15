@@ -11,6 +11,11 @@
 #            way: Atoll's apt archive when that lists it, else the release of the tag pkg/atoll-clocks/VERSION (checked
 #            against its SHA256SUMS). It goes in extra/ so that build-system.sh installs it in the same apt run as
 #            atoll-apps, whose Depends names that version; Debian's own gnome-clocks is older and would not do.
+#   late/    what system.sh installs after build-system.sh, which refuses GNOME Settings (gnome-control-center) in an image
+#            and has vibeos-settings Conflict with it: GNOME Settings at the VERSION of atoll/settings/build.sh (the
+#            fork; Atoll's apt archive when that lists it, else the release of the tag pkg/atoll-settings/VERSION, checked
+#            against its SHA256SUMS), vibeos-settings repacked as +atoll1 so that the two install together
+#            (atoll/settings/repack-vibeos-settings.sh), and atoll-apps, whose Depends names the fork
 #   speech/  the vibeos-dictate-* packages (SPEECH), from the same archive: VibeOS Dictate and Navi read only their
 #            paths, and atoll-speech (in extra/) takes the same libraries and models until those apps leave the image
 #   extra/   EXTRA_DEBS with its SHA256SUMS: libggml0 and libllama0 of the release (Debian dropped them) and Atoll's
@@ -21,7 +26,7 @@
 # .sources file next to it. Needs apt-get, gh (a token in GH_TOKEN) and the network; no root.
 #
 # Settings: SYSTEM_VERSION (0.1.8: the VibeOS release the image carries), MUTTER_VERSION, WEBKIT_VERSION,
-# MOBILE_VERSION (VibeOS's build the 0.1.8 image takes), ATOLL_MOBILE_VERSION (atoll-mobile-shell; build.sh's VERSION when unset), ATOLL_CLOCKS_VERSION (gnome-clocks, likewise), ATOLL_VERSION (Atoll's packages; the archive's newest
+# MOBILE_VERSION (VibeOS's build the 0.1.8 image takes), ATOLL_MOBILE_VERSION (atoll-mobile-shell; build.sh's VERSION when unset), ATOLL_CLOCKS_VERSION (gnome-clocks, likewise), ATOLL_SETTINGS_VERSION (gnome-control-center, likewise), ATOLL_VERSION (Atoll's packages; the archive's newest
 # when unset), ATOLL_DEBS (a directory with Atoll's packages built from this tree, taken instead of the archive's: a
 # pull request's image carries its own packages, also ones no release has yet).
 set -eu
@@ -33,11 +38,13 @@ MUTTER_VERSION=${MUTTER_VERSION:-51.0-3+gp1}
 WEBKIT_VERSION=${WEBKIT_VERSION:-2.54.3-1+neo6}
 MOBILE_VERSION=${MOBILE_VERSION:-51.1.mobile.22-1+vibeos1}
 AMS_VERSION=${ATOLL_MOBILE_VERSION:-$(sed -n 's/^VERSION=//p' "$here/../mobile-shell/build.sh")}
+SET_VERSION=${ATOLL_SETTINGS_VERSION:-$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")}
+[ -n "$SET_VERSION" ] || { echo "no VERSION in atoll/settings/build.sh" >&2; exit 1; }
 CLK_VERSION=${ATOLL_CLOCKS_VERSION:-$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")}
 [ -n "$CLK_VERSION" ] || { echo "no VERSION in atoll/clocks/build.sh" >&2; exit 1; }
 [ -n "$AMS_VERSION" ] || { echo "no VERSION in atoll/mobile-shell/build.sh" >&2; exit 1; }
 [ ! -e "$OUT" ] || { echo "$OUT exists" >&2; exit 1; }
-mkdir -p "$OUT/vdebs" "$OUT/mutter" "$OUT/webkit" "$OUT/mobile" "$OUT/atoll-shell" "$OUT/speech" "$OUT/extra" "$OUT/release"
+mkdir -p "$OUT/vdebs" "$OUT/mutter" "$OUT/webkit" "$OUT/mobile" "$OUT/atoll-shell" "$OUT/speech" "$OUT/extra" "$OUT/late" "$OUT/release"
 OUT=$(cd "$OUT" && pwd)
 
 S=$(mktemp -d)
@@ -70,7 +77,7 @@ else
 fi
 dl speech vibeos-dictate-de vibeos-dictate-en vibeos-dictate-es vibeos-dictate-fr vibeos-dictate-it vibeos-dictate-moonshine \
 	vibeos-dictate-ru vibeos-dictate-voice-en vibeos-dictate-vosk
-for p in atoll-apps atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-os-release atoll-password atoll-session \
+for p in atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-os-release atoll-password atoll-session \
 	atoll-speech gnome-shell-extension-atoll; do
 	if [ -n "${ATOLL_DEBS:-}" ]; then
 		set -- "$ATOLL_DEBS/${p}_"*.deb
@@ -80,6 +87,24 @@ for p in atoll-apps atoll-archive-keyring atoll-branding atoll-flatpak-defaults 
 		dl extra "$p${ATOLL_VERSION:+=$ATOLL_VERSION}"
 	fi
 done
+
+# atoll-apps, the fork and the repack go to late/: build-system.sh would not install them
+if [ -n "${ATOLL_DEBS:-}" ]; then
+	set -- "$ATOLL_DEBS/atoll-apps_"*.deb
+	[ $# = 1 ] && [ -f "$1" ] || { echo "$ATOLL_DEBS: not exactly one atoll-apps" >&2; exit 1; }
+	cp "$1" "$OUT/late/"
+else
+	dl late "atoll-apps${ATOLL_VERSION:+=$ATOLL_VERSION}"
+fi
+if (cd "$OUT/late" && apt-get $A download "gnome-control-center=1:$SET_VERSION" "gnome-control-center-data=1:$SET_VERSION") > "$S/set.log" 2>&1; then
+	echo "fetch: gnome-control-center $SET_VERSION from Atoll's apt archive"
+else
+	echo "fetch: gnome-control-center $SET_VERSION is not in Atoll's apt archive: the release pkg/atoll-settings/$SET_VERSION"
+	gh release download "pkg/atoll-settings/$SET_VERSION" -R atoll-os/atoll -D "$OUT/late" \
+		-p "gnome-control-center_${SET_VERSION}_arm64.deb" -p "gnome-control-center-data_${SET_VERSION}_all.deb" -p SHA256SUMS
+	(cd "$OUT/late" && for f in gnome-control-center*.deb; do awk -v n="$f" '$2 == n' SHA256SUMS | sha256sum -c --quiet - || exit 1; done && rm SHA256SUMS) ||
+		{ echo "gnome-control-center: not in the release's SHA256SUMS, or it differs" >&2; exit 1; }
+fi
 
 if (cd "$OUT/extra" && apt-get $A download "gnome-clocks=$CLK_VERSION") > "$S/clk.log" 2>&1; then
 	echo "fetch: gnome-clocks $CLK_VERSION from Atoll's apt archive"
@@ -103,6 +128,7 @@ mv "$OUT"/release/*_"${SV}"_*.deb "$OUT/vdebs/"
 mv "$OUT"/release/libggml0_*.deb "$OUT"/release/libllama0_*.deb "$OUT/extra/"
 (cd "$OUT/extra" && sha256sum *.deb > SHA256SUMS)
 rm -rf "$OUT/release"
+sh "$here/../settings/repack-vibeos-settings.sh" "$OUT"/vdebs/vibeos-settings_"${SV}"_*.deb "$OUT/late" > /dev/null
 
 (cd "$OUT" && sha256sum */*.deb | sed 's|  \([^/]*\)/|  \1 |' > inputs.txt)
 echo "fetch: $(ls "$OUT"/*/*.deb | wc -l) packages in $OUT (inputs.txt)"

@@ -8,6 +8,9 @@
 #   next to it until it is removed, so that what is left of VibeOS can be seen. A role switches when GNOME's app reads
 #   the data VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
 # state "later": stays VibeOS's for now; nothing reads these rows but people and tests/apps.sh.
+# "hide ROLE" (two columns): the role's VibeOS app is hidden in the Atoll session (atoll-hide-replaced-apps writes a
+# NoDisplay copy of its entry there; VibeOS's own session still shows it). Only for a role whose GNOME app is meant to
+# replace it for good.
 #
 # The Browser keeps history and bookmarks in its own files, which GNOME Web does not read: they stay in the VibeOS
 # session. Contacts and Calendar are on evolution-data-server on both sides, so the address books and the calendars
@@ -22,6 +25,8 @@ contacts   switch  gnome-contacts    org.gnome.Contacts.desktop    vibeos.Contac
 calendar   switch  gnome-calendar    org.gnome.Calendar.desktop    vibeos.Calendar.desktop    text/calendar
 camera     switch  gnome-snapshot    org.gnome.Snapshot.desktop    vibeos.Camera.desktop      -
 clock      switch  gnome-clocks      org.gnome.clocks.desktop      vibeos.Clock.desktop       -
+settings   switch  gnome-control-center,gnome-control-center-data  org.gnome.Settings.desktop  vibeos.Settings.desktop  -
+hide settings
 
 # The Calendar's reminders stay VibeOS's: vibeos-calendar-reminders, a user service apart from the app, reads them
 # from evolution-data-server and wakes the phone for them (vibeos-wakeup) in either session.
@@ -32,9 +37,13 @@ clock      switch  gnome-clocks      org.gnome.clocks.desktop      vibeos.Clock.
 # VibeOS's alarms come along: atoll-migrate-alarms (atoll-session, wanted by the session target) appends alarms.ini's
 # alarms to the fork's org.gnome.clocks key once, then stamps ~/.local/state/atoll. vibeos-clock-alarms, VibeOS's own
 # background alarmer, is skipped in this session (50-atoll.conf), so the fork rings alone; VibeOS's session keeps it.
+# The settings app is Atoll's fork of GNOME Settings (atoll/settings, gnome-control-center 1:51.1-2+atoll1; atoll-apps
+# depends on that version). It owns org.gnome.Settings and the command gnome-control-center: atoll/settings/
+# repack-vibeos-settings.sh makes vibeos-settings 1:0.1.8+atoll1 without them, so the two install together, and the
+# VibeOS app (vibeos-settings, vibeos.Settings.desktop) is hidden in the Atoll session. The fork lacks what VibeOS
+# Settings has beyond GNOME's (the network mode, wallpaper and parallax sets, icon packs): those are ported later.
 # later: calls and SMS are the phone's own (callaudiod, ModemManager); Navi has offline
-# maps, saved routes and keeps the screen on while navigating; Settings owns org.gnome.Settings and the network mode
+# maps, saved routes and keeps the screen on while navigating
 dialer     later   gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      -
 messaging  later   -                 -                             vibeos.Messaging.desktop   -
 maps       later   gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        -
-settings   later   gnome-control-center  org.gnome.Settings.desktop  vibeos.Settings.desktop  -

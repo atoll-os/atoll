@@ -24,11 +24,17 @@ rows switch | awk '{ n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] 
 rows switch | awk '{ n = split($3, p, ","); print p[1] }' | sort -u > "$t/apps"
 
 echo "the role table:"
-bad=$(sed 's/#.*//' "$table" | awk 'NF && (NF != 6 || ($2 != "switch" && $2 != "later"))')
+bad=$(sed 's/#.*//' "$table" | awk 'NF && $1 != "hide" && (NF != 6 || ($2 != "switch" && $2 != "later"))')
 [ -z "$bad" ] && ok "every row has six columns and the state switch or later" || fail "malformed rows: $bad"
+bad=$(sed 's/#.*//' "$table" | awk '$1 == "hide" && NF != 2')
+[ -z "$bad" ] && ok "every hide line names one role" || fail "malformed hide lines: $bad"
+for r in $(sed 's/#.*//' "$table" | awk '$1 == "hide" { print $2 }'); do
+	[ "$(rows switch | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r (hidden) is a switched role" || fail "$r is hidden but not a switch row"
+done
+[ "$(sed 's/#.*//' "$table" | awk '$1 == "hide" && $2 == "settings"' | wc -l)" = 1 ] && ok "VibeOS Settings is hidden in the Atoll session" || fail "no hide line for settings"
 dup=$(sed 's/#.*//' "$table" | awk 'NF {print $1}' | sort | uniq -d)
 [ -z "$dup" ] && ok "every role once" || fail "twice: $dup"
-for r in dialer messaging settings; do
+for r in dialer messaging; do
 	[ "$(rows later | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r stays VibeOS's (later)" || fail "$r is not a later row"
 done
 [ "$(rows switch | awk '$4 == "org.gnome.Epiphany.desktop"' | wc -l)" = 1 ] && ok "Epiphany is the browser" || fail "no browser row for Epiphany"
@@ -37,6 +43,8 @@ rows switch | awk '$1 == "browser" {print $6}' | tr , '\n' | sort | tr '\n' ' ' 
 
 echo "debian/control:"
 grep -qE '^ +gnome-clocks \(>= 51\.0-1\+atoll4\),$' "$ctl" && ok "atoll-apps wants Atoll's Clocks (>= 51.0-1+atoll4), not Debian's 51.0-1" || fail "no versioned gnome-clocks Depends"
+grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll1\),$' "$ctl" && ok "atoll-apps wants Atoll's GNOME Settings (>= 1:51.1-2+atoll1), not Debian's 1:51.1-2" || fail "no versioned gnome-control-center Depends"
+[ "1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")" = 1:51.1-2+atoll1 ] && ok "that is the VERSION atoll/settings/build.sh builds" || fail "the Depends and settings/build.sh's VERSION differ"
 [ "$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")" = 51.0-1+atoll4 ] && ok "that is the VERSION atoll/clocks/build.sh builds" || fail "the Depends and clocks/build.sh's VERSION differ"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)
@@ -74,7 +82,10 @@ got=$(diff "$root/image/kit/ourapps-remove" "$l" | grep -c '^<' || true)
 [ "$got" -eq "$want" ] && ok "$got lines fewer than VibeOS's list, the table's packages on it" || fail "$got lines differ, the table names $want of them"
 diff "$root/image/kit/ourapps-remove" "$l" | grep -c '^>' | grep -qx 0 && ok "nothing added to the list" || fail "lines added"
 echo "$want" > "$t/want"
-[ -f "$here/../image/fetch.sh" ] && grep -q 'for p in atoll-apps ' "$here/../image/fetch.sh" && ok "fetch.sh brings atoll-apps into the image's EXTRA_DEBS" || fail "fetch.sh does not fetch atoll-apps"
+# not EXTRA_DEBS: build-system.sh refuses gnome-control-center, which atoll-apps depends on; system.sh installs late/ after it
+grep -q 'dl late "atoll-apps' "$here/../image/fetch.sh" && grep -q '/tmp/late/atoll-apps_' "$here/../image/system.sh" &&
+	ok "fetch.sh brings atoll-apps into late/, system.sh installs it with GNOME Settings after build-system.sh" || fail "atoll-apps is not fetched into late/ or not installed by system.sh"
+grep -q 'for p in atoll-apps ' "$here/../image/fetch.sh" && fail "atoll-apps is in EXTRA_DEBS again, where build-system.sh would remove GNOME Settings' dependency" || ok "atoll-apps is not in EXTRA_DEBS"
 
 echo "atoll-hide-replaced-apps:"
 A=$t/apps-dir D=$t/atoll
@@ -88,13 +99,19 @@ entry Clocks gnome-clocks > "$A/org.gnome.clocks.desktop"
 entry Clock vibeos-clock > "$A/vibeos.Clock.desktop"
 entry Weather gnome-weather > "$A/org.gnome.Weather.desktop"
 # Weather: GNOME's app without VibeOS's own installed
+entry Settings gnome-control-center > "$A/org.gnome.Settings.desktop"
+entry Settings vibeos-settings 'x-scheme-handler/foo;' > "$A/vibeos.Settings.desktop"
 run() { ATOLL_APPS_TABLE=${TBL:-$table} ATOLL_APPS_DIR=$A ATOLL_DATA_DIR=$D sh "$here/../session/atoll-hide-replaced-apps" "$@" 2> "$t/err"; }
 # a hidden copy of VibeOS's Browser, as the script wrote it before VibeOS's apps stayed shown
 printf '# Written by atoll-session (atoll-hide-replaced-apps), hidden copy of x\n[Desktop Entry]\nNoDisplay=true\n' \
 	> "$t/old-hidden"
 mkdir -p "$D/applications" && cp "$t/old-hidden" "$D/applications/vibeos.Browser.desktop"
 run
-check "VibeOS's apps shown: no copy of them, the old hidden one removed" "[ -z \"\$(find '$D' -name 'vibeos.*')\" ]"
+check "VibeOS's apps shown: no copy of them, the old hidden one removed (Settings apart)" "[ -z \"\$(find '$D' -name 'vibeos.*' ! -name vibeos.Settings.desktop)\" ]"
+H=$D/applications/vibeos.Settings.desktop
+check "Settings: VibeOS's app hidden (NoDisplay=true, once, in the entry's group only)" "[ \"\$(grep -c '^NoDisplay=true' '$H')\" = 1 ] && sed -n '/^\\[Desktop Entry\\]/,/^\\[Desktop Action/p' '$H' | grep -qx 'NoDisplay=true' && grep -qx 'Exec=vibeos-settings' '$H'"
+check "Settings: the original is not touched, GNOME Settings shown" "grep -qx 'NoDisplay=false' '$A/vibeos.Settings.desktop' && [ -f '$D/applications/org.gnome.Settings.desktop' ] && ! grep -q 'NoDisplay=true' '$D/applications/org.gnome.Settings.desktop'"
+check "Settings: the hidden copy adds no file type to the cache" "! grep -q 'foo' '$D/applications/mimeinfo.cache'"
 check "GNOME Web a plain copy, not hidden" "grep -qx 'NoDisplay=false' '$D/applications/org.gnome.Epiphany.desktop' && ! grep -q '^NoDisplay=true' '$D/applications/org.gnome.Epiphany.desktop'"
 check "its action's keys kept" "grep -c '^NoDisplay=false' '$D/applications/org.gnome.Epiphany.desktop' | grep -qx 2"
 check "Files: Nautilus shown" "[ -f '$D/applications/org.gnome.Nautilus.desktop' ]"

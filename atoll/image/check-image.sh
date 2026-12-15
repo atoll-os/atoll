@@ -8,6 +8,9 @@
 #     dpkg --verify; vibeos-mobile-shell gone (system.sh swaps them)
 #   - gnome-clocks at the VERSION atoll/clocks/build.sh builds (Atoll's fork), clean under dpkg --verify, with its
 #     autostart entry /etc/xdg/autostart/org.gnome.clocks.autostart.desktop
+#   - gnome-control-center at the VERSION atoll/settings/build.sh builds (Atoll's fork of GNOME Settings), owner of
+#     /usr/bin/gnome-control-center and org.gnome.Settings.desktop, clean under dpkg --verify; vibeos-settings at its
+#     +atoll1 repack (no Conflicts with the fork), owner of /usr/bin/vibeos-settings
 #   - the packages of system-packages.atoll at least at the version named there
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
@@ -26,6 +29,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 PIN=$(sed -n 's/^VERSION=//p' "$here/../mobile-shell/build.sh")
 [ -n "$PIN" ] || { echo "no VERSION in atoll/mobile-shell/build.sh" >&2; exit 1; }
 CLK=$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")
+SET=$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
+[ -n "$SET" ] || { echo "no VERSION in atoll/settings/build.sh" >&2; exit 1; }
 [ -n "$CLK" ] || { echo "no VERSION in atoll/clocks/build.sh" >&2; exit 1; }
 # every image this script checks is built from the tree it runs in (image.yml, the release flow), so the changelog's
 # top version is what is on it
@@ -66,6 +71,18 @@ V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' gnome-clocks 2>/d
 if [ "$(status gnome-clocks)" = "ii " ] && [ "$V" = "$CLK" ]; then ok "gnome-clocks $V (the version clocks/build.sh builds)"; else fail "gnome-clocks is not installed at $CLK (found: ${V:-none})"; fi
 v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify gnome-clocks 2>&1 || true)
 if [ -z "$v" ] && [ "$(status gnome-clocks)" = "ii " ]; then ok "dpkg --verify gnome-clocks is clean"; else fail "dpkg --verify gnome-clocks: ${v:-package missing}"; fi
+V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' gnome-control-center 2>/dev/null || true)
+if [ "$(status gnome-control-center)" = "ii " ] && [ "$V" = "1:$SET" ]; then ok "gnome-control-center $V (the version settings/build.sh builds)"; else fail "gnome-control-center is not installed at 1:$SET (found: ${V:-none})"; fi
+v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify gnome-control-center 2>&1 || true)
+if [ -z "$v" ] && [ "$(status gnome-control-center)" = "ii " ]; then ok "dpkg --verify gnome-control-center is clean"; else fail "dpkg --verify gnome-control-center: ${v:-package missing}"; fi
+for f in /usr/bin/gnome-control-center /usr/share/applications/org.gnome.Settings.desktop /usr/share/dbus-1/services/org.gnome.Settings.service; do
+	o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S "$f" 2>/dev/null || true)
+	case $o in "gnome-control-center: $f"|"gnome-control-center-data: $f") ok "$f is GNOME Settings'" ;; *) fail "$f is owned by \"$o\"" ;; esac
+done
+V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' vibeos-settings 2>/dev/null || true)
+if [ "$(status vibeos-settings)" = "ii " ] && [ "$V" = "1:0.1.8+atoll1" ]; then ok "vibeos-settings $V (the repack)"; else fail "vibeos-settings is not the +atoll1 repack (found: ${V:-none})"; fi
+o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /usr/bin/vibeos-settings 2>/dev/null || true)
+if [ "$o" = "vibeos-settings: /usr/bin/vibeos-settings" ]; then ok "/usr/bin/vibeos-settings is vibeos-settings'"; else fail "/usr/bin/vibeos-settings is owned by \"$o\""; fi
 if [ -f "$M/etc/xdg/autostart/org.gnome.clocks.autostart.desktop" ]; then ok "Clocks' autostart entry"; else fail "no /etc/xdg/autostart/org.gnome.clocks.autostart.desktop"; fi
 if grep -qx 'Theme=atoll' "$M/etc/plymouth/plymouthd.conf" 2>/dev/null && [ -f "$M/usr/share/plymouth/themes/atoll/atoll.plymouth" ]; then ok "Plymouth theme atoll"; else fail "Plymouth's theme is not atoll"; fi
 if grep -qx 'ID=atoll' "$M/usr/lib/os-release" 2>/dev/null && grep -qx 'ID=atoll' "$M/etc/os-release" 2>/dev/null; then ok "/etc/os-release: ID=atoll"; else fail "/etc/os-release does not say ID=atoll"; fi

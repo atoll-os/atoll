@@ -2,11 +2,14 @@
 # The Atoll session's app lists: for every role of /usr/share/atoll/apps that is switched to a GNOME app, while GNOME's
 # app is installed, GNOME's app is shown and opens the role's file types. VibeOS's app stays in the app grid next to
 # it, so that what is still VibeOS's can be seen until it is replaced or removed (the name is from when it was
-# hidden). All of it lives in /usr/share/atoll, which /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS
+# hidden). The exception is a role the table lists as "hide ROLE": its VibeOS app gets a NoDisplay copy of its own entry
+# here (Settings: the GNOME Settings fork replaces it). All of it lives in /usr/share/atoll, which /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS
 # (and its xdg/ in XDG_CONFIG_DIRS) in the Atoll session only; the VibeOS session never sees it.
 #
 #   applications/org.gnome.X.desktop  a plain copy of GNOME's entry: VibeOS hides it with a NoDisplay copy of its own
 #                                  in /usr/share/vibeos/applications, and ours is found first
+#   applications/vibeos.X.desktop  a copy of the VibeOS entry of a "hide" role, NoDisplay=true: the app is gone from the
+#                                  Atoll session's app grid and search, and still installed and shown in VibeOS's session
 #   applications/mimeinfo.cache    the plain copies' file types, as update-desktop-database writes it (GLib takes an
 #                                  app's types from the cache of the directory it finds the entry in)
 #   xdg/gnome-mimeapps.list        the defaults of the switched roles. In XDG_CONFIG_DIRS, not in the data directory:
@@ -42,8 +45,10 @@ clear=false
 [ "${1:-}" = --clear ] && clear=true
 
 ROWS=
+HIDE=
 if ! $clear && [ -f "$TABLE" ]; then
 	ROWS=$(sed 's/#.*//' "$TABLE" | awk '$2 == "switch" && NF >= 6')
+	HIDE=$(sed 's/#.*//' "$TABLE" | awk '$1 == "hide" && NF == 2 { print $2 }')
 fi
 # PLAN: "plain NAME" lines; MIMES: the default-app lines
 PLAN=
@@ -53,6 +58,10 @@ while read -r role state pkg gnome vibeos mimes; do
 	[ -f "$APPS/$gnome" ] || continue
 	PLAN="$PLAN
 plain $gnome"
+	if [ -f "$APPS/$vibeos" ] && printf '%s\n' "$HIDE" | grep -qx "$role"; then
+		PLAN="$PLAN
+hidden $vibeos"
+	fi
 	if [ "$mimes" != - ]; then
 		for m in $(echo "$mimes" | tr , ' '); do
 			MIMES="$MIMES
@@ -73,6 +82,12 @@ printf '%s\n' "$PLAN" | while read -r kind name; do
 	mkdir -p "$OUT"
 	case $kind in
 	plain) { printf '%s\n' "$PREFIX, copy of $APPS/$name"; cat "$APPS/$name"; } | put "$dest" ;;
+	hidden)
+		{
+			printf '%s\n' "$PREFIX, hidden copy of $APPS/$name"
+			awk '/^\[/ { entry = ($0 == "[Desktop Entry]"); print; if (entry) print "NoDisplay=true"; next }
+				entry && /^NoDisplay[ \t]*=/ { next } { print }' "$APPS/$name"
+		} | put "$dest" ;;
 	esac
 done
 

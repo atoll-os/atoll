@@ -1,3 +1,26 @@
+atoll (0.1.20) unstable; urgency=medium
+
+  * atoll-apps: GNOME Settings is the settings app. atoll-apps depends on
+    Atoll's fork (gnome-control-center 1:51.1-2+atoll1, atoll/settings), and
+    the settings role of session/apps is switched. The Atoll session hides
+    VibeOS Settings (a new "hide ROLE" line in the table; atoll-hide-
+    replaced-apps writes a NoDisplay copy of its entry, VibeOS's own session
+    still shows it). The fork lacks what VibeOS Settings has beyond GNOME's
+    for now (the network mode, wallpaper and parallax sets, icon packs).
+  * image: vibeos-settings is repacked as 1:0.1.8+atoll1 without its
+    Conflicts, Replaces and Provides of gnome-control-center and without
+    the files the fork owns (settings/repack-vibeos-settings.sh), so the
+    two install together. build-system.sh removes GNOME Settings and aborts
+    if it is installed, so fetch.sh puts the fork, the repack and atoll-apps
+    in inputs/late, which system.sh installs after it; check-image.sh checks
+    both. tests/repack-settings.sh checks the repack.
+  * gnome-shell-extension-atoll: tests/settings-launch.sh checks that no
+    VibeOS module the extension imports opens VibeOS Settings
+    (extension/settings.js starts vibeos-settings whenever it is on PATH),
+    so the shell's buttons open the fork in the Atoll session.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 23:00:00 +0100
+
 atoll (0.1.19) unstable; urgency=medium
 
   * gnome-shell-extension-atoll: the shell is told of the volume keys'
