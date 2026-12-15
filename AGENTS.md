@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Atoll is a phone OS: a fork of [VibeOS](https://github.com/pulpoff/vibeos) on Debian, with GNOME
+Atoll is an OS for desktop and phone: a fork of [VibeOS](https://github.com/pulpoff/vibeos) on Debian, with GNOME
 Shell Mobile's own UI and Adwaita. What it is: [.github/README.md](.github/README.md). The plan and
 its order live in werkstatt (`docs/projects/vibeos-fork.md`, `docs/projects/atoll-roadmap.md`)
 when this repository is checked out there.

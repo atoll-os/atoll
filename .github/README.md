@@ -1,6 +1,6 @@
 # Atoll
 
-**Atoll is a phone OS on Debian and GNOME Shell Mobile with GNOME's own look.** It is a fork of
+**Atoll is an OS for desktop and phone, on Debian and GNOME Shell Mobile today, with GNOME's own look.** It is a fork of
 [VibeOS](https://github.com/pulpoff/vibeos) that stays merged with it: the system underneath
 (kernels, firmware, `patches/`, gnome-shell-mobile and mutter-mobile, the image build) is VibeOS's,
 and our fixes to it go back to VibeOS as pull requests. What Atoll changes is on top:
@@ -14,6 +14,17 @@ and our fixes to it go back to VibeOS as pull requests. What Atoll changes is on
   messages and [Lotsman](https://github.com/JumpLink/lotsman) as the voice assistant;
 - Firefox ESR with postmarketOS's mobile configuration as the second browser (GNOME Web is the default);
 - Flatpak with Flathub and FlatPark configured by default.
+
+## Philosophy
+
+Atoll builds **adaptive apps**: one app that works from the phone to the desktop. GNOME started
+this with libadwaita (breakpoints, adaptive widgets). Atoll continues it with the help of AI,
+polishes it, and makes GNOME usable on a phone. On the desktop GNOME is ready; on the phone it is
+not yet. Atoll is meant for both, and must work well on both. The OnePlus 6T is the first phone and
+the reference device, not the only target.
+
+The base distribution is under review. Atoll builds on Debian today, because VibeOS does. Fedora and
+postmarketOS are the other candidates; nothing is decided.
 
 ## Status
 
