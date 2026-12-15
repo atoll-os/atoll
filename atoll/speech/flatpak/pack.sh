@@ -2,8 +2,9 @@
 # pack.sh FILES OUTDIR ARCH: atoll-speech-<version>-linux-<ARCH>.tar.xz from the files/ directory of a flatpak-builder
 # build of org.atoll.Speech.Recognizer.yml (FILES). <version> is meson.build's. The archive holds one directory,
 # atoll-speech/, with the service, the command-line client, the D-Bus interface, the manual page and the licence. It is
-# what the FlatPark package (atoll/speech/flatpark) downloads and unpacks into /app/extra at install time; the service
-# file and the recognisers' libraries come with that package. ARCH is x86_64 or aarch64.
+# what the FlatPark package (registry/org.atoll.Speech.Recognizer in flatpark/flatpark) downloads and unpacks into
+# /app/extra at install time; the service file and the recognisers' libraries come with that package. ARCH is x86_64
+# or aarch64.
 set -eu
 
 files=${1:?usage: pack.sh FILES OUTDIR ARCH}
