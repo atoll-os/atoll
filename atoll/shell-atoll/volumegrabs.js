@@ -24,7 +24,11 @@
 // unlock-dialog), so a lock gives nothing back. The grabs made again here are let go first, since it does not know
 // them; it lets go of its own. Where its settings cannot be written, the grabs made again here are made once more for
 // the same client and modes, without TRIGGER_RELEASE, and its own stay as they are.
+//
+// The shell's D-Bus service is made after the extensions are enabled, so the part waits for it (every try 200 ms, up to
+// 50 of them, as sessionswitch.js and bootloader.js do): the service is where the grabs are made.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 export const VOLUME = /^(<[^>]+>)*XF86Audio(Raise|Lower)Volume$/;
 // the keys' XKB keycodes (evdev KEY_VOLUMEDOWN 114 and KEY_VOLUMEUP 115, + 8), to find a grab of them without a press
@@ -33,6 +37,10 @@ export const KEYCODES = [[122, 'XF86AudioLowerVolume'], [123, 'XF86AudioRaiseVol
 export const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 export const GSD_VOLUME_KEYS = ['volume-down', 'volume-up', 'volume-down-quiet', 'volume-up-quiet', 'volume-down-precise',
     'volume-up-precise'];
+// the shell's D-Bus service is made after the extensions are enabled, so the part waits for it: every try 200 ms, and
+// it gives up after 50 of them (10 s), as sessionswitch.js and bootloader.js do
+export const RETRY_MS = 200;
+export const MAX_TRIES = 50;
 
 export function mediaKeys() {
     const schema = Gio.SettingsSchemaSource.get_default()?.lookup(MEDIA_KEYS, true);
@@ -40,19 +48,44 @@ export function mediaKeys() {
 }
 
 export class VolumeGrabs {
-    // @dbus: the shell's D-Bus service (Main.shellDBusService); @display: the display (global.display);
+    // @dbus: () => the shell's D-Bus service (Main.shellDBusService), or null where there is none yet;
+    //        @display: the display (global.display);
     //        @wm: the window manager (Main.wm), whose _allowedKeybindings says the modes of a grab;
     //        @meta: the shell's Meta, as {flags: {TRIGGER_RELEASE, NONE}, action: {NONE},
     //               bindingName(action) => the name of a grab's action};
     //        @settings: gnome-settings-daemon's media keys' (the tests: their own, or null for none installed)
     constructor({dbus, display = global.display, wm, meta, settings = mediaKeys()} = {}) {
-        this._dbus = dbus;
+        this._getDbus = dbus;
         this._display = display;
         this._wm = wm;
         this._meta = meta;
         this._settings = settings;
         this.released = new Set();
         this._again = new Map();        // the grabs made again here: action -> [accelerator, modes, sender]
+        this._dbus = null;
+        this._own = null;
+        this._wrapped = null;
+        this._retryId = 0;
+        this._tries = 0;
+        this._attach();
+    }
+
+    // The shell's D-Bus service: it is made after the extensions are enabled, so the part waits for it
+    _attach() {
+        this._retryId = 0;
+        const dbus = this._getDbus();
+        if (!dbus) {
+            if (++this._tries >= MAX_TRIES) {
+                console.warn('Atoll: volume keys: no shell D-Bus service, the volume keys\' releases are not reported');
+                return;
+            }
+            this._retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RETRY_MS, () => {
+                this._attach();
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        this._dbus = dbus;
         this._own = dbus._grabAcceleratorForSender;
         this._wrapped = (accelerator, modeFlags, grabFlags, sender) => {
             const volume = VOLUME.test(accelerator);
@@ -88,7 +121,13 @@ export class VolumeGrabs {
     }
 
     destroy() {
+        if (this._retryId) {
+            GLib.source_remove(this._retryId);
+            this._retryId = 0;
+        }
         const dbus = this._dbus;
+        if (!dbus)
+            return;                    // the shell's D-Bus service never came: nothing was grabbed, nothing to give back
         if (dbus._grabAcceleratorForSender === this._wrapped)
             dbus._grabAcceleratorForSender = this._own;
         // the grabs here that are still there: none (the keys never grabbed, their client gone), nothing to give back

@@ -77,7 +77,7 @@ const PARTS = [
     // grabs the volume keys without asking for their releases, so the shell was never told that a volume key was let
     // go, and a key that was held was held from its first press on
     ['volumegrabs', null, () => new VolumeGrabs({
-        dbus: Main.shellDBusService,
+        dbus: () => Main.shellDBusService,
         display: global.display,
         wm: Main.wm,
         meta: {
