@@ -13,14 +13,14 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus
 # +atollN without Debian's epoch (a git tag cannot hold a colon), CHANGELOG_VERSION is the same with the epoch
 URL=https://github.com/atoll-os/gnome-control-center.git
-COMMIT=b2b14b747ecdbe842d46deb5d165cf5934946eb7
+COMMIT=6fca0b8e62f0cd97dfa51777041dd06f5933112f
 GVC_URL=https://gitlab.gnome.org/GNOME/libgnome-volume-control.git
 GVC=d2442f455844e5292cb4a74ffc66ecc8d7595a9f
 GXDP_URL=https://gitlab.gnome.org/GNOME/libgxdp.git
 GXDP=df896e3412b749947bc6f62a91a1aac8e6b6d19b
 DEBIAN=51.1-2
 DEBIAN_SHA=733998db45ac52dbf1cac82fc45349148847a6a9d072e4e38fca7e8ab3a838da
-VERSION=51.1-2+atoll2
+VERSION=51.1-2+atoll3
 CHANGELOG_VERSION=1:$VERSION
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -90,6 +90,10 @@ fi
 	printf '    PATCHES.md), and accepts a PIN of 4 to 12 digits.\n'
 	printf '  * Atoll: the Sound panel has a row for the strength of the vibration and one\n'
 	printf '    for the sound mode, both of feedbackd'"'"'s (max-haptic-strength and profile).\n'
+	printf '  * Atoll: the Wi-Fi hotspot dialog has a row for the band (Automatic, 2.4 GHz,\n'
+	printf '    5 GHz), which writes NetworkManager'"'"'s band on the hotspot connection.\n'
+	printf '  * Atoll: the Keyboard panel has a switch for the word suggestions of the\n'
+	printf '    on-screen keyboard, which writes Atoll'"'"'s shell extension schema.\n'
 	printf '  * Debian'"'"'s patches are applied to the fork'"'"'s tree, with upstream'"'"'s gvc and libgxdp subprojects.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
