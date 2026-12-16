@@ -51,7 +51,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends mmdebstrap e2fsprogs gpg python3 qemu-system-x86 dpkg-dev \
-            systemd curl ca-certificates debian-archive-keyring
+            systemd curl ca-certificates debian-archive-keyring gettext
           # Ubuntu's debian-archive-keyring is older than sid's signing keys: take Debian's own (unpacked, not installed)
           d=$RUNNER_TEMP/debian-keyring; mkdir -p "$d"
           p=https://deb.debian.org/debian/pool/main/d/debian-archive-keyring

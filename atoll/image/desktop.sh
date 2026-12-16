@@ -21,10 +21,11 @@
 # Needs root (sudo -n), mmdebstrap, e2fsprogs, gnupg and the network.
 set -eu
 OUT=${1:?usage: desktop.sh OUT}
-[ ! -e "$OUT" ] || { echo "$OUT exists" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 for c in mmdebstrap mke2fs e2fsck debugfs gpg tar; do command -v $c > /dev/null || { echo "needs $c" >&2; exit 1; }; done
+# OUT may be there already (the CI makes it before the build), but it must not hold a build of its own
+[ ! -e "$OUT/rootfs.img" ] || { echo "$OUT holds an image already" >&2; exit 1; }
 mkdir -p "$OUT/logs"
 OUT=$(cd "$OUT" && pwd)
 LOG=$OUT/logs
@@ -80,6 +81,44 @@ EOF
 }
 build_vibeos_deb
 
+# 2b. Atoll's own shell extension, built from this tree: the archive's build (0.1.19) is older than the tree and
+#     has no chassis.js, so the extension cannot tell a phone from a computer. The version is the archive's, so
+#     atoll-session's pin (gnome-shell-extension-atoll (= 0.1.19)) still holds; the files are the tree's.
+ATOLL_DEB=$OUT/gnome-shell-extension-atoll_0.1.19_all.deb
+build_atoll_deb() {
+	d=$(mktemp -d)
+	mkdir -p "$d/DEBIAN" "$d/usr/share/gnome-shell/extensions/shell@atoll" "$d/usr/share/glib-2.0/schemas" \
+		"$d/usr/share/locale/de/LC_MESSAGES"
+	cp -r "$repo/atoll/shell-atoll/." "$d/usr/share/gnome-shell/extensions/shell@atoll/"
+	cp "$repo/atoll/schemas/org.gnome.shell.extensions.atoll.gschema.xml" "$d/usr/share/glib-2.0/schemas/"
+	# the words the extension shows: one catalogue, as the tree's package ships it
+	if command -v msgfmt > /dev/null 2>&1; then
+		for po in "$repo"/atoll/po/*.po; do
+			[ -f "$po" ] || continue
+			l=$(basename "$po" .po)
+			mkdir -p "$d/usr/share/locale/$l/LC_MESSAGES"
+			msgfmt -o "$d/usr/share/locale/$l/LC_MESSAGES/atoll.mo" "$po" || true
+		done
+	fi
+	cat > "$d/DEBIAN/control" <<EOF
+Package: gnome-shell-extension-atoll
+Version: 0.1.19
+Architecture: all
+Multi-Arch: foreign
+Section: admin
+Priority: optional
+Maintainer: Pascal Garber <pascal@artandcode.studio>
+Homepage: https://github.com/atoll-os/atoll
+Depends: gnome-shell (>= 51~), gnome-shell (<< 52~), gnome-shell-extension-vibeos (>= 1:0.1.8), dconf-gsettings-backend | gsettings-backend
+Description: Atoll's shell extension, built from this tree
+ The phone's functions for GNOME Shell Mobile, taken from VibeOS's extension without its look.
+ Built from this tree for the amd64 image: the archive's build is older and has no chassis.js.
+EOF
+	dpkg-deb --build -Znone "$d" "$ATOLL_DEB" > /dev/null
+	rm -rf "$d"
+}
+build_atoll_deb
+
 # 3. the root file system, as a tar: Debian sid for amd64 with Atoll's archive as a source
 mmdebstrap --arch=amd64 --variant=important --mode=root --format=tar --keyring="$KT" \
 	--hook-dir=/usr/share/mmdebstrap/hooks/file-mirror-automount \
@@ -110,9 +149,28 @@ tar -C "$M" --numeric-owner --xattrs --xattrs-include='*' --xattrs-exclude='secu
 	-xpf "$OUT/rootfs.tar"
 rm -f "$OUT/rootfs.tar"
 
-# 5. libvibeos's schemas: VibeOS's shell modules read them (the tree's copy, as the tests do)
+# 4b. Atoll's shell extension, from this tree: the archive's build is older and has no chassis.js, so the extension
+#     in the image could not tell a phone from a computer. The package is installed over the archive's (the same
+#     version, so atoll-session's pin still holds), and the tree's files are the ones that are in the image.
+cp "$ATOLL_DEB" "$M/tmp/gnome-shell-extension-atoll.deb"
+chroot "$M" dpkg -i /tmp/gnome-shell-extension-atoll.deb > "$LOG/desktop-dpkg.log" 2>&1 || {
+	tail -n 20 "$LOG/desktop-dpkg.log" >&2
+	exit 1
+}
+rm -f "$M/tmp/gnome-shell-extension-atoll.deb"
+[ -f "$M/usr/share/gnome-shell/extensions/shell@atoll/chassis.js" ] || {
+	echo "the extension's chassis.js is missing from the image" >&2
+	exit 1
+}
+
+# 5. the schemas the shell reads: libvibeos's (VibeOS's shell modules read them, the tree's copy, as the tests do)
+#    and Atoll's own. Atoll's comes from the tree, not from the archive: the archive's build is older and its
+#    schema has no 'chassis' key, and the extension asks for that key to tell a phone from a computer.
 mkdir -p "$M/usr/share/glib-2.0/schemas"
 cp "$repo"/libvibeos/data/*.gschema.xml "$M/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+cp "$repo"/atoll/schemas/*.gschema.xml "$M/usr/share/glib-2.0/schemas/"
+grep -q 'key name="chassis"' "$M/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.atoll.gschema.xml" \
+	|| { echo "the shell's chassis key is missing from the image" >&2; exit 1; }
 
 # 6. the machine's chassis: a computer, not a handset. systemd-hostnamed reads /etc/machine-info
 printf 'CHASSIS=desktop\n' > "$M/etc/machine-info"
