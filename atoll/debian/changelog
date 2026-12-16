@@ -1,5 +1,25 @@
 atoll (0.1.20) unstable; urgency=medium
 
+  * gnome-shell-extension-atoll: parts that need a phone skip on a desktop.
+    A part marked phoneOnly (the torch, the bootloader, the session switch,
+    the first PIN, the keyboard's overlap and its words) is not imported
+    where logind's Chassis (org.freedesktop.hostname1) is desktop or
+    laptop, and the session starts unlocked there; a machine that cannot
+    be asked is a handset, and the extension's key 'chassis' overrides it
+    (chassis.js). Measured on a headless GNOME Shell 51.1: 13 of 19 parts
+    run with the chassis desktop or laptop, all 19 with no hostname1.
+  * gnome-shell-extension-atoll: the shell is told of the volume keys'
+    releases. gnome-settings-daemon grabs the volume keys without asking
+    for their releases, so the shell never heard that a volume key was let
+    go, and a key that was held was held from its first press on
+    (volumegrabs.js, VibeOS's, not measured on the device). The part waits
+    for the shell's D-Bus service, which is made after the extensions are
+    enabled. tests/volumegrabs.sh checks the logic.
+  * gnome-shell-extension-atoll: the shell knows which keys are held
+    down. A key whose release never reached the shell was held for ever,
+    and a key that another key took the repeat from is held until its
+    release is seen (keyrepeat.js, VibeOS's, not measured on the device).
+    tests/keyrepeat.sh checks the logic.
   * atoll-apps: GNOME Settings is the settings app. atoll-apps depends on
     Atoll's fork (gnome-control-center 1:51.1-2+atoll3, atoll/settings), and
     the settings role of session/apps is switched. The Atoll session hides
@@ -7,6 +27,7 @@ atoll (0.1.20) unstable; urgency=medium
     replaced-apps writes a NoDisplay copy of its entry, VibeOS's own session
     still shows it). The fork lacks what VibeOS Settings has beyond GNOME's
     for now (the network mode, wallpaper and parallax sets, icon packs).
+    Not measured on the device.
   * settings: the fork's Sound panel has a row for the strength of the
     vibration and one for the sound mode, both of feedbackd's
     (max-haptic-strength and profile). The fork is pinned at b2b14b74
@@ -24,24 +45,22 @@ atoll (0.1.20) unstable; urgency=medium
     if it is installed, so fetch.sh puts the fork, the repack and atoll-apps
     in inputs/late, which system.sh installs after it; check-image.sh checks
     both. tests/repack-settings.sh checks the repack.
+  * image: amd64 boots as a desktop. The image is built here (Debian sid,
+    the Atoll archive, the tree's own extension over the archive's at the
+    same version, the mobile shell and the atoll session), has CHASSIS=desktop
+    in /etc/machine-info and logs the user in. Its boot check runs it in
+    qemu: the graphical target, GDM and org.gnome.Shell@atoll.service come
+    up, and the shell says 13 of 19 parts running, 6 skipped (not a
+    handset).
   * gnome-shell-extension-atoll: tests/settings-launch.sh checks that no
     VibeOS module the extension imports opens VibeOS Settings
     (extension/settings.js starts vibeos-settings whenever it is on PATH),
     so the shell's buttons open the fork in the Atoll session.
 
- -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 12:00:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 20:11:00 +0100
 
 atoll (0.1.19) unstable; urgency=medium
 
-  * gnome-shell-extension-atoll: the shell is told of the volume keys'
-    releases. gnome-settings-daemon grabs the volume keys without asking
-    for their releases, so the shell never heard that a volume key was let
-    go, and a key that was held was held from its first press on
-    (volumegrabs.js). tests/volumegrabs.sh checks the logic.
-  * gnome-shell-extension-atoll: the shell knows which keys are held
-    down. A key whose release never reached the shell was held for ever,
-    and a key that another key took the repeat from is held until its
-    release is seen (keyrepeat.js). tests/keyrepeat.sh checks the logic.
   * gnome-shell-extension-atoll: the power key on a dark screen only
     wakes the phone. A press there is user activity, so gsd-power turned
     the panel on, and gsd-media-keys suspended the phone 80 ms later: it
