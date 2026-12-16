@@ -1,0 +1,404 @@
+// The screen goes dark at the ear during a call and comes back away from it, as on Android and iOS, and touch does
+// nothing in between: a cheek must not hang up, mute or open anything.
+//
+// This is the session's job, not an app's: GNOME Calls does not look at the proximity sensor (owner's test call on the
+// 6T, 2026-12-16), and a later own call app would not either. Here it works for every app that makes a call.
+//
+// What it reads:
+// - the call: ModemManager's org.freedesktop.ModemManager1.Call objects on the system bus. Their State says dialing,
+//   ringing out or active, whoever placed the call (Calls, a later app, mmcli); the app's own state is not needed. A
+//   held, waiting, ringing-in or terminated call does not count: the phone is not at the ear for those;
+// - the sensor: iio-sensor-proxy (net.hadess.SensorProxy, system bus). ClaimProximity is asked only while a call is
+//   active, because a claim keeps the sensor (and the DSP behind it) running; ReleaseProximity when the call ends. The
+//   claim is bound to the shell's bus connection, so a crashed shell keeps nothing. polkit allows the claim only to
+//   an active local session (net.hadess.SensorProxy.claim-sensor): the shell is one, an ssh login is not;
+// - the speaker: callaudiod's SpeakerState (org.mobian_project.CallAudio, session bus). With the speaker on the phone
+//   is held away from the head, and the screen stays on. A connected headset is NOT covered: callaudiod does not
+//   publish it, and PipeWire's routes are not read here.
+//
+// What it does when near: the panel is turned off (org.gnome.Mutter.DisplayConfig PowerSaveMode 3, the way
+// gnome-settings-daemon blanks it) and the touchscreen is made deaf (the `screen` the extension hands in swallows the
+// stage's touch and pointer events). Away again: the panel on, the events let through. The lock screen is not touched:
+// a locked phone stays locked, the shield is what shows when the panel comes back, and nothing here unlocks, shows or
+// hides it. The panel is turned on again only if this part turned it off and it is still off: a panel that something
+// else blanked (the power key, the idle timeout) stays as it is.
+//
+// A phone without a usable sensor is left alone: no HasProximity, no iio-sensor-proxy, or a refused claim make the
+// part inert for that call, with ONE log line per reason, not one per call. The next call asks again, so a sensor that
+// shows up later is used.
+//
+// Not covered: a headset (see above), the dim of the idle timeout during a long call, and a call that ModemManager does
+// not know (VoIP in an app). gnome-settings-daemon may un-blank the panel on a touch; the deaf screen keeps that touch
+// from acting either way, but whether the panel stays dark is a measurement on a phone.
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+export const MM = 'org.freedesktop.ModemManager1';
+export const MM_PATH = '/org/freedesktop/ModemManager1';
+export const MM_CALL = 'org.freedesktop.ModemManager1.Call';
+// MMCallState: dialing, ringing out and active mean the phone is at the ear
+export const CALL_DIALING = 1;
+export const CALL_RINGING_OUT = 2;
+export const CALL_ACTIVE = 4;
+export const AT_THE_EAR = [CALL_DIALING, CALL_RINGING_OUT, CALL_ACTIVE];
+
+export const SENSOR = 'net.hadess.SensorProxy';
+export const SENSOR_PATH = '/net/hadess/SensorProxy';
+export const CALLAUDIO = 'org.mobian_project.CallAudio';
+export const CALLAUDIO_PATH = '/org/mobian_project/CallAudio';
+// callaudiod's SpeakerState: 1 is on (its libcallaudio enum; 0 was read on the 6T with no call)
+export const SPEAKER_ON = 1;
+export const DISPLAY = 'org.gnome.Mutter.DisplayConfig';
+export const DISPLAY_PATH = '/org/gnome/Mutter/DisplayConfig';
+export const POWER_ON = 0;
+export const POWER_OFF = 3;
+
+function call(bus, name, path, iface, method, args, type, flags = Gio.DBusCallFlags.NONE) {
+    return new Promise((resolve, reject) => bus.call(name, path, iface, method, args,
+        type ? new GLib.VariantType(type) : null, flags, -1, null, (b, res) => {
+            try {
+                resolve(b.call_finish(res).deepUnpack());
+            } catch (e) {
+                reject(e);
+            }
+        }));
+}
+
+const plain = v => v instanceof GLib.Variant ? v.deepUnpack() : v;
+
+// The calls ModemManager has: `active` is true while one of them is at the ear. callback() whenever that changes.
+export class ModemCalls {
+    constructor(bus = Gio.DBus.system, name = MM) {
+        this._bus = bus;
+        this._name = name;
+        this._states = new Map();       // object path => MMCallState
+        this._handlers = new Set();
+        this._active = false;
+        this._destroyed = false;
+        const sub = (iface, member, path, arg0, handler) => bus.signal_subscribe(name, iface, member, path, arg0,
+            Gio.DBusSignalFlags.NONE, (_c, _s, objectPath, _i, _m, params) => handler(objectPath, params.deepUnpack()));
+        this._subs = [
+            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesAdded', MM_PATH, null, (_p, [path, ifaces]) => {
+                if (ifaces[MM_CALL])
+                    this._set(path, plain(ifaces[MM_CALL].State));
+            }),
+            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesRemoved', MM_PATH, null, (_p, [path, ifaces]) => {
+                if (ifaces.includes(MM_CALL))
+                    this._set(path, null);
+            }),
+            sub('org.freedesktop.DBus.Properties', 'PropertiesChanged', null, MM_CALL, (path, [, changed]) => {
+                if (changed.State !== undefined)
+                    this._set(path, plain(changed.State));
+            }),
+        ];
+        // ModemManager comes and goes (a restart, a modem that is not there yet): its calls are read again when it
+        // is back, and none are left behind when it is gone
+        this._ownerId = bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
+            '/org/freedesktop/DBus', name, Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _m, params) => {
+                const [, , owner] = params.deepUnpack();
+                if (owner)
+                    this._list();
+                else
+                    this._clear();
+            });
+        this._list();
+    }
+
+    get active() {
+        return this._active;
+    }
+
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    async _list() {
+        let objects;
+        try {
+            [objects] = await call(this._bus, this._name, MM_PATH, 'org.freedesktop.DBus.ObjectManager',
+                'GetManagedObjects', null, '(a{oa{sa{sv}}})', Gio.DBusCallFlags.NO_AUTO_START);
+        } catch {
+            return;     // no ModemManager: no calls
+        }
+        if (this._destroyed)
+            return;
+        for (const [path, ifaces] of Object.entries(objects)) {
+            if (ifaces[MM_CALL])
+                this._set(path, plain(ifaces[MM_CALL].State));
+        }
+    }
+
+    _clear() {
+        this._states.clear();
+        this._update();
+    }
+
+    _set(path, state) {
+        if (state === null)
+            this._states.delete(path);
+        else
+            this._states.set(path, state);
+        this._update();
+    }
+
+    _update() {
+        const active = [...this._states.values()].some(s => AT_THE_EAR.includes(s));
+        if (active === this._active)
+            return;
+        this._active = active;
+        for (const h of [...this._handlers])
+            h();
+    }
+
+    destroy() {
+        this._destroyed = true;
+        for (const id of this._subs)
+            this._bus.signal_unsubscribe(id);
+        this._bus.signal_unsubscribe(this._ownerId);
+        this._subs = [];
+        this._handlers.clear();
+    }
+}
+
+// iio-sensor-proxy's proximity sensor
+export class ProximitySensor {
+    constructor(bus = Gio.DBus.system, name = SENSOR) {
+        this._bus = bus;
+        this._name = name;
+        this._proxy = null;
+        this._claimed = false;
+        this._changedId = 0;
+        this._handlers = new Set();
+    }
+
+    // 'ok', or why not: 'absent' (no iio-sensor-proxy), 'none' (it has no proximity sensor), 'denied' (the claim
+    // was refused: polkit, or the sensor did not start)
+    async claim() {
+        if (!this._proxy) {
+            try {
+                this._proxy = await new Promise((resolve, reject) => Gio.DBusProxy.new(this._bus,
+                    Gio.DBusProxyFlags.NONE, null, this._name, SENSOR_PATH, SENSOR, null, (_o, res) => {
+                        try {
+                            resolve(Gio.DBusProxy.new_finish(res));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    }));
+            } catch {
+                return 'absent';
+            }
+        }
+        const proxy = this._proxy;
+        if (!proxy.get_name_owner())
+            return 'absent';
+        if (proxy.get_cached_property('HasProximity')?.unpack() !== true)
+            return 'none';
+        try {
+            await call(this._bus, this._name, SENSOR_PATH, SENSOR, 'ClaimProximity', null, null);
+        } catch (e) {
+            this._why = e.message ?? `${e}`;
+            return 'denied';
+        }
+        this._claimed = true;
+        this._changedId = proxy.connect('g-properties-changed', (_p, changed) => {
+            if (changed.lookup_value('ProximityNear', null) !== null)
+                for (const h of [...this._handlers])
+                    h();
+        });
+        return 'ok';
+    }
+
+    get why() {
+        return this._why;
+    }
+
+    get near() {
+        return this._claimed && this._proxy?.get_cached_property('ProximityNear')?.unpack() === true;
+    }
+
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    release() {
+        if (!this._claimed)
+            return;
+        this._claimed = false;
+        this._proxy.disconnect(this._changedId);
+        call(this._bus, this._name, SENSOR_PATH, SENSOR, 'ReleaseProximity', null, null)
+            .catch(e => console.error(`Atoll: proximity: not released: ${e.message ?? e}`));
+    }
+}
+
+// callaudiod's speaker: `loud` is true with the speaker on. Without callaudiod it is false for good.
+export class Speaker {
+    constructor(bus = Gio.DBus.session, name = CALLAUDIO) {
+        this._handlers = new Set();
+        this._proxy = null;
+        Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, name, CALLAUDIO_PATH, CALLAUDIO, null,
+            (_o, res) => {
+                try {
+                    this._proxy = Gio.DBusProxy.new_finish(res);
+                } catch {
+                    return;
+                }
+                this._id = this._proxy.connect('g-properties-changed', () => {
+                    for (const h of [...this._handlers])
+                        h();
+                });
+                for (const h of [...this._handlers])
+                    h();
+            });
+    }
+
+    get loud() {
+        return this._proxy?.get_cached_property('SpeakerState')?.unpack() === SPEAKER_ON;
+    }
+
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    destroy() {
+        this._handlers.clear();
+        if (this._proxy && this._id)
+            this._proxy.disconnect(this._id);
+    }
+}
+
+// The panel, through mutter's DisplayConfig. restore() turns it on only when blank() turned it off and it is still off.
+export class Panel {
+    constructor(bus = Gio.DBus.session) {
+        this._bus = bus;
+        this._ours = false;
+    }
+
+    _get() {
+        return call(this._bus, DISPLAY, DISPLAY_PATH, 'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', [DISPLAY, 'PowerSaveMode']), '(v)').then(([v]) => plain(v));
+    }
+
+    _set(mode) {
+        return call(this._bus, DISPLAY, DISPLAY_PATH, 'org.freedesktop.DBus.Properties', 'Set',
+            new GLib.Variant('(ssv)', [DISPLAY, 'PowerSaveMode', new GLib.Variant('i', mode)]), null);
+    }
+
+    async blank() {
+        try {
+            if (await this._get() !== POWER_ON)
+                return;     // already off, and not by this part
+            this._ours = true;
+            await this._set(POWER_OFF);
+        } catch (e) {
+            this._ours = false;
+            console.error(`Atoll: proximity: the panel was not turned off: ${e.message ?? e}`);
+        }
+    }
+
+    async restore() {
+        if (!this._ours)
+            return;
+        this._ours = false;
+        try {
+            if (await this._get() === POWER_OFF)
+                await this._set(POWER_ON);
+        } catch (e) {
+            console.error(`Atoll: proximity: the panel was not turned on: ${e.message ?? e}`);
+        }
+    }
+}
+
+export class Proximity {
+    // calls   {active, onChanged(cb) => disconnect}
+    // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect}
+    // speaker {loud, onChanged(cb) => disconnect} or null
+    // screen  {blank(), restore()}: the panel off and the touch deaf, and back
+    // log     (message) for the one line per reason
+    constructor({calls, sensor, speaker = null, screen, log = m => console.log(m)}) {
+        this._calls = calls;
+        this._sensor = sensor;
+        this._speaker = speaker;
+        this._screen = screen;
+        this._log = log;
+        this._logged = new Set();
+        this._claimed = false;
+        this._pending = false;
+        this._dark = false;
+        this._destroyed = false;
+        this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._apply()),
+            speaker?.onChanged(() => this._apply())].filter(Boolean);
+        this._sync();
+    }
+
+    get claimed() {
+        return this._claimed;
+    }
+
+    get dark() {
+        return this._dark;
+    }
+
+    async _sync() {
+        if (this._destroyed)
+            return;
+        if (!this._calls.active) {
+            this._release();
+            return;
+        }
+        if (this._claimed || this._pending)
+            return;
+        this._pending = true;
+        const result = await this._sensor.claim();
+        this._pending = false;
+        if (result !== 'ok') {
+            if (!this._logged.has(result)) {
+                this._logged.add(result);
+                this._log(`Atoll: proximity: no sensor for a call (${result}${this._sensor.why ? `: ${this._sensor.why}` : ''}); ` +
+                    'the screen stays on');
+            }
+            return;
+        }
+        if (this._destroyed || !this._calls.active) {
+            // the call ended, or the part was given up, while the claim was on its way
+            this._claimed = true;
+            this._release();
+            return;
+        }
+        this._claimed = true;
+        this._apply();
+    }
+
+    _apply() {
+        if (this._destroyed)
+            return;
+        const dark = this._claimed && this._sensor.near && !this._speaker?.loud;
+        if (dark === this._dark)
+            return;
+        this._dark = dark;
+        if (dark)
+            this._screen.blank();
+        else
+            this._screen.restore();
+    }
+
+    _release() {
+        if (this._claimed) {
+            this._claimed = false;
+            this._sensor.release();
+        }
+        if (this._dark) {
+            this._dark = false;
+            this._screen.restore();
+        }
+    }
+
+    destroy() {
+        this._destroyed = true;
+        this._unwatch.forEach(u => u());
+        this._unwatch = [];
+        this._release();
+    }
+}

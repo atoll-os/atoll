@@ -26,6 +26,17 @@ atoll (0.1.21) unstable; urgency=medium
     one for a camera in use, but none for a blocked microphone.
     tests/privacy.sh checks the mirroring. Not measured on a phone.
 
+  * gnome-shell-extension-atoll: the screen goes dark at the ear during a
+    call and comes back away from it (proximity.js, phone-only). While a
+    ModemManager call is dialing, ringing out or active, the shell claims
+    iio-sensor-proxy's proximity sensor; near, it turns the panel off and
+    swallows touch and pointer events, far it undoes both. The speaker on
+    (callaudiod) keeps the screen on; a headset is not covered. Without a
+    usable sensor (no HasProximity, no iio-sensor-proxy, a refused claim)
+    the part is inert and logs once. The lock screen is not touched.
+    tests/proximity.sh checks the logic against stand-ins on a bus of its
+    own; not tested with a real call or the real sensor.
+
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
 atoll (0.1.20) unstable; urgency=medium
