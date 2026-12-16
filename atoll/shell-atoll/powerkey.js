@@ -36,11 +36,13 @@ export class PowerKeyWake {
     }
 
     _press() {
-        if (this._panel.isOff()) {
+        const off = this._panel.isOff();
+        const sinceOn = this._now() - this._onAt;
+        const taken = off || sinceOn < WAKE_GRACE_MS;
+        console.log(`Atoll: power key: panel off: ${off}, ms since on: ${Math.round(sinceOn)}, taken: ${taken}`);
+        if (off)
             this._wake();
-            return true;
-        }
-        return this._now() - this._onAt < WAKE_GRACE_MS;
+        return taken;
     }
 
     destroy() {

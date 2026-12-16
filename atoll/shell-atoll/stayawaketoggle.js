@@ -53,8 +53,15 @@ export function hookPowerKey(handler) {
         service._emitAcceleratorActivated = function (action, device, timestamp) {
             // looked up at each press: gsd-media-keys grabs its keys again when it restarts, under new actions
             const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
-            if (action !== Meta.KeyBindingAction.NONE && action === power && powerKeyHandlers.some(h => h()))
-                return;
+            if (action !== Meta.KeyBindingAction.NONE && action === power) {
+                const taken = powerKeyHandlers.some(h => h());
+                // one line per press: when a press suspends the phone anyway, this says whether it was let through
+                console.log(`Atoll: power key: action ${action}, handed on: ${!taken}`);
+                if (taken)
+                    return;
+            } else if (power === Meta.KeyBindingAction.NONE) {
+                console.log(`Atoll: power key: no action for keycode ${POWER_KEYCODE}; action ${action} goes on`);
+            }
             emit.call(this, action, device, timestamp);
         };
     }
