@@ -34,6 +34,8 @@ import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
 import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
 import {PowerKeyWake} from './powerkey.js';
+import {PrivacySwitches} from './privacy.js';
+import {PrivacyIndicator} from './privacyindicator.js';
 import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
@@ -157,6 +159,23 @@ const PARTS = [
             return () => menu.disconnect(id);
         },
     }), {phoneOnly: true}],
+    // Atoll's own: Settings' Microphone and Camera switches (Security and privacy) for every app, mirrored into the
+    // permission store, which vibeos-sandbox's WirePlumber script watches: while one is blocked, no app gets the
+    // microphone (or the camera), and the links one had are taken away (privacy.js). The icon in the top bar while one
+    // is blocked (privacyindicator.js): GNOME has one for a camera in use, but none for a blocked microphone
+    ['privacy', null, () => {
+        const indicator = new PrivacyIndicator();
+        const switches = new PrivacySwitches(() => {
+            indicator.setState({micOff: switches.micOff, cameraOff: switches.cameraOff});
+        });
+        indicator.setState({micOff: switches.micOff, cameraOff: switches.cameraOff});
+        return {
+            destroy() {
+                switches.destroy();
+                indicator.destroy();
+            },
+        };
+    }],
     // Atoll's own: the power key on a dark screen only wakes the phone (powerkey.js); before stayawake, which has the
     // key only while the panel is on
     ['powerkey', null, () => new PowerKeyWake({

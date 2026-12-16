@@ -65,6 +65,8 @@ jobs:
         run: sh atoll/tests/volumegrabs.sh
       - name: idleinhibit.sh (shell@atoll's media wakelock, with a real MPRIS player on a bus of its own)
         run: sh atoll/tests/idleinhibit.sh
+      - name: privacy.sh (shell@atoll's privacy switches, mirrored into the permission store)
+        run: sh atoll/tests/privacy.sh
       - name: password.sh on the package (the helpers against PAM and gnome-keyring, in this throw-away container)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/password.sh --deb "$(ls atoll-password_*.deb)"
       - name: initial-setup-password.sh on the package (the first-start setup's PIN program, with stand-ins)

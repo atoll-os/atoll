@@ -8,6 +8,16 @@ atoll (0.1.21) unstable; urgency=medium
     (idleinhibit.js). A player that does not implement MPRIS is not seen, so
     the audio of one does not hold the phone awake. tests/idleinhibit.sh
     checks the logic.
+  * gnome-shell-extension-atoll: Settings' Microphone and Camera switches
+    (Security and privacy) reach every app. They are mirrored into the
+    permission store, which vibeos-sandbox's WirePlumber script watches: while
+    one is blocked, no app is given the microphone (or the camera) and the
+    links one had are taken away (privacy.js). Nothing in GNOME reads
+    disable-microphone, so without this the switch changed nothing; the camera
+    portal refuses by itself, but not for a sandboxed app's camera. An icon in
+    the top bar shows while one is blocked (privacyindicator.js): GNOME has
+    one for a camera in use, but none for a blocked microphone.
+    tests/privacy.sh checks the mirroring. Not measured on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
