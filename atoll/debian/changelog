@@ -1,7 +1,7 @@
 atoll (0.1.20) unstable; urgency=medium
 
   * atoll-apps: GNOME Settings is the settings app. atoll-apps depends on
-    Atoll's fork (gnome-control-center 1:51.1-2+atoll2, atoll/settings), and
+    Atoll's fork (gnome-control-center 1:51.1-2+atoll3, atoll/settings), and
     the settings role of session/apps is switched. The Atoll session hides
     VibeOS Settings (a new "hide ROLE" line in the table; atoll-hide-
     replaced-apps writes a NoDisplay copy of its entry, VibeOS's own session
@@ -11,6 +11,11 @@ atoll (0.1.20) unstable; urgency=medium
     vibration and one for the sound mode, both of feedbackd's
     (max-haptic-strength and profile). The fork is pinned at b2b14b74
     (gnome-control-center 1:51.1-2+atoll2), which carries the two branches
+    and the fork's own CI.
+  * settings: the fork's Wi-Fi hotspot dialog has a row for the band
+    (Automatic, 2.4 GHz, 5 GHz) and its Keyboard panel a switch for the word
+    suggestions of the on-screen keyboard. The fork is pinned at 6fca0b8e
+    (gnome-control-center 1:51.1-2+atoll3), which carries the two branches
     and the fork's own CI.
   * image: vibeos-settings is repacked as 1:0.1.8+atoll1 without its
     Conflicts, Replaces and Provides of gnome-control-center and without

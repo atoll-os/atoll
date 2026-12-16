@@ -11,6 +11,14 @@ The Sound panel has a "Vibration" group with a slider for the strength of the vi
 that picks between Sound, Vibrate and Silent. They write feedbackd's `max-haptic-strength` and `profile` and show only
 where feedbackd's schema is installed, so a desktop without feedbackd is as upstream.
 
+The Wi-Fi hotspot dialog has a "Band" row that picks between Automatic, 2.4 GHz and 5 GHz. It writes NetworkManager's
+`802-11-wireless` `band` property on the hotspot connection, so the band is saved with the hotspot and read back when the
+dialog opens.
+
+The Keyboard panel has a "Word Suggestions" group with a switch that turns the on-screen keyboard's strip of suggested
+words on and off. It writes `org.gnome.shell.extensions.atoll`'s `word-suggestions` and shows only where that schema and
+that key are installed, so a desktop without Atoll's shell is as upstream.
+
 `build.sh` clones the fork at a pinned commit, adds upstream's `gvc` and `libgxdp` subprojects at the commits 51.1 pins (a git archive of
 the fork has no submodules), takes Debian's own `debian/` directory of the same upstream release (checked against a
 sha256) and applies its patches to the tree, adds a changelog entry and builds Debian's packages. The packages have
