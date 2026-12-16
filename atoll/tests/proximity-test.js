@@ -1,0 +1,358 @@
+// proximity.sh's test: shell-atoll/proximity.js, the screen at the ear during a call.
+//
+// The buses are real: one session bus of the test's own (dbus-run-session) stands for both the system and the session
+// bus, with a stand-in ModemManager (an ObjectManager with Call objects whose State the test sets), a stand-in
+// iio-sensor-proxy (ClaimProximity and ReleaseProximity counted, ProximityNear set by the test), a stand-in callaudiod
+// (SpeakerState) and a stand-in mutter DisplayConfig (PowerSaveMode). The part's own sources read them as they read the
+// real ones. The screen's second half (the deaf touch screen) is a counter: it needs the shell.
+//
+//   A  no call: no claim, the panel on
+//   B  a call becomes active: the sensor is claimed, and a far phone leaves the panel on
+//   C  near: the panel is off and the touch is deaf; far again: both back
+//   D  the call ends while near: the claim is given back and the panel is on again
+//   E  ringing in, held and terminated calls are not at the ear; dialing is
+//   F  the speaker on: near does not blank
+//   G  a panel that something else turned off is not turned on by the part
+//   H  a sensor without HasProximity: inert, logged once for two calls
+//   I  no iio-sensor-proxy on the bus: inert, logged once
+//   J  a refused claim: inert, logged once, the panel stays on
+//   K  a call that is already there when the part starts
+//   L  destroy() gives the claim and the panel back
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import System from 'system';
+
+import {AT_THE_EAR, CALL_ACTIVE, CALL_DIALING, MM, MM_CALL, MM_PATH, ModemCalls, POWER_OFF, POWER_ON, Panel,
+    Proximity, ProximitySensor, SENSOR, Speaker, CALLAUDIO, DISPLAY} from '../shell-atoll/proximity.js';
+
+let failures = 0;
+function check(name, ok, detail = '') {
+    console.log(`TEST ${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`);
+    if (!ok)
+        failures++;
+}
+async function until(cond, ms = 3000) {
+    const end = GLib.get_monotonic_time() + ms * 1000;
+    for (;;) {
+        if (cond())
+            return true;
+        if (GLib.get_monotonic_time() > end)
+            return cond();
+        await settle(20);
+    }
+}
+const settle = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+
+const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
+const own = name => new Promise(resolve => Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE,
+    () => resolve(), null));
+
+// ---- the stand-in ModemManager --------------------------------------------------------------------------------------
+const OM_XML = `<node><interface name="org.freedesktop.DBus.ObjectManager">
+  <method name="GetManagedObjects"><arg type="a{oa{sa{sv}}}" direction="out"/></method>
+  <signal name="InterfacesAdded"><arg type="o"/><arg type="a{sa{sv}}"/></signal>
+  <signal name="InterfacesRemoved"><arg type="o"/><arg type="as"/></signal>
+</interface></node>`;
+const CALL_XML = `<node><interface name="${MM_CALL}"><property name="State" type="i" access="read"/></interface></node>`;
+const calls = new Map();            // path => {state, object}
+let nextCall = 0;
+const managed = () => Object.fromEntries([...calls].map(([path, c]) =>
+    [path, {[MM_CALL]: {State: new GLib.Variant('i', c.state)}}]));
+const om = Gio.DBusExportedObject.wrapJSObject(OM_XML, {
+    GetManagedObjects: () => new GLib.Variant('(a{oa{sa{sv}}})', [managed()]),
+});
+om.export(bus, MM_PATH);
+function addCall(state) {
+    const path = `${MM_PATH}/Call/${++nextCall}`;
+    const c = {state};
+    c.object = Gio.DBusExportedObject.wrapJSObject(CALL_XML, {get State() {
+        return c.state;
+    }});
+    c.object.export(bus, path);
+    calls.set(path, c);
+    om.emit_signal('InterfacesAdded', new GLib.Variant('(oa{sa{sv}})',
+        [path, {[MM_CALL]: {State: new GLib.Variant('i', state)}}]));
+    return path;
+}
+function setCall(path, state) {
+    const c = calls.get(path);
+    c.state = state;
+    c.object.emit_property_changed('State', new GLib.Variant('i', state));
+    c.object.flush();
+}
+function removeCall(path) {
+    const c = calls.get(path);
+    c.object.unexport();
+    calls.delete(path);
+    om.emit_signal('InterfacesRemoved', new GLib.Variant('(oas)', [path, [MM_CALL]]));
+}
+
+// ---- the stand-in iio-sensor-proxy ----------------------------------------------------------------------------------
+const SENSOR_XML = `<node><interface name="net.hadess.SensorProxy">
+  <method name="ClaimProximity"/><method name="ReleaseProximity"/>
+  <property name="HasProximity" type="b" access="read"/><property name="ProximityNear" type="b" access="read"/>
+</interface></node>`;
+const sensor = {has: true, near: false, claims: 0, releases: 0, refuse: false};
+const sensorObject = Gio.DBusExportedObject.wrapJSObject(SENSOR_XML, {
+    get HasProximity() {
+        return sensor.has;
+    },
+    get ProximityNear() {
+        return sensor.near;
+    },
+    ClaimProximityAsync(_args, invocation) {
+        if (sensor.refuse) {
+            invocation.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied', 'Sensor claim not allowed');
+            return;
+        }
+        sensor.claims++;
+        invocation.return_value(null);
+    },
+    ReleaseProximityAsync(_args, invocation) {
+        sensor.releases++;
+        invocation.return_value(null);
+    },
+});
+sensorObject.export(bus, '/net/hadess/SensorProxy');
+function setNear(near) {
+    sensor.near = near;
+    sensorObject.emit_property_changed('ProximityNear', new GLib.Variant('b', near));
+    sensorObject.flush();
+}
+const held = () => sensor.claims - sensor.releases;
+
+// ---- the stand-in callaudiod and DisplayConfig ----------------------------------------------------------------------
+const AUDIO_XML = `<node><interface name="org.mobian_project.CallAudio">
+  <property name="SpeakerState" type="u" access="read"/></interface></node>`;
+const audio = {speaker: 0};
+const audioObject = Gio.DBusExportedObject.wrapJSObject(AUDIO_XML, {get SpeakerState() {
+    return audio.speaker;
+}});
+audioObject.export(bus, '/org/mobian_project/CallAudio');
+function setSpeaker(v) {
+    audio.speaker = v;
+    audioObject.emit_property_changed('SpeakerState', new GLib.Variant('u', v));
+    audioObject.flush();
+}
+
+const DISPLAY_XML = `<node><interface name="org.gnome.Mutter.DisplayConfig">
+  <property name="PowerSaveMode" type="i" access="readwrite"/></interface></node>`;
+const display = {mode: POWER_ON};
+const displayObject = Gio.DBusExportedObject.wrapJSObject(DISPLAY_XML, {
+    get PowerSaveMode() {
+        return display.mode;
+    },
+    set PowerSaveMode(v) {
+        display.mode = v;
+    },
+});
+displayObject.export(bus, '/org/gnome/Mutter/DisplayConfig');
+
+await Promise.all([own(MM), own(SENSOR), own(CALLAUDIO), own(DISPLAY)]);
+
+// ---- the part, with the stand-ins -----------------------------------------------------------------------------------
+function rig({sensorName = SENSOR} = {}) {
+    const t = {logs: [], deaf: false, deafened: 0};
+    const panel = new Panel(bus);
+    t.calls = new ModemCalls(bus);
+    t.sensor = new ProximitySensor(bus, sensorName);
+    t.speaker = new Speaker(bus);
+    t.part = new Proximity({
+        calls: t.calls,
+        sensor: t.sensor,
+        speaker: t.speaker,
+        screen: {
+            blank: () => {
+                t.deaf = true;
+                t.deafened++;
+                panel.blank();
+            },
+            restore: () => {
+                t.deaf = false;
+                panel.restore();
+            },
+        },
+        log: m => t.logs.push(m),
+    });
+    t.destroy = () => {
+        t.part.destroy();
+        t.calls.destroy();
+        t.speaker.destroy();
+    };
+    return t;
+}
+
+// ---- A, B, C, D ----
+{
+    const t = rig();
+    await settle(200);
+    check('A no call: no claim, the panel on', held() === 0 && sensor.claims === 0 && display.mode === POWER_ON);
+
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    check('B an active call: the sensor is claimed', held() === 1, `${sensor.claims}/${sensor.releases}`);
+    await settle(100);
+    check('B far: the panel stays on, touch works', display.mode === POWER_ON && !t.deaf);
+
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('C near: the panel is off', display.mode === POWER_OFF, `${display.mode}`);
+    check('C near: the touch is deaf', t.deaf);
+
+    setNear(false);
+    await until(() => display.mode === POWER_ON);
+    check('C far again: the panel is on and the touch works', display.mode === POWER_ON && !t.deaf);
+
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    setCall(call, 7);
+    await until(() => held() === 0);
+    check('D the call ends while near: the claim is given back', held() === 0, `${sensor.claims}/${sensor.releases}`);
+    await until(() => display.mode === POWER_ON);
+    check('D ... and the panel is on, the touch works', display.mode === POWER_ON && !t.deaf);
+    removeCall(call);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- E ----
+{
+    check('E the states at the ear: dialing, ringing out, active', AT_THE_EAR.join() === '1,2,4');
+    const t = rig();
+    const claims = sensor.claims;
+    const a = addCall(3);       // ringing in
+    await settle(200);
+    check('E ringing in: no claim', sensor.claims === claims);
+    setCall(a, 5);              // held
+    await settle(100);
+    check('E held: no claim', sensor.claims === claims);
+    setCall(a, CALL_DIALING);
+    await until(() => sensor.claims === claims + 1);
+    check('E dialing: claimed', sensor.claims === claims + 1);
+    setCall(a, 5);
+    await until(() => held() === 0);
+    check('E put on hold: given back', held() === 0);
+    removeCall(a);
+    t.destroy();
+}
+
+// ---- F ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setSpeaker(1);
+    await settle(100);
+    setNear(true);
+    await settle(200);
+    check('F speaker on, near: the panel stays on', display.mode === POWER_ON && !t.deaf, `${display.mode}`);
+    setSpeaker(0);
+    await until(() => display.mode === POWER_OFF);
+    check('F speaker off while near: dark', display.mode === POWER_OFF);
+    setNear(false);
+    await until(() => display.mode === POWER_ON);
+    removeCall(call);
+    await until(() => held() === 0);
+    t.destroy();
+}
+
+// ---- G ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    display.mode = POWER_OFF;           // the power key, say
+    setNear(true);
+    await settle(200);
+    setNear(false);
+    await settle(200);
+    check('G a panel that was off already is not turned on', display.mode === POWER_OFF, `${display.mode}`);
+    display.mode = POWER_ON;
+    removeCall(call);
+    await until(() => held() === 0);
+    t.destroy();
+}
+
+// ---- H ----
+{
+    sensor.has = false;
+    // a sensor proxy has its properties cached when it is made, so the change is made before the part's first look
+    const t = rig();
+    const claims = sensor.claims;
+    const one = addCall(CALL_ACTIVE);
+    await until(() => t.logs.length === 1);
+    removeCall(one);
+    await settle(100);
+    const two = addCall(CALL_ACTIVE);
+    setNear(true);
+    await settle(300);
+    check('H no HasProximity: nothing claimed', sensor.claims === claims && display.mode === POWER_ON && !t.deaf);
+    check('H logged once for two calls', t.logs.length === 1, JSON.stringify(t.logs));
+    removeCall(two);
+    setNear(false);
+    t.destroy();
+    sensor.has = true;
+}
+
+// ---- I ----
+{
+    const t = rig({sensorName: 'net.hadess.NoSuchSensorProxy'});
+    const one = addCall(CALL_ACTIVE);
+    await until(() => t.logs.length === 1);
+    removeCall(one);
+    await settle(100);
+    const two = addCall(CALL_ACTIVE);
+    await settle(300);
+    check('I no iio-sensor-proxy: inert, logged once', t.logs.length === 1 && display.mode === POWER_ON && !t.deaf,
+        JSON.stringify(t.logs));
+    removeCall(two);
+    t.destroy();
+}
+
+// ---- J ----
+{
+    sensor.refuse = true;
+    const t = rig();
+    const one = addCall(CALL_ACTIVE);
+    await until(() => t.logs.length === 1);
+    setNear(true);
+    await settle(200);
+    check('J a refused claim: inert, the panel on', display.mode === POWER_ON && !t.deaf && held() === 0);
+    check('J the reason is logged', /denied/.test(t.logs[0] ?? ''), JSON.stringify(t.logs));
+    removeCall(one);
+    setNear(false);
+    t.destroy();
+    sensor.refuse = false;
+}
+
+// ---- K ----
+{
+    const call = addCall(CALL_ACTIVE);
+    const t = rig();
+    await until(() => held() === 1);
+    check('K a call that was there before the part: claimed', held() === 1);
+    t.destroy();
+    await until(() => held() === 0);
+    removeCall(call);
+}
+
+// ---- L ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    t.destroy();
+    await until(() => held() === 0 && display.mode === POWER_ON);
+    check('L destroy(): the claim is given back, the panel is on, the touch works',
+        held() === 0 && display.mode === POWER_ON && !t.deaf, `${held()} ${display.mode} ${t.deaf}`);
+    removeCall(call);
+    setNear(false);
+}
+
+console.log(failures ? `FAILED ${failures}` : 'ALL PASSED');
+System.exit(failures ? 1 : 0);

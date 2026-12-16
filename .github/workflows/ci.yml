@@ -67,6 +67,8 @@ jobs:
         run: sh atoll/tests/idleinhibit.sh
       - name: privacy.sh (shell@atoll's privacy switches, mirrored into the permission store)
         run: sh atoll/tests/privacy.sh
+      - name: proximity.sh (shell@atoll's screen at the ear during a call, with stand-ins for ModemManager and the sensor)
+        run: sh atoll/tests/proximity.sh
       - name: password.sh on the package (the helpers against PAM and gnome-keyring, in this throw-away container)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/password.sh --deb "$(ls atoll-password_*.deb)"
       - name: initial-setup-password.sh on the package (the first-start setup's PIN program, with stand-ins)

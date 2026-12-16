@@ -36,6 +36,7 @@ import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.j
 import {PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
+import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
 import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
@@ -46,10 +47,10 @@ import {resetStackLeftovers} from './workspaces.js';
 //
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
-// overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN
-// and the torch. The parts whose code is not in this tree (the camera hole, the on-screen keyboard's focus, the keys'
-// sounds and haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known
-// here.
+// overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
+// the torch and the screen at the ear (proximity). The parts whose code is not in this tree (the camera hole, the
+// on-screen keyboard's focus, the keys' sounds and haptics) keep running everywhere: their purpose is a phone's, but
+// what they do without one is not known here.
 //
 // Left out, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -217,7 +218,64 @@ const PARTS = [
             },
         };
     }],
+    // Atoll's own: the screen dark and deaf at the ear during a call, on again away from it (proximity.js). The call
+    // is ModemManager's, the sensor iio-sensor-proxy's; it works for every app that calls, as GNOME Calls does not
+    // look at the sensor itself. Inert where the phone has no usable sensor
+    ['proximity', null, () => {
+        const calls = new ModemCalls();
+        const sensor = new ProximitySensor();
+        const speaker = new Speaker();
+        const panel = new Panel();
+        const deaf = deafTouch();
+        const part = new Proximity({
+            calls,
+            sensor,
+            speaker,
+            screen: {
+                blank() {
+                    deaf.on();
+                    panel.blank();
+                },
+                restore() {
+                    deaf.off();
+                    panel.restore();
+                },
+            },
+        });
+        return {
+            destroy() {
+                part.destroy();
+                deaf.off();
+                calls.destroy();
+                speaker.destroy();
+            },
+        };
+    }, {phoneOnly: true}],
 ];
+
+// The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
+// actor sees them (a grab, such as the lock screen's, does not matter: the stage sees the event first). Keys are not
+// touched, so the power key and the volume keys work. Nothing here unlocks, shows or hides the lock screen.
+function deafTouch() {
+    const T = Clutter.EventType;
+    const swallowed = new Set([T.BUTTON_PRESS, T.BUTTON_RELEASE, T.MOTION, T.SCROLL, T.TOUCH_BEGIN, T.TOUCH_UPDATE,
+        T.TOUCH_END, T.TOUCH_CANCEL, T.TOUCHPAD_SWIPE, T.TOUCHPAD_PINCH, T.TOUCHPAD_HOLD, T.ENTER, T.LEAVE]);
+    let id = 0;
+    return {
+        on() {
+            if (id)
+                return;
+            id = global.stage.connect('captured-event', (_stage, event) =>
+                swallowed.has(event.type()) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE);
+        },
+        off() {
+            if (!id)
+                return;
+            global.stage.disconnect(id);
+            id = 0;
+        },
+    };
+}
 
 // PowerKeyWake's panel: off is any power save mode but ON (standby, suspend, off)
 function powerSaveMode() {
