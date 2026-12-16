@@ -24,6 +24,7 @@ import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
 import {isHandset} from './chassis.js';
+import {IdleInhibit, MprisSource} from './idleinhibit.js';
 import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {RotationButton} from './rotationbutton.js';
@@ -178,6 +179,25 @@ const PARTS = [
         gettext: s => extension.gettext(s),
         appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
     })],
+    // Atoll's own: the phone stays awake while something plays, as Android's media wakelock does (idleinhibit.js).
+    // A suspend inhibitor for the time that an MPRIS player plays, and the power key while it plays: gsd-media-keys
+    // suspends with SD_LOGIND_SKIP_INHIBITORS and asks no session inhibitor, so the inhibitor alone would not keep
+    // the phone up on a press of the power key. After powerkey and stayawake, which want the key first
+    ['idleinhibit', null, () => {
+        const source = new MprisSource();
+        const part = new IdleInhibit({
+            players: source,
+            hookPowerKey,
+            isLocked,
+            lock,
+        });
+        return {
+            destroy() {
+                part.destroy();
+                source.destroy();
+            },
+        };
+    }],
 ];
 
 // PowerKeyWake's panel: off is any power save mode but ON (standby, suspend, off)
