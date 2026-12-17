@@ -5,6 +5,8 @@
 //   B  the panel on for a while: a press goes to gsd-media-keys (it suspends as before)
 //   C  the panel just came on (gsd-power was quicker than the shell): a press within the grace is taken, one after it
 //      is not
+//   C2 the screen fading to black with the panel still on (the shield's idle lightbox): a press is taken, it does not
+//      ask for the panel; without the fade it goes to gsd-media-keys again
 //   D  no power key to take: logged, nothing breaks; destroy() gives the key and the watch back
 //   E  DisplayPanel without DisplayConfig on the bus: the panel counts as on
 //   F  DisplayPanel follows PowerSaveMode: on, off, on again, each change told
@@ -22,7 +24,8 @@ function check(name, ok, detail = '') {
 }
 
 function rig({off = false, hookable = true} = {}) {
-    const t = {off, clock: 10000, handler: null, changed: null, restored: false, unwatched: false, woken: 0};
+    const t = {off, fading: false, clock: 10000, handler: null, changed: null, restored: false, unwatched: false,
+        woken: 0};
     t.part = new PowerKeyWake({
         hookPowerKey: handler => {
             if (!hookable)
@@ -37,6 +40,7 @@ function rig({off = false, hookable = true} = {}) {
                 return () => (t.unwatched = true);
             },
         },
+        fading: () => t.fading,
         wake: () => t.woken++,
         now: () => t.clock,
     });
@@ -65,6 +69,17 @@ check('C: a press after the grace goes to gsd-media-keys', t.handler() === false
 t.set(false);
 t.clock += 10;
 check('C: the panel staying on does not restart the grace', t.handler() === false);
+
+t = rig({off: false});
+t.clock += 65000;
+t.fading = true;
+check('C2: the screen fading, a press is taken', t.handler() === true && t.woken === 0, `woken ${t.woken}`);
+t.fading = false;
+check('C2: the fade lifted, a press goes to gsd-media-keys', t.handler() === false);
+t.fading = true;
+t.set(true);
+check('C2: the panel off behind the lightbox, a press is taken and asks for the panel', t.handler() === true &&
+    t.woken === 1, `woken ${t.woken}`);
 
 t.part.destroy();
 check('D: destroy() gives the key and the watch back', t.restored && t.unwatched);
