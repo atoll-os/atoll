@@ -8,14 +8,69 @@
 //
 // A press within WAKE_GRACE_MS after the panel came on counts as waking too: gsd-power may turn it on before the shell
 // hands the key on.
+//
+// The panel's state comes from DisplayPanel, mutter's PowerSaveMode on D-Bus. It came from Meta.PowerSaveMode before,
+// which GJS does not have (MetaPowerSave is private to mutter): the panel looked on for good, and every press went to
+// gsd-media-keys (journal of the 6T, 2026-12-17: each press "panel off: false, ms since on: Infinity").
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const WAKE_GRACE_MS = 500;
+export const DISPLAY = 'org.gnome.Mutter.DisplayConfig';
+export const DISPLAY_PATH = '/org/gnome/Mutter/DisplayConfig';
+
+// The panel as mutter's DisplayConfig tells it: PowerSaveMode 0 is on, 1 to 3 standby, suspend and off, -1 unknown.
+// Read asynchronously, as mutter serves it from the shell's own main loop: until the first answer, and without
+// DisplayConfig on the bus, the panel counts as on.
+export class DisplayPanel {
+    constructor(bus = Gio.DBus.session) {
+        this._handlers = new Set();
+        this._proxy = null;
+        this._cancellable = new Gio.Cancellable();
+        Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, DISPLAY, DISPLAY_PATH, DISPLAY,
+            this._cancellable, (_o, res) => {
+                try {
+                    this._proxy = Gio.DBusProxy.new_finish(res);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(`Atoll: the panel's state is not known: ${e.message ?? e}`);
+                    return;
+                }
+                if (!this._proxy.get_name_owner())
+                    console.error(`Atoll: the panel's state is not known: no ${DISPLAY} on the bus`);
+                this._id = this._proxy.connect('g-properties-changed', () => this._emit());
+                this._emit();
+            });
+    }
+
+    isOff() {
+        return (this._proxy?.get_cached_property('PowerSaveMode')?.unpack() ?? 0) > 0;
+    }
+
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    _emit() {
+        for (const h of [...this._handlers])
+            h();
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        this._handlers.clear();
+        if (this._proxy && this._id)
+            this._proxy.disconnect(this._id);
+        this._proxy = null;
+    }
+}
 
 export class PowerKeyWake {
     // hookPowerKey (handler) => restore or null: handler() is called on each power key press and returns true when
     //                           the press is taken from gsd-media-keys
-    // panel        {isOff() => the panel is off, onChanged(callback) => disconnect}
+    // panel        {isOff() => the panel is off, onChanged(callback) => disconnect, destroy()?}, a DisplayPanel on a
+    //              phone; PowerKeyWake destroys it with itself
     // wake         () => asks for the panel to come on
     // now          () => milliseconds on a monotonic clock
     constructor({hookPowerKey, panel, wake, now = () => GLib.get_monotonic_time() / 1000}) {
@@ -50,5 +105,7 @@ export class PowerKeyWake {
         this._restore = null;
         this._unwatch?.();
         this._unwatch = null;
+        this._panel?.destroy?.();
+        this._panel = null;
     }
 }
