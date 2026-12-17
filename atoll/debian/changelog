@@ -6,7 +6,10 @@ atoll (0.1.21) unstable; urgency=medium
     gnome-calls is installed, and Calls' daemon in VibeOS's session, so
     one service answers the calls in each. The shell's call window over
     the lock screen and its proximity blanking know only org.gnome.Calls.
-    Not yet tried with a call on the 6T.
+    Measured on the 6T (2026-12-17, by the owner): an incoming and an
+    outgoing call work, and so do an SMS sent and one received (VibeOS
+    Messaging is still the SMS app). With the 6T locked, the call window
+    opens full screen (the owner's report, not a log).
   * gnome-shell-extension-atoll: the phone stays awake while something
     plays, as Android's media wakelock does. While an MPRIS player plays,
     the shell holds a suspend inhibitor and takes the power key (it locks
@@ -25,7 +28,6 @@ atoll (0.1.21) unstable; urgency=medium
     the top bar shows while one is blocked (privacyindicator.js): GNOME has
     one for a camera in use, but none for a blocked microphone.
     tests/privacy.sh checks the mirroring. Not measured on a phone.
-
   * gnome-shell-extension-atoll: the screen goes dark at the ear during a
     call and comes back away from it (proximity.js, phone-only). While a
     ModemManager call is dialing, ringing out or active, the shell claims
@@ -35,7 +37,9 @@ atoll (0.1.21) unstable; urgency=medium
     usable sensor (no HasProximity, no iio-sensor-proxy, a refused claim)
     the part is inert and logs once. The lock screen is not touched.
     tests/proximity.sh checks the logic against stand-ins on a bus of its
-    own; not tested with a real call or the real sensor.
+    own. Measured on the 6T during a call (2026-12-17, by the owner): at
+    the ear the screen goes dark and touches do nothing, away from the ear
+    it comes back.
   * shell@atoll: the power key on a dark screen reads the panel's state from
     mutter's PowerSaveMode on D-Bus (DisplayPanel in powerkey.js). It read
     Meta.PowerSaveMode, which GJS does not have, so the panel looked on for
@@ -44,14 +48,20 @@ atoll (0.1.21) unstable; urgency=medium
     rotation suggestion's "screen on" check reads the same now. A press
     while the screen shield fades to black at idle, before the panel goes
     off, is taken as well (the 6T at 15:03:15 that day: a suspend 72 ms
-    after such a press). Each press is logged with the panel's state.
+    after such a press); that part is checked by tests/powerkey.sh only,
+    not by a press during the fade on the 6T. Each press is logged with the
+    panel's state. Measured on the 6T (2026-12-17, journal 15:13 and
+    15:16:41): one press on the fully dark screen wakes it, with no
+    suspend.
   * mobile-shell: 51.2.mobile.8-0+atoll12 builds atoll-51 at ad490a3c3.
     A window that opens while the overview is shown, and that no launcher
     of the overview opened, leaves the overview (gnome-shell-mobile#15):
     the call window and Settings from the quick settings stayed a
-    thumbnail in it before. The owner tried a build on the 6T: both open
-    full screen. The fork's shell test windowOpensFromOverview is not run
-    yet.
+    thumbnail in it before. Measured on the 6T with the shell
+    51.2.mobile.8-0+atoll11~ovw1, which carries the same change (the
+    owner, 2026-12-17): the call window and Settings from the quick
+    settings open full screen while the phone is unlocked. The fork's
+    shell test windowOpensFromOverview is not run yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
