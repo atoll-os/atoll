@@ -13,6 +13,12 @@
 // is PAM's, as every other one.
 //
 // A phone that was upgraded rather than installed has no such file, and nothing of this runs.
+//
+// Where atoll-first-start is installed, GNOME Initial Setup (the atoll-os/gnome-initial-setup fork) asks for the PIN
+// instead, on its password page, and runs the same two helpers. It runs in the session, behind the lock screen, so
+// while the mark is there and the setup has not written its stamp, this part opens the lock screen without a secret:
+// the only one there is then is the image's. A setup that ended without setting the PIN (its stamp written, the mark
+// still there) leaves it to this dialog again.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -27,6 +33,10 @@ Gio._promisify(Gio.Subprocess.prototype, 'communicate_async', 'communicate_finis
 const FORM_DIR = '/var/lib/atoll/screen-lock';
 const HELPER = '/usr/libexec/atoll-set-own-password';
 const REKEY = '/usr/libexec/atoll-keyring-rekey';
+// atoll-first-start's: only that package ships it, and it depends on the fork that reads it
+const SETUP_CONF = '/usr/share/gnome-initial-setup/vendor.conf';
+// what the setup writes when it is done (vendor.conf's [existing_user] stamp=)
+const SETUP_STAMP = 'atoll-first-start-done';
 // what the form file says while the owner has never chosen a secret (image/system.sh writes it, the helper takes it away)
 const MARK = 'first';
 // the helper's own rule on a new secret, in bytes
@@ -73,17 +83,31 @@ function unlockWithSecret(secret) {
     return true;
 }
 
+// The lock screen opened without a secret, for the first-start setup that runs behind it. Not from within the
+// lock-screen-shown emission this is called from: the screen shield is still finishing the lock there
+function openForSetup() {
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        Main.screenShield?.deactivate(false);
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
 export class FirstPin {
     // gettext: the extension's. The rest is the system's; a test passes its own. spawn(argv, input) resolves to
-    // {status, stderr}; unlock(secret) answers the lock screen with the new secret
+    // {status, stderr}; unlock(secret) answers the lock screen with the new secret; setupConf and setupStamp are the
+    // first-start setup's, and open() opens the lock screen for it
     constructor({gettext, formDir = FORM_DIR, user = GLib.get_user_name(), helper = HELPER, rekey = REKEY,
-        spawn = spawnWithInput, unlock = unlockWithSecret}) {
+        spawn = spawnWithInput, unlock = unlockWithSecret, setupConf = SETUP_CONF,
+        setupStamp = GLib.build_filenamev([GLib.get_user_config_dir(), SETUP_STAMP]), open = openForSetup}) {
         this._ = gettext;
         this._form = Gio.File.new_for_path(GLib.build_filenamev([formDir, user]));
         this._helper = helper;
         this._rekey = rekey;
         this._spawn = spawn;
         this._unlock = unlock;
+        this._setupConf = setupConf;
+        this._setupStamp = setupStamp;
+        this._open = open;
         this._dialog = null;
         this._shieldId = 0;
         this._chosen = null;
@@ -147,10 +171,22 @@ export class FirstPin {
         return `${this._content?.title}|${this._content?.description}`;
     }
 
-    // the dialog, unless it is already up or the mark has gone in the meantime (another session set the PIN)
+    // whether the first-start setup asks for the PIN: atoll-first-start is installed, and the setup is not done yet
+    _setupAsks() {
+        return GLib.file_test(this._setupConf, GLib.FileTest.EXISTS) &&
+            !GLib.file_test(this._setupStamp, GLib.FileTest.EXISTS);
+    }
+
+    // the dialog, unless it is already up or the mark has gone in the meantime (another session set the PIN); the lock
+    // screen opened instead where the first-start setup asks
     ask() {
         if (this._dialog || !this.needed || !this._marked())
             return;
+        if (this._setupAsks()) {
+            console.log('Atoll: the first-start setup asks for the first PIN: the lock screen opens for it');
+            this._open();
+            return;
+        }
         this._dialog = this._build();
         if (!this._dialog.open())
             console.error('Atoll: the dialog for the first PIN did not open: the lock screen takes the image password');

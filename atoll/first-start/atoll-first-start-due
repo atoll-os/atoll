@@ -1,0 +1,22 @@
+#!/bin/sh
+# atoll-first-start-due STAMP: whether Atoll's first start (GNOME Initial Setup for the image's own user) runs on this
+# login: the ExecCondition of the gnome-initial-setup-first-login.service drop-in. Exits 0 when all three hold:
+#   - /var/lib/atoll/screen-lock/USER says "first": the phone has no PIN of its own yet (image/system.sh writes it,
+#     atoll-set-own-password replaces it as it sets the PIN; a phone that was upgraded has no such file)
+#   - STAMP, which the setup writes when it is done, is not there
+#   - the session is Atoll's (its shell, org.gnome.Shell@atoll.service, runs): shell@atoll's firstpin.js opens the
+#     locked session for the setup and takes the PIN itself where the setup did not
+# and 1 otherwise, which systemd takes as "skip", not as a failure.
+# ATOLL_FS_TEST=1 (tests/first-start.sh only) lets ATOLL_FS_FORM_DIR and ATOLL_FS_SYSTEMCTL stand in for the real ones.
+set -u
+stamp=${1:?usage: atoll-first-start-due STAMP}
+form_dir=/var/lib/atoll/screen-lock
+systemctl=systemctl
+if [ "${ATOLL_FS_TEST:-}" = 1 ]; then
+	form_dir=${ATOLL_FS_FORM_DIR:-$form_dir}
+	systemctl=${ATOLL_FS_SYSTEMCTL:-$systemctl}
+fi
+[ "$(cat "$form_dir/$(id -un)" 2> /dev/null)" = first ] || exit 1
+[ ! -e "$stamp" ] || exit 1
+"$systemctl" --user --quiet is-active org.gnome.Shell@atoll.service || exit 1
+exit 0

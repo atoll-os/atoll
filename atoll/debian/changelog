@@ -18,6 +18,19 @@ atoll (0.1.21) unstable; urgency=medium
     the top bar shows while one is blocked (privacyindicator.js): GNOME has
     one for a camera in use, but none for a blocked microphone.
     tests/privacy.sh checks the mirroring. Not measured on a phone.
+  * first-start: new package atoll-first-start turns the initial setup's
+    existing-user mode on for the image's own user: a vendor.conf (the
+    stamp atoll-first-start-done, the time zone and PIN pages,
+    atoll-initial-setup-password for the PIN, no account, software or
+    parental controls pages) and a drop-in for the first-login service
+    whose ExecCondition, atoll-first-start-due, runs the setup only while
+    the phone has no PIN yet, in the Atoll session, until the setup is
+    done. tests/first-start.sh checks the three files.
+  * shell: firstpin.js hands the first PIN to that setup where
+    atoll-first-start is installed: it opens the lock screen for it
+    instead of asking, and asks again only when the setup ended without
+    a PIN. first-pin.sh checks both, and the opening on a locked session.
+    The image does not carry atoll-first-start yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
