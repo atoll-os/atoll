@@ -23,7 +23,7 @@ polishes it, and makes GNOME usable on a phone. On the desktop GNOME is ready; o
 not yet. Atoll is meant for both, and must work well on both. The OnePlus 6T is the first phone and
 the reference device, not the only target.
 
-Preview 1 is on Debian sid. After it, Atoll moves to Fedora Atomic, with image-based updates.
+Preview 1 is on Debian sid. After it, Atoll moves to Fedora Atomic, with image-based updates. The phone's device layer builds on Pocketblue's SDM845 work.
 
 ## Status
 
