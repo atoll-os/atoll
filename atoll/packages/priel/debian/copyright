@@ -1,0 +1,85 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: priel
+Upstream-Contact: Pascal Garber <pascal@artandcode.studio>
+Source: https://github.com/JumpLink/priel
+Comment: The upstream tarball is a git archive of the commit named in the
+ commit file next to debian/. The library (src/) is LGPL-2.1-or-later; its
+ behaviour layer (behaviour/, statically linked in, not installed) is MIT.
+
+Files: *
+Copyright: 2026 Pascal Garber
+License: Expat
+
+Files: src/*
+Copyright: 2026 Pascal Garber
+License: LGPL-2.1+
+
+Files: behaviour/*
+Copyright: 2026 Pascal Garber
+License: Expat
+
+Files: behaviour/ebb-fling.c behaviour/ebb-fling.h
+Copyright: 2026 Pascal Garber
+           2006 The Android Open Source Project
+Comment: The fling curve of android.widget.OverScroller, written again in C
+ from the public source (see NOTICE).
+License: Expat and Apache-2.0
+
+Files: behaviour/ebb-edge-damp.c behaviour/ebb-edge-damp.h
+Copyright: 2026 Pascal Garber
+           2026 pulpoff
+           2006 The Android Open Source Project
+Comment: Ported from libspongy (MIT, with its author's leave); the constants
+ come from the Android Open Source Project's EdgeEffect (see NOTICE).
+License: Expat and Apache-2.0
+
+Files: README.md AGENTS.md NOTICE docs/* .editorconfig .clang-format .gitignore
+       po/* subprojects/*.wrap .github/* bench/traces/* demo/data/*
+       demo/*.xml.in demo/*.desktop.in demo/*.json
+Copyright: 2026 Pascal Garber
+License: CC0-1.0
+
+Files: debian/*
+Copyright: 2026 Pascal Garber <pascal@artandcode.studio>
+License: Expat
+
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in
+ all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: LGPL-2.1+
+ This library is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Lesser General Public License as published by the Free
+ Software Foundation; either version 2.1 of the License, or (at your option)
+ any later version.
+ .
+ On Debian systems, the complete text of the GNU Lesser General Public License
+ version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ use this file except in compliance with the License.
+ .
+ On Debian systems, the complete text of the Apache License, Version 2.0 can
+ be found in /usr/share/common-licenses/Apache-2.0.
+
+License: CC0-1.0
+ To the extent possible under law, the author has waived all copyright and
+ related or neighboring rights to these files. The full legal code is in
+ LICENSES/CC0-1.0.txt of the source package, and at
+ https://creativecommons.org/publicdomain/zero/1.0/legalcode.

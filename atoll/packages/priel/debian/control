@@ -1,0 +1,57 @@
+Source: priel
+Section: libs
+Priority: optional
+Maintainer: Pascal Garber <pascal@artandcode.studio>
+Build-Depends: debhelper-compat (= 13),
+               dh-sequence-gir,
+               gettext,
+               gir1.2-adw-1 (>= 1.10),
+               gir1.2-gtk-4.0 (>= 4.24),
+               gobject-introspection,
+               libadwaita-1-dev (>= 1.10),
+               libgtk-4-dev (>= 4.24),
+               meson (>= 1.0.0),
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/JumpLink/priel
+Vcs-Git: https://github.com/JumpLink/atoll.git
+Vcs-Browser: https://github.com/JumpLink/atoll
+
+Package: libpriel-0-0
+Architecture: any
+Multi-Arch: same
+Pre-Depends: ${misc:Pre-Depends}
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: touch-first Adwaita widgets - shared library
+ Priel is a set of Adwaita widgets that libadwaita does not ship, for phones
+ and touch screens: swipe actions, a pager, a pull-to-refresh view, a composer
+ bar and more, built on GTK 4 and libadwaita with public API only.
+ .
+ This package contains the shared library.
+
+Package: gir1.2-priel-0
+Section: introspection
+Architecture: any
+Multi-Arch: same
+Depends: ${gir:Depends}, ${misc:Depends}, libpriel-0-0 (= ${binary:Version})
+Description: touch-first Adwaita widgets - GObject introspection data
+ Priel is a set of Adwaita widgets that libadwaita does not ship, for phones
+ and touch screens.
+ .
+ This package contains the typelib for the Priel 0 namespace.
+
+Package: libpriel-0-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: gir1.2-priel-0 (= ${binary:Version}),
+         libadwaita-1-dev (>= 1.10),
+         libgtk-4-dev (>= 4.24),
+         libpriel-0-0 (= ${binary:Version}),
+         ${misc:Depends},
+Description: touch-first Adwaita widgets - development files
+ Priel is a set of Adwaita widgets that libadwaita does not ship, for phones
+ and touch screens.
+ .
+ This package contains the headers, the pkg-config file (priel-0) and the
+ GIR file (Priel-0.gir).

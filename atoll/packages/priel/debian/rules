@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+# release: a debugoptimized build keeps Priel's measurement knobs (PRIEL_DEVICE_SCALE) in
+override_dh_auto_configure:
+	dh_auto_configure -- --buildtype=release -Dtests=false -Dexamples=false -Ddocumentation=false \
+		-Dintrospection=enabled -Dvapi=disabled

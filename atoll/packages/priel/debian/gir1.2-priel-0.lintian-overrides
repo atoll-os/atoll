@@ -1,0 +1,2 @@
+# Atoll's own archive, not Debian's: there is no ITP bug to close.
+gir1.2-priel-0: initial-upload-closes-no-bugs
