@@ -60,9 +60,13 @@ maps, and Settings.
 
 ## Install
 
+**OnePlus 6T:** [Atoll 0.2 Preview 1](https://github.com/atoll-os/atoll/releases/tag/image%2Ffajita%2F0.2.0-preview1)
+is the first image to install, a pre-release. It installs from recovery by `adb sideload`; its
+[`INSTALL-fajita.txt`](atoll/image/INSTALL-fajita.txt) has the steps and the way back, and its release notes list
+what was measured on a 6T and what is still missing. Installing it erases the phone: back up first.
+
 Atoll's packages are in its signed apt archive; [atoll-os/atoll-archive](https://github.com/atoll-os/atoll-archive)
-says how to add it. Each release here carries the same `.deb` files with their `SHA256SUMS`. There is no
-ready-made phone image to download yet.
+says how to add it. Each release here carries the same `.deb` files with their `SHA256SUMS`.
 
 ## Build from source
 
