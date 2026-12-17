@@ -36,6 +36,13 @@ atoll (0.1.21) unstable; urgency=medium
     the part is inert and logs once. The lock screen is not touched.
     tests/proximity.sh checks the logic against stand-ins on a bus of its
     own; not tested with a real call or the real sensor.
+  * mobile-shell: 51.2.mobile.8-0+atoll12 builds atoll-51 at ad490a3c3.
+    A window that opens while the overview is shown, and that no launcher
+    of the overview opened, leaves the overview (gnome-shell-mobile#15):
+    the call window and Settings from the quick settings stayed a
+    thumbnail in it before. The owner tried a build on the 6T: both open
+    full screen. The fork's shell test windowOpensFromOverview is not run
+    yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
