@@ -61,6 +61,8 @@ the 6T (image/nura/fajita-mainline.md in the sources says why).
    normal boot on the 6T instead.)
 4. In LineageOS Recovery choose "Apply update", then "Apply from ADB". On the PC:
      adb sideload atoll-VERSION-system.zip
+   With a second Android device on the PC, adb stops with "more than one device/emulator": name the phone with
+   "adb -s SERIAL" ("adb devices" lists the serials), and fastboot the same way.
    The recovery says the signature cannot be verified and asks whether to install anyway: choose "Yes" (the zips
    are not signed with LineageOS's key). If it stops, it says why on the phone's screen; it stops before any change,
    except for one message, "partition table written": that is not an error. Then choose "Reboot to recovery", and
@@ -84,14 +86,14 @@ the 6T (image/nura/fajita-mainline.md in the sources says why).
 
 Make it start by itself
 -----------------------
-Until this step Atoll starts only from the PC. Tried once, on rc1: with Atoll running, copy the boot image onto the
+Until this step Atoll starts only from the PC. Tried on rc1 and rc3: with Atoll running, copy the boot image onto the
 phone (scp works once SSH is on, see "First login") and, on the phone, as root:
   dd if=atoll-VERSION-device-fajita-boot.img of=/dev/disk/by-partlabel/boot_a bs=1M conv=fsync
   sync; echo 3 > /proc/sys/vm/drop_caches
 Before you restart, check what boot_a now holds: as many bytes as the image has, with the image's sha256:
   head -c $(stat -c %s atoll-VERSION-device-fajita-boot.img) /dev/disk/by-partlabel/boot_a | sha256sum
-Then restart. On rc1 the phone started Atoll by itself, and SSH answered 40 seconds after the restart. dtbo_a keeps
-its zeros. Until then boot_a held LineageOS's boot.img: keep that file, it is the way back to the recovery.
+Then restart. On rc1 and rc3 the phone started Atoll by itself; on rc1 SSH answered 40 seconds after the restart.
+dtbo_a keeps its zeros. Until then boot_a held LineageOS's boot.img: keep that file, it is the way back to the recovery.
 From the PC instead (not yet tried): bootloader mode (step 1, or "fastboot reboot-bootloader" if the last start was a
 "fastboot boot"), then
   fastboot flash boot_a atoll-VERSION-device-fajita-boot.img
@@ -103,7 +105,7 @@ The phone logs in by itself as "user" and starts on the lock screen. On the firs
 to choose a PIN (at least 4 digits, typed twice; the pad's keyboard key takes a password instead) before anything
 else. It becomes the account's password and the login keyring's. Until then the account still has VibeOS's
 published default password, 147147, so choose the PIN before the phone leaves your hands. SSH is off in the image;
-Settings > Network and internet > SSH turns it on.
+Settings > System > Secure Shell turns it on.
 
 The way back
 ------------
