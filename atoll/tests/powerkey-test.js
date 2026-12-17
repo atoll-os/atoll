@@ -1,10 +1,18 @@
-// powerkey.sh's test: shell-atoll/powerkey.js on gjs alone, with stand-ins for the panel, the clock and the power key.
+// powerkey.sh's test: shell-atoll/powerkey.js on gjs alone, with stand-ins for the panel, the clock and the power key,
+// and DisplayPanel with a stand-in mutter DisplayConfig on the test's own bus, served from the same connection and main
+// loop as in the shell.
 //   A  the panel off: a press is taken from gsd-media-keys and asks for the panel
 //   B  the panel on for a while: a press goes to gsd-media-keys (it suspends as before)
 //   C  the panel just came on (gsd-power was quicker than the shell): a press within the grace is taken, one after it
 //      is not
 //   D  no power key to take: logged, nothing breaks; destroy() gives the key and the watch back
-import {PowerKeyWake, WAKE_GRACE_MS} from '../shell-atoll/powerkey.js';
+//   E  DisplayPanel without DisplayConfig on the bus: the panel counts as on
+//   F  DisplayPanel follows PowerSaveMode: on, off, on again, each change told
+//   G  PowerKeyWake on a DisplayPanel: a press on the dark panel is taken, one just after it came on too
+//   H  destroy(): no more changes told
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import {DISPLAY, DISPLAY_PATH, DisplayPanel, PowerKeyWake, WAKE_GRACE_MS} from '../shell-atoll/powerkey.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -63,6 +71,78 @@ check('D: destroy() gives the key and the watch back', t.restored && t.unwatched
 t = rig({hookable: false});
 t.part.destroy();
 check('D: without a power key to take, destroy() still ends the watch', t.unwatched);
+
+// ---- DisplayPanel on a stand-in DisplayConfig ------------------------------------------------------------------------
+const settle = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+async function until(cond, ms = 3000) {
+    const end = GLib.get_monotonic_time() + ms * 1000;
+    while (!cond() && GLib.get_monotonic_time() < end)
+        await settle(20);
+    return cond();
+}
+
+const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
+
+let lonely = new DisplayPanel(bus);
+let told = 0;
+lonely.onChanged(() => told++);
+await until(() => told > 0);
+check('E: without DisplayConfig, the panel counts as on', told > 0 && !lonely.isOff(), `told ${told}`);
+lonely.destroy();
+
+const display = {mode: 0};
+const displayObject = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="${DISPLAY}">
+  <property name="PowerSaveMode" type="i" access="readwrite"/></interface></node>`, {
+    get PowerSaveMode() {
+        return display.mode;
+    },
+});
+displayObject.export(bus, DISPLAY_PATH);
+await new Promise(resolve => Gio.bus_own_name_on_connection(bus, DISPLAY, Gio.BusNameOwnerFlags.NONE,
+    () => resolve(), null));
+const setMode = mode => {
+    display.mode = mode;
+    displayObject.emit_property_changed('PowerSaveMode', new GLib.Variant('i', mode));
+    displayObject.flush();
+};
+
+const panel = new DisplayPanel(bus);
+told = 0;
+panel.onChanged(() => told++);
+await until(() => told > 0);
+check('F: the panel on', told === 1 && !panel.isOff(), `told ${told}`);
+setMode(3);
+check('F: PowerSaveMode 3, the panel off', await until(() => panel.isOff()) && told === 2, `told ${told}`);
+setMode(0);
+check('F: PowerSaveMode 0, the panel on again', await until(() => !panel.isOff()) && told === 3, `told ${told}`);
+
+let handler = null, woken = 0;
+const keyed = new PowerKeyWake({
+    hookPowerKey: h => {
+        handler = h;
+        return () => {};
+    },
+    panel: new DisplayPanel(bus),
+    wake: () => woken++,
+});
+await settle(100);
+check('G: on a DisplayPanel, the lit panel hands a press on', handler() === false && woken === 0);
+setMode(3);
+await settle(100);
+check('G: on a DisplayPanel, a press on the dark panel is taken and wakes', handler() === true && woken === 1);
+setMode(0);
+await settle(100);
+check('G: on a DisplayPanel, a press just after the panel came on is taken', handler() === true && woken === 1);
+keyed.destroy();
+
+panel.destroy();
+const before = told;
+setMode(3);
+await settle(200);
+check('H: after destroy(), no change is told', told === before, `told ${told - before} more`);
 
 console.log(failures ? `TEST ${failures} FAILED` : 'TEST ALL PASSED');
 if (failures)

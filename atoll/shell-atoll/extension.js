@@ -33,7 +33,7 @@ import {RestartToBootloader} from './bootloader.js';
 import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
 import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
-import {PowerKeyWake} from './powerkey.js';
+import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
 import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
@@ -181,7 +181,7 @@ const PARTS = [
     // key only while the panel is on
     ['powerkey', null, () => new PowerKeyWake({
         hookPowerKey,
-        panel: powerSaveMode(),
+        panel: new DisplayPanel(),
         wake: () => Main.screenShield?._wakeUpScreen?.(),
     })],
     // Atoll's own: a "Stay Awake" tile in GNOME's quick settings that keeps the phone out of suspend, its subtitle and
@@ -277,41 +277,34 @@ function deafTouch() {
     };
 }
 
-// PowerKeyWake's panel: off is any power save mode but ON (standby, suspend, off)
-function powerSaveMode() {
-    const monitors = global.backend.get_monitor_manager();
-    return {
-        isOff: () => !!Meta.PowerSaveMode && monitors.power_save_mode !== Meta.PowerSaveMode.ON,
-        onChanged(callback) {
-            if (!Meta.PowerSaveMode)
-                return () => {};
-            const id = monitors.connect('power-save-mode-changed', callback);
-            return () => monitors.disconnect(id);
-        },
-    };
-}
-
 // What the rotation suggestion needs of the shell (RotationSuggestion's `conditions`): the screen on and unlocked, touch
 // mode, the phone's own panel alone, an app in front. connect(callback) says when any of it may have changed.
 function rotationConditions() {
     const monitors = global.backend.get_monitor_manager();
+    let panel = null;
     const seat = global.stage.context.get_backend().get_default_seat();
     return {
         ok() {
             const front = global.display.focus_window;
             return !Main.screenShield?.locked && !Main.sessionMode.isLocked &&
-                (!Meta.PowerSaveMode || monitors.power_save_mode === Meta.PowerSaveMode.ON) &&
+                !panel?.isOff() &&
                 seat.touch_mode && Main.layoutManager.monitors.length === 1 &&
                 monitors.get_monitors().some(m => m.is_builtin()) &&
                 !!front && !front.minimized && front.get_window_type() === Meta.WindowType.NORMAL;
         },
         connect(callback) {
+            panel = new DisplayPanel();
+            const unwatchPanel = panel.onChanged(callback);
             const watch = [
                 [global.display, 'notify::focus-window'], [Main.layoutManager, 'monitors-changed'],
                 [seat, 'notify::touch-mode'], [Main.screenShield, 'locked-changed'],
-                ...Meta.PowerSaveMode ? [[monitors, 'power-save-mode-changed']] : [],
             ].filter(([object]) => object).map(([object, signal]) => [object, object.connect(signal, callback)]);
-            return () => watch.forEach(([object, id]) => object.disconnect(id));
+            return () => {
+                watch.forEach(([object, id]) => object.disconnect(id));
+                unwatchPanel();
+                panel.destroy();
+                panel = null;
+            };
         },
     };
 }

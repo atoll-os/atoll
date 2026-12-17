@@ -36,6 +36,13 @@ atoll (0.1.21) unstable; urgency=medium
     the part is inert and logs once. The lock screen is not touched.
     tests/proximity.sh checks the logic against stand-ins on a bus of its
     own; not tested with a real call or the real sensor.
+  * shell@atoll: the power key on a dark screen reads the panel's state from
+    mutter's PowerSaveMode on D-Bus (DisplayPanel in powerkey.js). It read
+    Meta.PowerSaveMode, which GJS does not have, so the panel looked on for
+    good and a press on the dark lock screen still suspended the phone (the
+    6T's journal on 2026-12-17: every press logged "panel off: false"). The
+    rotation suggestion's "screen on" check reads the same now. Each press
+    is logged with the panel's state.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
