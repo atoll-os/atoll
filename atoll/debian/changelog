@@ -41,8 +41,10 @@ atoll (0.1.21) unstable; urgency=medium
     Meta.PowerSaveMode, which GJS does not have, so the panel looked on for
     good and a press on the dark lock screen still suspended the phone (the
     6T's journal on 2026-12-17: every press logged "panel off: false"). The
-    rotation suggestion's "screen on" check reads the same now. Each press
-    is logged with the panel's state.
+    rotation suggestion's "screen on" check reads the same now. A press
+    while the screen shield fades to black at idle, before the panel goes
+    off, is taken as well (the 6T at 15:03:15 that day: a suspend 72 ms
+    after such a press). Each press is logged with the panel's state.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 

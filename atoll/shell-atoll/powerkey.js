@@ -12,6 +12,12 @@
 // The panel's state comes from DisplayPanel, mutter's PowerSaveMode on D-Bus. It came from Meta.PowerSaveMode before,
 // which GJS does not have (MetaPowerSave is private to mutter): the panel looked on for good, and every press went to
 // gsd-media-keys (journal of the 6T, 2026-12-17: each press "panel off: false, ms since on: Infinity").
+//
+// The screen also goes dark before the panel is off: when the session goes idle, the screen shield fades a black
+// lightbox in over ten seconds (STANDARD_FADE_TIME), and only then goes active and gsd-power turns the panel off. A
+// press in that fade went to gsd-media-keys and suspended the phone (the 6T, 2026-12-17 15:03:15: the panel on for
+// 65 s with idle-delay 60, "panel off: false", gsd-media-keys' suspend 72 ms later). A press while the screen fades
+// is taken too; being user activity, it lifts the lightbox by itself.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -71,10 +77,12 @@ export class PowerKeyWake {
     //                           the press is taken from gsd-media-keys
     // panel        {isOff() => the panel is off, onChanged(callback) => disconnect, destroy()?}, a DisplayPanel on a
     //              phone; PowerKeyWake destroys it with itself
+    // fading       () => the screen fades to black while the panel is still on (the screen shield's idle lightbox)
     // wake         () => asks for the panel to come on
     // now          () => milliseconds on a monotonic clock
-    constructor({hookPowerKey, panel, wake, now = () => GLib.get_monotonic_time() / 1000}) {
+    constructor({hookPowerKey, panel, fading = () => false, wake, now = () => GLib.get_monotonic_time() / 1000}) {
         this._panel = panel;
+        this._fading = fading;
         this._wake = wake;
         this._now = now;
         this._onAt = -Infinity;
@@ -92,9 +100,11 @@ export class PowerKeyWake {
 
     _press() {
         const off = this._panel.isOff();
+        const fading = !off && !!this._fading();
         const sinceOn = this._now() - this._onAt;
-        const taken = off || sinceOn < WAKE_GRACE_MS;
-        console.log(`Atoll: power key: panel off: ${off}, ms since on: ${Math.round(sinceOn)}, taken: ${taken}`);
+        const taken = off || fading || sinceOn < WAKE_GRACE_MS;
+        console.log(`Atoll: power key: panel off: ${off}, fading: ${fading}, ms since on: ${Math.round(sinceOn)}, ` +
+            `taken: ${taken}`);
         if (off)
             this._wake();
         return taken;

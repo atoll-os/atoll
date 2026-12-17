@@ -182,6 +182,7 @@ const PARTS = [
     ['powerkey', null, () => new PowerKeyWake({
         hookPowerKey,
         panel: new DisplayPanel(),
+        fading: () => !!Main.screenShield?._longLightbox?.visible,
         wake: () => Main.screenShield?._wakeUpScreen?.(),
     })],
     // Atoll's own: a "Stay Awake" tile in GNOME's quick settings that keeps the phone out of suspend, its subtitle and
