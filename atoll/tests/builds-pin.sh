@@ -24,6 +24,7 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll1
+GC=51.1-1+atoll1
 echo "atoll-builds.pref ($PREF)"
 
 # repo NAME [ORIGIN] PACKAGE=VERSION...: a flat repository (no files: apt-get -s needs none)
@@ -36,8 +37,8 @@ repo() {
 	(cd "$r" && apt-ftparchive ${origin:+-o APT::FTPArchive::Release::Origin=$origin} release . > Release)
 }
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
-	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4
-repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" atoll-session=0.1.3
+	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4
+repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" gnome-calls="$GC" atoll-session=0.1.3
 repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 \
 	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1
 mkdir -p "$t/lists/partial"
@@ -96,6 +97,10 @@ root mm-new "$PREF"; status mm-new install modemmanager 1.24.2-3
 want "Debian's newer modemmanager installed: back to Atoll's" "$(upgrade mm-new)" "modemmanager $MM;"
 root mm-nopref; status mm-nopref install modemmanager 1.24.2-2
 want "modemmanager without the file: Debian's newer 1.24.2-3" "$(upgrade mm-nopref)" "modemmanager 1.24.2-3;"
+root gc-deb "$PREF"; status gc-deb install gnome-calls 51.1-1+b1
+want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
+root gc-nopref; status gc-nopref install gnome-calls 51.1-1
+want "gnome-calls without the file: Debian's +b1 sorts after +atoll1 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
 
 root mu "$PREF"; status mu hold libmutter-51-0 51.0-3+gp1
 want "mutter +gp1 held (the phones today): the hold stays until it is lifted, the pin does not override it" "$(upgrade mu)" ""
