@@ -5,8 +5,10 @@
 # now; the hold can go once the build is installed from Atoll's archive.
 # ModemManager (1.24.2-2+atoll1, VibeOS's +surya13 patch set) is one of them: Atoll's version ends in +atoll1, so
 # VibeOS's pin on +suryaN versions (1001) does not reach it, and 1002 takes the phone off VibeOS's build.
+# GNOME Calls (51.1-1+atoll1, Atoll's fork) too: Debian's binNMU 51.1-1+b1 sorts after +atoll1, and the rc3 image
+# came with Debian's build although atoll-apps asks for Atoll's.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
-         modemmanager libmm-glib0 gir1.2-modemmanager-1.0
+         modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls
 Pin: release o=Atoll
 Pin-Priority: 1002
 
