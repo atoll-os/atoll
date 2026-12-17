@@ -18,6 +18,16 @@ atoll (0.1.21) unstable; urgency=medium
     the top bar shows while one is blocked (privacyindicator.js): GNOME has
     one for a camera in use, but none for a blocked microphone.
     tests/privacy.sh checks the mirroring. Not measured on a phone.
+  * atoll-system-update, in atoll-password: a helper that moves the installed
+    packages to the newer versions of Atoll's archive (then VibeOS's,
+    configurable in /etc/atoll/system-update.origins), each at its exact
+    version, never as a full-upgrade, with a dry run before each step. plan
+    --json runs without root; start runs as root through pkexec under the
+    polkit action org.atoll.system-update (auth_admin_keep). It refuses a
+    removal unless a package of the transaction Replaces and Conflicts or
+    Breaks it, and holds for a missing or failed resolve, a low battery or
+    a low disk. Ported from VibeOS's MIT-licensed helper.
+    tests/system-update.sh checks the plan, the refusals and the checks.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
