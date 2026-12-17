@@ -1,3 +1,21 @@
+atoll (0.1.22) unstable; urgency=medium
+
+  * session: Vibe is kept out of the atoll session's start again. On the
+    0.2.0-preview1-rc3 install on the 6T (2026-12-17) Vibe was running in
+    the background at the first PIN prompt: gnome-session-service starts
+    the autostart entries itself, and GNOME pulls in no
+    xdg-desktop-autostart.target, so the 0.1.14 drop-in on the unit
+    systemd's generator makes was never run. A hidden copy of
+    vibeos.Agent-login.desktop in /usr/share/atoll/xdg/autostart, the
+    atoll session's first config dir, takes its place there; VibeOS's
+    session still starts Vibe. The drop-in is gone. Measured on the 6T
+    (rc3 with this entry, 2026-12-17): after a restart and the PIN, no
+    Vibe process runs in the atoll session.
+  * tests: vibe-login.sh checks the hidden entry and that gnome-session's
+    order picks it in the atoll session and Vibe's own in VibeOS's.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 17 Dec 2026 19:30:00 +0100
+
 atoll (0.1.21) unstable; urgency=medium
 
   * atoll-apps: GNOME Calls (Atoll's fork, gnome-calls 51.1-1+atoll1) is

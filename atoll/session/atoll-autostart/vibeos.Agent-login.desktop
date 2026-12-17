@@ -1,0 +1,13 @@
+# Atoll: Vibe does not start with the atoll session. gnome-session-service
+# reads the autostart directories of XDG_CONFIG_DIRS in order and takes the
+# first file of a name; atoll-data-dirs.sh puts /usr/share/atoll/xdg first in
+# the atoll session only, so this hidden copy wins over vibeos-vibe's
+# /etc/xdg/autostart/vibeos.Agent-login.desktop there, and VibeOS's session
+# still starts Vibe. No TryExec: an entry that fails to load would let
+# VibeOS's one through.
+[Desktop Entry]
+Type=Application
+Name=Vibe
+Exec=vibeos-vibe --login
+NoDisplay=true
+Hidden=true
