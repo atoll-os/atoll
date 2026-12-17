@@ -45,6 +45,13 @@ atoll (0.1.21) unstable; urgency=medium
     while the screen shield fades to black at idle, before the panel goes
     off, is taken as well (the 6T at 15:03:15 that day: a suspend 72 ms
     after such a press). Each press is logged with the panel's state.
+  * mobile-shell: 51.2.mobile.8-0+atoll12 builds atoll-51 at ad490a3c3.
+    A window that opens while the overview is shown, and that no launcher
+    of the overview opened, leaves the overview (gnome-shell-mobile#15):
+    the call window and Settings from the quick settings stayed a
+    thumbnail in it before. The owner tried a build on the 6T: both open
+    full screen. The fork's shell test windowOpensFromOverview is not run
+    yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 16 Dec 2026 21:30:00 +0100
 
