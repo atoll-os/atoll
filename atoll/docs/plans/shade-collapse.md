@@ -246,7 +246,7 @@ Atoll test to `.github/workflows/mobile-shell.yml`. The existing `quicksettings-
 - Atoll: `tileId` in `stayawaketoggle.js` and `flashlighttoggle.js`, the schema override with the
   default order. Test `atoll/tests/shade-tiles.sh` with `shade-tiles.js`: with `shell@atoll` running,
   Atoll's tiles have their ids, the override's order shows, and a key change moves and hides them.
-- The owner confirms the default order before this merges. Proposal: Wi-Fi, mobile data, Bluetooth,
+- Default order, confirmed by the owner (2026-12-18): Wi-Fi, mobile data, Bluetooth,
   Flashlight, Auto Rotate, Do Not Disturb first (the collapsed row), then Airplane Mode, Hotspot,
   Stay Awake, Dark Style, Night Light, Power Mode.
 
