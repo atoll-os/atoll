@@ -1,11 +1,16 @@
 # Plan: the collapsible quick-settings shade
 
 Issue: [#115](https://github.com/atoll-os/atoll/issues/115). Related: #146 (Hotspot tile), #55 (audio
-output chooser), #106 (speaker toggle in calls), #113 (GNOME Settings fork), #145 (power key with the
-shade down).
+output chooser), #106 (speaker toggle in calls), #145 (power key with the shade down).
 
 This is a plan. Nothing in it is built or measured yet. Every number that depends on the theme or on
-the 6T is marked as something a test or the phone check has to confirm.
+the 6T is marked as something a test or the phone check has to confirm, and every animation value is
+a named proposal.
+
+Revised on 2026-12-18 after the owner's decisions in #115: editing happens in the shade (an edit
+mode with animated drag and drop), the work is a part of `shell@atoll` where an extension can reach,
+and Priel's behaviour vocabulary may be shared. Decisions 1 and 5, the phases and the risks changed;
+the Settings panel and the D-Bus interface are gone.
 
 ## What the code looks like today
 
@@ -16,73 +21,123 @@ Read at `atoll-os/gnome-shell-mobile`, branch `atoll-51`:
   out by `QuickSettingsLayout`, two columns, four in landscape) and `_messageList` (a
   `Calendar.CalendarMessageList`, the notifications).
 - Two pan gestures move the sheet. The top bar's (`panel.js`, `_panGesture`) calls
-  `panelPanBegin/Update/End` and slides the sheet in by `box.translation_y`. The sheet's own
-  (`_panGesture` on `_boxPointer`) slides it out again when pushed up.
+  `menu.panelPanBegin/Update/End`, looked up on the menu at each call, and slides the sheet in by
+  `box.translation_y`. The sheet's own (`menu._panGesture` on `_boxPointer`) slides it out again
+  when pushed up; its four handlers are bound at construction.
 - The notification list scrolls through its own pan gesture, which steps aside (`_panMayRecognize`
   returns false) when the list is at its top and the finger moves down, or at its bottom and the
-  finger moves up. The lock screen's swipe up depends on that.
+  finger moves up. The lock screen's swipe up depends on that. The gesture is a local variable in
+  the list's constructor (`calendar.js`), not a field.
 - The shade tells phone from desktop by `Main.layoutManager.size_class === SizeClass.XSMALL` and by
   the `#uiGroup.xsmall` style class.
 - Items have no identity. `panel.js` inserts the built-in ones in a fixed order; an extension adds
   its own through `addExternalIndicator()`, which places them before the background-apps item.
+- `QuickSettingsMenu` is exported; `QuickSettingsLayout` and its child meta are not, but both are
+  reachable from the live grid (`menu._grid.layout_manager`).
 - The `unlock-dialog` session mode has `quickSettings` in its panel, so the shade opens over the lock
   screen.
-- The fork has shell tests in `tests/shell/*.js`, listed in `tests/meson.build`
-  (`quickSettingsPanelClone`, `flashlightToggle`, `lockScreenNotifications`).
+- The app grid starts a drag after a hold (`DND.makeDraggable(this, {timeoutThreshold: 200})`), and
+  `dnd.js` snaps a cancelled drag back in 250 ms.
 
-Atoll's side: `shell-atoll/` adds tiles through `addExternalIndicator()` (`stayawaketoggle.js`,
-`flashlighttoggle.js`). `atoll/tests/quicksettings-pull.sh` pulls the shade down with a virtual
-touchscreen at 360x780; `.github/workflows/mobile-shell.yml` runs it against the built shell.
+Atoll's side: `atoll/shell-atoll/` adds tiles through `addExternalIndicator()`
+(`stayawaketoggle.js`, `flashlighttoggle.js`), has its settings in
+`atoll/schemas/org.gnome.shell.extensions.atoll.gschema.xml`, and runs in the `user` and
+`unlock-dialog` session modes. `atoll/tests/quicksettings-pull.sh` pulls the shade down with a
+virtual touchscreen at 360x780; `.github/workflows/mobile-shell.yml` runs it against the built
+shell. The extension also runs on Debian's gnome-shell in CI.
 
 ## Decisions
 
 ### 1. Where it lives
 
-**The shade's behaviour is a patch series in gnome-shell-mobile, not a `shell@atoll` part.** The
-states, the gestures and the layout are private parts of `QuickSettingsMenu` and
-`CalendarMessageList`. An extension would have to replace `_panBegin`, `_panEnd`, the layout manager
-and the list's `_panMayRecognize` from outside, and would break at every rebase without a test in
-the fork noticing. The fork has the test harness for it, and the change is shaped to go upstream.
+**Everything is a part of `shell@atoll`. This plan adds no patch to gnome-shell-mobile.** The first
+version of this plan put the behaviour into the fork, because the states and gestures are private
+parts of `QuickSettingsMenu`. Reading the code again for the owner's wish (extension where
+possible) shows that an extension reaches every piece:
 
-**The settings are two keys in the fork's `org.gnome.shell` schema**
-(`data/org.gnome.shell.gschema.xml.in`), next to `app-picker-layout-mobile`, which is the same kind
-of key:
+| Piece | How the extension reaches it |
+| --- | --- |
+| Tile ids, order, hiding | Watch `child-added` on `menu._grid`, reorder its children, guard their visibility. Works with the shell's own layout, on any shell. |
+| The top bar's pull ending at collapsed | Nothing to change. `panelPanBegin/Update/End` slide by the sheet's height; when the sheet is collapsed before it lays out, that height is the collapsed one. |
+| The sheet's pull between collapsed and expanded | Take over `menu._panGesture`: block the shell's four handlers and connect the extension's, or (fallback) disable it and add an own `Clutter.PanGesture` to `_boxPointer`. |
+| Collapsed row, handle, pages, dots | Own actors added to `_innerBox`, and an own layout manager set on `menu._grid` that honours the shell's contract (the `column-span` child property, the overlay placeholder). |
+| The list stepping aside while expanded | Find the list's pan gesture through `get_actions()` and disable it while the shade is expanded. |
+| Edit mode | Own actors and gestures only. |
+
+What decides it: the extension is where Atoll's phone behaviour already lives, a phase ships
+without moving `SHELL_COMMIT`, and the edit mode (the largest part now) would be an extension part
+in any split. The cost is that the extension leans on private fields. Three things contain that:
+
+- **One shape check at `enable()`.** It looks for every private field the shade parts use
+  (`_grid`, `_innerBox`, `_messageList`, `_panGesture`, `_overlay`, the list's pan gesture, the
+  layout's properties). If one is missing, the collapse, the pages and the edit mode stay off, the
+  shade is the shell's own, and the log names the missing field. Order and hiding need only `_grid`
+  and stay on. (The pattern is Quick Settings Notifications' `ShellShapeError`.)
+- **Atoll's tests run against the built fork** in `mobile-shell.yml`, so a rebase that breaks a
+  private field fails CI at the pull request that moves `SHELL_COMMIT`. One test asserts that the
+  shape check passes on the fork: failing closed must not pass for green.
+- **Everything is undone in `disable()`**: handlers unblocked, the shell's layout manager back,
+  children in the shell's order, visibility as the system last set it.
+
+**Seams, if a spike shows the reach is unreliable.** Two one-line fork patches without behaviour
+are the fallback, each with a row in `PATCHES.md`: `CalendarMessageList` keeps its pan gesture in a
+field, and `quickSettings.js` exports `QuickSettingsLayout`. Neither is planned; the extension must
+not depend on them silently (the shape check accepts either form).
+
+**Debian's gnome-shell in CI** has no notification list in the shade and no `xsmall` size class, so
+only order and hiding apply there, and their test runs on both shells.
+
+**The settings are two keys in the extension's schema** `org.gnome.shell.extensions.atoll`, because
+the code that reads and writes them is the extension, and the schema must exist wherever the
+extension runs:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `quick-settings-tile-order` | `as` | `[]` | Tile ids in the order they show. Empty: the shell's built-in order. |
+| `quick-settings-tile-order` | `as` | Atoll's default order (phase 1) | Tile ids in the order they show. |
 | `quick-settings-hidden-tiles` | `as` | `[]` | Tile ids that do not show. |
 
-The fork owns the schema, because the shell reads it and must work without Atoll's extension. Two
-keys instead of one, so that a hidden tile keeps its place and comes back where it was. Atoll sets
-its own default order in a schema override (`atoll/session/96_atoll-quick-settings.gschema.override`),
-as it does for the screen lock.
+The default order is the schema's default, so no override file is needed and "Reset" is
+`g_settings_reset` on both keys.
 
-**Tiles get an id.** `QuickSettingsItem` gets a `tile-id` property. The fork gives every built-in
-toggle one, named after what it does (`wifi`, `bluetooth`, `auto-rotate`, …; the full list goes into
-the key's description). An extension sets `item.tileId` after it made the item, with its own prefix:
-`atoll.stay-awake`, `atoll.flashlight`, `atoll.hotspot`. Setting it after construction, as a plain
-assignment, keeps `shell@atoll` working on a shell without the property (Debian's gnome-shell in CI).
-A tile without an id falls back to its GObject type name, which holds as long as the class keeps its
-name.
+**Tiles get an id.** Atoll's own tiles set `item.tileId` (`atoll.stay-awake`, `atoll.flashlight`,
+`atoll.hotspot`). For the shell's built-in toggles the extension holds a table from GObject type
+name to id (`wifi`, `bluetooth`, `auto-rotate`, …; the full list goes into the key's description).
+A tile in neither falls back to its type name. The tiles test asserts on the built fork that every
+built-in toggle resolves through the table, so a class renamed at a rebase fails CI instead of
+moving a tile to the end.
 
 **What counts as a tile.** The toggles: items of column span 1. The system row, the sliders and the
 background-apps item are not tiles; they keep their fixed places and the keys do not name them.
 
-**How the shell resolves the keys.** The shown order is: the ids of the order key that exist now, in
-that order; then every existing tile the key does not name, in the order the shell inserted it;
-minus the hidden ones. The shell never writes the keys. An id that names no tile now (an extension
-that is off) stays in the key and takes its place again when the tile returns.
+**How the extension resolves the keys.** The shown order is: the ids of the order key that exist
+now, in that order; then every existing tile the key does not name, in the order the shell inserted
+it; minus the hidden ones. Only the edit mode writes the keys. An id that names no tile now (an
+extension that is off) stays in the key, after the same predecessor, and takes its place again when
+the tile returns.
 
-**The keys apply in every size class**, the collapse and the pages only on the phone. Which tiles
-show is a preference about the tiles, not about the form factor, and with the empty defaults a
-desktop is as GNOME ships it.
+**Hiding does not fight the system.** The shell shows and hides tiles itself (no Bluetooth adapter).
+The extension records what the system last asked for each tile and shows a tile only when the
+system wants it shown and the key does not hide it. A plain `hide()` would be undone by the next
+property binding; a `show`-to-`hide` guard alone would lose the system's wish.
+
+**Licences: ideas, not code.** `atoll/debian/copyright` puts `shell-atoll/` under Expat, apart
+from the files copied from VibeOS (GPL-2.0-or-later). Quick Settings Tweaks and Sanket are GPL-3.0,
+Quick Settings Scroll is GPL-2.0-or-later, Quick Settings Notifications GPL-2.0. The shade modules
+are written new and stay Expat; nothing is copied or translated from those extensions. What the
+plan takes as ideas: the `child-added` watch and the match by type name (Quick Settings Tweaks),
+an `as` order key and neighbours that slide during a drag (Sanket, the closest precedent for the
+edit mode; read it for behaviour before phase 4), the shape check (Quick Settings Notifications),
+and that a tile's menu overlay follows the grid through its constraints when the grid is wrapped
+(Quick Settings Scroll).
+
+**The keys apply in every size class**, the collapse, the pages and the edit mode only on the
+phone. A desktop running the extension follows the keys but has no editor in this plan.
 
 ### 2. The collapsed row
 
 - **One row of icon-only buttons, the first tiles of the shown order.** No second list and no
-  separate key: what is first in Settings is what the collapsed row shows. A tile the system hides
-  (no Bluetooth adapter) gives its place to the next one.
+  separate key: what is first in the edit mode is what the collapsed row shows. A tile the system
+  hides (no Bluetooth adapter) gives its place to the next one.
 - **The count follows the width**, clamped to 4 to 8:
   `floor((row width + minimum spacing) / (button size + minimum spacing))`, with the button as high
   as a toggle is today (`$scalable_icon_size * 3`) and the spacing `$base_padding`. The row then
@@ -99,8 +154,8 @@ desktop is as GNOME ships it.
 - **A menu never opens over the collapsed row.** A long press on a collapsed button (the existing
   `popup-menu` signal), or any tile that opens its menu by itself, expands the shade first and opens
   the menu there. The menu's overlay is placed relative to the grid, so this is also the only place
-  it can sit correctly. One rule in `_completeAddItem`'s `open-state-changed` handler covers every
-  tile, Hotspot included.
+  it can sit correctly. The extension connects to each tile menu's `open-state-changed`, which
+  covers every tile, Hotspot included.
 - **The sliders and the system row show only expanded.** The volume has its keys; brightness and
   the power buttons are one pull away. This is what gives the notifications the room.
 
@@ -108,7 +163,7 @@ How the related issues fit:
 
 - #146 Hotspot: a `QuickMenuToggle` in `shell@atoll` with `tileId` `atoll.hotspot`. Collapsed, a tap
   turns it on or off (or opens Settings when no hotspot is set up, as the issue says); a long press
-  expands and shows its menu. Atoll's default order decides whether it is in the first row.
+  expands and shows its menu. The default order decides whether it is in the first row.
 - #55 audio output chooser: it belongs to the volume slider's menu in the expanded shade, not to a
   tile, so it takes no tile room and does not show collapsed. If the owner later wants it one tap
   away, it becomes a tile with a menu and follows the rules above without further work.
@@ -134,11 +189,12 @@ Three states: closed, collapsed, expanded. **One gesture moves one stage.**
   same from one pull to the next; and a long pull out of habit must not defeat the default. The code
   already clamps the overshoot (`translation_y > 0`), so `panelPanBegin/Update/End` stay as they
   are: the height they slide by is the collapsed sheet's.
-- **The second pull expands.** The sheet's own pan gesture gets a direction at its start. Down while
-  collapsed drives an `expansion` value from 0 to 1, one to one with the finger over the difference
-  between the two heights; up while expanded drives it back; up while collapsed is today's closing.
-  On release, position and velocity pick the nearer stage of the two, with the thresholds the
-  closing already uses (three quarters of the way, or a flick). A flick does not skip a stage.
+- **The second pull expands.** The extension's handlers on the sheet's pan gesture take a direction
+  at the start. Down while collapsed drives an `expansion` value from 0 to 1, one to one with the
+  finger over the difference between the two heights; up while expanded drives it back; up while
+  collapsed is today's closing, with the shell's own numbers. On release, position and velocity pick
+  the nearer stage of the two, with the thresholds the closing already uses (three quarters of the
+  way, or a flick). A flick does not skip a stage.
 - **A handle sits under the tiles**, a short pill as on Adwaita's sheets. It shows that the tiles
   pull out, and a tap or Enter on it toggles the state, so nothing depends on a gesture alone (HIG:
   every gesture has another way).
@@ -147,23 +203,22 @@ Three states: closed, collapsed, expanded. **One gesture moves one stage.**
   up on a list at its bottom, or on one too short to scroll, collapses or closes. One new rule: while
   the shade is expanded, a push up that begins on the list collapses the tiles first instead of
   scrolling. Expanded, the list has little or no height, and the finger pushing the notifications up
-  is asking for them. The menu sets a flag on the list for this, read in `_panMayRecognize`.
+  is asking for them. The extension disables the list's pan gesture while `expansion` is 1.
 - **The scroll position does not drive the collapse.** The list's height changes while the tiles
   collapse, so a collapse tied to the scroll position would move the content under the finger that
   is scrolling it. The gesture rule above gives the same result without that loop.
 - **The lock screen.** The shade works over the lock screen with the same three states and the same
   order and visibility. What a tile may do while locked stays each indicator's own decision, as
-  today. The shade offers no way to edit while locked, since editing is in Settings. The lock
-  screen's swipe up keeps working, because the list's stepping aside at its ends is unchanged;
-  `lockscreen-swipe.sh` guards it.
+  today. The edit button does not show while locked. The lock screen's swipe up keeps working,
+  because the list's stepping aside at its ends is unchanged; `lockscreen-swipe.sh` guards it.
 - **The power key (#145).** Neither state adds a grab or changes the sheet's modality; the pan
   gestures only move actors. The gate presses the power key with the shade collapsed and expanded.
 - **Without animations** (`St.Settings.enable_animations` off) the states switch at once.
 
 ### 4. The expanded grid
 
-Top to bottom: the top bar's row, the system row, the sliders, the tiles, the page dots, the
-background-apps item, the handle, the notifications.
+Top to bottom: the top bar's row, the system row, the sliders, the tiles, the row with the page dots
+and the edit button, the background-apps item, the handle, the notifications.
 
 - **Pages, sideways, not scrolling.** Every vertical movement on the shade already has a meaning
   (expand, collapse, close, scroll the notifications). A vertically scrolling grid would add a
@@ -174,125 +229,248 @@ background-apps item, the handle, the notifications.
   height of a full page on its last page, so nothing below it moves when the page changes.
 - **The dots are `PageIndicators`** (`js/ui/pageIndicators.js`), reactive: a tap goes to that page.
   With one page they do not show. Keyboard focus moving onto a tile brings its page into view.
+- **The edit button sits at the trailing end of the dots' row**: a flat round button with
+  `document-edit-symbolic`, accessible name "Edit Quick Settings". It is under the thing it edits,
+  where Android has it, and in a row the extension owns, so it reaches into no shell widget. The row
+  shows whenever the shade is expanded, also with one page.
 - **The page gesture is a `Clutter.PanGesture` on the X axis**, like every other gesture in the
   shade; the axis keeps it apart from the vertical ones. The shade opens on the first page.
+- **One layout manager owns the slots.** The extension's layout manager on `menu._grid` places the
+  tiles by slot (page, row, column), reports the tile area's height from `expansion`, and keeps the
+  shell's contract: it reads each child's `column-span` from the shell's meta before it takes over
+  and offers the same child property afterwards, and it places the overlay placeholder under the row
+  of the open menu. Children also stay in the resolved order, so focus order follows.
 - **The look** uses what the theme has: `.quick-toggle` for the tiles and the collapsed buttons, the
   page indicator's style for the dots, the sheet's own background. No new colour, no new shape
   beyond the handle. Between the states the row fades out as the grid fades in while the tile area
-  grows; the layout is one container whose height follows `expansion`.
+  grows.
 - **A tile's menu on a later page** opens over the grid as on the first; the overlay's placeholder
   stays the grid's child. The pages test covers it.
 
-### 5. Editing
+### 5. Editing: the edit mode
 
-**Editing is in Settings only; the shade has no edit mode.** The owner decided on Settings. GNOME
-Shell has no edit mode in the quick settings, a second editor in the shell would double the code and
-the tests, and a drag-to-reorder mode would be a fifth meaning for a finger on the tiles.
+**Editing happens in the shade, by touch.** The owner decided this on 2026-12-18, replacing the
+Settings panel of the first plan. There is no Settings panel and no D-Bus interface: the editor
+runs in the shell and sees the tiles itself. GNOME Settings gets no patch from this plan; a link
+from Settings into the edit mode can follow if the owner misses one.
 
-- **A panel of its own, "Quick Settings"**, in `atoll-os/gnome-control-center`, as one patch branch
-  (`quick-settings-panel`). A self-contained panel directory rebases with fewer conflicts than a
-  group added to an existing panel, and "Quick Settings" is GNOME's own name for the thing. The
-  panel shows only where the shell exports the tile list (below), so GNOME Settings on a shell
-  without the patch is as upstream.
-- **One list, built like the Search panel's list of search results**: a row per tile with its icon
-  and title, a drag handle, a menu with "Move Up" and "Move Down", and a switch for whether it
-  shows. That pattern is already in GNOME Settings and already works by touch, pointer and keyboard.
-  A line above the list says that the first tiles show when the quick settings are collapsed. A
-  "Reset" button resets both keys.
-- **The owner sets two things per tile: whether it shows and where.** The panel writes the whole
-  order (every tile it lists, hidden ones too) and the hidden list.
-- **The shell tells Settings which tiles exist.** Settings cannot know an extension's tiles, their
-  titles or icons. The shell exports, on its own bus name, the interface
-  `org.gnome.Shell.QuickSettingsTiles`: a method `ListTiles()` returning `a(ssvb)` (id, title, the
-  icon as a serialized `GIcon`, whether the system shows it now) and a signal `TilesChanged`. A
-  serialized icon carries a file icon such as Stay Awake's as well as a themed one.
-- **Tiles that come later** (a new extension tile, Hotspot once #146 lands) are not in the order
-  key, so they show, after the tiles the owner ordered: on the last page, never pushing anything out
-  of the collapsed row. In Settings they are at the end of the list, switched on.
+**Entry and exit.**
 
-Priel was not read for this plan. The shell side cannot use it either way (the shade is St and
-Clutter); the Settings side has the pattern it needs in GNOME Settings itself.
+- The edit button (decision 4) enters. So the way in is: pull, pull, tap.
+- The sheet grows to the full height and shows three things: a header with the title "Edit Quick
+  Settings" and a "Done" button (suggested style) at its trailing end; the area of shown tiles; the
+  area "Hidden". The system row, the sliders, the notifications and the handle are not shown.
+- "Done", Escape and the back gesture leave to the expanded shade. A tap outside closes the shade
+  as always. Nothing is lost either way, because every drop writes the keys at once; there is no
+  "discard".
+- Leaving while a tile is lifted cancels that drag first (the tile returns to where it was lifted).
+- The shade's vertical pan and the page gesture are off in the edit mode. The mode never survives
+  the shade closing, the screen locking or a change of the size class.
+
+**What the areas show.**
+
+- **Stand-ins again, not the tiles.** Each edit tile shows its tile's icon and title in the
+  `.quick-toggle` shape, always in the neutral fill, without a subtitle and without the menu arrow.
+  The real grid is hidden meanwhile. This is how a tap is kept from toggling: an edit tile has no
+  click action and no menu, and the real tile is not on the screen to receive one. The neutral fill
+  says "this is the arrangement, not the state".
+- **The shown area is one grid without pages**, two columns in portrait, four in landscape, in the
+  shown order. Pages would need a hover-at-the-edge page switch during a drag; one continuous grid
+  needs none. A hairline after the tiles of the collapsed row, with the caption "Shown when
+  collapsed" above the first tile, says what the first places mean. The count is the collapsed
+  row's count.
+- **The hidden area** sits below under the heading "Hidden", in the same grid, on a recessed
+  background. It is never lower than one row, so it is always a target; empty, it shows "Drag tiles
+  here to hide them". A flat "Reset" button sits under it, away from "Done".
+- A tile the system hides right now (no adapter) is listed, dimmed, and moves like any other. A tile
+  whose extension is off is not listed; its id keeps its place in the key.
+- When both areas are higher than the sheet, the content scrolls vertically.
+
+**The drag, step by step.**
+
+1. **Touch down** on an edit tile starts the hold timer (`LIFT_HOLD`). The tile gives no feedback
+   yet.
+2. **Movement beyond `HOLD_SLOP` before the timer ends is a scroll**, not a drag; the timer stops.
+   This is why the drag needs the hold: the same finger scrolls the areas.
+3. **The timer ends: the tile lifts.** A clone of the edit tile appears in a layer above both areas
+   (so nothing clips it), scales to `LIFT_SCALE` over `LIFT_TIME` and gets the lifted style (shadow).
+   The edit tile itself stays in the layout, invisible, as the gap. The scroll gesture is off until
+   release.
+4. **The clone follows the finger one to one**, with the point that was touched staying under the
+   finger. No smoothing, no lag: direct manipulation.
+5. **The gap moves when the clone's centre enters another slot** of either area, with
+   `SLOT_HYSTERESIS` so that a finger resting on a border does not flip it back and forth. The tiles
+   between the old and the new gap slide to their new slots over `SLIDE_TIME`; a slide that is still
+   running retargets from where it is. Crossing into the hidden area closes the gap above and opens
+   one below, with the same slide; the areas change height with it.
+6. **Near the top or bottom edge** (`EDGE_ZONE`) the content scrolls by itself, faster the nearer
+   the finger is to the edge, up to `EDGE_SPEED`.
+7. **Release: the clone settles into the gap** on a spring that starts with the finger's velocity
+   (`DROP_SPRING`), scaling back to 1; then the clone goes and the edit tile shows. The keys are
+   written at release, not after the settle, so a quick second drag never works on stale state.
+8. **Cancel** (Escape, a cancelled touch sequence, a second finger): the gap returns to the origin
+   and the clone eases back there over `SNAP_BACK_TIME`. No key changes.
+
+One tile is dragged at a time; other touches are ignored while one is lifted.
+
+**What a drop writes.** The order key becomes: the shown tiles in their order, then the hidden ones
+in theirs, with ids that name no tile kept after their predecessors. The hidden key becomes the ids
+of the hidden area. "Reset" resets both keys and the areas rearrange with the slide.
+
+**Animation parameters** (proposals; the 6T decides the feel):
+
+| Name | Proposal | Where it comes from |
+| --- | --- | --- |
+| `LIFT_HOLD` | 300 ms | Between the app grid's 200 ms drag hold and Clutter's long-press time (500 ms by default). Shorter than a context-menu long press, because nothing else waits on the hold here. |
+| `HOLD_SLOP` | 16 px | `AdwSwipeTracker`'s drag threshold, as Priel's vocabulary records it. |
+| `LIFT_SCALE` | 1.06 | "Slight", as the owner asks. The shadow is the lifted style class, switched, not animated. |
+| `LIFT_TIME` | 200 ms, ease out | The shell's default easing (`EASE_OUT_QUAD`). |
+| `SLIDE_TIME` | 250 ms, ease out | libadwaita's tab reorder, as Priel's vocabulary records it. |
+| `SLOT_HYSTERESIS` | a quarter of a tile's shorter side | To be tuned on the phone. |
+| `EDGE_ZONE`, `EDGE_SPEED` | 48 px, up to 600 px/s | To be tuned on the phone. |
+| `DROP_SPRING` | damping ratio 1.0, stiffness 400, mass 1 | libadwaita's sheet spring is 0.8 and 400 (Priel's concept); 1.0 here so a tile does not bounce in its slot. |
+| `SNAP_BACK_TIME` | 250 ms | `dnd.js`, `SNAP_BACK_ANIMATION_TIME`. |
+| Enter and leave the mode | 200 ms crossfade | The shell's default easing. |
+
+All durations go through the shell's `ease()` or are multiplied by `St.Settings.slow_down_factor`,
+the spring included.
+
+**Reduced motion** (`St.Settings.enable_animations` off): the lift does not scale, the neighbours
+jump to their slots, the drop and the cancel place the tile at once, the mode switches without a
+crossfade. The clone still follows the finger and still carries the lifted style, because that is
+the manipulation itself, not an animation.
+
+**Touch targets.** An edit tile is as large as a tile (half the sheet's width in portrait), and the
+whole tile is the handle; there is no small grip to hit. "Done", "Reset" and the edit button get a
+hit area of at least 44 logical pixels a side (a proposal; check with large text). The hairline and
+the captions take no input.
+
+**Other ways than the drag** (HIG: every gesture has another way), one state machine for all:
+
+- **Keyboard.** Arrow keys move the focus between edit tiles in both areas. Space or Enter picks the
+  focused tile up (the lifted look), arrows move it slot by slot, also across into the other area,
+  Space or Enter drops it, Escape puts it back. Tab reaches "Done" and "Reset".
+- **Tap, then tap.** A tap on an edit tile picks it up in place; a tap on another tile moves it to
+  that slot, a tap on the hidden area's background hides it, a tap on itself puts it down. This
+  serves a pointer, switch access and anyone who cannot hold and drag.
+- **Screen reader.** An edit tile's accessible name carries title, place and area ("Wi-Fi, 1 of 9,
+  shown"); a move announces the new place.
+
+**Priel and Ebb.** Checked in the checkout of `atoll-os/priel` at `9d6dd07` (there is no such
+repository under `gjsify`): Ebb builds as a static library inside Priel; its spring, velocity,
+rubber band and decision code is plain C without GTK, but it has no typelib of its own (the only
+`generate_gir` is Priel's, which links GTK and libadwaita), and `EbbLongPress` takes a `GtkWidget`.
+So nothing of Ebb loads in gnome-shell today. This plan therefore ports the behaviour, not the
+code:
+
+- `shademotion.js` holds a spring with velocity handoff with the same parameters as Ebb's
+  (damping ratio, stiffness, mass, start velocity), as pure JS without Clutter, and the constants
+  above. The finger's velocity comes from the Clutter gesture.
+- The vocabulary is Priel's: hold, slop, lift, settle, cancel. The same names and, where both have
+  the value, the same numbers, so the shade and a Priel app feel alike. Not compared: Priel's
+  Adwaita preset values, which this revision did not read.
+- A GLib-only `EbbCore` typelib that both could load is a possible follow-up in Priel. Whether it
+  would load in gnome-shell is unverified, and nothing here waits for it.
+
+**How the drag is built.** On the fork's Clutter gesture classes, attached to the edit area, never
+to the real tiles. Unverified: whether a `Clutter.LongPressGesture` can hand the same touch sequence
+to a pan in this Clutter. The first spike of phase 4 answers it; the fallback is the shell's
+`DND.makeDraggable()` with `timeoutThreshold` and the clone as drag actor, as the app grid does.
 
 ### 6. The desktop
 
 The desktop is unchanged: there the notifications are in the calendar, and the menu is as GNOME
-ships it.
+ships it, apart from following the two keys.
 
 - **The code asks `Main.layoutManager.size_class === SizeClass.XSMALL`**, as the shade already does
   for the top bar's row and the full-width sheet. Outside that class there is no collapsed state, no
-  handle and no pages: `expansion` stays 1 and the grid is the plain grid. The collapse belongs to
-  the layout that puts the notifications under the tiles, and that layout is chosen by the size
-  class.
-- **Not `shell@atoll`'s `isHandset()`.** That is the extension's notion (logind's chassis, with a
-  handset as the fallback and a `chassis` key to override). A patch in the shell cannot depend on an
-  extension, and the layout manager already weighs the chassis and the touch mode in
-  `_isHandheld()`. The two can disagree on a machine whose `chassis` key is overridden; the shade
-  then follows the shell's layout, which is the one the user sees.
+  handle, no pages and no edit button: the shell's layout manager stays on the grid. The collapse
+  belongs to the layout that puts the notifications under the tiles, and that layout is chosen by
+  the size class.
+- **Not `isHandset()`, although the code is now in the extension.** `isHandset()` is the
+  extension's notion of the device (logind's chassis, with a `chassis` key to override). The shade
+  parts change a layout the shell chose by its size class; if the two disagree, the shade must
+  follow the layout the user sees.
 - A change of the size class while the shade is open (a monitor plugged in) closes the shade.
 
 ## Phases
 
-Each phase is one pull request to the fork with its shell test and a row in `PATCHES.md`, followed
-by the pull request in `atoll` that moves `SHELL_COMMIT` in `mobile-shell/build.sh` and adds the
-Atoll test to `.github/workflows/mobile-shell.yml`. The existing `quicksettings-pull.sh`,
-`gestures.sh`, `lockscreen-swipe.sh` and `powerkey.sh` stay green in every phase.
+Each phase is one pull request in `atoll` with its test added to
+`.github/workflows/mobile-shell.yml`. No phase moves `SHELL_COMMIT`. The existing
+`quicksettings-pull.sh`, `gestures.sh`, `lockscreen-swipe.sh` and `powerkey.sh` stay green in every
+phase. New strings have English msgids and the German catalogue from the start.
 
-**Phase 1: tile ids, order and visibility.** Branch `quick-settings-tile-order`.
-- Fork: the `tile-id` property, the ids of the built-in toggles, the two keys, the resolved order
-  applied to the grid and followed live when a key changes.
-- Fork test `tests/shell/quickSettingsTileOrder.js`: the empty keys give today's order; an order
-  key reorders; a hidden id hides; an unknown id is ignored and kept; a tile added later goes after
-  the ordered ones; the system row and the sliders do not move; a large monitor follows the keys too.
-- Atoll: `tileId` in `stayawaketoggle.js` and `flashlighttoggle.js`, the schema override with the
-  default order. Test `atoll/tests/shade-tiles.sh` with `shade-tiles.js`: with `shell@atoll` running,
-  Atoll's tiles have their ids, the override's order shows, and a key change moves and hides them.
+**Phase 1: tile ids, order and visibility.** `shadetiles.js`.
+- The two keys with the default order, the id table, `tileId` in `stayawaketoggle.js` and
+  `flashlighttoggle.js`, the resolved order applied to the grid's children and followed live, the
+  visibility rule, the undo in `disable()`.
+- Test `atoll/tests/shade-tiles.sh` with `shade-tiles.js`, on the fork and on Debian's shell: the
+  default order shows; an order key reorders; a hidden id hides and a system-hidden tile stays
+  hidden when the key shows it; an unknown id is ignored and kept; a tile added later goes after
+  the ordered ones; the system row and the sliders do not move; a large monitor follows the keys;
+  disabling the extension restores the shell's order. On the fork only: every built-in toggle
+  resolves through the id table.
 - Default order, confirmed by the owner (2026-12-18): Wi-Fi, mobile data, Bluetooth,
   Flashlight, Auto Rotate, Do Not Disturb first (the collapsed row), then Airplane Mode, Hotspot,
   Stay Awake, Dark Style, Night Light, Power Mode.
 
-**Phase 2: the collapsed state and the gestures.** Branch `quick-settings-collapse`.
-- Fork: the three states, the collapsed row with its stand-in buttons, the handle, the direction
-  rule in the sheet's pan gesture, the list's flag, the menu rule.
-- Fork test `tests/shell/quickSettingsCollapse.js` (state and layout, no touch): the shade opens
-  collapsed on a phone-sized monitor; the row holds the first tiles and as many as the formula
-  gives; a stand-in follows its tile's checked state and a click on it toggles the tile; opening a
-  tile's menu expands first; the handle toggles; closing resets; a large monitor has no row and no
-  handle and the same grid as before the patch.
-- Atoll test `atoll/tests/shade-collapse.sh` with `shade-collapse.js` (touch, 360x780, built on
-  `headless-shell.sh` like `quicksettings-pull.sh`): a pull from the top bar ends collapsed, a long
-  one too; a pull on the shade expands; a push up collapses; another closes; with notifications
-  that fill the list, a pull on the list at its top expands, a push on the expanded shade's list
-  collapses and does not scroll, a push on the collapsed shade's list scrolls; the same stages over
-  the lock screen, and the lock screen's swipe up still unlocks; the power key reaches its handlers
-  with the shade collapsed and expanded.
+**Phase 2: the collapsed state and the gestures.** `shadecollapse.js`.
+- A spike first, half a day, thrown away: take over `menu._panGesture`'s handlers, swap the grid's
+  layout manager and back, find the list's gesture. Its result picks between the first choice and
+  the fallback in decision 1's table, or asks for a seam.
+- The shape check, the three states, the layout manager (one page for now), the collapsed row with
+  its stand-ins, the handle, the direction rule, the list rule, the menu rule.
+- Test `atoll/tests/shade-collapse.sh` with `shade-collapse.js` (360x780, built on
+  `headless-shell.sh` like `quicksettings-pull.sh`). State and layout: the shape check passes on the
+  fork; the shade opens collapsed; the row holds the first tiles and as many as the formula gives; a
+  stand-in follows its tile's checked state and a tap on it toggles the tile; opening a tile's menu
+  expands first and the menu sits under its tile's row; the handle toggles; closing resets; a large
+  monitor has no row and no handle and the shell's own layout manager; with a private field removed
+  by the test, the parts stay off and the shade still opens. Touch: a pull from the top bar ends
+  collapsed, a long one too; a pull on the shade expands; a push up collapses; another closes; with
+  notifications that fill the list, a pull on the list at its top expands, a push on the expanded
+  shade's list collapses and does not scroll, a push on the collapsed shade's list scrolls; the
+  same stages over the lock screen, and the lock screen's swipe up still unlocks; the power key
+  reaches its handlers with the shade collapsed and expanded; `disable()` leaves the shell's shade.
 - Phone check 1 (below).
 
-**Phase 3: pages.** Branch `quick-settings-pages`.
-- Fork: the pager, the dots, the horizontal gesture, focus bringing a page into view.
-- Fork test `tests/shell/quickSettingsPages.js`: more tiles than a page holds give two pages and
-  dots; fewer give one page and no dots; the pager's height is the same on both pages; the order
-  runs across the pages; a menu opens from a tile on the second page; portrait and landscape.
-- Atoll test `atoll/tests/shade-pages.sh` with `shade-pages.js`: a sideways swipe on the tiles
-  changes the page; a vertical one on the same tiles still collapses; a tap on a dot changes the
-  page; the shade reopens on the first page; landscape (780x360).
+**Phase 3: pages.** `shadepages.js`.
+- The pager in the layout manager, the dots' row, the horizontal gesture, focus bringing a page into
+  view.
+- Test `atoll/tests/shade-pages.sh` with `shade-pages.js`: more tiles than a page holds give two
+  pages and dots; fewer give one page and no dots; the pager's height is the same on both pages;
+  the order runs across the pages; a menu opens from a tile on the second page; a sideways swipe on
+  the tiles changes the page; a vertical one on the same tiles still collapses; a tap on a dot
+  changes the page; the shade reopens on the first page; landscape (780x360).
 - Phone check 2.
 
-**Phase 4: the tile list on the bus.** Branch `quick-settings-tiles-dbus`.
-- Fork: `org.gnome.Shell.QuickSettingsTiles` and its XML in `data/dbus-interfaces/`.
-- Fork test `tests/shell/quickSettingsTilesDBus.js`: `ListTiles()` names every tile with id, title
-  and an icon that deserializes; a hidden tile is listed; `TilesChanged` comes when a tile is added
-  or removed.
-
-**Phase 5: the Settings panel.** Branch `quick-settings-panel` in `atoll-os/gnome-control-center`,
-then the pin in `atoll/settings/build.sh`.
-- The panel as in decision 5, English msgids, the German catalogue.
-- Gate in the fork: a test of the panel's model against a stand-in for the shell's interface and
-  GSettings in memory: the list shows the tiles in the resolved order, a move writes the order key,
-  a switch writes the hidden key, an id without a tile survives a write, reset clears both, and the
-  panel hides when the interface is absent. Where the test goes follows the fork's own test layout,
-  which this plan did not read.
-- Atoll test `atoll/tests/shade-settings.sh` with `shade-settings.js`: the shell follows the keys
-  written the way the panel writes them, live, with the shade open and closed.
+**Phase 4: the edit mode.** `shadeedit.js`, `shademotion.js`.
+- A spike first: the hold-then-drag in one touch sequence (decision 5, "How the drag is built").
+- 4a, the mode without the drag: the edit button, the header, the two areas with their stand-ins,
+  "Done", "Reset", the keyboard and the tap-then-tap ways, the writes. This alone lets the owner
+  rearrange the shade on the phone.
+- 4b, the drag: hold, lift, follow, sliding neighbours, edge scroll, spring drop, cancel, reduced
+  motion.
+- Test `atoll/tests/shade-motion.js`, plain gjs without a shell: the spring ends at its target and
+  at rest; a start velocity gives the first step that velocity; critical damping does not cross the
+  target; the duration is finite.
+- Test `atoll/tests/shade-edit.sh` with `shade-edit.js` (virtual touchscreen, 360x780):
+  - the edit button enters, "Done" and Escape leave; no edit button over the lock screen; closing
+    the shade leaves the mode;
+  - a tap on an edit tile changes no tile's checked state and opens no menu;
+  - **the drag sequence**: touch down on the third tile, hold past `LIFT_HOLD`, move in steps to the
+    first slot, release; the order key has the third id first. Mid-drag: the layout's slot of the
+    neighbours has changed, the lifted clone exists, the real tile still has the grid as parent, and
+    the keys are still unchanged;
+  - a drag into the hidden area writes the hidden key and the tile leaves the shade; a drag back out
+    puts it at the slot it was dropped on;
+  - a touch that moves before `LIFT_HOLD` scrolls and changes no key;
+  - Escape and a cancelled touch during a drag change no key;
+  - keyboard: pick up, arrows, drop writes the same key as the drag; tap-then-tap likewise;
+  - an id without a tile survives a write after its predecessor; "Reset" restores the defaults;
+  - **reduced motion**: with `org.gnome.desktop.interface enable-animations` off, the same drag
+    sequence writes the same keys, no tile or clone has a running transition at any step, and the
+    clone's scale stays 1.
 - Phone check 3.
 
 **Phone checks on the 6T**, each with screenshots attached to #115, done by the owner or a session
@@ -301,13 +479,30 @@ the owner allows on the phone:
 1. After phase 2: collapsed with no, three and many notifications; expanded; over the lock screen;
    over a full-screen app; landscape; the number of buttons in the row; the power key in both states.
 2. After phase 3: both pages, the dots, landscape, a menu from the second page.
-3. After phase 5: the panel, a reorder and a hide seen in the shade, an extension's tile turned off
-   and on again.
+3. After phase 4: the edit mode in portrait and landscape; the feel of the hold, the lift, the
+   slide and the drop, with a screen recording; a reorder and a hide seen in the collapsed row; a
+   scroll that must not lift a tile; an extension's tile turned off and on again; large text.
 
 Hotspot (#146) needs nothing from this plan beyond phase 1's `tileId`; it can land before or after.
 
 ## Risks and what the phone has to show
 
+- **Private fields.** The extension replaces the grid's layout manager and takes over a gesture's
+  handlers. The shape check, the tests against the built fork and the undo in `disable()` contain
+  it, but the price of "extension where possible" is that a rebase can turn the shade parts off
+  until the extension follows. The two seams in decision 1 are the way back to a smaller surface.
+  Unverified until phase 2's spike: that GJS can block the shell's bound handlers by signal; that a
+  layout manager can be swapped on a live grid without losing the overlay's placement; that the
+  list's gesture is found through `get_actions()`.
+- **Not upstreamable in this form.** An extension part does not go upstream. If GNOME Shell Mobile
+  wants a collapsing shade, the tests and the behaviour carry over, the code does not.
+- **The hold.** 300 ms is a guess between two precedents. Too short lifts tiles while scrolling,
+  too long makes rearranging several tiles tedious. The phone decides; the value is one constant.
+- **Frame times during a drag.** Sliding neighbours, a changing area height and a scroll at once,
+  on the 6T. The slides move by translation and lay out once at the end; measure before trusting it.
+- **The lifted shadow.** St draws a box shadow from the stylesheet and it does not animate with the
+  scale. If the switch looks hard, the fallback is a shadow actor under the clone whose opacity
+  eases.
 - **The feel of one stage per gesture.** Whether ending the first pull at collapsed reads as
   deliberate or as the shade stopping short. If it reads as stopping short, the change is contained:
   let the top bar's pull go on into the expansion after the sheet is fully in. Decide on the phone,
@@ -320,18 +515,17 @@ Hotspot (#146) needs nothing from this plan beyond phase 1's `tileId`; it can la
   the hit rate with large text.
 - **Gesture arbitration on a real touchscreen.** The headless tests draw straight lines. Diagonal
   starts on the tiles (page or collapse), a push that begins on a notification (dismiss sideways,
-  scroll, collapse) and palm touches need the phone.
+  scroll, collapse), a hold with a trembling finger and palm touches need the phone.
 - **The height the top bar's pull slides by** is read in a `before-paint` handler marked FIXME. The
   shade must be back in the collapsed state before `open()` lays out, or the first frame of a pull
-  uses the expanded height.
-- **The fallback id.** A GObject type name changes when an extension renames a class; that tile then
-  counts as new and moves to the end. Atoll's own tiles set their ids; third-party ones are the
-  exposure.
+  uses the expanded height. From an extension this is a matter of resetting on `menu-closed`, not on
+  open.
+- **The id table.** A built-in class renamed upstream fails phase 1's test at the rebase, which is
+  the intent. A third-party tile renamed by its extension counts as new and moves to the end.
 - **Tiles while locked.** This plan keeps each indicator's own behaviour and did not read all of
   them. The lock screen cases of `shade-collapse.sh` list what each tile does when tapped locked;
   anything surprising is its own issue.
-- **The rebase cost.** Four commits in `quickSettings.js`, the file upstream's mobile work changes
-  most. Each has its test in the fork, which is what makes the rebase checkable.
 - **Assumptions to confirm before phase 2 starts:** that the long press on a toggle emits
   `popup-menu` under touch in this fork; that the volume slider keeps upstream's output menu (for
-  #55); which test #145 added for the power key over the shade (none was found in `powerkey.sh`).
+  #55); which test #145 added for the power key over the shade (none was found in `powerkey.sh`);
+  which gnome-shell version Debian's CI leg runs, and that phase 1 holds there.
