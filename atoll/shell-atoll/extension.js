@@ -32,7 +32,7 @@ import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
 import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
-import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
+import {StayAwakeToggle, blankPanel, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
 import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
@@ -197,6 +197,7 @@ const PARTS = [
         hookPowerKey,
         isLocked,
         lock,
+        blank: blankPanel,
         gettext: s => extension.gettext(s),
         appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
     })],
@@ -211,6 +212,7 @@ const PARTS = [
             hookPowerKey,
             isLocked,
             lock,
+            blank: blankPanel,
         });
         return {
             destroy() {

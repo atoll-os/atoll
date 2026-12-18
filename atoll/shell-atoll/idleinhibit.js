@@ -215,11 +215,14 @@ export class IdleInhibit {
     //                true when it took the press (gsd-media-keys then does not hear of it);
     //        @isLocked: () => the lock screen is up;
     //        @lock: () => locks the screen (and the screen saver going active blanks it)
-    constructor({players, session = sessionManager, hookPowerKey = null, isLocked = () => false, lock = () => {}} = {}) {
+    //        @blank: () => turns the panel off; a press on the lit lock screen does that
+    constructor({players, session = sessionManager, hookPowerKey = null, isLocked = () => false, lock = () => {},
+        blank = () => {}} = {}) {
         this._source = players;
         this._session = session;
         this._isLocked = isLocked;
         this._lock = lock;
+        this._blank = blank;
         this._cookie = null;            // this part's inhibitor
         this._pending = false;          // an inhibit is on its way
         this._destroyed = false;
@@ -322,7 +325,9 @@ export class IdleInhibit {
     _powerKey() {
         if (!this.playing)
             return false;
-        if (!this._isLocked())
+        if (this._isLocked())
+            this._blank();
+        else
             this._lock();
         return true;
     }

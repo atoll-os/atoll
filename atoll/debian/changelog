@@ -39,6 +39,16 @@ atoll (0.1.22) unstable; urgency=medium
     because that journal could not tell which of the two kept it dark.
   * tests: proximity.sh checks the power key on the dark screen, that
     near is ignored until far, and that it holds for one call only.
+  * shell@atoll: the power key works with the quick settings pulled down
+    and on the lit lock screen. gsd-media-keys grabs the key for every
+    mode but POPUP, so with a menu open the shell dropped the press; the
+    key's binding is now allowed there too, and the open menu closes
+    first. While Stay Awake or playing media held the phone awake, a press
+    on the lock screen did nothing; it now turns the panel off. Reported by
+    the owner on the 6T (2026-12-18); the POPUP part is read from the code,
+    not yet measured on the phone.
+  * tests: stayawake.sh and idleinhibit.sh check the press on the lock
+    screen.
 
  -- Pascal Garber <pascal@artandcode.studio>  Fri, 18 Dec 2026 14:30:00 +0100
 
