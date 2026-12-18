@@ -43,8 +43,9 @@ export class StayAwakeToggle {
 
 const powerKeyHandlers = [];
 
-// handler() on each press of the power key; returns the restore, or null where the shell has no such service
-export function hookPowerKey(handler) {
+// handler() on each press of the power key; returns the restore, or null where the shell has no such service. The
+// handlers are asked in order until one takes the press; `first` puts this one before those already there
+export function hookPowerKey(handler, {first = false} = {}) {
     const service = Main.shellDBusService;
     const emit = service?._emitAcceleratorActivated;
     if (typeof emit !== 'function')
@@ -65,7 +66,10 @@ export function hookPowerKey(handler) {
             emit.call(this, action, device, timestamp);
         };
     }
-    powerKeyHandlers.push(handler);
+    if (first)
+        powerKeyHandlers.unshift(handler);
+    else
+        powerKeyHandlers.push(handler);
     return () => {
         const i = powerKeyHandlers.indexOf(handler);
         if (i >= 0)
