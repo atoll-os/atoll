@@ -7,9 +7,12 @@
 // power key's binding only. Several parts take the key (powerkey.js, stayawake.js): the first handler that returns
 // true has the press, in the order they were hooked.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {POWER_KEYCODE} from './stayawake.js';
@@ -51,10 +54,14 @@ export function hookPowerKey(handler, {first = false} = {}) {
     if (typeof emit !== 'function')
         return null;
     if (powerKeyHandlers.length === 0) {
+        unwidenPowerKey = widenPowerKey();
         service._emitAcceleratorActivated = function (action, device, timestamp) {
             // looked up at each press: gsd-media-keys grabs its keys again when it restarts, under new actions
             const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
             if (action !== Meta.KeyBindingAction.NONE && action === power) {
+                // a press with a menu open closes it first, as the screen goes off or the phone locks
+                if (Main.actionMode & Shell.ActionMode.POPUP)
+                    Main.panel.menuManager.activeMenu?.close(BoxPointer.PopupAnimation.NONE);
                 const taken = powerKeyHandlers.some(h => h());
                 // one line per press: when a press suspends the phone anyway, this says whether it was let through
                 console.log(`Atoll: power key: action ${action}, handed on: ${!taken}`);
@@ -74,9 +81,59 @@ export function hookPowerKey(handler, {first = false} = {}) {
         const i = powerKeyHandlers.indexOf(handler);
         if (i >= 0)
             powerKeyHandlers.splice(i, 1);
-        if (powerKeyHandlers.length === 0)
+        if (powerKeyHandlers.length === 0) {
             delete service._emitAcceleratorActivated;
+            unwidenPowerKey?.();
+            unwidenPowerKey = null;
+        }
     };
+}
+
+// gsd-media-keys grabs the power key for the normal desktop, the overview and the login, lock and unlock screens
+// (POWER_KEYS_MODE in its shortcuts-list.h), not for POPUP: with a menu open, the pulled-down quick settings among
+// them, the shell filtered the press out before anyone heard of it, and the key did nothing (the owner on the 6T,
+// 2026-12-18). The power key's binding is allowed in POPUP too: the grab there now, and each grab gsd-media-keys makes
+// again when it restarts (the shell allows a grabbed accelerator's modes in Main.wm.allowKeybinding()).
+let unwidenPowerKey = null;
+
+function powerBindingName() {
+    const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
+    return power === Meta.KeyBindingAction.NONE ? null : Meta.external_binding_name_for_action(power);
+}
+
+function widenPowerKey() {
+    const wm = Main.wm;
+    if (typeof wm?.allowKeybinding !== 'function' || !wm._allowedKeybindings)
+        return null;
+    const POPUP = Shell.ActionMode.POPUP;
+    const allow = wm.allowKeybinding;
+    wm.allowKeybinding = function (name, modes) {
+        allow.call(this, name, name === powerBindingName() && modes !== Shell.ActionMode.NONE ? modes | POPUP : modes);
+    };
+    const name = powerBindingName();
+    const before = name ? wm._allowedKeybindings[name] : undefined;
+    if (before)
+        wm._allowedKeybindings[name] = before | POPUP;
+    return () => {
+        delete wm.allowKeybinding;
+        if (before && wm._allowedKeybindings[name] === (before | POPUP))
+            wm._allowedKeybindings[name] = before;
+    };
+}
+
+// The panel off now (mutter's PowerSaveMode 3, as gnome-settings-daemon blanks it): the power key on the lit lock
+// screen while the phone is held awake. The next press wakes it (powerkey.js)
+export function blankPanel() {
+    const display = 'org.gnome.Mutter.DisplayConfig';
+    Gio.DBus.session.call(display, '/org/gnome/Mutter/DisplayConfig', 'org.freedesktop.DBus.Properties', 'Set',
+        new GLib.Variant('(ssv)', [display, 'PowerSaveMode', new GLib.Variant('i', 3)]), null,
+        Gio.DBusCallFlags.NONE, -1, null, (bus, res) => {
+            try {
+                bus.call_finish(res);
+            } catch (e) {
+                console.error(`Atoll: power key: the panel was not turned off: ${e.message ?? e}`);
+            }
+        });
 }
 
 export function isLocked() {

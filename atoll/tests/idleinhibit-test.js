@@ -13,7 +13,7 @@
 //   D  the player plays again: the inhibitor is taken again
 //   E  isPlaying and playing; two players, one of them playing: held while the other still plays
 //   F  the player leaves the bus: the inhibitor is given back
-//   G  the power key while something plays: the shell's, and it locks the screen
+//   G  the power key while something plays: the shell's; it locks the screen, on the lock screen it turns it off
 //   H  the power key with nothing playing: gsd-media-keys' (the part does not take it)
 //   I  gnome-session refuses the inhibitor: nothing is held, and the power key is still the shell's
 //   J  destroy() gives the inhibitor back and lets the power key go
@@ -122,7 +122,7 @@ class FakePlayer {
 
 // ---- the part, with the stand-ins -----------------------------------------------------------------------------------
 function rig({refuse = false, hookable = true} = {}) {
-    const t = {locks: 0, locked: false, power: null, restored: false};
+    const t = {locks: 0, blanks: 0, locked: false, power: null, restored: false};
     const source = new MprisSource();
     const part = new IdleInhibit({
         players: source,
@@ -146,6 +146,7 @@ function rig({refuse = false, hookable = true} = {}) {
         },
         isLocked: () => t.locked,
         lock: () => t.locks++,
+        blank: () => t.blanks++,
     });
     t.part = part;
     t.source = source;
@@ -253,7 +254,8 @@ async function player(name, entry, status, options = {}) {
     await until(() => t.held().length === 1);
     check('G something plays: the press is the shell\'s and locks', t.power() === true && t.locks === 1, `${t.locks}`);
     t.locked = true;
-    check('G on the lock screen: taken, no second lock', t.power() === true && t.locks === 1, `${t.locks}`);
+    check('G on the lock screen: taken, no second lock, the panel off', t.power() === true && t.locks === 1 &&
+        t.blanks === 1, `${t.locks} ${t.blanks}`);
     p.close();
     await until(() => t.source.players.length === 0);
     check('H nothing plays: the power key is gsd-media-keys\'', t.power() === false && t.locks === 1, `${t.locks}`);

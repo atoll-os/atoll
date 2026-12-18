@@ -5,7 +5,7 @@
 //   C  an app's suspend inhibitor: the tile stays off, the app's name is its subtitle, the icon shows; an idle-only
 //      inhibitor and the tile's own are no holders
 //   D  logind: a "block" sleep inhibitor holds; delay, block-weak and shutdown-only ones do not
-//   E  held awake, the power key is the shell's: it locks an unlocked phone and does nothing on the lock screen
+//   E  held awake, the power key is the shell's: it locks an unlocked phone and turns the lit lock screen off
 //   F  gnome-session's signal and the quick settings opening read again; an older read answering late loses
 //   G  a refused inhibit leaves the tile off; destroy() gives the hold back, also one that answers after it
 import GLib from 'gi://GLib';
@@ -24,7 +24,7 @@ const flush = () => new Promise(resolve => GLib.idle_add(GLib.PRIORITY_DEFAULT, 
 }));
 
 function rig({locked = false, hookable = true, refuse = false, slowInhibit = false} = {}) {
-    const t = {states: [], inhibitors: [], logind: [], calls: [], locks: 0, locked, watch: null, open: null,
+    const t = {states: [], inhibitors: [], logind: [], calls: [], locks: 0, blanks: 0, locked, watch: null, open: null,
         power: null, restored: false, destroyed: false, nextCookie: 7, pendingInhibit: null};
     const session = {
         inhibit: reason => {
@@ -73,6 +73,7 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
         },
         isLocked: () => t.locked,
         lock: () => t.locks++,
+        blank: () => t.blanks++,
         session,
         logind: async () => t.logind,
         appName: id => ({'org.gnome.Clocks': 'Clocks'})[id] ?? id,
@@ -152,7 +153,8 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     await flush();
     check('E held: the press is the shell\'s and locks', t.power() === true && t.locks === 1, `${t.locks}`);
     t.locked = true;
-    check('E on the lock screen: taken, no second lock', t.power() === true && t.locks === 1, `${t.locks}`);
+    check('E on the lock screen: taken, no second lock, the panel off', t.power() === true && t.locks === 1 &&
+        t.blanks === 1, `${t.locks} ${t.blanks}`);
     t.part.destroy();
     check('E destroy restores the power key', t.restored);
 

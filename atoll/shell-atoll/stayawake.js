@@ -10,8 +10,8 @@
 // block-weak sleep inhibitor. gnome-session drops it when the shell's bus name goes, so a crashed shell keeps nothing.
 // The power key is the other half: gsd-media-keys suspends with SD_LOGIND_SKIP_INHIBITORS and asks no session
 // inhibitor, so while the phone is held awake the shell takes the key itself and locks (the screen saver going active
-// has gsd-power blank the panel at once). On the lock screen a press does nothing then; gsd-power blanks the panel
-// after its own short timeout.
+// has gsd-power blank the panel at once). On the lock screen a press turns the panel off. It did nothing there
+// before, and the owner could not turn the lit lock screen off (the 6T, 2026-12-18).
 //
 // What counts as held awake: a gnome-session inhibitor with the suspend flag (an app; only-idle inhibitors such as a
 // video's keep the screen on, not out of suspend), or a logind "block" inhibitor on sleep (a service: an install, an
@@ -103,14 +103,16 @@ export class StayAwake {
     //                it took the press (gsd-media-keys then does not hear of it)
     //   isLocked     () => the lock screen is up
     //   lock         () => locks the screen (and the screen saver going active blanks it)
+    //   blank        () => turns the panel off; a press on the lit lock screen does that
     //   session      sessionManager's shape; logind () => logindInhibitors()'s shape; appName (appId) => name
-    constructor({makeToggle, onOpen, hookPowerKey, isLocked, lock, gettext = s => s, session = sessionManager,
-        logind = logindInhibitors, appName = id => id}) {
+    constructor({makeToggle, onOpen, hookPowerKey, isLocked, lock, blank = () => {}, gettext = s => s,
+        session = sessionManager, logind = logindInhibitors, appName = id => id}) {
         this._session = session;
         this._logind = logind;
         this._appName = appName;
         this._isLocked = isLocked;
         this._lock = lock;
+        this._blank = blank;
         this._reason = gettext('Stay Awake is on');
         this._cookie = null;            // this part's inhibitor
         this._busy = false;
@@ -202,7 +204,9 @@ export class StayAwake {
     _powerKey() {
         if (!this.awake)
             return false;
-        if (!this._isLocked())
+        if (this._isLocked())
+            this._blank();
+        else
             this._lock();
         return true;
     }
