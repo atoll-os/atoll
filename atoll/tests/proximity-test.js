@@ -18,6 +18,8 @@
 //   J  a refused claim: inert, logged once, the panel stays on
 //   K  a call that is already there when the part starts
 //   L  destroy() gives the claim and the panel back
+//   M  the power key on the dark screen turns it on; near is ignored until far, the next near darkens it; logged
+//   N  the power key's effect ends with the call
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import System from 'system';
@@ -337,6 +339,59 @@ function rig({sensorName = SENSOR} = {}) {
     t.destroy();
     await until(() => held() === 0);
     removeCall(call);
+}
+
+// ---- M ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    check('M no dark screen: the power key is not taken', t.part.wake() === false);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('M power key on the dark screen: taken', t.part.wake() === true);
+    await until(() => display.mode === POWER_ON);
+    check('M ... the panel is on and the touch works, still near', display.mode === POWER_ON && !t.deaf && sensor.near);
+    setNear(true);
+    await settle(150);
+    check('M another near reading does not darken it', display.mode === POWER_ON && !t.deaf, `${display.mode}`);
+    setNear(false);
+    await settle(100);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('M far, then near: dark again', display.mode === POWER_OFF && t.deaf, `${display.mode}`);
+    check('M each reading and change is logged',
+        ['claimed for a call, sensor far', 'sensor near', 'screen dark', 'power key', 'screen on', 'sensor far']
+            .every(s => t.logs.some(l => l.includes(s))), JSON.stringify(t.logs));
+    setCall(call, 7);
+    await until(() => held() === 0 && display.mode === POWER_ON);
+    removeCall(call);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- N ----
+{
+    const t = rig();
+    const first = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    t.part.wake();
+    await until(() => display.mode === POWER_ON);
+    setCall(first, 7);
+    await until(() => held() === 0);
+    removeCall(first);
+    const second = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    await until(() => display.mode === POWER_OFF);
+    check('N the power key holds for one call only: the next call near is dark', display.mode === POWER_OFF && t.deaf,
+        `${display.mode}`);
+    setCall(second, 7);
+    await until(() => held() === 0 && display.mode === POWER_ON);
+    removeCall(second);
+    setNear(false);
+    t.destroy();
 }
 
 // ---- L ----

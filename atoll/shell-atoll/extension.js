@@ -219,7 +219,8 @@ const PARTS = [
             },
         };
     }],
-    // Atoll's own: the screen dark and deaf at the ear during a call, on again away from it (proximity.js). The call
+    // Atoll's own: the screen dark and deaf at the ear during a call, on again away from it or on the power key
+    // (proximity.js). The call
     // is ModemManager's, the sensor iio-sensor-proxy's; it works for every app that calls, as GNOME Calls does not
     // look at the sensor itself. Inert where the phone has no usable sensor
     ['proximity', null, () => {
@@ -243,8 +244,11 @@ const PARTS = [
                 },
             },
         });
+        // first: the power key part would otherwise take the press on the dark panel and ask gsd-power instead
+        const unhook = hookPowerKey(() => part.wake(), {first: true});
         return {
             destroy() {
+                unhook?.();
                 part.destroy();
                 deaf.off();
                 calls.destroy();

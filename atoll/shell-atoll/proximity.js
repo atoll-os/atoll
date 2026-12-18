@@ -23,6 +23,13 @@
 // hides it. The panel is turned on again only if this part turned it off and it is still off: a panel that something
 // else blanked (the power key, the idle timeout) stays as it is.
 //
+// The power key turns the screen back on while it is dark at the ear, as on Android: wake() restores it, and near is
+// then ignored until the sensor reports far once; the next near darkens the screen again. Before, a press went to the
+// power key part (powerkey.js), which asked gsd-power for the panel while this part still held it dark: the owner's
+// call on the 6T (2026-12-18 14:14:13) stayed black for about 20 s, held away from the ear, and two presses
+// (14:14:26, 14:14:29) changed nothing. Each sensor reading and each change of the screen is logged, one line each,
+// because that journal could not tell whether the sensor said near for those 20 s or the panel failed to come back.
+//
 // A phone without a usable sensor is left alone: no HasProximity, no iio-sensor-proxy, or a refused claim make the
 // part inert for that call, with ONE log line per reason, not one per call. The next call asks again, so a sensor that
 // shows up later is used.
@@ -327,8 +334,9 @@ export class Proximity {
         this._claimed = false;
         this._pending = false;
         this._dark = false;
+        this._woken = false;
         this._destroyed = false;
-        this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._apply()),
+        this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._sensorChanged()),
             speaker?.onChanged(() => this._apply())].filter(Boolean);
         this._sync();
     }
@@ -368,16 +376,38 @@ export class Proximity {
             return;
         }
         this._claimed = true;
+        this._log(`Atoll: proximity: claimed for a call, sensor ${this._sensor.near ? 'near' : 'far'}`);
+        this._apply();
+    }
+
+    // The power key: true when the press turned the dark screen on (and is taken), false when the screen was not dark
+    wake() {
+        if (this._destroyed || !this._dark)
+            return false;
+        this._woken = true;
+        this._log('Atoll: proximity: power key: screen on until the sensor reads far');
+        this._apply();
+        return true;
+    }
+
+    _sensorChanged() {
+        if (!this._claimed)
+            return;
+        const near = this._sensor.near;
+        this._log(`Atoll: proximity: sensor ${near ? 'near' : 'far'}`);
+        if (!near)
+            this._woken = false;
         this._apply();
     }
 
     _apply() {
         if (this._destroyed)
             return;
-        const dark = this._claimed && this._sensor.near && !this._speaker?.loud;
+        const dark = this._claimed && this._sensor.near && !this._speaker?.loud && !this._woken;
         if (dark === this._dark)
             return;
         this._dark = dark;
+        this._log(`Atoll: proximity: screen ${dark ? 'dark' : 'on'}`);
         if (dark)
             this._screen.blank();
         else
@@ -385,6 +415,7 @@ export class Proximity {
     }
 
     _release() {
+        this._woken = false;
         if (this._claimed) {
             this._claimed = false;
             this._sensor.release();
