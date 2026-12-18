@@ -18,6 +18,17 @@ atoll (0.1.22) unstable; urgency=medium
     51.1-1+b1, a binNMU that sorts after Atoll's 51.1-1+atoll1, so the
     dependency of atoll-apps (>= 51.1-1+atoll1) took Debian's build. With
     the pin apt goes back to Atoll's. builds-pin.sh checks both cases.
+  * mobile-shell: 51.2.mobile.8-0+atoll13 builds atoll-51 at d26b77a34,
+    which adds gnome-shell-mobile#17: a window's card in the overview ends
+    at full size when its grow-in stops early. A window that opened with
+    the overview hidden, or that left the overview at once, kept a card
+    at scale 0, and the overview showed only the card's shadow (the 6T on
+    rc3). Measured in a headless GNOME Shell Mobile on the 6T's GPU
+    (2026-12-18): before, the card was scale 0 in both cases; with the
+    change it is drawn at full size and shows the window.
+  * tests: overview-probe.sh opens a window from the overview in a
+    headless shell, checks that its card is drawn at full size and keeps
+    screenshots of each step, per GTK renderer.
 
  -- Pascal Garber <pascal@artandcode.studio>  Thu, 17 Dec 2026 19:30:00 +0100
 
