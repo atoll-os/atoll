@@ -4,6 +4,10 @@
 // Atoll is a distribution for phones and for desktops, and the shell's phone parts (the torch, the bootloader, the
 // session switch) mean nothing on a computer. The parts that carry {phoneOnly: true} are skipped there.
 //
+// Where hostname1 does not answer in time, /etc/machine-info's CHASSIS= is read instead: hostnamed takes the chassis
+// from there first, and the image sets it (CHASSIS=desktop on the desktop image). In CI's qemu, hostnamed was started
+// by the call itself and missed the 2 s once (atoll-os/atoll#154, 2026-12-19): the desktop then ran every phone part.
+//
 // The fallback is a handset: hostname1 is not everywhere (a container, a system without systemd-hostnamed), and the
 // OnePlus 6T is the device Atoll is made for. A machine whose chassis is unknown is a handset as well: only a chassis
 // that says a computer says otherwise.
@@ -33,6 +37,24 @@ export const TIMEOUT = 2000;
 
 // The chassis hostname1 reports, or null when it cannot be reached (no hostnamed, a bus without it, no answer)
 // @bus: a Gio.DBusConnection (the system bus); @timeout: milliseconds
+export const MACHINE_INFO = '/etc/machine-info';
+
+// CHASSIS= of a machine-info file (systemd's machine-info(5): shell-style KEY=VALUE lines, the value maybe quoted),
+// or null where the file or the key is not there
+export function chassisFromMachineInfo(path = MACHINE_INFO) {
+    try {
+        const [, bytes] = GLib.file_get_contents(path);
+        for (const line of new TextDecoder().decode(bytes).split('\n')) {
+            const m = line.trim().match(/^CHASSIS=(["']?)([^"']*)\1$/);
+            if (m)
+                return m[2] || null;
+        }
+    } catch {
+        // no such file: no chassis
+    }
+    return null;
+}
+
 export function chassisOf(bus = Gio.DBus.system, timeout = TIMEOUT) {
     try {
         // the property is asked of org.freedesktop.DBus.Properties, which every object with properties has
@@ -41,7 +63,8 @@ export function chassisOf(bus = Gio.DBus.system, timeout = TIMEOUT) {
             Gio.DBusCallFlags.NONE, timeout, null);
         // the answer is a variant of the property's own type: a string here
         return reply.deepUnpack()[0].deepUnpack();
-    } catch {
+    } catch (e) {
+        console.log(`Atoll: chassis: hostname1 did not answer: ${e.message ?? e}`);
         return null;
     }
 }
@@ -58,8 +81,9 @@ export function isHandsetChassis(chassis) {
 }
 
 // Whether this machine is a handset: the override first ('auto', 'handset', 'desktop' or 'laptop'), then hostname1's
-// chassis. @settings: the extension's own GSettings (a get_string() of its own); @bus: a Gio.DBusConnection
-export function isHandset(settings = null, bus = Gio.DBus.system) {
+// chassis, then machine-info's. @settings: the extension's own GSettings (a get_string() of its own); @bus: a
+// Gio.DBusConnection; @machineInfo: the machine-info file
+export function isHandset(settings = null, bus = Gio.DBus.system, machineInfo = MACHINE_INFO) {
     let override = AUTO;
     try {
         override = settings ? settings.get_string(KEY) : AUTO;
@@ -74,5 +98,5 @@ export function isHandset(settings = null, bus = Gio.DBus.system) {
         if (COMPUTERS.includes(forced))
             return false;
     }
-    return isHandsetChassis(chassisOf(bus));
+    return isHandsetChassis(chassisOf(bus) ?? chassisFromMachineInfo(machineInfo));
 }

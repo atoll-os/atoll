@@ -21,6 +21,11 @@ atoll (0.1.23) unstable; urgency=medium
     The power key's handlers and the chord share one wrap of the shell's
     accelerator forwarding (accelerators.js). Not yet tested on a phone.
   * tests: screenshotchord.sh.
+  * shell@atoll: where hostname1 does not answer within 2 s, the chassis
+    is read from /etc/machine-info's CHASSIS= before falling back to a
+    handset. The desktop image in qemu ran every phone part twice
+    (2026-12-19) because hostnamed, started by the call, answered late.
+  * tests: chassis.sh reads machine-info files.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 15:30:00 +0100
 
