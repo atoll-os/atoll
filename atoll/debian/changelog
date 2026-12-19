@@ -26,8 +26,14 @@ atoll (0.1.23) unstable; urgency=medium
     handset. The desktop image in qemu ran every phone part twice
     (2026-12-19) because hostnamed, started by the call, answered late.
   * tests: chassis.sh reads machine-info files.
+  * shell@atoll: a Hotspot tile in the quick settings (#146). A tap turns
+    the hotspot used last, made in GNOME Settings, up or down through
+    NetworkManager; with Wi-Fi off it turns Wi-Fi on first. Where none is
+    set up, it opens Settings' Wi-Fi page. Its subtitle is the network's
+    name while on. Not yet tested on a phone.
+  * tests: hotspot.sh.
 
- -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 15:30:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 16:00:00 +0100
 
 atoll (0.1.22) unstable; urgency=medium
 
