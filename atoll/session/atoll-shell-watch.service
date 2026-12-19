@@ -1,0 +1,8 @@
+[Unit]
+Description=End a GNOME Shell whose main thread is gone, so the session restarts
+After=org.gnome.Shell@atoll.service
+PartOf=gnome-session@atoll.target
+
+[Service]
+ExecStart=/usr/libexec/atoll-shell-watch org.gnome.Shell@atoll.service
+Restart=on-failure

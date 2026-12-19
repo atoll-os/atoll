@@ -1,5 +1,17 @@
 atoll (0.1.23) unstable; urgency=medium
 
+  * session: atoll-shell-watch, a user unit the atoll session wants, ends
+    a GNOME Shell whose main thread is gone so the session restarts. On
+    the 6T (2026-12-19) a kernel oops in the msm DRM driver
+    (atoll-os/linux-fajita#22) ended only gnome-shell's main thread; the
+    process stayed a zombie with 30 live threads, systemd saw no exit, and
+    the screen stayed black and took no key or touch for 35 minutes until
+    a reboot. Every 15 s the watch reads the shell unit's main process; a
+    zombie with other threads left, at two checks in a row, is killed
+    through the unit, whose OnFailure then ends the session. Not yet
+    measured on the phone.
+  * tests: shell-watch.sh, with a stub systemctl and a stand-in /proc,
+    and against a real process whose main thread called pthread_exit.
   * shell@atoll: volume down and power pressed within 150 ms of each other,
     in either order, take one screenshot as GNOME Shell's Print key does
     (Android's chord); neither key then turns the screen off, locks or

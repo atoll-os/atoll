@@ -1,0 +1,52 @@
+#!/bin/sh
+# atoll-shell-watch [UNIT]: ends a GNOME Shell whose main thread is gone, so the session restarts instead of leaving
+# a dead black screen. UNIT is the shell's user unit (org.gnome.Shell@atoll.service by default).
+#
+# On the 6T (2026-12-19) a kernel oops in the msm DRM driver, inside a system call of gnome-shell's main thread
+# (atoll-os/linux-fajita#22), ended that thread alone. The process stayed: a zombie leader with its 30 other threads
+# alive. systemd saw no exit, so neither the unit's OnFailure nor GDM did anything, and the phone kept a black screen
+# that no key and no touch could wake, for 35 minutes until a reboot (atoll-os/atoll#151).
+#
+# Every INTERVAL seconds this reads the unit's MainPID and that process's /proc entry. A process in state Z with more
+# than one thread left, seen so at two checks in a row (a process that exits normally is in that state for a moment
+# only), is killed: systemctl --user kill --signal=SIGKILL on the unit. The unit then fails, its OnFailure ends the
+# session, and GDM starts a new one. Each kill is logged.
+#
+# Settings for the test: ATOLL_SYSTEMCTL (systemctl), ATOLL_PROC (/proc), ATOLL_SHELL_WATCH_INTERVAL (15),
+# ATOLL_SHELL_WATCH_CHECKS (unset: no end; a number: stop after that many checks).
+set -u
+UNIT=${1:-org.gnome.Shell@atoll.service}
+SYSTEMCTL=${ATOLL_SYSTEMCTL:-systemctl}
+PROC=${ATOLL_PROC:-/proc}
+INTERVAL=${ATOLL_SHELL_WATCH_INTERVAL:-15}
+CHECKS=${ATOLL_SHELL_WATCH_CHECKS:-}
+
+# headless PID: the process is a zombie whose other threads still run
+headless() {
+	[ -n "$1" ] && [ "$1" != 0 ] || return 1
+	state=$(sed -n 's/^State:[[:space:]]*\([A-Z]\).*/\1/p' "$PROC/$1/status" 2>/dev/null)
+	[ "$state" = Z ] || return 1
+	set -- "$PROC/$1"/task/*
+	[ $# -gt 1 ]
+}
+
+seen=
+n=0
+while :; do
+	pid=$($SYSTEMCTL --user show -p MainPID --value "$UNIT" 2>/dev/null)
+	if headless "$pid"; then
+		if [ "$seen" = "$pid" ]; then
+			echo "atoll-shell-watch: $UNIT's process $pid has lost its main thread, its other threads still run; killing the unit so the session restarts" >&2
+			$SYSTEMCTL --user kill --signal=SIGKILL "$UNIT" ||
+				echo "atoll-shell-watch: could not kill $UNIT" >&2
+			seen=
+		else
+			seen=$pid
+		fi
+	else
+		seen=
+	fi
+	n=$((n + 1))
+	[ -z "$CHECKS" ] || [ "$n" -lt "$CHECKS" ] || exit 0
+	sleep "$INTERVAL"
+done
