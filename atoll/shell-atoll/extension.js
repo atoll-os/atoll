@@ -30,6 +30,7 @@ import {KeyboardShell} from './keyboardshell.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
+import {ScreenshotChordKeys} from './screenshotchordkeys.js';
 import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
 import {StayAwakeToggle, blankPanel, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
@@ -48,15 +49,15 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
 // overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
-// the torch and the screen at the ear (proximity). The parts whose code is not in this tree (the camera hole, the
+// the torch, the screen at the ear (proximity) and the screenshot chord. The parts whose code is not in this tree (the camera hole, the
 // on-screen keyboard's focus, the keys' sounds and haptics) keep running everywhere: their purpose is a phone's, but
 // what they do without one is not known here.
 //
 // Left out, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
 //   headsup, taskbar, keyguard, secret, authprompt, startcover, endmark, theme, contrast, gtkcss, keyboard/keyboard;
-// - built on that look: power, powermenu, chord, keylaunch, keys (Power and KeyLaunch take Keyguard, PowerMenu and the
-//   Shade), whenlocked, micprompt, pairdialog, bluetooth (their dialogs and the pairing agent take Keyguard),
+// - built on that look: power, powermenu, chord (its screenshot is Atoll's own, screenshotchord.js), keylaunch, keys
+//   (Power and KeyLaunch take Keyguard, PowerMenu and the Shade), whenlocked, micprompt, pairdialog, bluetooth (their dialogs and the pairing agent take Keyguard),
 //   locksound, volume, notifysound (GNOME's own banner plays the sound), modalwatch;
 // - GNOME Mobile does it itself and two would fight: rotation (a VibeOS policy of its own over mutter's; only its
 //   suggestion button is Atoll's own, rotationsuggestion.js, in GNOME's look), closebutton (the title bars' ×);
@@ -262,6 +263,10 @@ const PARTS = [
             },
         };
     }, {phoneOnly: true}],
+    // Atoll's own: Android's screenshot chord, volume down and power within 150 ms, one screenshot as GNOME's Print key
+    // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
+    // power key's handlers, so a chord's power press reaches none of them
+    ['screenshotchord', null, () => new ScreenshotChordKeys(), {phoneOnly: true}],
 ];
 
 // The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any

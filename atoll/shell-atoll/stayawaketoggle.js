@@ -3,8 +3,8 @@
 // cup): icons/atoll-stay-awake-symbolic.svg, recoloured as any symbolic icon.
 //
 // Also the shell's side of the power key: GNOME Shell sends a grabbed accelerator to gsd-media-keys through
-// shellDBus.js's _emitAcceleratorActivated(); hookPowerKey() wraps that one method of the running service, for the
-// power key's binding only. Several parts take the key (powerkey.js, stayawake.js): the first handler that returns
+// shellDBus.js's _emitAcceleratorActivated(); hookPowerKey() filters that (accelerators.js, shared with the screenshot
+// chord), for the power key's binding only. Several parts take the key (powerkey.js, stayawake.js): the first handler that returns
 // true has the press, in the order they were hooked.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -15,6 +15,7 @@ import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quick
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {addAcceleratorFilter} from './accelerators.js';
 import {POWER_KEYCODE} from './stayawake.js';
 
 export class StayAwakeToggle {
@@ -45,17 +46,13 @@ export class StayAwakeToggle {
 }
 
 const powerKeyHandlers = [];
+let removePowerKeyFilter = null;
 
 // handler() on each press of the power key; returns the restore, or null where the shell has no such service. The
 // handlers are asked in order until one takes the press; `first` puts this one before those already there
 export function hookPowerKey(handler, {first = false} = {}) {
-    const service = Main.shellDBusService;
-    const emit = service?._emitAcceleratorActivated;
-    if (typeof emit !== 'function')
-        return null;
     if (powerKeyHandlers.length === 0) {
-        unwidenPowerKey = widenPowerKey();
-        service._emitAcceleratorActivated = function (action, device, timestamp) {
+        removePowerKeyFilter = addAcceleratorFilter(Main.shellDBusService, (action, _device, _timestamp, pass) => {
             // looked up at each press: gsd-media-keys grabs its keys again when it restarts, under new actions
             const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
             if (action !== Meta.KeyBindingAction.NONE && action === power) {
@@ -70,8 +67,11 @@ export function hookPowerKey(handler, {first = false} = {}) {
             } else if (power === Meta.KeyBindingAction.NONE) {
                 console.log(`Atoll: power key: no action for keycode ${POWER_KEYCODE}; action ${action} goes on`);
             }
-            emit.call(this, action, device, timestamp);
-        };
+            pass();
+        });
+        if (!removePowerKeyFilter)
+            return null;
+        unwidenPowerKey = widenPowerKey();
     }
     if (first)
         powerKeyHandlers.unshift(handler);
@@ -82,7 +82,8 @@ export function hookPowerKey(handler, {first = false} = {}) {
         if (i >= 0)
             powerKeyHandlers.splice(i, 1);
         if (powerKeyHandlers.length === 0) {
-            delete service._emitAcceleratorActivated;
+            removePowerKeyFilter?.();
+            removePowerKeyFilter = null;
             unwidenPowerKey?.();
             unwidenPowerKey = null;
         }

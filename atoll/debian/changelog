@@ -1,3 +1,17 @@
+atoll (0.1.23) unstable; urgency=medium
+
+  * shell@atoll: volume down and power pressed within 150 ms of each other,
+    in either order, take one screenshot as GNOME Shell's Print key does
+    (Android's chord); neither key then turns the screen off, locks or
+    changes the volume. A lone power or volume down press goes on 150 ms
+    late. No chord with the screen off, on the lock screen or under a
+    system prompt such as the keyring's: there the keys go on at once.
+    The power key's handlers and the chord share one wrap of the shell's
+    accelerator forwarding (accelerators.js). Not yet tested on a phone.
+  * tests: screenshotchord.sh.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 15:30:00 +0100
+
 atoll (0.1.22) unstable; urgency=medium
 
   * session: Vibe is kept out of the atoll session's start again. On the
