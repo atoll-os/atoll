@@ -23,6 +23,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
+import {Hotspot} from './hotspot.js';
+import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
 import {IdleInhibit, MprisSource} from './idleinhibit.js';
 import {KeyRepeat} from './keyrepeat.js';
@@ -161,6 +163,22 @@ const PARTS = [
             return () => menu.disconnect(id);
         },
     }), {phoneOnly: true}],
+    // Atoll's own: a "Hotspot" tile in GNOME's quick settings, as Android has one (hotspot.js, #146): it turns the
+    // hotspot made in Settings up and down through NetworkManager, and opens Settings where there is none yet
+    ['hotspot', null, (m, extension) => {
+        const nm = new NetworkManagerHotspots();
+        const part = new Hotspot({
+            nm,
+            makeToggle: onTap => new HotspotToggle(onTap, s => extension.gettext(s)),
+            openSettings: openWifiSettings,
+        });
+        return {
+            destroy() {
+                part.destroy();
+                nm.destroy();
+            },
+        };
+    }, {phoneOnly: true}],
     // Atoll's own: Settings' Microphone and Camera switches (Security and privacy) for every app, mirrored into the
     // permission store, which vibeos-sandbox's WirePlumber script watches: while one is blocked, no app gets the
     // microphone (or the camera), and the links one had are taken away (privacy.js). The icon in the top bar while one

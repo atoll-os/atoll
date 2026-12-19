@@ -92,6 +92,10 @@ msgstr "Bildschirm drehen"
 msgid "Flashlight"
 msgstr "Taschenlampe"
 
+#: shell-atoll/hotspottoggle.js:151
+msgid "Hotspot"
+msgstr "Hotspot"
+
 #: shell-atoll/firstpin.js:190 shell-atoll/firstpin.js:213
 msgid "Next"
 msgstr "Weiter"
