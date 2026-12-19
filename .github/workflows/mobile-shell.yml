@@ -94,6 +94,10 @@ jobs:
         run: sh atoll/tests/gestures.sh /opt/gnome-mobile/bin/gnome-shell
       - name: quicksettings-pull.sh
         run: sh atoll/tests/quicksettings-pull.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-tiles.sh (every built-in toggle has an id)
+        run: sh atoll/tests/shade-tiles.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-tiles.sh
+        run: sh atoll/tests/shade-tiles.sh /opt/gnome-mobile/bin/gnome-shell
       - name: app-grid.sh
         run: sh atoll/tests/app-grid.sh /opt/gnome-mobile/bin/gnome-shell
       - name: bootloader.sh

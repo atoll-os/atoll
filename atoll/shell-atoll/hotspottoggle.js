@@ -150,6 +150,7 @@ export class HotspotToggle {
     constructor(onTap, gettext) {
         this._toggle = new QuickToggle({title: gettext('Hotspot'), iconName: 'network-wireless-hotspot-symbolic',
             toggleMode: true});
+        this._toggle.tileId = 'atoll.hotspot';
         this._toggle.connect('clicked', () => onTap());
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);

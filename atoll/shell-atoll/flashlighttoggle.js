@@ -9,6 +9,7 @@ export class FlashlightToggle {
     constructor(onTap, gettext) {
         this._toggle = new QuickToggle({title: gettext('Flashlight'), iconName: 'weather-clear-symbolic',
             toggleMode: true});
+        this._toggle.tileId = 'atoll.flashlight';
         this._toggle.connect('clicked', () => onTap());
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);
