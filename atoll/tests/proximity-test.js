@@ -20,6 +20,7 @@
 //   L  destroy() gives the claim and the panel back
 //   M  the power key on the dark screen turns it on; near is ignored until far, the next near darkens it; logged
 //   N  the power key's effect ends with the call
+//   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import System from 'system';
@@ -175,6 +176,10 @@ function rig({sensorName = SENSOR} = {}) {
             restore: () => {
                 t.deaf = false;
                 panel.restore();
+            },
+            wake: () => {
+                t.deaf = false;
+                panel.turnOn();
             },
         },
         log: m => t.logs.push(m),
@@ -390,6 +395,25 @@ function rig({sensorName = SENSOR} = {}) {
     setCall(second, 7);
     await until(() => held() === 0 && display.mode === POWER_ON);
     removeCall(second);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- O ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    display.mode = POWER_OFF;           // the power key turned it off, away from the ear
+    setNear(true);
+    await until(() => t.part.dark);
+    check('O near on a panel that was off already: dark, the panel off', display.mode === POWER_OFF && t.deaf);
+    check('O the power key: taken', t.part.wake() === true);
+    await until(() => display.mode === POWER_ON);
+    check('O ... and the panel is on, the touch works', display.mode === POWER_ON && !t.deaf, `${display.mode}`);
+    setCall(call, 7);
+    await until(() => held() === 0);
+    removeCall(call);
     setNear(false);
     t.destroy();
 }

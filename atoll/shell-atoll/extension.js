@@ -244,6 +244,10 @@ const PARTS = [
                     deaf.off();
                     panel.restore();
                 },
+                wake() {
+                    deaf.off();
+                    panel.turnOn();
+                },
             },
         });
         // first: the power key part would otherwise take the press on the dark panel and ask gsd-power instead

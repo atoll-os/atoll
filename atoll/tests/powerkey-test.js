@@ -12,9 +12,10 @@
 //   F  DisplayPanel follows PowerSaveMode: on, off, on again, each change told
 //   G  PowerKeyWake on a DisplayPanel: a press on the dark panel is taken, one just after it came on too
 //   H  destroy(): no more changes told
+//   I  the panel still off WAKE_CHECK_MS after the press asked for it: turned on directly; on by then: left alone
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {DISPLAY, DISPLAY_PATH, DisplayPanel, PowerKeyWake, WAKE_GRACE_MS} from '../shell-atoll/powerkey.js';
+import {DISPLAY, DISPLAY_PATH, DisplayPanel, PowerKeyWake, WAKE_CHECK_MS, WAKE_GRACE_MS} from '../shell-atoll/powerkey.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -25,7 +26,7 @@ function check(name, ok, detail = '') {
 
 function rig({off = false, hookable = true} = {}) {
     const t = {off, fading: false, clock: 10000, handler: null, changed: null, restored: false, unwatched: false,
-        woken: 0};
+        woken: 0, turnedOn: 0, checks: []};
     t.part = new PowerKeyWake({
         hookPowerKey: handler => {
             if (!hookable)
@@ -35,6 +36,7 @@ function rig({off = false, hookable = true} = {}) {
         },
         panel: {
             isOff: () => t.off,
+            turnOn: () => t.turnedOn++,
             onChanged: callback => {
                 t.changed = callback;
                 return () => (t.unwatched = true);
@@ -43,6 +45,11 @@ function rig({off = false, hookable = true} = {}) {
         fading: () => t.fading,
         wake: () => t.woken++,
         now: () => t.clock,
+        later: (ms, callback) => {
+            const check = {ms, callback, cancelled: false};
+            t.checks.push(check);
+            return () => (check.cancelled = true);
+        },
     });
     t.set = value => {
         t.off = value;
@@ -83,6 +90,23 @@ check('C2: the panel off behind the lightbox, a press is taken and asks for the 
 
 t.part.destroy();
 check('D: destroy() gives the key and the watch back', t.restored && t.unwatched);
+
+t = rig({off: true});
+t.handler();
+check('I: a press on the dark panel checks it after WAKE_CHECK_MS', t.checks.length === 1 &&
+    t.checks[0].ms === WAKE_CHECK_MS);
+t.checks[0].callback();
+check('I: still off (WakeUpScreen unanswered): turned on directly', t.turnedOn === 1, `turned on ${t.turnedOn}`);
+t.handler();
+t.set(false);
+t.checks[1].callback();
+check('I: on by then: left alone', t.turnedOn === 1, `turned on ${t.turnedOn}`);
+t.set(true);
+t.handler();
+t.handler();
+check('I: a second press replaces the pending check', t.checks[2].cancelled && !t.checks[3].cancelled);
+t.part.destroy();
+check('I: destroy() cancels the pending check', t.checks[3].cancelled);
 t = rig({hookable: false});
 t.part.destroy();
 check('D: without a power key to take, destroy() still ends the watch', t.unwatched);
