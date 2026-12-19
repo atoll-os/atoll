@@ -38,6 +38,32 @@ atoll (0.1.23) unstable; urgency=medium
     Atoll's archive (atoll-archive#32). Until now the image came with
     Debian's GNOME Software 51.0: the fork was built but in no archive.
     Not yet tested on a phone.
+  * shell@atoll: the quick settings' tiles have ids and an order
+    (shadetiles.js, phase 1 of #115). Two keys of the extension's schema,
+    quick-settings-tile-order and quick-settings-hidden-tiles, say which
+    tiles show and in what order; the default order is Wi-Fi, mobile data,
+    Bluetooth, Flashlight, Auto Rotate, Do Not Disturb, Airplane Mode,
+    Hotspot, Stay Awake, Dark Style, Night Light, Power Mode. A tile the
+    system hides (Bluetooth with no adapter) stays hidden whatever the keys
+    say. The system row, the sliders and the background apps stay where
+    they are; a tile an extension adds later goes after the ordered ones;
+    disabling the extension gives the shell's order and visibility back.
+    Nothing writes the keys yet (no editor). Run on GNOME Shell 51.1 in a
+    headless shell at 360x780 and 1920x1080, where Debian's build has five
+    of the toggles (no Wi-Fi, mobile data, Bluetooth or Power Mode). Not
+    yet tested on a phone.
+  * tests: shade-tiles.sh.
+  * shell@atoll: the quick settings' tiles have ids, and two keys say what
+    shows (shadetiles.js, #115 phase 1): quick-settings-tile-order, the
+    ids in the order they show (the default puts Wi-Fi, mobile data,
+    Bluetooth, Flashlight, Auto Rotate and Do Not Disturb first), and
+    quick-settings-hidden-tiles. A tile the system hides itself stays
+    hidden whatever the keys say; an id that names no tile is kept in
+    the key. Disabling the extension gives the shell's order back. Not
+    yet tested on a phone.
+  * tests: shade-tiles.sh, at 360x780 and on a 1920x1080 monitor; run
+    here against GNOME Shell 51.1 (Fedora), not yet against the Mobile
+    shell, whose built-in tile ids it checks in CI.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 16:00:00 +0100
 

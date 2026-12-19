@@ -23,6 +23,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
+import {ShadeTiles} from './shadetiles.js';
 import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
@@ -153,6 +154,12 @@ const PARTS = [
     // Atoll's own: a freshly installed phone asks for a PIN of its own before its lock screen takes the password the
     // image carries (firstpin.js; nothing of it runs on a phone that was upgraded)
     ['firstpin', null, (m, extension) => new FirstPin({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
+    // Atoll's own: the quick settings' tiles by id, in the order and with the hiding two keys say (shadetiles.js, #115); before
+    // the parts that add tiles, so they are in the order from the first
+    ['shadetiles', null, (m, extension) => new ShadeTiles({
+        menu: Main.panel.statusArea.quickSettings?.menu,
+        settings: extension.getSettings(),
+    })],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)
     ['flashlight', null, (m, extension) => new Flashlight({

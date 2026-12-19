@@ -137,6 +137,10 @@ jobs:
           mkdir -p /run/systemd/seats
           sh atoll/tests/desktop-mode.sh desktop
           sh atoll/tests/desktop-mode.sh laptop
+      - name: shade-tiles.sh (the quick settings' tiles by id, on Debian's gnome-shell)
+        run: |
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/shade-tiles.sh
       - name: flatpak-remotes.sh --online
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sh atoll/tests/flatpak-remotes.sh --online

@@ -23,6 +23,7 @@ export class StayAwakeToggle {
     constructor(onTap, gettext, dir) {
         const gicon = new Gio.FileIcon({file: dir.get_child('icons').get_child('atoll-stay-awake-symbolic.svg')});
         this._toggle = new QuickToggle({title: gettext('Stay Awake'), gicon, toggleMode: true});
+        this._toggle.tileId = 'atoll.stay-awake';
         this._toggle.connect('clicked', () => onTap());
         this._indicator = new SystemIndicator();
         this._icon = this._indicator._addIndicator();
