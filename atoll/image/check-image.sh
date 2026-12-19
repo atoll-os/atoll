@@ -11,7 +11,8 @@
 #   - gnome-control-center at the VERSION atoll/settings/build.sh builds (Atoll's fork of GNOME Settings), owner of
 #     /usr/bin/gnome-control-center and org.gnome.Settings.desktop, clean under dpkg --verify; vibeos-settings at its
 #     +atoll1 repack (no Conflicts with the fork), owner of /usr/bin/vibeos-settings
-#   - the packages of system-packages.atoll at least at the version named there
+#   - the packages of system-packages.atoll at least at the version named there, those of archive-builds.atoll
+#     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at exactly that version and not held
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
 #     session asks for one before its lock screen takes the password the image carries
@@ -61,6 +62,12 @@ while read -r k p min; do
 	v=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' "$p" 2>/dev/null || true)
 	if [ "$(status "$p")" = "ii " ] && dpkg --compare-versions "$v" ge "$min"; then ok "$p $v (system-packages.atoll: $min or newer)"; else fail "$p is not installed at $min or newer (found: ${v:-none})"; fi
 done < "$here/system-packages.atoll"
+while read -r k p want; do
+	[ "$k" = pkg ] || continue
+	v=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' "$p" 2>/dev/null || true)
+	st=$(status "$p")
+	if [ "$st" = "ii " ] && [ "$v" = "$want" ]; then ok "$p $v (archive-builds.atoll), not held"; else fail "$p is not installed at $want, or held (found: ${v:-none}, status '$st')"; fi
+done < "$here/archive-builds.atoll"
 if [ "$(status vibeos-mobile-shell)" = "ii " ]; then fail "vibeos-mobile-shell is still installed"; else ok "vibeos-mobile-shell is not installed"; fi
 if [ "$(status gnome-software-plugin-deb)" = "ii " ]; then fail "gnome-software-plugin-deb is installed"; else ok "gnome-software-plugin-deb is not installed"; fi
 o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /opt/gnome-mobile 2>/dev/null || true)

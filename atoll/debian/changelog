@@ -57,6 +57,15 @@ atoll (0.1.22) unstable; urgency=medium
     (2026-12-19): the screen stayed dark after such presses until the call
     ended.
   * tests: powerkey.sh I and proximity.sh O.
+  * image: the 6T's libcamera, ModemManager and NetworkManager come from
+    Atoll's archive, in the system image (archive-builds.atoll, exact
+    versions; GNOME Calls' fork too). The device zip carried the kernel
+    release's +fajita builds, its first boot held them, and the hold kept
+    the phone off Atoll's builds: Debian's libcamera 0.8 had no 6T IPA
+    modules, so GNOME Snapshot found no camera (measured on the 6T,
+    2026-12-19). system.sh installs them, check-image.sh fails an image
+    where one is held or at another version. system-packages.atoll drops
+    libpisp and libyuv, which only libcamera 0.7 needed.
 
  -- Pascal Garber <pascal@artandcode.studio>  Fri, 18 Dec 2026 14:30:00 +0100
 

@@ -1,0 +1,22 @@
+# archive-builds.atoll: Atoll's own builds of Debian packages (atoll/patched-packages/, Atoll's fork of GNOME Calls)
+# that the system image carries, each at exactly this version, from Atoll's archive. Same format as
+# system-packages.atoll. system.sh installs them by NAME=VERSION (atoll-builds.pref's pin 1002 then keeps them on an
+# upgrade, with no hold), check-image.sh fails an image where one is held or at another version, and device-zip.sh
+# appends these lines to the converter's list of the system image's packages.
+# Until 0.2.0-preview1-rc3 the 6T's libcamera 0.7, ModemManager and NetworkManager came as +fajita builds in the device
+# zip; its first boot held them, and the hold kept the phone off these builds: Debian's libcamera 0.8 ran without the
+# 6T's IPA modules and tuning files, so GNOME Snapshot found no camera (measured on the 6T, 2026-12-19).
+# A new build in Atoll's archive needs its version here: the archive keeps only the newest.
+pkg libcamera0.8 0.8.0-4+atoll1
+pkg libcamera-ipa 0.8.0-4+atoll1
+pkg libcamera-v4l2 0.8.0-4+atoll1
+pkg gstreamer1.0-libcamera 0.8.0-4+atoll1
+pkg modemmanager 1.24.2-2+atoll1
+pkg libmm-glib0 1.24.2-2+atoll1
+pkg gir1.2-modemmanager-1.0 1.24.2-2+atoll1
+pkg network-manager 1.58.1-1+fajita1
+pkg libnm0 1.58.1-1+fajita1
+pkg gir1.2-nm-1.0 1.58.1-1+fajita1
+pkg network-manager-tui 1.58.1-1+fajita1
+pkg network-manager-l10n 1.58.1-1+fajita1
+pkg gnome-calls 51.1-1+atoll1

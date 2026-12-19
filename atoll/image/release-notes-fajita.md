@@ -11,8 +11,9 @@ account has VibeOS's published default password.
 
 - `atoll-@VERSION@-system.zip`: Atoll's system image (VibeOS's generic arm64 system image with Atoll's shell and
   session; `atoll` is the default session) as a LineageOS recovery zip.
-- `atoll-@VERSION@-device-fajita.zip`: the 6T's device layer (kernel, modules, firmware, the phone's settings, the
-  +fajita builds of libcamera, ModemManager and NetworkManager), made by VibeOS's `nura-to-vibeos`.
+- `atoll-@VERSION@-device-fajita.zip`: the 6T's device layer (kernel, modules, firmware, the phone's settings), made
+  by VibeOS's `nura-to-vibeos`. The 6T's builds of libcamera, ModemManager and NetworkManager are in the system image,
+  from Atoll's archive.
 - `atoll-@VERSION@-device-fajita-boot.img`: the same boot image for `fastboot boot`, which writes nothing.
 - `SHA256SUMS`, `INSTALL-fajita.txt`.
 
