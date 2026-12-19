@@ -18,10 +18,17 @@
 // press in that fade went to gsd-media-keys and suspended the phone (the 6T, 2026-12-17 15:03:15: the panel on for
 // 65 s with idle-delay 60, "panel off: false", gsd-media-keys' suspend 72 ms later). A press while the screen fades
 // is taken too; being user activity, it lifts the lightbox by itself.
+//
+// WakeUpScreen is not always answered. A panel that the shell turned off itself (the power key on the lit lock screen
+// while Stay Awake or a call holds the phone awake, stayawaketoggle.js blankPanel()) is off behind gsd-power's back:
+// gsd-power still counts the screen as on, and asked to wake it does nothing. In the owner's call on the 6T
+// (2026-12-19 10:36:07, 10:36:10, 10:36:20, 10:36:28) each press was taken and asked, and the panel stayed off until
+// the call ended. So WAKE_CHECK_MS after asking, a panel that is still off is turned on directly, and that is logged.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const WAKE_GRACE_MS = 500;
+export const WAKE_CHECK_MS = 600;
 export const DISPLAY = 'org.gnome.Mutter.DisplayConfig';
 export const DISPLAY_PATH = '/org/gnome/Mutter/DisplayConfig';
 
@@ -53,6 +60,19 @@ export class DisplayPanel {
         return (this._proxy?.get_cached_property('PowerSaveMode')?.unpack() ?? 0) > 0;
     }
 
+    // The panel on now: PowerSaveMode 0, set on mutter's DisplayConfig
+    turnOn() {
+        this._proxy?.get_connection().call(DISPLAY, DISPLAY_PATH, 'org.freedesktop.DBus.Properties', 'Set',
+            new GLib.Variant('(ssv)', [DISPLAY, 'PowerSaveMode', new GLib.Variant('i', 0)]), null,
+            Gio.DBusCallFlags.NONE, -1, null, (bus, res) => {
+                try {
+                    bus.call_finish(res);
+                } catch (e) {
+                    console.error(`Atoll: power key: the panel was not turned on: ${e.message ?? e}`);
+                }
+            });
+    }
+
     onChanged(callback) {
         this._handlers.add(callback);
         return () => this._handlers.delete(callback);
@@ -75,16 +95,20 @@ export class DisplayPanel {
 export class PowerKeyWake {
     // hookPowerKey (handler) => restore or null: handler() is called on each power key press and returns true when
     //                           the press is taken from gsd-media-keys
-    // panel        {isOff() => the panel is off, onChanged(callback) => disconnect, destroy()?}, a DisplayPanel on a
-    //              phone; PowerKeyWake destroys it with itself
+    // panel        {isOff() => the panel is off, turnOn(), onChanged(callback) => disconnect, destroy()?}, a
+    //              DisplayPanel on a phone; PowerKeyWake destroys it with itself
     // fading       () => the screen fades to black while the panel is still on (the screen shield's idle lightbox)
     // wake         () => asks for the panel to come on
     // now          () => milliseconds on a monotonic clock
-    constructor({hookPowerKey, panel, fading = () => false, wake, now = () => GLib.get_monotonic_time() / 1000}) {
+    // later        (ms, callback) => cancel: callback once after ms
+    constructor({hookPowerKey, panel, fading = () => false, wake, now = () => GLib.get_monotonic_time() / 1000,
+        later = timeout}) {
         this._panel = panel;
         this._fading = fading;
         this._wake = wake;
         this._now = now;
+        this._later = later;
+        this._cancelCheck = null;
         this._onAt = -Infinity;
         this._wasOff = panel.isOff();
         this._unwatch = panel.onChanged(() => {
@@ -105,12 +129,27 @@ export class PowerKeyWake {
         const taken = off || fading || sinceOn < WAKE_GRACE_MS;
         console.log(`Atoll: power key: panel off: ${off}, fading: ${fading}, ms since on: ${Math.round(sinceOn)}, ` +
             `taken: ${taken}`);
-        if (off)
+        if (off) {
             this._wake();
+            this._checkOn();
+        }
         return taken;
     }
 
+    _checkOn() {
+        this._cancelCheck?.();
+        this._cancelCheck = this._later(WAKE_CHECK_MS, () => {
+            this._cancelCheck = null;
+            if (!this._panel?.isOff())
+                return;
+            console.log('Atoll: power key: the panel stayed off after WakeUpScreen; turning it on');
+            this._panel.turnOn?.();
+        });
+    }
+
     destroy() {
+        this._cancelCheck?.();
+        this._cancelCheck = null;
         this._restore?.();
         this._restore = null;
         this._unwatch?.();
@@ -118,4 +157,12 @@ export class PowerKeyWake {
         this._panel?.destroy?.();
         this._panel = null;
     }
+}
+
+function timeout(ms, callback) {
+    const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        callback();
+        return GLib.SOURCE_REMOVE;
+    });
+    return () => GLib.source_remove(id);
 }

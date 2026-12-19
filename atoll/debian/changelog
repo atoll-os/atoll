@@ -49,6 +49,14 @@ atoll (0.1.22) unstable; urgency=medium
     not yet measured on the phone.
   * tests: stayawake.sh and idleinhibit.sh check the press on the lock
     screen.
+  * shell@atoll: the power key turns the screen back on during a call.
+    A panel the shell turned off itself is off behind gsd-power's back,
+    which then ignored WakeUpScreen; a panel still off 600 ms after the
+    press asked is now turned on directly. At the ear, a press also turns
+    on a panel that was already off before the ear. Measured on the 6T
+    (2026-12-19): the screen stayed dark after such presses until the call
+    ended.
+  * tests: powerkey.sh I and proximity.sh O.
 
  -- Pascal Garber <pascal@artandcode.studio>  Fri, 18 Dec 2026 14:30:00 +0100
 

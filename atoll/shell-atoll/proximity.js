@@ -29,6 +29,9 @@
 // call on the 6T (2026-12-18 14:14:13) stayed black for about 20 s, held away from the ear, and two presses
 // (14:14:26, 14:14:29) changed nothing. Each sensor reading and each change of the screen is logged, one line each,
 // because that journal could not tell whether the sensor said near for those 20 s or the panel failed to come back.
+// The press turns the panel on also when something else had turned it off before the ear did (the power key itself, a
+// moment earlier): restore() leaves such a panel off, and the owner's call on the 6T (2026-12-19 10:36:12) stayed dark
+// after the press, with "screen on" in the journal.
 //
 // A phone without a usable sensor is left alone: no HasProximity, no iio-sensor-proxy, or a refused claim make the
 // part inert for that call, with ONE log line per reason, not one per call. The next call asks again, so a sensor that
@@ -305,6 +308,17 @@ export class Panel {
         }
     }
 
+    // The panel on, whoever turned it off: the owner pressed the power key
+    async turnOn() {
+        this._ours = false;
+        try {
+            if (await this._get() !== POWER_ON)
+                await this._set(POWER_ON);
+        } catch (e) {
+            console.error(`Atoll: proximity: the panel was not turned on: ${e.message ?? e}`);
+        }
+    }
+
     async restore() {
         if (!this._ours)
             return;
@@ -322,7 +336,8 @@ export class Proximity {
     // calls   {active, onChanged(cb) => disconnect}
     // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect}
     // speaker {loud, onChanged(cb) => disconnect} or null
-    // screen  {blank(), restore()}: the panel off and the touch deaf, and back
+    // screen  {blank(), restore(), wake()}: the panel off and the touch deaf, and back; wake() also turns on a panel
+    //         that something else turned off
     // log     (message) for the one line per reason
     constructor({calls, sensor, speaker = null, screen, log = m => console.log(m)}) {
         this._calls = calls;
@@ -387,6 +402,7 @@ export class Proximity {
         this._woken = true;
         this._log('Atoll: proximity: power key: screen on until the sensor reads far');
         this._apply();
+        this._screen.wake?.();
         return true;
     }
 
