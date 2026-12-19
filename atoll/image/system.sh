@@ -80,16 +80,20 @@ resize2fs "$O/system/rootfs.img" > /dev/null 2>&1
 mount -o loop "$O/system/rootfs.img" "$M"
 
 # atoll-mobile-shell in place of vibeos-mobile-shell (the image's apt has no lists: update first, with the host's resolv.conf),
-# and in the same step the packages of system-packages.atoll at Debian's version (the 6T's libcamera needs them newer)
+# and in the same step the packages of system-packages.atoll at Debian's version and those of archive-builds.atoll at
+# exactly theirs, from Atoll's archive (atoll-archive-keyring, installed by build-system.sh, brings its source and
+# pin). Some of those sort before the build they replace (ModemManager's +atoll1 before VibeOS's +surya3, Calls'
+# before Debian's +b1): --allow-downgrades
 ADD=$(awk '$1 == "pkg" { printf "%s ", $2 }' "$here/system-packages.atoll")
+OWN=$(awk '$1 == "pkg" { printf "%s=%s ", $2, $3 }' "$here/archive-builds.atoll")
 mkdir -p "$M/tmp/ams" "$M/tmp/late"; cp "$AMS" "$M/tmp/ams/"; cp "$IN"/late/*.deb "$M/tmp/late/"
 [ ! -e "$M/etc/resolv.conf" ] && [ ! -L "$M/etc/resolv.conf" ] || mv "$M/etc/resolv.conf" "$M/etc/resolv.conf.atoll"
 cp -L /etc/resolv.conf "$M/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"
 chroot "$M" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive \
-	ADD="$ADD" sh -c 'apt-get -q update &&
+	ADD="$ADD" OWN="$OWN" sh -c 'apt-get -q update &&
 		apt-get -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef install /tmp/late/vibeos-settings_*.deb &&
-		apt-get -y -q --no-install-recommends --allow-remove-essential -o Dpkg::Options::=--force-confdef install /tmp/ams/*.deb /tmp/late/gnome-control-center*.deb /tmp/late/atoll-apps_*.deb vibeos-mobile-shell- $ADD'
+		apt-get -y -q --no-install-recommends --allow-remove-essential --allow-downgrades -o Dpkg::Options::=--force-confdef install /tmp/ams/*.deb /tmp/late/gnome-control-center*.deb /tmp/late/atoll-apps_*.deb vibeos-mobile-shell- $ADD $OWN'
 rm -rf "$M/tmp/ams" "$M/tmp/late" "$M/usr/sbin/policy-rc.d" "$M"/var/lib/apt/lists/*_*
 chroot "$M" apt-get -q clean
 rm -f "$M/etc/resolv.conf"; [ ! -e "$M/etc/resolv.conf.atoll" ] && [ ! -L "$M/etc/resolv.conf.atoll" ] || mv "$M/etc/resolv.conf.atoll" "$M/etc/resolv.conf"
@@ -104,6 +108,12 @@ awk '$1 == "pkg" { print $2, $3 }' "$here/system-packages.atoll" | while read -r
 	v=$(chroot "$M" dpkg-query -W -f '${Version}' "$p")
 	dpkg --compare-versions "$v" ge "$min" || { echo "$p $v: system-packages.atoll wants $min or newer" >&2; exit 1; }
 	echo "system: $p $v"
+done
+awk '$1 == "pkg" { print $2, $3 }' "$here/archive-builds.atoll" | while read -r p want; do
+	v=$(chroot "$M" dpkg-query -W -f '${Version}' "$p")
+	st=$(chroot "$M" dpkg-query -W -f '${db:Status-Abbrev}' "$p")
+	[ "$v" = "$want" ] && [ "$st" = "ii " ] || { echo "$p $v ($st): archive-builds.atoll wants $want, not held" >&2; exit 1; }
+	echo "system: $p $v (Atoll's archive)"
 done
 
 # Plymouth: the theme atoll-branding ships (the device package's plymouthd.conf, when one is installed later, chooses its own)

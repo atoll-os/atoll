@@ -1,7 +1,7 @@
 #!/bin/sh
 # device-zip.sh IN OUT VERSION: the OnePlus 6T's device zip, with VibeOS's converter (image/nura/nura-to-vibeos) from
-# the Nura build, the linux-fajita kernel and the +fajita packages that device-fetch.sh put into IN (fajita-pins.env has
-# the pins). OUT gets, named for Atoll's release:
+# the Nura build and the linux-fajita kernel that device-fetch.sh put into IN (fajita-pins.env has the pins). OUT gets,
+# named for Atoll's release:
 #   atoll-VERSION-device-fajita.zip        the device zip (LineageOS recovery installs it after the system zip)
 #   atoll-VERSION-device-fajita-boot.img   its boot image, for "fastboot boot" (writes nothing to the phone)
 #   device-report.txt                      the converter's report (inputs with sha256, what was carried over)
@@ -18,21 +18,21 @@ OUT=${2:?usage: device-zip.sh IN OUT VERSION}
 V=${3:?usage: device-zip.sh IN OUT VERSION}
 root=$(cd "$here/../.." && pwd)
 for f in "$IN/update-binary" "$IN/device-inputs.txt"; do [ -s "$f" ] || { echo "device-zip: no $f (device-fetch.sh)" >&2; exit 1; }; done
-[ -d "$IN/kernel" ] && [ -d "$IN/debs" ] || { echo "device-zip: $IN has no kernel/ or debs/ (device-fetch.sh)" >&2; exit 1; }
+[ -d "$IN/kernel" ] || { echo "device-zip: $IN has no kernel/ (device-fetch.sh)" >&2; exit 1; }
 [ ! -e "$OUT" ] || { echo "device-zip: $OUT exists" >&2; exit 1; }
 mkdir -p "$OUT/conv"
 IN=$(cd "$IN" && pwd)
 OUT=$(cd "$OUT" && pwd)
 
-# VibeOS's list of the system image's packages, with Atoll's newer ones (system.sh installs them) over it
-cat "$root/image/nura/data/system-packages.txt" "$here/system-packages.atoll" > "$OUT/system-packages.txt"
+# VibeOS's list of the system image's packages, with Atoll's (system.sh installs them) over it
+cat "$root/image/nura/data/system-packages.txt" "$here/system-packages.atoll" "$here/archive-builds.atoll" \
+	> "$OUT/system-packages.txt"
 make -C "$root/image/nura/initramfs" CROSS_CC="${CROSS_CC:-$(command -v aarch64-linux-gnu-gcc || echo gcc)}"
 UPDATE_BINARY="$IN/update-binary" "$root/image/nura/nura-to-vibeos" \
 	--out "$OUT/conv" \
 	--work "${NURA_WORK_DIR:-$OUT/work}" \
 	--cache "${NURA_CACHE:-$HOME/.cache/nura-to-vibeos}" \
 	--kernel "$IN/kernel" \
-	--device-debs "$IN/debs" \
 	--system-packages "$OUT/system-packages.txt" \
 	--cmdline-add "$FAJITA_CMDLINE_ADD" \
 	"$NURA_BUILD_URL"

@@ -1,7 +1,7 @@
 name: Image device zip
 
-# The OnePlus 6T's device zip, made with VibeOS's image/nura/nura-to-vibeos from the Nura build, the linux-fajita kernel
-# and the +fajita packages (atoll/image/fajita-pins.env has the pins; atoll/image/device-*.sh the scripts), then run
+# The OnePlus 6T's device zip, made with VibeOS's image/nura/nura-to-vibeos from the Nura build and the linux-fajita
+# kernel (atoll/image/fajita-pins.env has the pins; atoll/image/device-*.sh the scripts), then run
 # through VibeOS's own tests: the converter's unit tests, the zip in a chroot of LineageOS recovery's ramdisk
 # (image/nura/test/zip-test.sh) and the boot image in qemu (qemu-boot.sh). Nothing is published here; image-release.yml
 # calls this workflow and attaches what it uploads (artifact device-zip) to the release.
@@ -11,6 +11,8 @@ on:
       - "atoll/image/device-*.sh"
       - "atoll/image/lineage-fetch.sh"
       - "atoll/image/fajita-pins.env"
+      - "atoll/image/archive-builds.atoll"
+      - "atoll/image/system-packages.atoll"
       - "image/nura/**"
       - ".github/workflows/image-device.yml"
   workflow_dispatch:
@@ -66,7 +68,7 @@ jobs:
           curl -fsSLo "$RUNNER_TEMP/k.deb" "$p/$f"
           sudo dpkg-deb -x "$RUNNER_TEMP/k.deb" /
           test -s /usr/share/keyrings/debian-archive-keyring.gpg
-      - name: Inputs (kernel release, device packages, LineageOS updater)
+      - name: Inputs (kernel release, LineageOS updater)
         run: sh atoll/image/device-fetch.sh "$OUT/in"
       - name: Device zip (nura-to-vibeos)
         run: sh atoll/image/device-zip.sh "$OUT/in" "$OUT/zip" "${{ inputs.version || 'ci' }}"
