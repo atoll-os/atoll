@@ -48,6 +48,8 @@ export const TILE_IDS = {
     PowerProfilesToggle: 'power-mode',
     DoNotDisturbToggle: 'do-not-disturb',
     KeyboardBrightnessToggle: 'keyboard-backlight',
+    // GNOME Shell Mobile's own (status/flashlight.js), a QuickMenuToggle; Atoll's is atoll.flashlight
+    FlashlightToggle: 'flashlight',
 };
 
 // A pure function of the ids: the order they show in. First the ids of `order` that exist, in that order; then every other

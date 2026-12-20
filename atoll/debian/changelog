@@ -59,7 +59,8 @@ atoll (0.1.23) unstable; urgency=medium
     shell, whose built-in tile ids it checks in CI.
   * shell@atoll: the toggles with a menu (Wi-Fi, mobile data, Bluetooth,
     power mode, among others: QuickMenuToggle, no QuickToggle) are tiles
-    too. The keys did not order or hide them.
+    too. The keys did not order or hide them. GNOME Shell Mobile's own
+    Flashlight tile, one of them, has the id flashlight.
   * tests: shade-tiles.sh orders a toggle with a menu.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 16:00:00 +0100

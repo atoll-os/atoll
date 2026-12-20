@@ -14,7 +14,7 @@
     <key name="quick-settings-tile-order" type="as">
       <default>['wifi', 'mobile-data', 'bluetooth', 'atoll.flashlight', 'auto-rotate', 'do-not-disturb', 'airplane-mode', 'atoll.hotspot', 'atoll.stay-awake', 'dark-style', 'night-light', 'power-mode']</default>
       <summary>Quick settings tile order</summary>
-      <description>The ids of the quick settings' tiles in the order they show. The first ones are the first row when the quick settings are collapsed. An id that names no tile now (an extension that is off) is kept and takes its place again when the tile returns; a tile this list does not name goes after the ones it names. The ids of GNOME's own tiles: wifi, mobile-data, wired, bluetooth, bluetooth-tethering, vpn, airplane-mode, auto-rotate, dark-style, night-light, power-mode, do-not-disturb, keyboard-backlight. Atoll's own: atoll.flashlight, atoll.hotspot, atoll.stay-awake. Reset the key to get the default order.</description>
+      <description>The ids of the quick settings' tiles in the order they show. The first ones are the first row when the quick settings are collapsed. An id that names no tile now (an extension that is off) is kept and takes its place again when the tile returns; a tile this list does not name goes after the ones it names. The ids of GNOME's own tiles: wifi, mobile-data, wired, bluetooth, bluetooth-tethering, vpn, airplane-mode, auto-rotate, dark-style, night-light, power-mode, do-not-disturb, keyboard-backlight; GNOME Shell Mobile's own: flashlight. Atoll's own: atoll.flashlight, atoll.hotspot, atoll.stay-awake. Reset the key to get the default order.</description>
     </key>
     <key name="quick-settings-hidden-tiles" type="as">
       <default>[]</default>
