@@ -391,7 +391,7 @@ async function phone() {
     });
 
     await step('J', async () => {
-        const spans = new Map(grid().get_children().map(c =>
+        const spans = new Map(grid().get_children().filter(c => c !== part()._pager.row).map(c =>
             [c, grid().layout_manager.get_child_meta(grid(), c).column_span]));
         const listPan = part()._listPan;
         await pullDown();

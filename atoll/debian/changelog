@@ -1,5 +1,16 @@
 atoll (0.1.23) unstable; urgency=medium
 
+  * shell@atoll: the expanded shade's tiles in pages (#115, phase 3).
+    More tiles than a page holds (four rows in portrait, two in
+    landscape) make a second page; page dots show under the tiles from
+    two pages on, a tap on a dot goes to that page, and a sideways swipe
+    on the tiles changes the page (a vertical one still collapses the
+    shade). Rows that share the system row stay where they are. The
+    pages' height is that of the tallest page, a menu opens over the grid from a
+    tile on any page, keyboard focus on a tile brings its page into view,
+    and the shade opens on the first page. Not yet tested on a phone.
+  * tests: shade-pages.sh, at 360x780, in landscape and on a large
+    monitor.
   * session: atoll-shell-watch, a user unit the atoll session wants, ends
     a GNOME Shell whose main thread is gone so the session restarts. On
     the 6T (2026-12-19) a kernel oops in the msm DRM driver
