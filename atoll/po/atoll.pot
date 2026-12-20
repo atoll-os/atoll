@@ -87,8 +87,32 @@ msgstr ""
 msgid "Flashlight"
 msgstr ""
 
-#: shell-atoll/hotspottoggle.js:151
+#: shell-atoll/hotspottoggle.js:202
 msgid "Hotspot"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:229
+msgid "No hotspot set up yet"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:233
+msgid "Connected devices"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:234
+msgid "Network name"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:236
+msgid "Show password"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:244
+msgid "Password"
+msgstr ""
+
+#: shell-atoll/hotspottoggle.js:250
+msgid "Hotspot Settings"
 msgstr ""
 
 #: shell-atoll/firstpin.js:190 shell-atoll/firstpin.js:213

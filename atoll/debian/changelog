@@ -31,7 +31,15 @@ atoll (0.1.23) unstable; urgency=medium
     NetworkManager; with Wi-Fi off it turns Wi-Fi on first. Where none is
     set up, it opens Settings' Wi-Fi page. Its subtitle is the network's
     name while on. Not yet tested on a phone.
-  * tests: hotspot.sh.
+  * shell@atoll: the Hotspot tile has a menu (#146): the network's name,
+    the devices connected (the stations iw lists for the Wi-Fi interface,
+    asked every 5 s while the menu is open; the row is left out where iw
+    cannot be run), a "Show password" switch that reads the password from
+    NetworkManager only when turned on and drops it when turned off or the
+    menu closes, a QR code to join (GnomeQR; the text WIFI:T:WPA;S:..;P:..;;)
+    and "Hotspot Settings". An open network shows its code at once. The
+    password is never logged. Not yet tested on a phone.
+  * tests: hotspot.sh, hotspot-menu.sh.
   * image: GNOME Software next (gnome-software, -common and
     -plugin-flatpak 51.1-1+next202612130119, Atoll's fork) is in
     archive-builds.atoll and Atoll's pin, so the image installs it from

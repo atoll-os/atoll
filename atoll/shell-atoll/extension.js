@@ -176,7 +176,7 @@ const PARTS = [
         const nm = new NetworkManagerHotspots();
         const part = new Hotspot({
             nm,
-            makeToggle: onTap => new HotspotToggle(onTap, s => extension.gettext(s)),
+            makeToggle: (onTap, menu) => new HotspotToggle(onTap, s => extension.gettext(s), menu),
             openSettings: openWifiSettings,
         });
         return {

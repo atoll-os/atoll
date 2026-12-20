@@ -14,21 +14,49 @@
 // The tile shows what NetworkManager says, not what was asked for: on (its subtitle the network's name) while a hotspot
 // connection is active or coming up on the device, off otherwise, unavailable without a Wi-Fi device.
 //
-// Not here yet (#146): its menu (connected devices, the name and password, a QR code to join, "Hotspot Settings").
+// Its menu (#146) tells what is up: how many devices are connected, the network's name, the password and a QR code to
+// join, and "Hotspot Settings". The password is read from NetworkManager only when the "Show password" switch is turned
+// on, held only while it stays on (and the menu open), and never logged; the QR code carries it, so it shows with it
+// (an open network has none: its code shows at once). The count is what the nl80211 station list says (clients()),
+// asked while the menu is open and the hotspot is on, every CLIENTS_POLL_MS. Where it cannot be read the row is left out.
 import GLib from 'gi://GLib';
 
 export const READY_TIMEOUT_MS = 10000;
+export const CLIENTS_POLL_MS = 5000;
+
+// the text a camera reads to join a network, in the common WIFI: format
+// (WIFI:T:WPA;S:<name>;P:<password>;;, an open network WIFI:T:nopass;S:<name>;;): \ ; , : " in a value are escaped, and
+// a value of hexadecimal digits only is quoted, or the reader takes it for the bytes of a name or a key
+export function wifiQrText({ssid, password = null}) {
+    const value = text => {
+        const escaped = text.replace(/[\\;,:"]/g, c => `\\${c}`);
+        return /^[0-9a-fA-F]+$/.test(text) ? `"${escaped}"` : escaped;
+    };
+    return password
+        ? `WIFI:T:WPA;S:${value(ssid)};P:${value(password)};;`
+        : `WIFI:T:nopass;S:${value(ssid)};;`;
+}
+
+// the stations in `iw dev <interface> station dump`: one "Station <address> (on <interface>)" line each
+export function countStations(text) {
+    return (text.match(/^Station /gm) ?? []).length;
+}
 
 export class Hotspot {
     // @nm: NetworkManager as this part needs it (hotspottoggle.js's NetworkManagerHotspots, the tests' stand-in):
     //   onChanged(callback) => disconnect   anything below changed
     //   hasDevice()                         there is a Wi-Fi device
     //   ready()                             the Wi-Fi device can take a connection (on, not unavailable)
-    //   active()                            {id, ssid} of the hotspot connection active or activating on it, or null
-    //   hotspots()                          [{id, ssid, timestamp}], the hotspot connections there are
+    //   active()                            {id, ssid, secured} of the hotspot connection active or activating on it, or null
+    //   hotspots()                          [{id, ssid, secured, timestamp}], the hotspot connections there are
+    //   password(id) => Promise<string>     the connection's password (rejects where there is none to read)
+    //   clients() => Promise<number|null>   the devices connected to the active hotspot, null where that cannot be read
     //   wirelessEnabled(), enableWireless()
     //   activate(id) => Promise, deactivate() => Promise
-    // @makeToggle: (onTap) => the tile, with setState({state: 'on'|'off'|'unavailable', ssid}) and destroy()
+    // @makeToggle: (onTap, menu) => the tile, with setState({state: 'on'|'off'|'unavailable', ssid}),
+    //   setMenu(model) and destroy(). menu is what its menu tells back: {opened(open), reveal(shown), settings()}.
+    //   model: {ssid: the network's name (the active one's, else the last one's; null: none set up), on,
+    //     devices: number|null, secured, revealed, password: only while revealed, qr: the text of the QR code or null}
     // @openSettings: () => Settings' Wi-Fi page
     // @later: (ms, callback) => cancel
     constructor({nm, makeToggle, openSettings, later = timeout}) {
@@ -36,7 +64,18 @@ export class Hotspot {
         this._openSettings = openSettings;
         this._later = later;
         this._waiting = null;           // {cancel, unwatch, ssid}: Wi-Fi turned on, the hotspot comes once it is ready
-        this._toggle = makeToggle(() => this._tap());
+        this._menuOpen = false;
+        this._revealed = null;          // {id, password}: the "Show password" switch is on
+        this._revealToken = 0;
+        this._clients = null;
+        this._clientsToken = 0;
+        this._polling = null;           // null, or {cancel}: the count is asked while the menu is open and the hotspot on
+        this._lastMenu = null;
+        this._toggle = makeToggle(() => this._tap(), {
+            opened: open => this._menuOpened(open),
+            reveal: shown => this._reveal(shown),
+            settings: () => this._openSettings(),
+        });
         this._unwatch = nm.onChanged(() => this._show());
         this._show();
     }
@@ -53,6 +92,100 @@ export class Hotspot {
             this._toggle?.setState({state: 'on', ssid: this._waiting.ssid});
         else
             this._toggle?.setState({state: this.state, ssid: this._nm.active()?.ssid ?? null});
+        if (this._revealed && this._nm.active()?.id !== this._revealed.id)
+            this._revealed = null;
+        this._syncPolling();
+        this._showMenu();
+    }
+
+    // @force: even where the model is the one shown before (the switch was turned, and the answer is no)
+    _showMenu(force = false) {
+        if (!this._toggle)
+            return;
+        const active = this._nm.active();
+        const shown = active ?? this._newest();
+        const model = {ssid: shown?.ssid ?? null, on: !!active, devices: active ? this._clients : null,
+            secured: !!shown?.secured, revealed: !!this._revealed, password: this._revealed?.password ?? null, qr: null};
+        if (active && active.ssid) {
+            if (this._revealed)
+                model.qr = wifiQrText({ssid: active.ssid, password: this._revealed.password});
+            else if (!active.secured)
+                model.qr = wifiQrText({ssid: active.ssid});
+        }
+        const key = JSON.stringify(model);
+        if (!force && key === this._lastMenu)
+            return;
+        this._lastMenu = key;
+        this._toggle.setMenu(model);
+    }
+
+    _menuOpened(open) {
+        this._menuOpen = open;
+        if (!open) {
+            this._revealToken++;
+            this._revealed = null;
+        }
+        this._syncPolling();
+        this._showMenu();
+    }
+
+    // "Show password": the password is read when the switch goes on and dropped when it goes off, the menu closes or the
+    // hotspot goes down
+    _reveal(shown) {
+        const token = ++this._revealToken;
+        const active = this._nm.active();
+        if (!shown || !active?.secured) {
+            this._revealed = null;
+            this._showMenu(true);
+            return;
+        }
+        this._nm.password(active.id).then(password => {
+            if (!password)
+                throw new Error('none stored');
+            if (token !== this._revealToken || this._nm.active()?.id !== active.id)
+                return;
+            this._revealed = {id: active.id, password};
+            this._showMenu(true);
+        }).catch(e => {
+            console.error(`Atoll: hotspot: password not read: ${e.message ?? e}`);
+            if (token === this._revealToken) {
+                this._revealed = null;
+                this._showMenu(true);
+            }
+        });
+    }
+
+    _syncPolling() {
+        const want = this._menuOpen && !!this._nm.active();
+        if (want && !this._polling) {
+            this._polling = {cancel: null};
+            this._pollClients();
+        } else if (!want && this._polling) {
+            this._stopPolling();
+            this._showMenu();
+        }
+    }
+
+    _pollClients() {
+        const token = ++this._clientsToken;
+        const polling = this._polling;
+        this._nm.clients().catch(() => null).then(count => {
+            if (token !== this._clientsToken || this._polling !== polling)
+                return;
+            this._clients = count;
+            this._showMenu();
+            polling.cancel = this._later(CLIENTS_POLL_MS, () => {
+                polling.cancel = null;
+                this._pollClients();
+            });
+        });
+    }
+
+    _stopPolling() {
+        this._polling?.cancel?.();
+        this._polling = null;
+        this._clientsToken++;
+        this._clients = null;
     }
 
     // the hotspot connection used last, or null
@@ -128,6 +261,9 @@ export class Hotspot {
     }
 
     destroy() {
+        this._stopPolling();
+        this._revealToken++;
+        this._revealed = null;
         this._stopWaiting();
         this._unwatch?.();
         this._unwatch = null;
