@@ -12,7 +12,9 @@ on:
       - "atoll/tests/mutter-close.sh"
       # the collapsed shade works only in GNOME Shell Mobile: its test means something here only
       - "atoll/shell-atoll/shadecollapse.js"
+      - "atoll/shell-atoll/shadepages.js"
       - "atoll/tests/shade-collapse.*"
+      - "atoll/tests/shade-pages.*"
       - ".github/workflows/mobile-shell.yml"
   push:
     tags: ["pkg/atoll-mobile-shell/**"]
@@ -110,6 +112,12 @@ jobs:
         run: sh atoll/tests/shade-collapse.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shade-collapse.sh (no collapse on a 1920x1080 monitor)
         run: SHELL_MONITOR=1920x1080 sh atoll/tests/shade-collapse.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-pages.sh (the tiles in pages, at the phone's 360x780)
+        run: sh atoll/tests/shade-pages.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-pages.sh (landscape, 780x360)
+        run: SHELL_MONITOR=780x360 sh atoll/tests/shade-pages.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-pages.sh (no pages on a 1920x1080 monitor)
+        run: SHELL_MONITOR=1920x1080 sh atoll/tests/shade-pages.sh /opt/gnome-mobile/bin/gnome-shell
       - name: app-grid.sh
         run: sh atoll/tests/app-grid.sh /opt/gnome-mobile/bin/gnome-shell
       - name: bootloader.sh

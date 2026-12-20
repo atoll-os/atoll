@@ -26,6 +26,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import {QuickMenuToggle, QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
+import {ROWS_PORTRAIT, ShadePager, paginate, rowsPerPage} from './shadepages.js';
 import {isTile} from './shadetiles.js';
 
 // the collapsed row holds this many buttons at least and at most
@@ -118,6 +119,11 @@ const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.Layo
         this.rowSpacing = rowSpacing;
         this.columnSpacing = columnSpacing;
         this.expansion = 1;
+        this.pagePos = 0;
+        this.rowsPerPage = ROWS_PORTRAIT;
+        // set by the part: whether a child may stand on a page; the row of the page dots
+        this.isPaged = null;
+        this.dotsRow = null;
         this._container = null;
         this._styleId = 0;
     }
@@ -161,17 +167,25 @@ const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.Layo
         this.layout_changed();
     }
 
+    setPagePos(pos) {
+        if (this.pagePos === pos)
+            return;
+        this.pagePos = pos;
+        this.layout_changed();
+    }
+
     span(container, child) {
         const span = this.get_child_meta(container, child).column_span;
         return span === -1 ? this.nColumns : Math.clamp(span, 1, this.nColumns);
     }
 
+    // the rows of the shown children in child order, apart from the overlay placeholder and the page dots' row
     rows(container) {
         const rows = [];
         let row = null;
         let used = 0;
         for (const child of container) {
-            if (!child.visible || child === this._placeholder)
+            if (!child.visible || child === this._placeholder || child === this.dotsRow)
                 continue;
             const span = this.span(container, child);
             if (!row || used + span > this.nColumns) {
@@ -189,18 +203,59 @@ const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.Layo
         return Math.max(0, ...row.map(c => c.get_preferred_height(-1)[1]));
     }
 
+    // Where the rows go, top to bottom: single rows, then the tiles' pages (the rows of tiles only, cut into pages, at the
+    // place of the first of them) with the dots' row under them. {blocks: [{row} or {pages}, or {dots}], count: pages}.
+    plan(container) {
+        const rows = this.rows(container);
+        const paged = rows.filter(row => this.isPaged && row.every(c => this.isPaged(c)));
+        const pages = paged.length ? paginate(paged, this.rowsPerPage) : null;
+        const blocks = [];
+        for (const row of rows) {
+            if (!paged.includes(row))
+                blocks.push({row});
+            else if (row === paged[0])
+                blocks.push({pages}, ...(this.dotsRow?.visible ? [{dots: this.dotsRow}] : []));
+        }
+        return {blocks, count: pages?.length ?? 1};
+    }
+
+    pageCount(container) {
+        return this.plan(container).count;
+    }
+
+    // the page CHILD is on (0 for a child that is not on a page)
+    pageOf(container, child) {
+        const pages = this.plan(container).blocks.find(b => b.pages)?.pages ?? [];
+        return Math.max(0, pages.findIndex(page => page.some(row => row.includes(child))));
+    }
+
+    _opensMenu(row) {
+        return row.some(c => c.menu?.actor.visible);
+    }
+
+    // one block's height, for a width, the overlay's room under an open menu's row counted
+    _blockHeight(block, overlay) {
+        const rowsHeight = rows => rows.reduce((h, r) => h + this._rowHeight(r) + (this._opensMenu(r) ? overlay : 0), 0) +
+            Math.max(0, rows.length - 1) * this.rowSpacing;
+        if (block.pages)
+            return Math.max(...block.pages.map(rowsHeight));
+        if (block.dots)
+            return block.dots.get_preferred_height(-1)[1];
+        return rowsHeight([block.row]);
+    }
+
     // the grid's height expanded
     fullHeight(container, forWidth) {
-        const rows = this.rows(container);
+        const {blocks} = this.plan(container);
         const [, overlay] = this._placeholder.get_preferred_height(forWidth);
-        return rows.reduce((h, row) => h + this._rowHeight(row), overlay) +
-            Math.max(0, rows.length - 1) * this.rowSpacing;
+        return blocks.reduce((h, b) => h + this._blockHeight(b, overlay), 0) +
+            Math.max(0, blocks.length - 1) * this.rowSpacing;
     }
 
     vfunc_get_preferred_width(container, _forHeight) {
         let [min, nat] = [0, 0];
         for (const child of container) {
-            if (child === this._placeholder)
+            if (child === this._placeholder || child === this.dotsRow)
                 continue;
             const [cMin, cNat] = child.get_preferred_width(-1);
             const span = this.span(container, child);
@@ -223,22 +278,38 @@ const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.Layo
         const column = Math.floor((width - (this.nColumns - 1) * this.columnSpacing) / this.nColumns);
         const rtl = container.text_direction === Clutter.TextDirection.RTL;
         const childBox = new Clutter.ActorBox();
-        let y = box.y1;
-        for (const row of this.rows(container)) {
-            const height = this._rowHeight(row);
-            let index = 0;
-            for (const child of row) {
-                const span = this.span(container, child);
-                const w = column * span + this.columnSpacing * (span - 1);
-                const offset = index * (column + this.columnSpacing);
-                childBox.set_origin(rtl ? box.x2 - offset - w : box.x1 + offset, y);
-                childBox.set_size(w, height);
-                child.allocate(childBox);
-                index += span;
+        // the rows of one page, at Y, shifted sideways by SHIFT; their height
+        const place = (rows, y, shift) => {
+            let top = y;
+            for (const row of rows) {
+                const height = this._rowHeight(row);
+                let index = 0;
+                for (const child of row) {
+                    const span = this.span(container, child);
+                    const w = column * span + this.columnSpacing * (span - 1);
+                    const offset = index * (column + this.columnSpacing) + shift;
+                    childBox.set_origin(rtl ? box.x2 - offset - w : box.x1 + offset, top);
+                    childBox.set_size(w, height);
+                    child.allocate(childBox);
+                    index += span;
+                }
+                top += height + this.rowSpacing;
+                if (this._opensMenu(row))
+                    top += overlay;
             }
-            y += height + this.rowSpacing;
-            if (row.some(c => c.menu?.actor.visible))
-                y += overlay;
+        };
+        let y = box.y1;
+        for (const block of this.plan(container).blocks) {
+            if (block.pages) {
+                block.pages.forEach((page, i) => place(page, y, Math.round((i - this.pagePos) * width)));
+            } else if (block.dots) {
+                childBox.set_origin(box.x1, y);
+                childBox.set_size(width, block.dots.get_preferred_height(width)[1]);
+                block.dots.allocate(childBox);
+            } else {
+                place([block.row], y, 0);
+            }
+            y += this._blockHeight(block, overlay) + this.rowSpacing;
         }
     }
 });
@@ -387,6 +458,17 @@ export class ShadeCollapse {
         this._gridWas = {clip: grid.clip_to_allocation, opacity: grid.opacity};
         grid.clip_to_allocation = true;
 
+        // the tiles in pages: the dots' row is a child of the grid, the layout puts it under the tiles
+        this._pager = new ShadePager({
+            grid,
+            onPos: pos => this._layout.setPagePos(pos),
+            animate: (from, to, velocity, apply, done) => this._tween(from, to, velocity, grid.width, apply, done),
+        });
+        this._layout.isPaged = child => isTile(grid, child);
+        this._layout.dotsRow = this._pager.row;
+        grid.add_child(this._pager.row);
+        this._layout.child_set_property(grid, this._pager.row, 'column-span', -1);
+
         // the collapsed row above the grid, the handle under it
         this._rowLayout = new RowLayout(() => this._queueRebuild());
         this._row = new St.Widget({layout_manager: this._rowLayout, x_expand: true, reactive: false});
@@ -427,9 +509,18 @@ export class ShadeCollapse {
         // place, is laid out at NaN); keyboard focus moving into it expands the shade
         this._own.push([global.stage, global.stage.connect('notify::key-focus', () => {
             const focus = global.stage.key_focus;
-            if (focus && this._expansion < 1 && this._menu.isOpen && grid.contains(focus))
+            if (!focus || !this._menu.isOpen || !grid.contains(focus))
+                return;
+            if (this._expansion < 1)
                 this.expand();
+            // a tile on another page: that page comes into view
+            let child = focus;
+            while (child && child.get_parent() !== grid)
+                child = child.get_parent();
+            if (child && child !== this._pager.row)
+                this._pager.goTo(this._layout.pageOf(grid, child));
         })]);
+        this._own.push([Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._queueRebuild())]);
 
         // closing sets the shade back at once, before the next open lays it out
         this._own.push([menu, menu.connect('menu-closed', () => this._reset())]);
@@ -469,6 +560,8 @@ export class ShadeCollapse {
             child.disconnect(id);
         this._visibleWatched.clear();
         this._clearStandIns();
+        this._pager.destroy();
+        this._pager = null;
 
         const pan = menu._panGesture;
         this._panHandlers.forEach(id => GObject.signal_handler_unblock(pan, id));
@@ -510,6 +603,7 @@ export class ShadeCollapse {
         this._stopAnimation();
         this._pan = null;
         this._standIns?.forEach(s => (s.longPressed = false));
+        this._pager?.reset();
         if (this._expansion !== 0)
             this._setExpansion(0);
     }
@@ -529,6 +623,38 @@ export class ShadeCollapse {
         const timeline = this._timeline;
         this._timeline = null;
         timeline.stop();
+    }
+
+    // APPLY(value) from FROM to TO over DISTANCE px (VELOCITY px/ms at the start, 0 for none), at once without
+    // animations; then ONDONE. Returns what stops it half way.
+    _tween(from, to, velocity, distance, apply, onDone) {
+        const settings = St.Settings.get();
+        if (from === to || !settings.enable_animations || !this._menu.isOpen || !this._menu.box.mapped) {
+            apply(to);
+            onDone?.();
+            return () => {};
+        }
+        const duration = (velocity ? Math.clamp(Math.abs(to - from) * distance / Math.abs(velocity), 100, 300) : 250) *
+            settings.slow_down_factor;
+        const timeline = new Clutter.Timeline({
+            actor: this._menu.box,
+            duration: Math.max(1, Math.round(duration)),
+            progress_mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+        let running = true;
+        timeline.connect('new-frame', () => apply(from + (to - from) * timeline.get_progress()));
+        timeline.connect('stopped', (_t, finished) => {
+            running = false;
+            if (!finished || !this._active)
+                return;
+            apply(to);
+            onDone?.();
+        });
+        timeline.start();
+        return () => {
+            if (running)
+                timeline.stop();
+        };
     }
 
     // to TARGET (0 or 1), at once without animations; then ONDONE
@@ -679,6 +805,10 @@ export class ShadeCollapse {
         this._watchMenus();
         this._clearStandIns();
         const grid = this._menu._grid;
+        const monitor = Main.layoutManager.primaryMonitor;
+        this._layout.rowsPerPage = rowsPerPage(monitor.width, monitor.height);
+        this._layout.layout_changed();
+        this._pager.setCount(this._layout.pageCount(grid));
         const tiles = grid.get_children().filter(c => this._isTile(c));
         // as many as fit the row's width: RowLayout counts them on allocation
         for (const tile of tiles.slice(0, this._rowLayout.count))
