@@ -4,14 +4,14 @@
 //   A  the default order shows, and the system row, sliders and other items stand where they stood
 //   B  an order key reorders; an id that names no tile is ignored and stays in the key
 //   C  a hidden id hides its tile; a tile the system hides stays hidden when the key does not hide it
-//   D  a tile added later goes after the ordered ones; an Atoll tile's id is its tileId
+//   D  a tile added later goes after the ordered ones; an Atoll tile's id is its tileId; a toggle with a menu is a tile
 //   E  disabling the extension gives the shell's own order and visibility back, enabling it again the keys'
 //   F  on GNOME Shell Mobile: every built-in toggle has an id in TILE_IDS
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {QuickMenuToggle, QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;
@@ -46,8 +46,8 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // everything that is no tile, with its index in the grid
 const others = () => grid().get_children().map((c, i) => [c, i]).filter(([c]) => !part()._records.has(c));
 // a tile of this test: `id` as its tileId, shown or hidden as the system asks
-function addTile(id, visible = true) {
-    const toggle = new QuickToggle({title: id});
+function addTile(id, visible = true, Toggle = QuickToggle) {
+    const toggle = new Toggle({title: id});
     toggle.tileId = id;
     toggle.visible = visible;
     const indicator = new SystemIndicator();
@@ -168,6 +168,12 @@ export async function run() {
     await settle();
     check('D: a tile the key does not name goes after the ordered ones', allIds().at(-1) === 'test.later' &&
         allIds().indexOf('test.later') > allIds().indexOf('test.late'), allIds().join(' '));
+    // the network, Bluetooth and power tiles are QuickMenuToggles, which are no QuickToggles
+    const withMenu = addTile('test.menu', true, QuickMenuToggle);
+    settings().set_strv('quick-settings-tile-order', ['test.menu', 'atoll.stay-awake']);
+    await settle();
+    check('D: a toggle with a menu is a tile too', allIds()[0] === 'test.menu', allIds().join(' '));
+    withMenu.destroy();
     later.destroy();
     late.destroy();
     settings().reset('quick-settings-tile-order');

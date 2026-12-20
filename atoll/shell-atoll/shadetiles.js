@@ -11,7 +11,20 @@
 // already), so that one request is not seen; the tile then shows again on unhiding, until the system's next change.
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
-import {QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {QuickMenuToggle, QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+
+// Whether CHILD of the quick settings' GRID is a tile: a QuickToggle or a QuickMenuToggle (no subclass of the other) of
+// column span 1.
+export function isTile(grid, child) {
+    if (!(child instanceof QuickToggle || child instanceof QuickMenuToggle))
+        return false;
+    try {
+        const span = grid.layout_manager.get_child_meta?.(grid, child)?.column_span;
+        return span === undefined || span === 1;
+    } catch {
+        return true;
+    }
+}
 
 export const ORDER_KEY = 'quick-settings-tile-order';
 export const HIDDEN_KEY = 'quick-settings-hidden-tiles';
@@ -89,14 +102,7 @@ export class ShadeTiles {
 
     // a toggle of one column; the system row, the sliders and the background-apps item are not
     _isTile(child) {
-        if (!(child instanceof QuickToggle))
-            return false;
-        try {
-            const span = this._grid.layout_manager.get_child_meta?.(this._grid, child)?.column_span;
-            return span === undefined || span === 1;
-        } catch {
-            return true;
-        }
+        return isTile(this._grid, child);
     }
 
     tileId(tile) {
