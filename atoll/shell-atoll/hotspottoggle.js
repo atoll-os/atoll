@@ -3,21 +3,40 @@
 //
 // A hotspot connection is what GNOME Settings' "Turn On Wi-Fi Hotspot…" makes: Wi-Fi in mode ap. The one active on the
 // phone's Wi-Fi device counts while it is activating or up, as network.js's is_hotspot does once it is up.
+import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import NM from 'gi://NM';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
-import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import St from 'gi://St';
+import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import {countStations} from './hotspot.js';
+import {qrPixels} from './hotspotqr.js';
 
 Gio._promisify(NM.Client, 'new_async');
 Gio._promisify(NM.Client.prototype, 'activate_connection_async');
 Gio._promisify(NM.Client.prototype, 'deactivate_connection_async');
 Gio._promisify(NM.Client.prototype, 'dbus_set_property');
+Gio._promisify(NM.RemoteConnection.prototype, 'get_secrets_async');
+Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
+
+// iw (the image carries it) lists a hotspot's stations from nl80211 without privileges; /usr/sbin is not on every PATH
+const IW = GLib.find_program_in_path('iw') ??
+    ['/usr/sbin/iw', '/sbin/iw'].find(p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
 
 function ssidText(bytes) {
     return bytes ? NM.utils_ssid_to_utf8(bytes.get_data()) || null : null;
+}
+
+// a hotspot with a key (GNOME Settings makes WPA ones); an open one has no password to show
+function isSecured(connection) {
+    return !!connection.get_setting_wireless_security();
 }
 
 function isHotspot(connection) {
@@ -86,7 +105,8 @@ export class NetworkManagerHotspots {
         const connection = active?.get_connection();
         if (!isHotspot(connection))
             return null;
-        return {id: connection.get_uuid(), ssid: ssidText(connection.get_setting_wireless().get_ssid())};
+        return {id: connection.get_uuid(), ssid: ssidText(connection.get_setting_wireless().get_ssid()),
+            secured: isSecured(connection)};
     }
 
     hotspots() {
@@ -95,6 +115,7 @@ export class NetworkManagerHotspots {
         return this._client.get_connections().filter(isHotspot).map(c => ({
             id: c.get_uuid(),
             ssid: ssidText(c.get_setting_wireless().get_ssid()),
+            secured: isSecured(c),
             timestamp: c.get_setting_connection()?.get_timestamp() ?? 0,
         }));
     }
@@ -107,6 +128,33 @@ export class NetworkManagerHotspots {
         this._client?.dbus_set_property(NM.DBUS_PATH, NM.DBUS_INTERFACE, 'WirelessEnabled',
             new GLib.Variant('b', true), 2000, null).catch(e =>
             console.error(`Atoll: hotspot: Wi-Fi not turned on: ${e.message ?? e}`));
+    }
+
+    // read when asked for only: the secret stays with NetworkManager until then; never logged
+    async password(id) {
+        const connection = this._client?.get_connection_by_uuid(id);
+        if (!connection)
+            throw new Error('the connection is gone');
+        const name = NM.SETTING_WIRELESS_SECURITY_SETTING_NAME;
+        connection.update_secrets(name, await connection.get_secrets_async(name, null));
+        return connection.get_setting_wireless_security()?.get_psk() ?? null;
+    }
+
+    // the devices connected to the active hotspot: the stations nl80211 lists for the device's interface; null where
+    // that cannot be read (no iw, no interface, iw failing)
+    async clients() {
+        const iface = this._device?.get_iface();
+        if (!IW || !iface || !this.active())
+            return null;
+        try {
+            const process = new Gio.Subprocess({argv: [IW, 'dev', iface, 'station', 'dump'],
+                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE});
+            process.init(null);
+            const [stdout] = await process.communicate_utf8_async(null, this._cancellable);
+            return process.get_successful() ? countStations(stdout ?? '') : null;
+        } catch (e) {
+            return null;
+        }
     }
 
     async activate(id) {
@@ -146,15 +194,21 @@ export function openWifiSettings() {
 }
 
 export class HotspotToggle {
-    // @onTap: called on a tap; @gettext: the extension's
-    constructor(onTap, gettext) {
-        this._toggle = new QuickToggle({title: gettext('Hotspot'), iconName: 'network-wireless-hotspot-symbolic',
+    // @onTap: called on a tap; @gettext: the extension's;
+    // @menu: what the menu tells back, {opened(open), reveal(shown), settings()} (hotspot.js)
+    constructor(onTap, gettext, menu) {
+        this._gettext = gettext;
+        this._menuCallbacks = menu;
+        this._toggle = new QuickMenuToggle({title: gettext('Hotspot'), iconName: 'network-wireless-hotspot-symbolic',
             toggleMode: true});
         this._toggle.tileId = 'atoll.hotspot';
         this._toggle.connect('clicked', () => onTap());
+        this._toggle.menu.setHeader('network-wireless-hotspot-symbolic', gettext('Hotspot'));
+        this._toggle.menu.connect('open-state-changed', (_menu, open) => menu.opened(open));
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+        this.setMenu({ssid: null});
     }
 
     // state 'on', 'off' or 'unavailable' (shown, and does not answer a tap); ssid: the subtitle while on
@@ -163,6 +217,59 @@ export class HotspotToggle {
         this._toggle.subtitle = state === 'on' ? ssid : null;
         this._toggle.reactive = state !== 'unavailable';
         this._toggle.opacity = state === 'unavailable' ? 128 : 255;
+    }
+
+    // the menu for the model hotspot.js describes (ssid null: none set up). The switch is the model's, not its own: a
+    // tap asks, and the model that comes back sets it
+    setMenu(model) {
+        const _ = this._gettext;
+        const menu = this._toggle.menu;
+        menu.removeAll();
+        if (model.ssid === null) {
+            const none = new PopupMenu.PopupMenuItem(_('No hotspot set up yet'), {reactive: false, can_focus: false});
+            menu.addMenuItem(none);
+        } else {
+            if (model.on && model.devices !== null)
+                menu.addMenuItem(this._row(_('Connected devices'), String(model.devices)));
+            menu.addMenuItem(this._row(_('Network name'), model.ssid));
+            if (model.on && model.secured) {
+                const show = new PopupMenu.PopupSwitchMenuItem(_('Show password'), model.revealed);
+                // answered after the switch is done: the model that comes back rebuilds the menu, this item with it
+                show.connect('toggled', (_item, state) => GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._menuCallbacks.reveal(state);
+                    return GLib.SOURCE_REMOVE;
+                }));
+                menu.addMenuItem(show);
+                if (model.revealed)
+                    menu.addMenuItem(this._row(_('Password'), model.password));
+            }
+            if (model.qr)
+                this._addQr(menu, model.qr);
+        }
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addAction(_('Hotspot Settings'), () => this._menuCallbacks.settings());
+    }
+
+    _row(title, value) {
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        item.add_child(new St.Label({text: title, y_align: Clutter.ActorAlign.CENTER, x_expand: true}));
+        const label = new St.Label({text: value, y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.END});
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        item.add_child(label);
+        return item;
+    }
+
+    _addQr(menu, text) {
+        const pixels = qrPixels(text);
+        if (!pixels)
+            return;
+        const content = St.ImageContent.new_with_preferred_size(pixels.size, pixels.size);
+        content.set_bytes(global.stage.context.get_backend().get_cogl_context(), pixels.bytes,
+            Cogl.PixelFormat.RGBA_8888, pixels.size, pixels.size, pixels.size * 4);
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        item.add_child(new St.Widget({content, width: pixels.size, height: pixels.size, x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER, content_gravity: Clutter.ContentGravity.RESIZE_ASPECT}));
+        menu.addMenuItem(item);
     }
 
     destroy() {

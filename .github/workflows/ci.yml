@@ -25,7 +25,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
-            gnome-settings-daemon-common
+            gnome-settings-daemon-common gir1.2-gnomeqr-4.0
       - name: Build
         working-directory: atoll
         run: dpkg-buildpackage -us -uc -b
@@ -141,6 +141,10 @@ jobs:
         run: |
           mkdir -p /run/systemd/seats
           sh atoll/tests/shade-tiles.sh
+      - name: hotspot-menu.sh (the Hotspot tile's menu in a headless GNOME Shell)
+        run: |
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/hotspot-menu.sh
       - name: flatpak-remotes.sh --online
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sh atoll/tests/flatpak-remotes.sh --online
