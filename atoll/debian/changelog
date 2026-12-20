@@ -11,6 +11,16 @@ atoll (0.1.23) unstable; urgency=medium
     quick-settings-hidden-tiles, which keep ids that name no tile;
     "Reset" restores both. The vertical and the page gestures are off in
     the mode. Not yet tested on a phone.
+  * shell@atoll: the drag in the quick settings' edit mode (#115, phase
+    4b). Hold a tile for 300 ms and it lifts (a clone slightly larger,
+    with a shadow, above the areas; the tile stays as the gap); the clone
+    follows the finger, the tiles slide as the gap moves into another
+    slot or into the other area, near the sheet's edge the areas scroll
+    by themselves, and on release the clone settles into the gap on a
+    spring that takes the finger's velocity; the keys are written at the
+    release. Escape or a cancelled touch puts everything back. A move
+    before the hold scrolls. With animations off the tile jumps and does
+    not scale. The numbers are proposals. Not yet tested on a phone.
   * tests: shade-edit.sh.
   * shell@atoll: the expanded shade's tiles in pages (#115, phase 3).
     More tiles than a page holds (four rows in portrait, two in
