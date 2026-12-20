@@ -69,7 +69,8 @@ without moving `SHELL_COMMIT`, and the edit mode (the largest part now) would be
 in any split. The cost is that the extension leans on private fields. Three things contain that:
 
 - **One shape check at `enable()`.** It looks for every private field the shade parts use
-  (`_grid`, `_innerBox`, `_messageList`, `_panGesture`, `_overlay`, the list's pan gesture, the
+  (`_grid`, `_innerBox`, `_boxPointer`, `_messageList`, `_panGesture`, the overlay placeholder at
+  `_grid.layout_manager._overlay`, the list's pan gesture at `_messageList._scrollView`, the
   layout's properties). If one is missing, the collapse, the pages and the edit mode stay off, the
   shade is the shell's own, and the log names the missing field. Order and hiding need only `_grid`
   and stay on. (The pattern is Quick Settings Notifications' `ShellShapeError`.)
@@ -151,8 +152,8 @@ phone. A desktop running the extension follows the keys but has no editor in thi
   extension's tile and its signal handlers are never reparented.
 - **A tap does what a tap on the tile's label half does expanded.** For Wi-Fi, Bluetooth and Hotspot
   that is on and off. The same icon never does two things depending on the state of the shade.
-- **A menu never opens over the collapsed row.** A long press on a collapsed button (the existing
-  `popup-menu` signal), or any tile that opens its menu by itself, expands the shade first and opens
+- **A menu never opens over the collapsed row.** A long press on a collapsed button (the stand-in's own long-press gesture: the
+  existing `popup-menu` signal does not fire under touch), or any tile that opens its menu by itself, expands the shade first and opens
   the menu there. The menu's overlay is placed relative to the grid, so this is also the only place
   it can sit correctly. The extension connects to each tile menu's `open-state-changed`, which
   covers every tile, Hotspot included.
@@ -491,9 +492,7 @@ Hotspot (#146) needs nothing from this plan beyond phase 1's `tileId`; it can la
   handlers. The shape check, the tests against the built fork and the undo in `disable()` contain
   it, but the price of "extension where possible" is that a rebase can turn the shade parts off
   until the extension follows. The two seams in decision 1 are the way back to a smaller surface.
-  Unverified until phase 2's spike: that GJS can block the shell's bound handlers by signal; that a
-  layout manager can be swapped on a live grid without losing the overlay's placement; that the
-  list's gesture is found through `get_actions()`.
+  Phase 2's spike confirmed the three (see the last items of this list).
 - **Not upstreamable in this form.** An extension part does not go upstream. If GNOME Shell Mobile
   wants a collapsing shade, the tests and the behaviour carry over, the code does not.
 - **The hold.** 300 ms is a guess between two precedents. Too short lifts tiles while scrolling,
@@ -525,7 +524,21 @@ Hotspot (#146) needs nothing from this plan beyond phase 1's `tileId`; it can la
 - **Tiles while locked.** This plan keeps each indicator's own behaviour and did not read all of
   them. The lock screen cases of `shade-collapse.sh` list what each tile does when tapped locked;
   anything surprising is its own issue.
-- **Assumptions to confirm before phase 2 starts:** that the long press on a toggle emits
-  `popup-menu` under touch in this fork; that the volume slider keeps upstream's output menu (for
-  #55); which test #145 added for the power key over the shade (none was found in `powerkey.sh`);
-  which gnome-shell version Debian's CI leg runs, and that phase 1 holds there.
+- **Phase 2's spike answered the reach questions** (measured 2026-12-19 in a headless GNOME Shell Mobile
+  51.2.mobile.8 at 360x780, in debian:sid on amd64; `atoll/spike/shade-collapse/SPIKE.md` on the branch
+  `shade-spike`, and #115). The first choice of decision 1 holds; neither the fallback nor a fork seam is needed.
+  Three things change in this plan:
+  - The shape check names the fields as they are: the overlay placeholder is
+    `menu._grid.layout_manager._overlay` (not `menu._overlay`), the list's pan gesture hangs on
+    `menu._messageList._scrollView`, and `menu._boxPointer` is needed too.
+  - `column-span` does not survive a layout manager swap: the spans are copied out before the swap and written back
+    on swapping back, from the extension's own layout.
+  - A long press on a toggle under touch gives a click, not `popup-menu` (a plain toggle even switches). The
+    collapsed stand-ins need their own `Clutter.LongPressGesture` for the menu rule of decision 2.
+  What the spike measured: `signal_handler_block` stops `_panGesture`'s four handlers, own handlers run and
+  `unblock` returns them with the same ids; the swap keeps the menus' place; the list's gesture is found through
+  `get_actions()` as the unnamed one with a `may-recognize` handler, and `enabled = false` on it sends a push up to
+  the sheet (the gesture named "StScrollView pan" must not be touched, or the shell logs CRITICALs).
+- **Still unverified:** that the volume slider's output menu opens with two outputs (the headless shell has no audio
+  device; only its construction was read); that phase 1 holds on the Debian CI leg's gnome-shell 51.0-4+b1; which
+  test #145 added for the power key over the shade (none was found in `powerkey.sh`).
