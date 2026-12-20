@@ -73,6 +73,14 @@ export function placeTiles(children, tiles, isTile) {
     return children.map(c => isTile(c) ? wanted.shift() : c);
 }
 
+// the id the keys use for TILE: its own tileId, else the table's for its class, else the class's name
+export function tileIdOf(tile) {
+    if (tile.tileId)
+        return tile.tileId;
+    const name = tile.constructor.name;
+    return TILE_IDS[name] ?? name;
+}
+
 export class ShadeTiles {
     // @menu: the quick settings' menu (QuickSettingsMenu); @settings: shell@atoll's Gio.Settings
     constructor({menu, settings}) {
@@ -108,10 +116,7 @@ export class ShadeTiles {
     }
 
     tileId(tile) {
-        if (tile.tileId)
-            return tile.tileId;
-        const name = tile.constructor.name;
-        return TILE_IDS[name] ?? name;
+        return tileIdOf(tile);
     }
 
     // the ids of the tiles now in the grid, in the shell's order

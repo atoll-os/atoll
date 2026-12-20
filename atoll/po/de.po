@@ -180,3 +180,42 @@ msgstr "Schnelleinstellungen einklappen"
 #: shell-atoll/shadecollapse.js:503
 msgid "Expand Quick Settings"
 msgstr "Schnelleinstellungen ausklappen"
+
+#: shell-atoll/shadeedit.js
+msgid "Edit Quick Settings"
+msgstr "Schnelleinstellungen bearbeiten"
+
+#: shell-atoll/shadeedit.js
+msgid "Done"
+msgstr "Fertig"
+
+#: shell-atoll/shadeedit.js
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: shell-atoll/shadeedit.js
+msgid "Shown when collapsed"
+msgstr "Eingeklappt sichtbar"
+
+#: shell-atoll/shadeedit.js
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+#: shell-atoll/shadeedit.js
+msgid "Tap a tile, then tap here to hide it"
+msgstr "Kachel antippen, dann hier tippen, um sie auszublenden"
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, picked up"
+msgstr "%s, aufgenommen"
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, %d of %d, shown"
+msgstr "%s, %d von %d, sichtbar"
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, %d of %d, hidden"
+msgstr "%s, %d von %d, ausgeblendet"

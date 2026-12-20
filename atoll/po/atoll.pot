@@ -172,3 +172,42 @@ msgstr ""
 #: shell-atoll/shadecollapse.js:503
 msgid "Expand Quick Settings"
 msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Edit Quick Settings"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Done"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Reset"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Shown when collapsed"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Hidden"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+msgid "Tap a tile, then tap here to hide it"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, picked up"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, %d of %d, shown"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "%s, %d of %d, hidden"
+msgstr ""
