@@ -11,6 +11,11 @@ atoll (0.1.23) unstable; urgency=medium
     and the shade opens on the first page. Not yet tested on a phone.
   * tests: shade-pages.sh, at 360x780, in landscape and on a large
     monitor.
+  * shell@atoll: shademotion.js, the maths of the quick settings' edit mode
+    (#115, phase 4): a damped spring that takes the finger's velocity at
+    a drop, the slot rule with hysteresis, edge scrolling and the
+    constants of the drag. Nothing uses it yet.
+  * tests: shade-motion.sh, on gjs alone.
   * session: atoll-shell-watch, a user unit the atoll session wants, ends
     a GNOME Shell whose main thread is gone so the session restarts. On
     the 6T (2026-12-19) a kernel oops in the msm DRM driver
