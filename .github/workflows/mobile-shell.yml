@@ -47,7 +47,12 @@ jobs:
           v=$(sed -n 's/^VERSION=//p' atoll/mobile-shell/build.sh)
           [ "${GITHUB_REF_NAME#pkg/atoll-mobile-shell/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, build.sh $v"; exit 1; }
       - name: Build
-        run: sh atoll/mobile-shell/build.sh "$PWD/out"
+        # a build that is no release gets "~ci<run number>.<commit>" after the version: it sorts below the release, and a later run
+        # above an earlier one (dpkg compares the digits as a number, a commit hash would not rise), so
+        # `apt install ./x.deb` on a phone never skips a rebuild as "already the newest" (#114)
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then ATOLL_VERSION_SUFFIX="~ci${GITHUB_RUN_NUMBER}.$(printf %.7s "$GITHUB_SHA")"; export ATOLL_VERSION_SUFFIX; fi
+          sh atoll/mobile-shell/build.sh "$PWD/out"
       - name: The source tarballs once
         # both architectures build the same commits: the release has one copy
         if: matrix.arch != 'amd64'

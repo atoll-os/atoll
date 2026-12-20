@@ -6,7 +6,7 @@
 #
 # The sources are fetched by commit and checked: the shell is Atoll's branch atoll-51 of atoll-os/gnome-shell-mobile
 # (upstream's tag plus the commits its PATCHES.md lists); patches/mutter/series lists the mutter patches.
-# Settings: JOBS (the container's cores).
+# Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
 VERSION=51.2.mobile.8-0+atoll13
@@ -18,6 +18,10 @@ SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
 SHELL_REF=d26b77a3405f8da3f814ab0f88b16041d2fdfb7c
 SHELL_COMMIT=d26b77a3405f8da3f814ab0f88b16041d2fdfb7c
 PKG=atoll-mobile-shell
+# the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
+# anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
+# new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
+DEB_VERSION=$VERSION${ATOLL_VERSION_SUFFIX:-}
 PREFIX=/opt/gnome-mobile
 RP=$PREFIX/lib/mutter-51:$PREFIX/lib/gnome-shell:$PREFIX/lib
 # the typelibs the shell imports (Debian's gnome-shell Depends, but Mutter's typelibs are the tree's), as
@@ -222,7 +226,7 @@ License: GPL-2.0-or-later
  /usr/share/common-licenses/GPL-2.
 EOF
 {
-	echo "$PKG ($VERSION) unstable; urgency=medium"
+	echo "$PKG ($DEB_VERSION) unstable; urgency=medium"
 	echo
 	echo "  * mutter-mobile and gnome-shell-mobile $TAG built from the commits in the copyright file, in /opt/gnome-mobile."
 	echo
@@ -235,12 +239,12 @@ chmod -R go-w "$D"
 SIZE=$(du -sk --exclude=DEBIAN "$D" | cut -f1)
 cat > "$D/DEBIAN/control" <<EOF
 Package: $PKG
-Version: $VERSION
+Version: $DEB_VERSION
 Architecture: $arch
 Maintainer: Pascal Garber <pascal@artandcode.studio>
 Installed-Size: $SIZE
 Depends: $SHLIBS, $(printf '%s' "$GIR" | tr '\n' ' ' | sed 's/  */ /g')
-Provides: vibeos-mobile-shell (= $VERSION)
+Provides: vibeos-mobile-shell (= $DEB_VERSION)
 Conflicts: vibeos-mobile-shell
 Replaces: vibeos-mobile-shell
 Section: gnome
@@ -254,7 +258,7 @@ Description: GNOME Shell Mobile for Atoll phones
  GNOME Shell and mutter. It takes the place of VibeOS's vibeos-mobile-shell.
 EOF
 (cd "$D" && find . -path ./DEBIAN -prune -o -type f -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' md5sum) > "$D/DEBIAN/md5sums"
-dpkg-deb --root-owner-group -Zxz --build "$D" "$out/${PKG}_${VERSION}_$arch.deb" > /dev/null
-log "$out/${PKG}_${VERSION}_$arch.deb, $(du -h "$out/${PKG}_${VERSION}_$arch.deb" | cut -f1), in $(( ($(date +%s) - t0) / 60 )) min"
+dpkg-deb --root-owner-group -Zxz --build "$D" "$out/${PKG}_${DEB_VERSION}_$arch.deb" > /dev/null
+log "$out/${PKG}_${DEB_VERSION}_$arch.deb, $(du -h "$out/${PKG}_${DEB_VERSION}_$arch.deb" | cut -f1), in $(( ($(date +%s) - t0) / 60 )) min"
 echo "Depends: $SHLIBS"
 rm -rf "$W"
