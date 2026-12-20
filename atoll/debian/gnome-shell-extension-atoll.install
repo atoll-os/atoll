@@ -12,6 +12,7 @@ shell-atoll/flashlight.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/flashlighttoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/hotspot.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/hotspottoggle.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/shadecollapse.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadetiles.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/powerkey.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawake.js usr/share/gnome-shell/extensions/shell@atoll

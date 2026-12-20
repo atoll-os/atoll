@@ -23,6 +23,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
+import {ShadeCollapse} from './shadecollapse.js';
 import {ShadeTiles} from './shadetiles.js';
 import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
@@ -159,6 +160,15 @@ const PARTS = [
     ['shadetiles', null, (m, extension) => new ShadeTiles({
         menu: Main.panel.statusArea.quickSettings?.menu,
         settings: extension.getSettings(),
+    })],
+    // Atoll's own: the shade in two stages on the phone, collapsed (a row of icon buttons over the notifications) and
+    // expanded, with the gestures between them (shadecollapse.js, #115). Only in GNOME Shell Mobile's XSMALL size class,
+    // and only where the menu's private fields are as it expects; else the shade stays the shell's. After shadetiles,
+    // so it is undone before the tiles' order is
+    ['shadecollapse', null, (m, extension) => new ShadeCollapse({
+        menu: Main.panel.statusArea.quickSettings?.menu,
+        settings: extension.getSettings(),
+        gettext: s => extension.gettext(s),
     })],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)

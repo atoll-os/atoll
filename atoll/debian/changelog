@@ -54,6 +54,21 @@ atoll (0.1.23) unstable; urgency=medium
     too. The keys did not order or hide them. GNOME Shell Mobile's own
     Flashlight tile, one of them, has the id flashlight.
   * tests: shade-tiles.sh orders a toggle with a menu.
+  * shell@atoll: on the phone (GNOME Shell Mobile's XSMALL size class)
+    the quick settings open collapsed: one row of round buttons for the
+    first tiles of the order, as many as fit (4 to 8), over the
+    notifications, and a handle under it (shadecollapse.js, #115 phase
+    2). A tap on a button does what a tap on its tile does; a long press
+    expands the shade and opens the tile's menu. A pull down on the shade
+    or a tap on the handle expands it to the shell's grid with sliders; a
+    push up collapses it, the next push up closes it. Expanded, a push up
+    on the notifications collapses the tiles instead of scrolling the
+    list. The same over the lock screen. Where a private field of the
+    shell's quick settings is missing, the part stays off, logs the
+    field, and the shade is the shell's. Not yet tested on a phone.
+  * tests: shade-collapse.sh, at 360x780 and 1920x1080, against GNOME
+    Shell Mobile 51.2.mobile.8 (debian:sid, amd64); skipped on a shell
+    without size classes.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 16:00:00 +0100
 
