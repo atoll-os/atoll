@@ -3,6 +3,8 @@
 # system-packages.atoll. system.sh installs them by NAME=VERSION (atoll-builds.pref's pin 1002 then keeps them on an
 # upgrade, with no hold), check-image.sh fails an image where one is held or at another version, and device-zip.sh
 # appends these lines to the converter's list of the system image's packages.
+# GNOME Software next (Atoll's fork, atoll/software-next/) is here too: without these lines the image came with Debian's
+# GNOME Software 51.0 although the fork was built (found on the 6T, 2026-12-20).
 # Until 0.2.0-preview1-rc3 the 6T's libcamera 0.7, ModemManager and NetworkManager came as +fajita builds in the device
 # zip; its first boot held them, and the hold kept the phone off these builds: Debian's libcamera 0.8 ran without the
 # 6T's IPA modules and tuning files, so GNOME Snapshot found no camera (measured on the 6T, 2026-12-19).
@@ -20,3 +22,6 @@ pkg gir1.2-nm-1.0 1.58.1-1+fajita1
 pkg network-manager-tui 1.58.1-1+fajita1
 pkg network-manager-l10n 1.58.1-1+fajita1
 pkg gnome-calls 51.1-1+atoll1
+pkg gnome-software 51.1-1+next202612130119
+pkg gnome-software-common 51.1-1+next202612130119
+pkg gnome-software-plugin-flatpak 51.1-1+next202612130119

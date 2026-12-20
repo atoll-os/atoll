@@ -32,6 +32,12 @@ atoll (0.1.23) unstable; urgency=medium
     set up, it opens Settings' Wi-Fi page. Its subtitle is the network's
     name while on. Not yet tested on a phone.
   * tests: hotspot.sh.
+  * image: GNOME Software next (gnome-software, -common and
+    -plugin-flatpak 51.1-1+next202612130119, Atoll's fork) is in
+    archive-builds.atoll and Atoll's pin, so the image installs it from
+    Atoll's archive (atoll-archive#32). Until now the image came with
+    Debian's GNOME Software 51.0: the fork was built but in no archive.
+    Not yet tested on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sat, 19 Dec 2026 16:00:00 +0100
 

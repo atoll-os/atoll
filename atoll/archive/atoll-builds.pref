@@ -8,6 +8,7 @@
 # GNOME Calls (51.1-1+atoll1, Atoll's fork) too: Debian's binNMU 51.1-1+b1 sorts after +atoll1, and the rc3 image
 # came with Debian's build although atoll-apps asks for Atoll's.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
+         gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls
 Pin: release o=Atoll
 Pin-Priority: 1002
