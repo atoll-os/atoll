@@ -7,6 +7,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PageIndicators} from 'resource:///org/gnome/shell/ui/pageIndicators.js';
 
 export const ROWS_PORTRAIT = 4;
@@ -43,7 +44,7 @@ export function settlePage(pos, velocity, count) {
 export class ShadePager {
     // @grid: the quick settings' grid (the gesture's actor); @onPos(pos): the layout should place the pages at POS;
     // @animate(from, to, velocity, apply, done): the shade's animation helper
-    constructor({grid, onPos, animate}) {
+    constructor({grid, onPos, animate, onEdit, gettext}) {
         this._grid = grid;
         this._onPos = onPos;
         this._animate = animate;
@@ -53,11 +54,24 @@ export class ShadePager {
 
         this.dots = new PageIndicators(Clutter.Orientation.HORIZONTAL);
         this.dots.y_align = Clutter.ActorAlign.CENTER;
+        this.dots.visible = false;
         this.dots.x_expand = true;
         this._dotsId = this.dots.connect('page-activated', (_d, page) => this.goTo(page));
         // the row in the grid: the layout puts it under the tiles, and shows it with more than one page
-        this.row = new St.BoxLayout({x_expand: true, visible: false});
+        this.row = new St.BoxLayout({x_expand: true});
         this.row.add_child(this.dots);
+        // the edit button, at the trailing end under the tiles it edits; not over the lock screen
+        this.editButton = new St.Button({
+            style_class: 'icon-button', can_focus: true, accessible_name: gettext('Edit Quick Settings'),
+            style: 'min-height: 44px; min-width: 44px;',
+            child: new St.Icon({icon_name: 'document-edit-symbolic', icon_size: 16}),
+        });
+        this._editId = this.editButton.connect('clicked', () => onEdit());
+        this.row.add_child(this.editButton);
+        const locked = () => (this.editButton.visible = !Main.sessionMode.isLocked);
+        locked();
+        this._sessionId = Main.sessionMode.connect('updated', locked);
+        this._editing = false;
 
         this.gesture = new Clutter.PanGesture({pan_axis: Clutter.PanAxis.X, enabled: false});
         this._ids = [
@@ -82,11 +96,21 @@ export class ShadePager {
             return;
         this.count = count;
         this.dots.setNPages(count);
-        this.row.visible = count > 1;
-        this.gesture.enabled = count > 1;
+        this.dots.visible = count > 1;
+        this._syncGesture();
         if (this.pos > count - 1)
             this._set(count - 1);
         this.dots.setCurrentPosition(this.pos);
+    }
+
+    // in the edit mode the page gesture is off
+    setEditing(editing) {
+        this._editing = editing;
+        this._syncGesture();
+    }
+
+    _syncGesture() {
+        this.gesture.enabled = this.count > 1 && !this._editing;
     }
 
     _set(pos) {
@@ -153,6 +177,8 @@ export class ShadePager {
         this._grid.remove_action(this.gesture);
         this._grid.reactive = this._wasReactive;
         this.dots.disconnect(this._dotsId);
+        this.editButton.disconnect(this._editId);
+        Main.sessionMode.disconnect(this._sessionId);
         this.row.destroy();
     }
 }

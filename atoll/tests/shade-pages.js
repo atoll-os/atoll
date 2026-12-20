@@ -190,8 +190,8 @@ async function phone() {
 
     await step('A', async () => {
         await expand();
-        check('A: a full page is one page and no dots', pager().count === 1 && !pager().row.visible &&
-            !pager().gesture.enabled, `pages ${pager().count} dots ${pager().row.visible}`);
+        check('A: a full page is one page and no dots', pager().count === 1 && !pager().dots.visible &&
+            !pager().gesture.enabled, `pages ${pager().count} dots ${pager().dots.visible}`);
         await closeMenu();
     });
 
@@ -207,7 +207,7 @@ async function phone() {
 
     await step('A2', async () => {
         await expand();
-        check('A: one tile more are two pages, dots and the sideways gesture', pager().count === 2 && pager().row.visible &&
+        check('A: one tile more are two pages, dots and the sideways gesture', pager().count === 2 && pager().dots.visible &&
             pager().gesture.enabled && dotButtons().length === 2, `pages ${pager().count}`);
         check('A: the dots show the first page', pager().dots._currentPosition === 0 || pager().pos === 0);
     });

@@ -1,5 +1,17 @@
 atoll (0.1.23) unstable; urgency=medium
 
+  * shell@atoll: the quick settings' edit mode (#115, phase 4a, no drag
+    yet). A button under the tiles of the expanded shade (not over the
+    lock screen) turns the sheet into two areas of stand-ins, "Shown"
+    with the first ones marked as the collapsed row's, and "Hidden". Tap
+    a tile and then another to move it there, or then the hidden area to
+    hide it; or the keyboard: Space picks up, arrows move, Space drops,
+    Escape puts back (a second Escape, "Done" or closing the shade
+    leaves). Each drop writes quick-settings-tile-order and
+    quick-settings-hidden-tiles, which keep ids that name no tile;
+    "Reset" restores both. The vertical and the page gestures are off in
+    the mode. Not yet tested on a phone.
+  * tests: shade-edit.sh.
   * shell@atoll: the expanded shade's tiles in pages (#115, phase 3).
     More tiles than a page holds (four rows in portrait, two in
     landscape) make a second page; page dots show under the tiles from

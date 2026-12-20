@@ -26,6 +26,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import {QuickMenuToggle, QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
+import {ShadeEdit} from './shadeedit.js';
 import {ROWS_PORTRAIT, ShadePager, paginate, rowsPerPage} from './shadepages.js';
 import {isTile} from './shadetiles.js';
 
@@ -415,6 +416,36 @@ export class ShadeCollapse {
         return this._row ?? null;
     }
 
+    get pager() {
+        return this._pager ?? null;
+    }
+
+    get layout() {
+        return this._layout ?? null;
+    }
+
+    // how many buttons the collapsed row holds
+    get rowCount() {
+        return this._rowLayout?.count ?? 0;
+    }
+
+    get editing() {
+        return this._edit?.active ?? false;
+    }
+
+    // the edit mode: the shade expanded first
+    edit() {
+        if (!this._active)
+            return;
+        if (this._expansion < 1)
+            this.expand(() => this._edit.enter());
+        else
+            this._edit.enter();
+    }
+
+    // the mode was left
+    editLeft() {}
+
     get handle() {
         return this._handle ?? null;
     }
@@ -463,7 +494,10 @@ export class ShadeCollapse {
             grid,
             onPos: pos => this._layout.setPagePos(pos),
             animate: (from, to, velocity, apply, done) => this._tween(from, to, velocity, grid.width, apply, done),
+            onEdit: () => this.edit(),
+            gettext: this._,
         });
+        this._edit = new ShadeEdit({collapse: this, menu, settings: this._settings, gettext: this._});
         this._layout.isPaged = child => isTile(grid, child);
         this._layout.dotsRow = this._pager.row;
         grid.add_child(this._pager.row);
@@ -560,6 +594,8 @@ export class ShadeCollapse {
             child.disconnect(id);
         this._visibleWatched.clear();
         this._clearStandIns();
+        this._edit.destroy();
+        this._edit = null;
         this._pager.destroy();
         this._pager = null;
 
@@ -595,14 +631,17 @@ export class ShadeCollapse {
         this._handle.accessible_name = expansion === 1
             ? this._('Collapse Quick Settings') : this._('Expand Quick Settings');
         // a tile's menu has its place in the expanded grid only: collapsing closes it (expanding to open one does not)
-        if (collapsing)
+        if (collapsing) {
+            this._edit?.leave();
             this._menu._activeMenu?.close(false);
+        }
     }
 
     _reset() {
         this._stopAnimation();
         this._pan = null;
         this._standIns?.forEach(s => (s.longPressed = false));
+        this._edit?.leave();
         this._pager?.reset();
         if (this._expansion !== 0)
             this._setExpansion(0);
@@ -706,7 +745,7 @@ export class ShadeCollapse {
     // the sheet's pan: the direction is taken from the first movement
     _panBegin() {
         this._stopAnimation();
-        this._pan = {mode: null, start: this._expansion, range: this._range()};
+        this._pan = {mode: this.editing ? 'none' : null, start: this._expansion, range: this._range()};
     }
 
     _panUpdate(gesture) {
@@ -819,6 +858,7 @@ export class ShadeCollapse {
                 this._visibleWatched.set(child, child.connect('notify::visible', () => this._queueRebuild()));
         }
         this._rowLayout.layout_changed();
+        this._edit?.refresh();
     }
 
     // a round icon button bound to TILE's icon, checked state and sensitivity; a tap does what a tap on the tile does,

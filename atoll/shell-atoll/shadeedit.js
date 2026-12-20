@@ -1,0 +1,536 @@
+// The edit mode of the quick settings' shade (plan: docs/plans/shade-collapse.md, decision 5, #115, phase 4a): the sheet
+// shows two areas of stand-ins, the shown tiles and the hidden ones, and a tile is picked up and put down by tap, tap or by
+// the keyboard; every drop writes the two keys that shadetiles.js reads (the order and the hidden ids). No drag yet (4b).
+//
+// EditModel is the list logic, pure: the keys in, the two lists, a pick-up with its undo, the keys out. ShadeEdit is the
+// view: it hides the shade's own actors while it is on and gives them back, and writes to Gio.Settings on a drop only.
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
+
+import {HIDDEN_KEY, ORDER_KEY, isTile, resolveOrder, tileIdOf} from './shadetiles.js';
+import {CROSSFADE_TIME} from './shademotion.js';
+
+// A pure function of the keys: EXISTING the ids of the tiles there are (the shell's order), ORDER and HIDDEN the keys'
+// values. `shown` and `hidden` are the two lists; ids in the keys that name no tile are kept for the keys written.
+export class EditModel {
+    constructor(existing, order, hidden) {
+        this._order = [...order];
+        this._hiddenKey = [...hidden];
+        const have = new Set(existing);
+        const {all} = resolveOrder([...have], order, hidden);
+        this.shown = all.filter(id => !hidden.includes(id));
+        this.hidden = all.filter(id => hidden.includes(id));
+        this._snapshot = null;
+    }
+
+    get lifted() {
+        return this._snapshot?.id ?? null;
+    }
+
+    // [area, index] of ID, or null: area 'shown' or 'hidden'
+    where(id) {
+        for (const area of ['shown', 'hidden']) {
+            const index = this[area].indexOf(id);
+            if (index >= 0)
+                return [area, index];
+        }
+        return null;
+    }
+
+    // picks ID up, to be put down by place() and drop(), or back by cancel()
+    lift(id) {
+        if (this._snapshot || !this.where(id))
+            return false;
+        this._snapshot = {id, shown: [...this.shown], hidden: [...this.hidden]};
+        return true;
+    }
+
+    // the lifted tile to AREA at INDEX (counted without it, clamped)
+    place(area, index) {
+        const id = this.lifted;
+        if (!id)
+            return false;
+        this.shown = this.shown.filter(i => i !== id);
+        this.hidden = this.hidden.filter(i => i !== id);
+        const list = this[area];
+        list.splice(Math.max(0, Math.min(list.length, index)), 0, id);
+        return true;
+    }
+
+    // puts the lifted tile down where it is: the keys to write, or null if it is where it was lifted from
+    drop() {
+        const snapshot = this._snapshot;
+        this._snapshot = null;
+        if (!snapshot)
+            return null;
+        const same = snapshot.shown.join() === this.shown.join() && snapshot.hidden.join() === this.hidden.join();
+        return same ? null : this.keys();
+    }
+
+    cancel() {
+        if (!this._snapshot)
+            return;
+        ({shown: this.shown, hidden: this.hidden} = this._snapshot);
+        this._snapshot = null;
+    }
+
+    // The keys for the lists as they are: the order is the shown ids, then the hidden ones; an id of the old order that
+    // names no tile stays after the id that preceded it (or first), and so do the hidden key's.
+    keys() {
+        const known = new Set([...this.shown, ...this.hidden]);
+        const order = [...this.shown, ...this.hidden];
+        this._order.forEach((id, i) => {
+            if (known.has(id) || order.includes(id))
+                return;
+            let at = 0;
+            for (let j = i - 1; j >= 0; j--) {
+                const found = order.indexOf(this._order[j]);
+                if (found >= 0) {
+                    at = found + 1;
+                    break;
+                }
+            }
+            order.splice(at, 0, id);
+        });
+        const hidden = [...this.hidden, ...this._hiddenKey.filter(id => !known.has(id))];
+        return {order, hidden};
+    }
+}
+
+// Places its children by their order in `columns` columns of `tileHeight`, `spacing` apart, at least `minRows` rows high;
+// `background` (a child of its own, behind them) fills the box. The slots are by index, so the 4b drag can move a gap.
+const SlotLayout = GObject.registerClass(class SlotLayout extends Clutter.LayoutManager {
+    constructor({columns, spacing, tileHeight, minRows = 0}) {
+        super();
+        this.columns = columns;
+        this.spacing = spacing;
+        this.tileHeight = tileHeight;
+        this.minRows = minRows;
+        this.background = null;
+    }
+
+    _tiles(container) {
+        return container.get_children().filter(c => c !== this.background && c.visible);
+    }
+
+    rows(container) {
+        return Math.max(this.minRows, Math.ceil(this._tiles(container).length / this.columns));
+    }
+
+    vfunc_get_preferred_width(_container, _forHeight) {
+        return [0, 0];
+    }
+
+    vfunc_get_preferred_height(container, _forWidth) {
+        const rows = this.rows(container);
+        const h = rows * this.tileHeight + Math.max(0, rows - 1) * this.spacing;
+        return [h, h];
+    }
+
+    // the box of slot INDEX in a box of WIDTH
+    slotBox(index, width) {
+        const w = Math.floor((width - (this.columns - 1) * this.spacing) / this.columns);
+        const col = index % this.columns;
+        const row = Math.floor(index / this.columns);
+        return [col * (w + this.spacing), row * (this.tileHeight + this.spacing), w, this.tileHeight];
+    }
+
+    vfunc_allocate(container, box) {
+        const width = box.get_width();
+        const rtl = container.text_direction === Clutter.TextDirection.RTL;
+        const childBox = new Clutter.ActorBox();
+        if (this.background) {
+            childBox.set_origin(box.x1, box.y1);
+            childBox.set_size(width, box.get_height());
+            this.background.allocate(childBox);
+        }
+        this._tiles(container).forEach((child, i) => {
+            const [x, y, w, h] = this.slotBox(i, width);
+            childBox.set_origin(rtl ? box.x2 - x - w : box.x1 + x, box.y1 + y);
+            childBox.set_size(w, h);
+            child.allocate(childBox);
+        });
+    }
+});
+
+const fmt = (text, ...args) => text.replace(/%[sd]/g, () => String(args.shift()));
+const isAnimated = () => St.Settings.get().enable_animations;
+
+export class ShadeEdit {
+    // @collapse: the ShadeCollapse the mode belongs to; @menu, @settings (shell@atoll's), @gettext as there
+    constructor({collapse, menu, settings, gettext}) {
+        this._collapse = collapse;
+        this._menu = menu;
+        this._settings = settings;
+        this._ = gettext;
+        this._editor = null;
+        this._ids = [];
+        this._rebuildIdle = 0;
+    }
+
+    get active() {
+        return this._editor !== null;
+    }
+
+    get model() {
+        return this._model ?? null;
+    }
+
+    get editor() {
+        return this._editor;
+    }
+
+    // the tile widgets of the areas, in order
+    get shownTiles() {
+        return this._areas?.shown.get_children().filter(c => c !== this._layouts.shown.background) ?? [];
+    }
+
+    get hiddenTiles() {
+        return this._areas?.hidden.get_children().filter(c => c !== this._layouts.hidden.background) ?? [];
+    }
+
+    // the real tiles of the shade by id: the ones with a tile, in the shell's order
+    _tilesById() {
+        const grid = this._menu._grid;
+        const byId = new Map();
+        for (const child of grid.get_children()) {
+            if (isTile(grid, child) && !byId.has(tileIdOf(child)))
+                byId.set(tileIdOf(child), child);
+        }
+        return byId;
+    }
+
+    enter() {
+        if (this._editor || !this._collapse.active || this._collapse.expansion !== 1 || Main.sessionMode.isLocked)
+            return false;
+        const menu = this._menu;
+        const grid = menu._grid;
+        const collapse = this._collapse;
+        this._hidden = [collapse.row, grid, collapse.handle, menu._messageList].filter(Boolean)
+            .map(actor => [actor, actor.visible]);
+        this._hidden.forEach(([actor]) => (actor.visible = false));
+        collapse.pager.setEditing(true);
+
+        const monitor = Main.layoutManager.primaryMonitor;
+        this._editor = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL, x_expand: true, reactive: true, can_focus: false,
+            style: `min-height: ${Math.max(0, monitor.height - Main.panel.height)}px;`,
+        });
+        this._widgets = new Map();
+        this._tileHeight = 0;
+        this._build();
+        menu._innerBox.insert_child_below(this._editor, grid);
+        this._editor.opacity = isAnimated() ? 0 : 255;
+        if (isAnimated()) {
+            this._editor.ease({opacity: 255, duration: CROSSFADE_TIME * St.Settings.get().slow_down_factor,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+
+        this._ids.push([this._editor, this._editor.connect('key-press-event', (_a, event) => this._onKey(event))]);
+        for (const key of [ORDER_KEY, HIDDEN_KEY])
+            this._ids.push([this._settings, this._settings.connect(`changed::${key}`, () => this._queueRefresh())]);
+        // The menu manager closes the shade on Escape from a capture-phase controller of the menu's actor: this one has to
+        // run before it, so the manager's is taken off and put back after it. Without that controller (another shell) the
+        // shade still closes on Escape, and leaving the mode with it is right.
+        const managers = menu.actor.get_action('popup-manager-key-controller');
+        this._escapeKeys = new Clutter.KeyController();
+        this._escapeKeys.connect('key-press', () => {
+            const [, symbol] = this._escapeKeys.get_key();
+            return symbol === Clutter.KEY_Escape ? this._escape() : Clutter.EVENT_PROPAGATE;
+        });
+        if (managers)
+            menu.actor.remove_action(managers);
+        menu.actor.add_action_full('atoll-shade-edit-keys', Clutter.EventPhase.CAPTURE, this._escapeKeys);
+        if (managers)
+            menu.actor.add_action_full('popup-manager-key-controller', Clutter.EventPhase.CAPTURE, managers);
+        this._ids.push([{disconnect: () => menu.actor.remove_action(this._escapeKeys)}, 0]);
+        this._ids.push([Main.screenShield, Main.screenShield.connect('locked-changed', () => this.leave())]);
+        this._focusFirst();
+        return true;
+    }
+
+    // out of the mode: the shade's own actors back. A tile lifted is put back where it was lifted from first.
+    leave() {
+        if (!this._editor)
+            return;
+        this._model.cancel();
+        for (const [obj, id] of this._ids.splice(0))
+            obj.disconnect(id);
+        if (this._rebuildIdle)
+            GLib.source_remove(this._rebuildIdle);
+        this._rebuildIdle = 0;
+        this._editor.remove_all_transitions();
+        this._editor.destroy();
+        this._scroll = null;
+        this._editor = this._areas = this._layouts = this._model = this._widgets = null;
+        for (const [actor, visible] of this._hidden)
+            actor.visible = visible;
+        this._hidden = [];
+        this._collapse.pager?.setEditing(false);
+        this._collapse.editLeft();
+    }
+
+    destroy() {
+        this.leave();
+    }
+
+    _makeModel() {
+        const byId = this._tilesById();
+        return new EditModel([...byId.keys()], this._settings.get_strv(ORDER_KEY), this._settings.get_strv(HIDDEN_KEY));
+    }
+
+    _build() {
+        const _ = this._;
+        const editor = this._editor;
+        const gridLayout = this._collapse.layout;
+        const columns = Math.max(1, Math.round(gridLayout.nColumns));
+        const byId = this._tilesById();
+        const first = byId.values().next().value;
+        this._tileHeight = first ? first.get_preferred_height(-1)[1] : 56;
+        this._model = this._makeModel();
+
+        const header = new St.BoxLayout({style: 'padding: 12px 6px;', x_expand: true});
+        header.add_child(new St.Label({text: _('Edit Quick Settings'), x_expand: true, y_align: Clutter.ActorAlign.CENTER,
+            style: 'font-weight: bold; font-size: 120%;'}));
+        const done = new St.Button({label: _('Done'), style_class: 'button suggested-action', can_focus: true,
+            style: 'min-height: 44px; min-width: 44px;'});
+        done.connect('clicked', () => this.leave());
+        header.add_child(done);
+        editor.add_child(header);
+        this._done = done;
+
+        const scroll = new St.ScrollView({overlay_scrollbars: true, y_expand: true, x_expand: true,
+            hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC});
+        const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style: 'spacing: 8px; padding: 0 6px 48px;'});
+        scroll.set_child(content);
+        this._scroll = scroll;
+        editor.add_child(scroll);
+
+        this._layouts = {};
+        this._areas = {};
+        content.add_child(new St.Label({text: _('Shown when collapsed'), style_class: 'dim-label',
+            style: 'font-size: 90%; opacity: 160;'}));
+        for (const area of ['shown', 'hidden']) {
+            if (area === 'hidden') {
+                content.add_child(new St.Label({text: _('Hidden'), style: 'font-weight: bold; padding-top: 12px;'}));
+                this._empty = new St.Label({text: _('Tap a tile, then tap here to hide it'),
+                    style: 'font-size: 90%; opacity: 160;'});
+                content.add_child(this._empty);
+            }
+            const layout = new SlotLayout({columns, spacing: gridLayout.columnSpacing, tileHeight: this._tileHeight,
+                minRows: area === 'hidden' ? 1 : 0});
+            const widget = new St.Widget({layout_manager: layout, x_expand: true,
+                style: area === 'hidden' ? 'border-radius: 18px; background-color: rgba(127, 127, 127, 0.12); padding: 0;' : ''});
+            // a tap on the area itself (not on a tile): the lifted tile goes to its end
+            const background = new St.Button({reactive: true, can_focus: false});
+            background.connect('clicked', () => this._tapArea(area));
+            layout.background = background;
+            widget.add_child(background);
+            this._layouts[area] = layout;
+            this._areas[area] = widget;
+            content.add_child(widget);
+        }
+        const reset = new St.Button({label: _('Reset'), style_class: 'button', can_focus: true, x_align: Clutter.ActorAlign.START,
+            style: 'min-height: 44px; min-width: 44px;'});
+        reset.connect('clicked', () => {
+            this._model.cancel();
+            this._settings.reset(ORDER_KEY);
+            this._settings.reset(HIDDEN_KEY);
+            this._refresh();
+        });
+        content.add_child(reset);
+        this._reset = reset;
+        this._layoutTiles();
+    }
+
+    // the edit tile of ID: icon and title in the tile shape, neutral, with no menu and no toggle
+    _widgetFor(id, tile) {
+        let widget = this._widgets.get(id);
+        if (widget)
+            return widget;
+        const icon = new St.Icon({style_class: 'quick-toggle-icon', gicon: tile?.gicon, y_align: Clutter.ActorAlign.CENTER});
+        const title = new St.Label({style_class: 'quick-toggle-title', text: tile?.title ?? id, x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        const box = new St.BoxLayout({x_expand: true, style: 'spacing: 8px;'});
+        box.add_child(icon);
+        box.add_child(title);
+        widget = new St.Button({style_class: 'quick-toggle button', can_focus: true, child: box, x_expand: true,
+            style: 'min-width: 0;'});
+        widget.tileId = id;
+        widget.connect('clicked', () => this._tapTile(id));
+        // the tile in focus is in view
+        widget.connect('key-focus-in', () => this._scroll && ensureActorVisibleInScrollView(this._scroll, widget));
+        this._widgets.set(id, widget);
+        return widget;
+    }
+
+    // the areas' children from the model, the tiles' states and names
+    _layoutTiles() {
+        const byId = this._tilesById();
+        const model = this._model;
+        for (const area of ['shown', 'hidden']) {
+            const widget = this._areas[area];
+            const wanted = model[area].map(id => this._widgetFor(id, byId.get(id)));
+            for (const child of widget.get_children().filter(c => c !== this._layouts[area].background && !wanted.includes(c)))
+                widget.remove_child(child);
+            wanted.forEach((child, i) => {
+                if (child.get_parent() !== widget) {
+                    child.get_parent()?.remove_child(child);
+                    widget.add_child(child);
+                }
+                widget.set_child_at_index(child, i + 1);
+            });
+            wanted.forEach((child, i) => {
+                const tile = byId.get(child.tileId);
+                const lifted = model.lifted === child.tileId;
+                child.accessible_name = lifted
+                    ? fmt(this._('%s, picked up'), tile?.title ?? child.tileId)
+                    : fmt(area === 'shown' ? this._('%s, %d of %d, shown') : this._('%s, %d of %d, hidden'),
+                        tile?.title ?? child.tileId, i + 1, wanted.length);
+                child.opacity = area === 'shown' && tile && !tile.visible ? 130 : 255;
+                // the first tiles of the shown order are the collapsed row's
+                const inRow = area === 'shown' && i < (this._collapse.rowCount ?? 0);
+                child.style = `min-width: 0;${inRow ? ' border-bottom: 3px solid rgba(127, 127, 127, 0.7);' : ''}${lifted
+                    ? ' box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);' : ''}`;
+            });
+            widget.queue_relayout();
+        }
+        this._empty.visible = this._model.hidden.length === 0;
+    }
+
+    _tapTile(id) {
+        const model = this._model;
+        if (!model.lifted) {
+            model.lift(id);
+        } else if (model.lifted === id) {
+            this._finish(model.drop());
+        } else {
+            const [area, index] = model.where(id);
+            model.place(area, index);
+            this._finish(model.drop());
+        }
+        this._layoutTiles();
+        this._widgets.get(id)?.grab_key_focus();
+    }
+
+    // a tap on an area's background: the lifted tile goes to the end of it
+    _tapArea(area) {
+        const model = this._model;
+        if (!model.lifted)
+            return;
+        model.place(area, model[area].length);
+        this._finish(model.drop());
+        this._layoutTiles();
+    }
+
+    // a drop: the keys written at once, so that nothing waits on a later step
+    _finish(keys) {
+        if (!keys)
+            return;
+        this._writing = true;
+        this._settings.set_strv(ORDER_KEY, keys.order);
+        this._settings.set_strv(HIDDEN_KEY, keys.hidden);
+        this._writing = false;
+    }
+
+    _queueRefresh() {
+        if (this._writing || this._rebuildIdle)
+            return;
+        this._rebuildIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._rebuildIdle = 0;
+            this.refresh();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // the keys, the tiles or the row's size changed from outside: the lists again, a lifted tile aside
+    refresh() {
+        if (this._editor && !this._model.lifted)
+            this._refresh();
+    }
+
+    _refresh() {
+        const lifted = this._model.lifted;
+        this._model = this._makeModel();
+        if (lifted)
+            this._model.lift(lifted);
+        for (const [id, widget] of [...this._widgets]) {
+            if (!this._model.where(id)) {
+                widget.destroy();
+                this._widgets.delete(id);
+            }
+        }
+        this._layoutTiles();
+    }
+
+    _focusFirst() {
+        (this.shownTiles[0] ?? this._done).grab_key_focus();
+    }
+
+    _focusStep(delta) {
+        const tiles = [...this.shownTiles, ...this.hiddenTiles];
+        if (!tiles.length)
+            return;
+        const at = tiles.indexOf(global.stage.key_focus);
+        tiles[Math.max(0, Math.min(tiles.length - 1, (at < 0 ? 0 : at + delta)))].grab_key_focus();
+    }
+
+    // arrows: the focus between tiles; with a tile lifted, the tile by that many slots, into the other area at the ends
+    _move(delta) {
+        const model = this._model;
+        if (!model.lifted) {
+            this._focusStep(delta);
+            return;
+        }
+        const [area, index] = model.where(model.lifted);
+        let target = index + delta;
+        if (area === 'shown' && target > model.shown.length - 1 && delta > 0)
+            model.place('hidden', 0);
+        else if (area === 'hidden' && target < 0 && delta < 0)
+            model.place('shown', model.shown.length);
+        else
+            model.place(area, Math.max(0, target));
+        this._layoutTiles();
+        this._widgets.get(model.lifted)?.grab_key_focus();
+    }
+
+    // Escape puts a lifted tile back; with none lifted it leaves the mode
+    _escape() {
+        if (!this._editor)
+            return Clutter.EVENT_PROPAGATE;
+        if (this._model.lifted) {
+            const id = this._model.lifted;
+            this._model.cancel();
+            this._layoutTiles();
+            this._widgets.get(id)?.grab_key_focus();
+        } else {
+            this.leave();
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    _onKey(event) {
+        const columns = this._layouts.shown.columns;
+        const rtl = this._editor.text_direction === Clutter.TextDirection.RTL;
+        switch (event.get_key_symbol()) {
+        case Clutter.KEY_Left:
+            this._move(rtl ? 1 : -1);
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Right:
+            this._move(rtl ? -1 : 1);
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Up:
+            this._move(-columns);
+            return Clutter.EVENT_STOP;
+        case Clutter.KEY_Down:
+            this._move(columns);
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+}
