@@ -173,6 +173,16 @@ export async function run() {
     settings().reset('quick-settings-tile-order');
     await settle();
 
+    // a toggle of two columns (the background-apps item is one) is no tile: the shell sets the span after add_child, so
+    // inside child-added it still reads as 1
+    const wide = new QuickToggle({title: 'wide'});
+    wide.tileId = 'test.wide';
+    Main.panel.statusArea.quickSettings.menu.addItem(wide, 2);
+    await settle();
+    check('D: a toggle of span 2 is no tile and the part leaves it alone', !allIds().includes('test.wide') && wide.visible, allIds().join(' '));
+    wide.destroy();
+    await settle();
+
     // E: the built-in tiles (the Atoll ones go with their parts); the keys put them in the reverse of the shell's order and
     // hide the first
     const builtIn = shellOrder.filter(id => !id.startsWith('atoll.'));

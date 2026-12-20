@@ -76,11 +76,9 @@ export class ShadeTiles {
             if (this._isTile(child))
                 this._track(child);
         }
-        this._ids.push([this._grid, this._grid.connect('child-added', (_g, child) => {
-            if (this._isTile(child))
-                this._track(child);
-            this._later();
-        })]);
+        // the shell sets a new item's column span after add_child, so a child is classified only when the shell is done
+        // (a background-apps item of span 2 reads as span 1 inside child-added)
+        this._ids.push([this._grid, this._grid.connect('child-added', () => this._later())]);
         this._ids.push([this._grid, this._grid.connect('child-removed', (_g, child) => {
             this._untrack(child);
         })]);
@@ -161,11 +159,24 @@ export class ShadeTiles {
             this._grid.set_child_above_sibling(child, null);
     }
 
+    // tracks the tiles that came, and lets go of a child that turned out to be no tile (a hidden one shows as the system asked)
+    _sync() {
+        for (const child of this._grid.get_children()) {
+            if (this._isTile(child)) {
+                this._track(child);
+            } else if (this._records.has(child)) {
+                child.visible = this._records.get(child).wanted;
+                this._untrack(child);
+            }
+        }
+    }
+
     apply() {
         if (!this._grid || this._applying)
             return;
         this._applying = true;
         try {
+            this._sync();
             const byId = new Map();
             const inShellOrder = [...this._records.entries()].sort((a, b) => a[1].seq - b[1].seq).map(([tile]) => tile);
             for (const tile of inShellOrder) {
