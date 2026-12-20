@@ -12,6 +12,9 @@
 //      second Escape leaves
 //   G  an id with no tile survives a write after its predecessor; "Reset" restores the defaults
 //   H  the vertical pan and the page gesture are off in the mode
+//   I  the drag: hold, lift (a clone above the areas, the gap in the layout), follow, drop; into the hidden area and back;
+//      a move before the hold scrolls and writes nothing; Escape during a drag writes nothing
+//   J  with the animations off the same drag writes the same keys and nothing runs
 //   M  the model's logic on its own (EditModel)
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -122,6 +125,7 @@ function addTile(id, Toggle = QuickToggle) {
     return toggle;
 }
 let isTile = null;
+let tileIdOf = null;
 const shownTiles = () => grid().get_children().filter(c => c.visible && isTile(grid(), c));
 
 let started = false;
@@ -181,6 +185,7 @@ async function enterEdit() {
     await until(() => edit().active, 3000);
     await sleep(400);
 }
+const extentsOf = extents;
 const scrollTo = async actor => {
     ensureActorVisibleInScrollView(edit()._scroll, actor);
     await sleep(900);
@@ -199,7 +204,7 @@ const tapWidget = async w => {
 
 async function phone() {
     const {EditModel} = await import(ext().dir.get_child('shadeedit.js').get_uri());
-    ({isTile} = await import(ext().dir.get_child('shadetiles.js').get_uri()));
+    ({isTile, tileIdOf} = await import(ext().dir.get_child('shadetiles.js').get_uri()));
     check('the shade part is on', part().active, `missing ${part().missing}`);
     if (!part().active)
         return;
@@ -384,6 +389,139 @@ async function phone() {
         check('H: and on again after the mode', !edit().active);
     });
 
+    // the drag: the built-in tiles hidden, so that the hidden area is near the shown one
+    const builtin = shownTiles().map(t => tileIdOf(t)).filter(id => !mine.includes(id));
+    const prepare = async () => {
+        settings().set_strv('quick-settings-tile-order', mine);
+        settings().set_strv('quick-settings-hidden-tiles', builtin);
+        await sleep(500);
+        await enterEdit();
+    };
+    const w = id => edit()._widgets.get(id);
+    // a touch on WIDGET's centre, held for HOLD ms, then moved to TO in steps; ends there or is left for the caller
+    const hold = async (widget, ms) => {
+        const [x, y] = centre(widget);
+        touchscreen().notify_touch_down(now(), 0, x, y);
+        await sleep(ms);
+        return [x, y];
+    };
+    const moveTo = async ([x, y], [tx, ty], steps = 16) => {
+        for (let i = 1; i <= steps; i++) {
+            await sleep(16);
+            touchscreen().notify_touch_motion(now(), 0, x + (tx - x) * i / steps, y + (ty - y) * i / steps);
+        }
+    };
+    const release = async () => {
+        await sleep(30);
+        touchscreen().notify_touch_up(now(), 0);
+        await sleep(900);
+    };
+
+    await step('I', async () => {
+        await prepare();
+        const before = orderKey().join();
+        const slots = edit().shownTiles.map(t => centre(t));
+        const from = await hold(w('test.t2'), 500);
+        check('I: after the hold the tile is lifted: a clone above the areas, the tile a gap', edit()._drag?.id === 'test.t2' &&
+            edit()._drag.clone.get_parent() === Main.uiGroup && w('test.t2').opacity === 0 && w('test.t2').get_parent() === edit()._areas.shown,
+            `${edit()._drag?.id}`);
+        await moveTo(from, slots[0]);
+        await sleep(400);
+        check('I: the gap moved to the first slot while the keys are unchanged', edit().model.shown[0] === 'test.t2' &&
+            orderKey().join() === before && hiddenKey().join() === builtin.join(), `${edit().model.shown}`);
+        const c = centre(edit()._drag.clone);
+        check('I: the clone is under the finger', Math.abs(c[0] - slots[0][0]) < 3 && Math.abs(c[1] - slots[0][1]) < 3,
+            `${c} / ${slots[0]}`);
+        check('I: the real tile is still in the shade\'s grid', grid().get_children().some(t => t.tileId === 'test.t2'));
+        await release();
+        check('I: a release writes the order, the tile first', orderKey()[0] === 'test.t2' && edit()._drag === null &&
+            !Main.uiGroup.get_children().some(a => a instanceof Clutter.Clone), orderKey().join());
+        check('I: and the tile shows again', w('test.t2').opacity === 255);
+    });
+
+    await step('I2', async () => {
+        await prepare();
+        const shownBefore = edit().model.shown.join();
+        const hiddenArea = extentsOf(edit()._areas.hidden);
+        const from = await hold(w('test.t1'), 500);
+        await moveTo(from, [hiddenArea.x + hiddenArea.w * 0.3, hiddenArea.y + 30]);
+        await sleep(300);
+        await release();
+        check('I: a drop in the hidden area writes the hidden key', hiddenKey().includes('test.t1') &&
+            !edit().model.shown.includes('test.t1') && !plain[1].visible, `${hiddenKey()}`);
+        const back = extentsOf(edit()._areas.shown);
+        const from2 = await hold(w('test.t1'), 500);
+        const target = centre(w('test.menu'));
+        await moveTo(from2, target);
+        await sleep(300);
+        await release();
+        check('I: dragged back out it stands where it was dropped', !hiddenKey().includes('test.t1') &&
+            edit().model.shown.indexOf('test.t1') === 0 && plain[1].visible, `${edit().model.shown}`);
+        void shownBefore; void back;
+    });
+
+    await step('I3', async () => {
+        await prepare();
+        const before = orderKey().join();
+        const adj = edit()._scroll.vadjustment;
+        adj.value = 0;
+        const [x, y] = centre(w('test.t0'));
+        touchscreen().notify_touch_down(now(), 0, x, y);
+        await moveTo([x, y], [x, y - 60], 8);
+        await sleep(100);
+        check('I: a move before the hold lifts nothing and changes no key', edit()._drag === null && edit().model.lifted === null &&
+            orderKey().join() === before);
+        await release();
+        // Escape during a drag
+        const from = await hold(w('test.t2'), 500);
+        await moveTo(from, centre(w('test.menu')));
+        await key(Clutter.KEY_Escape);
+        await sleep(700);
+        check('I: Escape during a drag writes nothing, puts the gap back and keeps the mode', orderKey().join() === before &&
+            edit().active && edit()._drag === null && edit().model.shown.join() === edit()._makeModel().shown.join(),
+            `${orderKey()[0]}`);
+        await release();
+        await sleep(300);
+        check('I: the release after the cancel is no tap', orderKey().join() === before && edit().model.lifted === null);
+    });
+
+    await step('I4', async () => {
+        settings().set_strv('quick-settings-tile-order', mine);
+        settings().set_strv('quick-settings-hidden-tiles', []);
+        await sleep(500);
+        await enterEdit();
+        const adj = edit()._scroll.vadjustment;
+        adj.value = 0;
+        await sleep(200);
+        const [x, y] = centre(w('test.t0'));
+        touchscreen().notify_touch_down(now(), 0, x, y);
+        await moveTo([x, y], [x, y - 200], 12);
+        await release();
+        check('I: a touch that moves before the hold scrolls the areas and lifts nothing', adj.value > 20 &&
+            edit()._drag === null && orderKey().join() === mine.join(), `scrolled ${adj.value} of ${adj.upper - adj.page_size}`);
+        adj.value = 0;
+    });
+
+    await step('J', async () => {
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        iface.set_boolean('enable-animations', false);
+        await until(() => !St.Settings.get().enable_animations, 2000);
+        await prepare();
+        const slots = edit().shownTiles.map(t => centre(t));
+        const from = await hold(w('test.t2'), 500);
+        const drag = edit()._drag;
+        await moveTo(from, slots[0]);
+        await sleep(200);
+        const running = [...edit()._widgets.values(), drag?.clone].filter(Boolean)
+            .filter(a => a.get_transition('translation-x') || a.get_transition('scale-x') || a.get_transition('translation-y'));
+        check('J: with the animations off the clone does not scale and nothing runs', drag?.clone.scale_x === 1 &&
+            running.length === 0, `scale ${drag?.clone.scale_x} running ${running.length}`);
+        await release();
+        check('J: the same drag writes the same order', orderKey()[0] === 'test.t2', orderKey().join());
+        iface.reset('enable-animations');
+        await until(() => St.Settings.get().enable_animations, 2000);
+    });
+
     await step('B2', async () => {
         Main.screenShield.lock(false);
         await until(() => Main.screenShield.locked && Main.sessionMode.isLocked, 10000);
@@ -393,6 +531,7 @@ async function phone() {
         check('B: over the lock screen there is no edit button', part().state === 'expanded' && !pager().editButton.visible &&
             !edit().enter(), `${part().state} ${pager().editButton.visible}`);
     });
+
 
     // M: the model on its own
     const m = new EditModel(['a', 'b', 'c', 'd'], ['c', 'x', 'a'], ['d', 'y']);

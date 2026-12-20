@@ -202,8 +202,8 @@ msgid "Hidden"
 msgstr "Ausgeblendet"
 
 #: shell-atoll/shadeedit.js
-msgid "Tap a tile, then tap here to hide it"
-msgstr "Kachel antippen, dann hier tippen, um sie auszublenden"
+msgid "Drag tiles here to hide them"
+msgstr "Kacheln hierher ziehen, um sie auszublenden"
 
 #: shell-atoll/shadeedit.js
 #, c-format

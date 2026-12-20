@@ -194,7 +194,7 @@ msgid "Hidden"
 msgstr ""
 
 #: shell-atoll/shadeedit.js
-msgid "Tap a tile, then tap here to hide it"
+msgid "Drag tiles here to hide them"
 msgstr ""
 
 #: shell-atoll/shadeedit.js

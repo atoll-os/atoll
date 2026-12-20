@@ -13,7 +13,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import {HIDDEN_KEY, ORDER_KEY, isTile, resolveOrder, tileIdOf} from './shadetiles.js';
-import {CROSSFADE_TIME} from './shademotion.js';
+import {
+    CROSSFADE_TIME, DROP_SPRING, EDGE_SPEED, HOLD_SLOP, LIFT_HOLD, LIFT_SCALE, LIFT_TIME, SLIDE_TIME, SNAP_BACK_TIME,
+    Spring, edgeScroll,
+} from './shademotion.js';
 
 // A pure function of the keys: EXISTING the ids of the tiles there are (the shell's order), ORDER and HIDDEN the keys'
 // values. `shown` and `hidden` are the two lists; ids in the keys that name no tile are kept for the keys written.
@@ -158,6 +161,10 @@ const SlotLayout = GObject.registerClass(class SlotLayout extends Clutter.Layout
     }
 });
 
+const extentsOf = actor => {
+    const e = actor.get_transformed_extents();
+    return {x: e.get_x(), y: e.get_y(), w: e.get_width(), h: e.get_height()};
+};
 const fmt = (text, ...args) => text.replace(/%[sd]/g, () => String(args.shift()));
 const isAnimated = () => St.Settings.get().enable_animations;
 
@@ -171,6 +178,9 @@ export class ShadeEdit {
         this._editor = null;
         this._ids = [];
         this._rebuildIdle = 0;
+        this._drag = null;
+        this._edgeTimer = 0;
+        this._dragEnded = 0;
     }
 
     get active() {
@@ -258,6 +268,7 @@ export class ShadeEdit {
     leave() {
         if (!this._editor)
             return;
+        this._endDrag(false, true);
         this._model.cancel();
         for (const [obj, id] of this._ids.splice(0))
             obj.disconnect(id);
@@ -309,6 +320,7 @@ export class ShadeEdit {
         const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style: 'spacing: 8px; padding: 0 6px 48px;'});
         scroll.set_child(content);
         this._scroll = scroll;
+        this._scrollPan = scroll.get_actions().find(a => a instanceof Clutter.PanGesture) ?? null;
         editor.add_child(scroll);
 
         this._layouts = {};
@@ -318,7 +330,7 @@ export class ShadeEdit {
         for (const area of ['shown', 'hidden']) {
             if (area === 'hidden') {
                 content.add_child(new St.Label({text: _('Hidden'), style: 'font-weight: bold; padding-top: 12px;'}));
-                this._empty = new St.Label({text: _('Tap a tile, then tap here to hide it'),
+                this._empty = new St.Label({text: _('Drag tiles here to hide them'),
                     style: 'font-size: 90%; opacity: 160;'});
                 content.add_child(this._empty);
             }
@@ -346,6 +358,7 @@ export class ShadeEdit {
         content.add_child(reset);
         this._reset = reset;
         this._layoutTiles();
+        this._attachDrag();
     }
 
     // the edit tile of ID: icon and title in the tile shape, neutral, with no menu and no toggle
@@ -392,7 +405,7 @@ export class ShadeEdit {
                     ? fmt(this._('%s, picked up'), tile?.title ?? child.tileId)
                     : fmt(area === 'shown' ? this._('%s, %d of %d, shown') : this._('%s, %d of %d, hidden'),
                         tile?.title ?? child.tileId, i + 1, wanted.length);
-                child.opacity = area === 'shown' && tile && !tile.visible ? 130 : 255;
+                child.opacity = this._drag?.widget === child ? 0 : area === 'shown' && tile && !tile.visible ? 130 : 255;
                 // the first tiles of the shown order are the collapsed row's
                 const inRow = area === 'shown' && i < (this._collapse.rowCount ?? 0);
                 child.style = `min-width: 0;${inRow ? ' border-bottom: 3px solid rgba(127, 127, 127, 0.7);' : ''}${lifted
@@ -403,7 +416,267 @@ export class ShadeEdit {
         this._empty.visible = this._model.hidden.length === 0;
     }
 
+
+    // ---- the drag: hold, lift, follow, slide, edge scroll, drop (or cancel) ----
+
+    // A hold of LIFT_HOLD on an edit tile lifts it; from then the same touch drags it. A move before the hold is a scroll
+    // and does nothing here. The gestures sit on the editor, never on the tiles (a tile that changes its area would lose
+    // its touch), and run beside each other and beside the areas' own scroll.
+    _attachDrag() {
+        const editor = this._editor;
+        const hold = new Clutter.LongPressGesture({long_press_duration_ms: LIFT_HOLD, cancel_threshold: HOLD_SLOP});
+        const pan = new Clutter.PanGesture();
+        hold.can_not_cancel(pan);
+        pan.can_not_cancel(hold);
+        if (this._scrollPan) {
+            hold.can_not_cancel(this._scrollPan);
+            pan.can_not_cancel(this._scrollPan);
+            this._scrollPan.can_not_cancel(pan);
+        }
+        hold.connect('recognize', () => this._lift(hold));
+        hold.connect('end', () => this._holdEnded());
+        pan.connect('pan-update', g => this._dragMove(g));
+        pan.connect('end', g => this._dragEnd(g));
+        pan.connect('cancel', () => this._dragCancel());
+        editor.add_action(hold);
+        editor.add_action(pan);
+    }
+
+    // the edit tile under X, Y on the stage
+    _tileAt(x, y) {
+        for (const widget of this._widgets.values()) {
+            const e = extentsOf(widget);
+            if (widget.mapped && x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h)
+                return widget;
+        }
+        return null;
+    }
+
+    // where a touch of GESTURE is, on the stage
+    _touchAt(gesture) {
+        const [x, y] = gesture.get_point_event(0).get_coords();
+        return [x, y];
+    }
+
+    _lift(hold) {
+        if (this._drag || this._model.lifted)
+            return;
+        const [x, y] = this._touchAt(hold);
+        const widget = this._tileAt(x, y);
+        if (!widget)
+            return;
+        const id = widget.tileId;
+        this._model.lift(id);
+        const [wx, wy] = widget.get_transformed_position();
+        const clone = new Clutter.Clone({source: widget, reactive: false});
+        clone.set_size(widget.width, widget.height);
+        clone.set_position(wx, wy);
+        clone.set_pivot_point(0.5, 0.5);
+        Main.uiGroup.add_child(clone);
+        if (this._scrollPan)
+            this._scrollPan.enabled = false;
+        this._drag = {widget, id, clone, grab: [x - wx, y - wy], finger: [x, y], velocity: [0, 0], area: null, idle: 0,
+            scrolled: false};
+        this._drag.area = this._model.where(id)[0];
+        // the lifted look: the shadow is the style, switched; the scale eases unless the animations are off
+        widget.opacity = 0;
+        clone.style = 'box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);';
+        if (St.Settings.get().enable_animations) {
+            clone.ease({scale_x: LIFT_SCALE, scale_y: LIFT_SCALE, duration: LIFT_TIME * St.Settings.get().slow_down_factor,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+        this._layoutTiles();
+        this._edgeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => this._edgeTick());
+        this._lastTick = GLib.get_monotonic_time();
+    }
+
+    // the finger went up after a hold with no move: put down where it was, nothing written
+    _holdEnded() {
+        if (this._drag && !this._drag.moved)
+            this._endDrag(false);
+    }
+
+    _dragMove(gesture) {
+        const drag = this._drag;
+        if (!drag)
+            return;
+        drag.finger = this._touchAt(gesture);
+        drag.moved = true;
+        this._follow();
+    }
+
+    // the clone one to one under the finger; the gap to the slot the clone's centre is in
+    _follow() {
+        const drag = this._drag;
+        const [fx, fy] = drag.finger;
+        drag.clone.set_position(fx - drag.grab[0], fy - drag.grab[1]);
+        const cx = fx - drag.grab[0] + drag.clone.width / 2;
+        const cy = fy - drag.grab[1] + drag.clone.height / 2;
+        const target = this._slotAt(cx, cy);
+        if (target)
+            this._moveGap(target[0], target[1]);
+    }
+
+    // the area and the slot at CX, CY on the stage; the gap's own slot while the centre is not clearly in another
+    _slotAt(cx, cy) {
+        const model = this._model;
+        const shown = extentsOf(this._areas.shown);
+        const area = cy > shown.y + shown.h + 8 ? 'hidden' : 'shown';
+        const ext = extentsOf(this._areas[area]);
+        const layout = this._layouts[area];
+        const [current] = model.where(model.lifted);
+        const count = this._areas[area].get_children().filter(c => c !== layout.background).length;
+        const last = area === current ? count - 1 : count;
+        const col = Math.max(0, Math.min(layout.columns - 1, Math.floor((cx - ext.x) / ((ext.w + layout.spacing) / layout.columns))));
+        const row = Math.max(0, Math.floor((cy - ext.y) / (layout.tileHeight + layout.spacing)));
+        const index = Math.min(last, row * layout.columns + col);
+        const at = model.where(model.lifted);
+        if (area === at[0] && index === at[1])
+            return null;
+        // a quarter of a tile's shorter side into the new slot before the gap moves there
+        const hysteresis = Math.min(layout.tileHeight, ext.w / layout.columns) / 4;
+        const [bx, by, bw, bh] = layout.slotBox(Math.min(index, count), ext.w);
+        const inside = cx >= ext.x + bx + hysteresis && cx <= ext.x + bx + bw - hysteresis &&
+            cy >= ext.y + by + hysteresis && cy <= ext.y + by + bh - hysteresis;
+        // past the last slot there is no box to be inside of
+        return inside || index >= count ? [area, index] : null;
+    }
+
+    // the gap to AREA at INDEX: the tiles between slide to their new slots
+    _moveGap(area, index) {
+        const before = new Map([...this._widgets].map(([id, w]) => [id, w.get_transformed_position()]));
+        this._model.place(area, index);
+        this._layoutTiles();
+        if (!St.Settings.get().enable_animations)
+            return;
+        // the new slots, from the layouts: the tiles' places before the move are where they were drawn
+        for (const [id, widget] of this._widgets) {
+            if (id === this._drag.id)
+                continue;
+            const [a, i] = this._model.where(id);
+            const ext = extentsOf(this._areas[a]);
+            const [sx, sy] = this._layouts[a].slotBox(i, ext.w);
+            const old = before.get(id);
+            const dx = old[0] - (ext.x + sx);
+            const dy = old[1] - (ext.y + sy);
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1)
+                continue;
+            widget.remove_transition('translation-x');
+            widget.remove_transition('translation-y');
+            widget.set_translation(dx, dy, 0);
+            widget.ease({translation_x: 0, translation_y: 0, duration: SLIDE_TIME * St.Settings.get().slow_down_factor,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+    }
+
+    // while a tile is near the sheet's top or bottom edge the areas scroll by themselves
+    _edgeTick() {
+        const drag = this._drag;
+        if (!drag)
+            return GLib.SOURCE_REMOVE;
+        const now = GLib.get_monotonic_time();
+        const dt = (now - this._lastTick) / 1000;
+        this._lastTick = now;
+        const view = extentsOf(this._scroll);
+        const speed = edgeScroll(drag.finger[1] - view.y, view.h);
+        if (speed) {
+            const adj = this._scroll.vadjustment;
+            const value = Math.max(0, Math.min(adj.upper - adj.page_size, adj.value + speed * dt));
+            if (value !== adj.value) {
+                adj.value = value;
+                this._follow();
+            }
+        }
+        return GLib.SOURCE_CONTINUE;
+    }
+
+    _dragEnd(gesture) {
+        if (!this._drag)
+            return;
+        const velocity = gesture.get_velocity();
+        this._drag.velocity = [velocity.get_x(), velocity.get_y()];
+        this._endDrag(true);
+    }
+
+    _dragCancel() {
+        if (this._drag)
+            this._endDrag(false);
+    }
+
+    // The drag over: DROP true writes the keys at once (not after the settle, so a quick second drag works on current
+    // state) and the clone settles into the gap on a spring that starts with the finger's velocity; false puts the gap
+    // back where the tile was lifted from and the clone eases there. IMMEDIATE (leaving the mode) skips the motion.
+    _endDrag(drop, immediate = false) {
+        const drag = this._drag;
+        if (!drag)
+            return;
+        this._drag = null;
+        if (this._edgeTimer)
+            GLib.source_remove(this._edgeTimer);
+        this._edgeTimer = 0;
+        if (this._scrollPan)
+            this._scrollPan.enabled = true;
+        this._dragEnded = GLib.get_monotonic_time();
+        if (drop)
+            this._finish(this._model.drop());
+        else
+            this._model.cancel();
+        this._layoutTiles();
+        const {widget, clone} = drag;
+        const settle = () => {
+            clone.destroy();
+            if (this._editor)
+                this._layoutTiles();
+        };
+        if (immediate || !this._editor) {
+            settle();
+            return;
+        }
+        // the gap's place on the stage, after the layout: the slot's box in its area
+        const [area, index] = this._model.where(drag.id);
+        const ext = extentsOf(this._areas[area]);
+        const [sx, sy] = this._layouts[area].slotBox(index, ext.w);
+        const to = [ext.x + sx, ext.y + sy];
+        const from = clone.get_position();
+        const settings = St.Settings.get();
+        if (!settings.enable_animations) {
+            clone.set_position(...to);
+            clone.set_scale(1, 1);
+            settle();
+            return;
+        }
+        let springs;
+        let duration;
+        if (drop) {
+            springs = [0, 1].map(i => new Spring({from: from[i], to: to[i], velocity: drag.velocity[i], ...DROP_SPRING}));
+            duration = Math.max(...springs.map(sp => sp.duration), 1);
+        } else {
+            springs = null;
+            duration = SNAP_BACK_TIME;
+        }
+        widget.opacity = 0;
+        const timeline = new Clutter.Timeline({actor: clone, duration: Math.round(duration * settings.slow_down_factor),
+            progress_mode: Clutter.AnimationMode.LINEAR});
+        timeline.connect('new-frame', () => {
+            const ms = timeline.get_elapsed_time() / settings.slow_down_factor;
+            const t = Math.min(1, ms / duration);
+            if (springs) {
+                clone.set_position(springs[0].valueAt(ms), springs[1].valueAt(ms));
+            } else {
+                const e = 1 - (1 - t) * (1 - t);
+                clone.set_position(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e);
+            }
+            const scale = LIFT_SCALE + (1 - LIFT_SCALE) * Math.min(1, ms / LIFT_TIME);
+            clone.set_scale(Math.min(clone.scale_x, scale), Math.min(clone.scale_y, scale));
+        });
+        timeline.connect('stopped', () => settle());
+        timeline.start();
+    }
+
     _tapTile(id) {
+        // the release of a hold or a drag is no tap
+        if (this._drag || GLib.get_monotonic_time() - (this._dragEnded ?? -1e9) < 400000)
+            return;
         const model = this._model;
         if (!model.lifted) {
             model.lift(id);
@@ -503,7 +776,9 @@ export class ShadeEdit {
     _escape() {
         if (!this._editor)
             return Clutter.EVENT_PROPAGATE;
-        if (this._model.lifted) {
+        if (this._drag) {
+            this._endDrag(false);
+        } else if (this._model.lifted) {
             const id = this._model.lifted;
             this._model.cancel();
             this._layoutTiles();
