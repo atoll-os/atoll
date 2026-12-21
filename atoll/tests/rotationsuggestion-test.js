@@ -6,9 +6,10 @@
 //   D  a tap turns the panel with a temporary monitor config to the way the phone is held, and the lock stays on
 //   E  the key off: never shown, whatever the phone does; turned off while shown: gone; no touchscreen schema: never
 //   F  destroy() lets go of the accelerometer and the signals
+//   G  SensorWatch reads a phone lying face up or face down as not held, whatever orientation the sensor kept
 import GLib from 'gi://GLib';
 
-import {RotationSuggestion, suggestionFor, buttonPosition, SUGGEST_MS, KEY} from '../shell-atoll/rotationsuggestion.js';
+import {RotationSuggestion, SensorWatch, suggestionFor, buttonPosition, SUGGEST_MS, KEY} from '../shell-atoll/rotationsuggestion.js';
 
 const DIR = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
 const turns = await import(`file://${GLib.build_filenamev([DIR, '..', '..', 'extension'])}/turns.js`);
@@ -234,6 +235,29 @@ t.part.destroy();
 check('F destroy lets go of the accelerometer', t.live().length === 0);
 check('F and of the signals', t.settings.handlers.size === 0 && t.touchscreen.handlers.size === 0 && !t.conditions.cb);
 check('F and of the timer', t.timers.size === 0);
+
+// ---- G ----
+{
+    const read = [];
+    const v = o => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, new GLib.Variant('s', x)]));
+    const watch = Object.create(SensorWatch.prototype);
+    watch._onReading = r => read.push(r);
+    const seen = (name, want) => check(name, read.join() === want, read.join());
+    watch._update(v({AccelerometerOrientation: 'right-up', AccelerometerTilt: 'face-up'}));
+    seen('G lying on the table as the watch starts: not held', 'undefined');
+    watch._update(v({AccelerometerTilt: 'vertical'}));
+    seen('G lifted: the way it is held', 'undefined,right-up');
+    watch._update(v({AccelerometerTilt: 'tilted-up'}));
+    seen('G tilted: held as before, no new reading', 'undefined,right-up');
+    watch._update(v({AccelerometerTilt: 'face-down'}));
+    seen('G laid on its face: not held', 'undefined,right-up,undefined');
+    watch._update(v({AccelerometerOrientation: 'normal'}));
+    seen('G another orientation while it lies: still not held', 'undefined,right-up,undefined');
+    watch._update({});
+    watch._tilt = undefined;
+    watch._update(v({AccelerometerOrientation: 'left-up'}));
+    seen('G a sensor without a tilt: its orientation', 'undefined,right-up,undefined,left-up');
+}
 
 console.log(failures === 0 ? 'TEST ALL PASSED' : `TEST ${failures} FAILED`);
 imports.system.exit(failures === 0 ? 0 : 1);
