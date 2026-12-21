@@ -120,20 +120,34 @@ export class VolumeGrabs {
             this._regrab();
     }
 
-    // gnome-settings-daemon told to grab the volume keys again, through their settings
+    // gnome-settings-daemon told to grab the volume keys again, through their settings. dconf merges writes queued one
+    // after another, and another process then hears of the first key alone: each round is one delayed write of every
+    // key, synced, then the settings put back the same way (VibeOS's extension/volumegrabs.js, 71396b81)
     _regrab() {
         const keys = this._gsdKeys();
-        for (const key of keys) {
-            const user = this._settings.get_user_value(key);
-            if (user) {
-                this._settings.set_strv(key, [...user.deepUnpack(), '']);
-                this._settings.set_value(key, user);
-            } else {
-                this._settings.set_value(key, this._settings.get_default_value(key));
-                this._settings.reset(key);
-            }
-        }
-        if (keys.length)
-            console.log('Atoll: volume keys: gnome-settings-daemon told to grab them again');
+        if (!keys.length)
+            return;
+        // an object of its own, to delay: the part's stays one that writes at once
+        const settings = new Gio.Settings({settings_schema: this._settings.settings_schema,
+            backend: this._settings.backend, path: this._settings.path});
+        const before = keys.map(key => settings.get_user_value(key));
+        Gio.Settings.sync();
+        settings.delay();
+        keys.forEach((key, i) => {
+            if (before[i])
+                settings.set_strv(key, [...before[i].deepUnpack(), '']);
+            else
+                settings.set_value(key, settings.get_default_value(key));
+        });
+        settings.apply();
+        Gio.Settings.sync();
+        keys.forEach((key, i) => {
+            if (before[i])
+                settings.set_value(key, before[i]);
+            else
+                settings.reset(key);
+        });
+        settings.apply();
+        console.log('Atoll: volume keys: gnome-settings-daemon told to grab them again');
     }
 }
