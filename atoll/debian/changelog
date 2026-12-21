@@ -1,3 +1,13 @@
+atoll (0.1.25) unstable; urgency=medium
+
+  * shell@atoll: the volume keys work again. Where gnome-settings-daemon
+    had grabbed them before the extension started, the extension grabbed
+    them again under an action the daemon did not know, so their presses
+    did nothing (seen on the 6T, 2026-12-21). The daemon is now told to
+    grab them itself. Not yet tested on a phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 09:10:00 +0100
+
 atoll (0.1.24) unstable; urgency=medium
 
   * shell@atoll: the quick settings' edit mode (#115, phase 4a, no drag

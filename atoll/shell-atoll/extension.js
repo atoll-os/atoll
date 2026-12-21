@@ -88,11 +88,9 @@ const PARTS = [
     ['volumegrabs', null, () => new VolumeGrabs({
         dbus: () => Main.shellDBusService,
         display: global.display,
-        wm: Main.wm,
         meta: {
-            flags: {TRIGGER_RELEASE: Meta.KeyBindingFlags.TRIGGER_RELEASE, NONE: Meta.KeyBindingFlags.NONE},
-            action: {NONE: Meta.KeyBindingAction.NONE, ALL: Shell.ActionMode.ALL},
-            bindingName: action => Meta.external_binding_name_for_action(action),
+            flags: {TRIGGER_RELEASE: Meta.KeyBindingFlags.TRIGGER_RELEASE},
+            action: {NONE: Meta.KeyBindingAction.NONE},
         },
     })],
     // The shell's components kept to the session mode: GNOME Shell's ComponentManager left the keyring's prompter on
