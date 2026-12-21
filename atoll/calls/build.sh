@@ -6,13 +6,14 @@
 # Settings: JOBS (the container's cores).
 set -eu
 
-# the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits. DEBIAN is the Debian version of that
+# the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits (today: its libcall-ui wrap points to
+# atoll-os/libcall-ui, whose WirePlumber audio handler is what the speaker button needs on the 6T). DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=bf6a8ce108c623899d8b7c441db7b7354fe9b13a
+COMMIT=bf3f2a30fe9fa2f251dd52fdd53078b18542a4c9
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll1
+VERSION=51.1-1+atoll2
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -73,7 +74,9 @@ done < debian/patches/series
 # Atoll's changelog entry
 {
 	printf 'gnome-calls (%s) unstable; urgency=medium\n\n' "$VERSION"
-	printf '  * Built from the atoll-os/calls fork (PATCHES.md).\n\n'
+	printf '  * Built from the atoll-os/calls fork (PATCHES.md), with libcall-ui from\n'
+	printf '    atoll-os/libcall-ui: the speaker button switches the card profile\n'
+	printf '    through WirePlumber (Debian sid has 0.5.21) where it routes calls.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
@@ -81,13 +84,23 @@ mv debian/changelog.new debian/changelog
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
+# Debian's control does not know libcall-ui's optional WirePlumber handler (meson feature "wireplumber", auto): without
+# the header package libcall-ui is built with callaudiod alone, and the speaker button moves nothing on the 6T
+apt-get install -y -qq --no-install-recommends libwireplumber-0.5-dev
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
 dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
 ls "$W"/gnome-calls_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-calls_$VERSION deb" >&2; exit 1; }
-cp "$W"/gnome-calls_"${VERSION}"_*.deb "$out/"
+# the build has to have the WirePlumber handler, whatever the auto feature found: the binary links WirePlumber (libcall-ui
+# is a static library in it) and the package depends on it
+deb=$(ls "$W"/gnome-calls_"${VERSION}"_*.deb)
+dpkg-deb --fsys-tarfile "$deb" | tar -x -C "$W" ./usr/bin/gnome-calls
+readelf -d "$W/usr/bin/gnome-calls" | grep -q 'libwireplumber-0.5.so' || { echo "gnome-calls is not linked to libwireplumber: libcall-ui was built without the WirePlumber handler" >&2; exit 1; }
+dpkg-deb -f "$deb" Depends | grep -q 'libwireplumber-0.5-0' || { echo "gnome-calls does not depend on libwireplumber-0.5-0" >&2; exit 1; }
+log "gnome-calls links libwireplumber and depends on it"
+cp "$deb" "$out/"
 log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"
 rm -rf "$W"

@@ -1,3 +1,22 @@
+atoll (0.1.30) unstable; urgency=medium
+
+  * calls: gnome-calls 51.1-1+atoll2 (atoll/calls) takes libcall-ui from
+    atoll-os/libcall-ui, which has a WirePlumber audio handler: the speaker
+    button of a call switches the card between the Voice Call profiles of the
+    earpiece and the loudspeaker. callaudiod switched the port inside the
+    active sink only, which since 0.1.29's UCM change does not reach the
+    loudspeaker. Only a card that is in a Voice Call profile is switched, a
+    headset is gone back to, the default sink and the mic mute are put right
+    at the end of the call. The unit tests (profile choice, version check,
+    WirePlumber's profile pods) run in libcall-ui; the handler against a
+    card has not been run. Not yet tested on a phone. Not in atoll-apps'
+    Depends yet: that, and archive-builds.atoll, name +atoll2 once Atoll's
+    archive has it.
+  * tests: apps.sh lets atoll-apps ask for an older Calls than the one
+    build.sh builds.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
+
 atoll (0.1.29) unstable; urgency=medium
 
   * shell@atoll carries four of VibeOS's modules itself, with the fixes made

@@ -2,7 +2,7 @@
 
 GNOME Calls from the [atoll-os/calls](https://github.com/atoll-os/calls) fork (GPL-3.0-or-later), built for Debian sid
 on arm64 and amd64. The fork is upstream's `v51.1` plus the commits in its `PATCHES.md`; today that is `PATCHES.md`
-only, so the code is upstream's.
+and the libcall-ui wrap below, so Calls' own code is upstream's.
 
 Calls is a GTK4/libadwaita phone app. Its `org.gnome.Calls.Call` D-Bus objects are what the shell's proximity code
 already watches, and VibeOS's own dialer is not Adwaita. That is why Atoll moves its phone app here.
@@ -14,7 +14,17 @@ apply on the fork, then `dpkg-buildpackage` applies them as Debian does. The pac
 version plus `+atollN`, so it replaces Debian's own.
 
 `libcall-ui`, which upstream pulls as a meson wrap, is fetched at the wrap's pinned revision and also goes into the
-source tarball.
+source tarball. The fork's wrap points to [atoll-os/libcall-ui](https://github.com/atoll-os/libcall-ui) (branch
+`atoll-51`, its `PATCHES.md` lists the commits). The speaker button is there: upstream's only working backend is
+callaudiod, which switches the port of the active sink and never the card profile, but the 6T's UCM Voice Call verb
+(atoll PR #176) has the earpiece and the loudspeaker as two card profiles. The fork adds a WirePlumber audio handler
+(upstream's draft MR 104, plus Atoll's changes), which switches the card between "Voice Call (Earpiece, Mic)" and
+"Voice Call (Mic, Speaker)". libcall-ui takes it when it is built with WirePlumber and the WirePlumber library is newer
+than 0.5.10 (callaudiod's own limit); `CUI_AUDIO_HANDLER=callaudiod` or `=wireplumber` chooses by hand. Debian's
+build-dependencies do not know it, so `build.sh` installs `libwireplumber-0.5-dev` and fails the build if
+`gnome-calls` does not link `libwireplumber-0.5`; the package then depends on `libwireplumber-0.5-0`.
+Speaker and mute are not handled for calls that are not cellular (SIP): see libcall-ui's `PATCHES.md`.
+Not yet tested on a phone.
 
 The tests are not run by `build.sh` (`nocheck`).
 
