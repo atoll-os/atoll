@@ -90,6 +90,9 @@ Atoll takes over what is useful there, in GNOME's design, and replaces the rest 
 
 ## License
 
-Atoll's code under `atoll/` and VibeOS's code are under the [MIT license](LICENSE). The patches and forks are under the
-licences of what they change. [`debian/copyright`](debian/copyright) and
-[`atoll/debian/copyright`](atoll/debian/copyright) list every file.
+Atoll's code under `atoll/` is under the [MIT license](LICENSE) unless a file says otherwise: parts copied from VibeOS
+keep VibeOS's licence (GPL-2.0-or-later or GPL-3.0-or-later). VibeOS's directories in this tree were taken at
+`6f1972ca`, when VibeOS was under the MIT license. VibeOS today is under the GPL-3.0-or-later, its app libraries under
+the LGPL-2.1-or-later and its shell extension under the GPL-2.0-or-later; code taken from it since keeps those. The
+patches and forks are under the licences of what they change. [`debian/copyright`](debian/copyright) and
+[`atoll/debian/copyright`](atoll/debian/copyright) say which file is under which.

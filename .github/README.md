@@ -63,4 +63,6 @@ How adaptive the shipped apps are (libadwaita widgets, declared widths, touch):
 
 ## Licence
 
-As VibeOS: MIT, see [LICENSE](../LICENSE), unless a file or patch says otherwise.
+MIT, see [LICENSE](../LICENSE), unless a file or patch says otherwise. VibeOS's part of this tree was taken while VibeOS
+was MIT. VibeOS today is GPL-3.0-or-later (libraries LGPL-2.1-or-later, shell extension GPL-2.0-or-later), and what
+Atoll takes from it now keeps that licence: [`atoll/docs/plans/vibeos-resync.md`](../atoll/docs/plans/vibeos-resync.md).
