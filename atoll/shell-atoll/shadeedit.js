@@ -12,7 +12,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
-import {HIDDEN_KEY, ORDER_KEY, isTile, resolveOrder, tileIdOf} from './shadetiles.js';
+import {touchButton} from './shadebutton.js';
+import {HIDDEN_KEY, ORDER_KEY, followIcon, isTile, resolveOrder, tileIdOf} from './shadetiles.js';
 import {
     CROSSFADE_TIME, DROP_SPRING, EDGE_SPEED, HOLD_SLOP, LIFT_HOLD, LIFT_SCALE, LIFT_TIME, SLIDE_TIME, SNAP_BACK_TIME,
     Spring, edgeScroll,
@@ -166,15 +167,18 @@ const extentsOf = actor => {
     return {x: e.get_x(), y: e.get_y(), w: e.get_width(), h: e.get_height()};
 };
 const fmt = (text, ...args) => text.replace(/%[sd]/g, () => String(args.shift()));
+// the space between the shade's rows, as the grid's
+const SPACING = 12;
 const isAnimated = () => St.Settings.get().enable_animations;
 
 export class ShadeEdit {
-    // @collapse: the ShadeCollapse the mode belongs to; @menu, @settings (shell@atoll's), @gettext as there
-    constructor({collapse, menu, settings, gettext}) {
+    // @collapse: the ShadeCollapse the mode belongs to; @menu, @settings (shell@atoll's), @gettext, @systemShows as there
+    constructor({collapse, menu, settings, gettext, systemShows}) {
         this._collapse = collapse;
         this._menu = menu;
         this._settings = settings;
         this._ = gettext;
+        this._systemShows = systemShows;
         this._editor = null;
         this._ids = [];
         this._rebuildIdle = 0;
@@ -204,15 +208,29 @@ export class ShadeEdit {
         return this._areas?.hidden.get_children().filter(c => c !== this._layouts.hidden.background) ?? [];
     }
 
-    // the real tiles of the shade by id: the ones with a tile, in the shell's order
+    // the real tiles of the shade by id, in the shell's order: the ones the system shows. One it does not (a wired
+    // network's without a cable, a VPN's without a VPN) is not there to be moved, and may not even have a title
     _tilesById() {
         const grid = this._menu._grid;
         const byId = new Map();
-        for (const child of grid.get_children()) {
-            if (isTile(grid, child) && !byId.has(tileIdOf(child)))
-                byId.set(tileIdOf(child), child);
+        for (const tile of grid.get_children()) {
+            if (isTile(grid, tile) && this._systemShows(tile) && !byId.has(tileIdOf(tile)))
+                byId.set(tileIdOf(tile), tile);
         }
         return byId;
+    }
+
+    // the editor as high as the sheet can be: the screen under the panel, less what the shell keeps free over and under it
+    _fit() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        const free = this._menu._boxPointer.get_theme_node().get_padding(St.Side.BOTTOM) +
+            this._menu._innerBox.get_theme_node().get_padding(St.Side.TOP);
+        this._editor.style = `height: ${Math.max(0, monitor.height - Main.panel.height - free)}px;`;
+    }
+
+    // whether the focus is on the editor's tiles: only the keyboard puts it there, a touch leaves no focus ring behind
+    _focusOnTile() {
+        return !!global.stage.key_focus?.tileId;
     }
 
     enter() {
@@ -221,16 +239,16 @@ export class ShadeEdit {
         const menu = this._menu;
         const grid = menu._grid;
         const collapse = this._collapse;
+        const byKeyboard = global.stage.key_focus === collapse.pager.editButton;
         this._hidden = [collapse.row, grid, collapse.handle, menu._messageList].filter(Boolean)
             .map(actor => [actor, actor.visible]);
         this._hidden.forEach(([actor]) => (actor.visible = false));
         collapse.pager.setEditing(true);
 
-        const monitor = Main.layoutManager.primaryMonitor;
         this._editor = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL, x_expand: true, reactive: true, can_focus: false,
-            style: `min-height: ${Math.max(0, monitor.height - Main.panel.height)}px;`,
         });
+        this._fit();
         this._widgets = new Map();
         this._tileHeight = 0;
         this._build();
@@ -260,7 +278,11 @@ export class ShadeEdit {
             menu.actor.add_action_full('popup-manager-key-controller', Clutter.EventPhase.CAPTURE, managers);
         this._ids.push([{disconnect: () => menu.actor.remove_action(this._escapeKeys)}, 0]);
         this._ids.push([Main.screenShield, Main.screenShield.connect('locked-changed', () => this.leave())]);
-        this._focusFirst();
+        // the keys go to the editor in any case; the ring is on the first tile when the keyboard led here
+        if (byKeyboard)
+            this._focusFirst();
+        else
+            this._editor.grab_key_focus();
         return true;
     }
 
@@ -291,6 +313,7 @@ export class ShadeEdit {
     }
 
     _makeModel() {
+        // the tiles the system hides are ids with no tile to the model: it keeps the ones the keys name
         const byId = this._tilesById();
         return new EditModel([...byId.keys()], this._settings.get_strv(ORDER_KEY), this._settings.get_strv(HIDDEN_KEY));
     }
@@ -305,39 +328,52 @@ export class ShadeEdit {
         this._tileHeight = first ? first.get_preferred_height(-1)[1] : 56;
         this._model = this._makeModel();
 
-        const header = new St.BoxLayout({style: 'padding: 12px 6px;', x_expand: true});
+        // the shade's own margins at the sides
+        const grid = this._menu._grid;
+        const sides = `padding-left: ${grid.margin_left}px; padding-right: ${grid.margin_right}px;`;
+        const header = new St.BoxLayout({style: `${sides} padding-bottom: 6px;`, x_expand: true});
         header.add_child(new St.Label({text: _('Edit Quick Settings'), x_expand: true, y_align: Clutter.ActorAlign.CENTER,
             style: 'font-weight: bold; font-size: 120%;'}));
-        const done = new St.Button({label: _('Done'), style_class: 'button suggested-action', can_focus: true,
-            style: 'min-height: 44px; min-width: 44px;'});
+        const done = touchButton({label: _('Done')});
         done.connect('clicked', () => this.leave());
         header.add_child(done);
         editor.add_child(header);
         this._done = done;
 
-        const scroll = new St.ScrollView({overlay_scrollbars: true, y_expand: true, x_expand: true,
+        // as wide as the shade, so that the scrollbar is in the margin beside the tiles
+        const scroll = new St.ScrollView({style: '-st-vfade-offset: 36px;', overlay_scrollbars: true, y_expand: true, x_expand: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC});
-        const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style: 'spacing: 8px; padding: 0 6px 48px;'});
-        scroll.set_child(content);
+        // the margins are a box of their own: the scrolled one clips at its padding, and a lifted tile's shadow with it
+        const viewport = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+            style: `spacing: ${SPACING}px; ${sides} padding-bottom: ${SPACING}px;`});
+        viewport.add_child(content);
+        scroll.set_child(viewport);
+        // the bar ends above the sheet's round corner
+        const bar = scroll.get_children().find(c => c instanceof St.ScrollBar &&
+            c.orientation === Clutter.Orientation.VERTICAL);
+        if (bar)
+            bar.style = 'margin-bottom: 20px;';
         this._scroll = scroll;
         this._scrollPan = scroll.get_actions().find(a => a instanceof Clutter.PanGesture) ?? null;
         editor.add_child(scroll);
 
         this._layouts = {};
         this._areas = {};
-        content.add_child(new St.Label({text: _('Shown when collapsed'), style_class: 'dim-label',
-            style: 'font-size: 90%; opacity: 160;'}));
         for (const area of ['shown', 'hidden']) {
-            if (area === 'hidden') {
-                content.add_child(new St.Label({text: _('Hidden'), style: 'font-weight: bold; padding-top: 12px;'}));
-                this._empty = new St.Label({text: _('Drag tiles here to hide them'),
-                    style: 'font-size: 90%; opacity: 160;'});
-                content.add_child(this._empty);
+            const heading = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+                style: area === 'hidden' ? 'padding-top: 6px;' : ''});
+            heading.add_child(new St.Label({text: area === 'shown' ? _('Shown') : _('Hidden'), style: 'font-weight: bold;'}));
+            if (area === 'shown') {
+                // which tiles the collapsed row has (_layoutTiles writes the number)
+                this._rowNote = new St.Label({style: 'font-size: 90%;', opacity: 170});
+                this._rowNote.clutter_text.line_wrap = true;
+                heading.add_child(this._rowNote);
             }
+            content.add_child(heading);
             const layout = new SlotLayout({columns, spacing: gridLayout.columnSpacing, tileHeight: this._tileHeight,
                 minRows: area === 'hidden' ? 1 : 0});
-            const widget = new St.Widget({layout_manager: layout, x_expand: true,
-                style: area === 'hidden' ? 'border-radius: 18px; background-color: rgba(127, 127, 127, 0.12); padding: 0;' : ''});
+            const widget = new St.Widget({layout_manager: layout, x_expand: true});
             // a tap on the area itself (not on a tile): the lifted tile goes to its end
             const background = new St.Button({reactive: true, can_focus: false});
             background.connect('clicked', () => this._tapArea(area));
@@ -347,8 +383,8 @@ export class ShadeEdit {
             this._areas[area] = widget;
             content.add_child(widget);
         }
-        const reset = new St.Button({label: _('Reset'), style_class: 'button', can_focus: true, x_align: Clutter.ActorAlign.START,
-            style: 'min-height: 44px; min-width: 44px;'});
+        const reset = touchButton({label: _('Reset'), edge: 'start'});
+        reset.x_align = Clutter.ActorAlign.START;
         reset.connect('clicked', () => {
             this._model.cancel();
             this._settings.reset(ORDER_KEY);
@@ -366,10 +402,12 @@ export class ShadeEdit {
         let widget = this._widgets.get(id);
         if (widget)
             return widget;
-        const icon = new St.Icon({style_class: 'quick-toggle-icon', gicon: tile?.gicon, y_align: Clutter.ActorAlign.CENTER});
+        const icon = new St.Icon({style_class: 'quick-toggle-icon', y_align: Clutter.ActorAlign.CENTER});
+        if (tile)
+            followIcon(tile, icon);
         const title = new St.Label({style_class: 'quick-toggle-title', text: tile?.title ?? id, x_expand: true,
             y_align: Clutter.ActorAlign.CENTER});
-        const box = new St.BoxLayout({x_expand: true, style: 'spacing: 8px;'});
+        const box = new St.BoxLayout({x_expand: true});
         box.add_child(icon);
         box.add_child(title);
         widget = new St.Button({style_class: 'quick-toggle button', can_focus: true, child: box, x_expand: true,
@@ -405,15 +443,17 @@ export class ShadeEdit {
                     ? fmt(this._('%s, picked up'), tile?.title ?? child.tileId)
                     : fmt(area === 'shown' ? this._('%s, %d of %d, shown') : this._('%s, %d of %d, hidden'),
                         tile?.title ?? child.tileId, i + 1, wanted.length);
-                child.opacity = this._drag?.widget === child ? 0 : area === 'shown' && tile && !tile.visible ? 130 : 255;
-                // the first tiles of the shown order are the collapsed row's
-                const inRow = area === 'shown' && i < (this._collapse.rowCount ?? 0);
-                child.style = `min-width: 0;${inRow ? ' border-bottom: 3px solid rgba(127, 127, 127, 0.7);' : ''}${lifted
-                    ? ' box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);' : ''}`;
+                child.opacity = this._drag?.widget === child ? 0 : 255;
+                child.style = `min-width: 0;${lifted ? ' box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);' : ''}`;
             });
             widget.queue_relayout();
         }
-        this._empty.visible = this._model.hidden.length === 0;
+        this._rowNote.text = fmt(this._('The first %d stay when collapsed'), this._collapse.rowCount);
+        // with no hidden tile the area is a drop zone that says so
+        const empty = this._model.hidden.length === 0;
+        const zone = this._layouts.hidden.background;
+        zone.label = empty ? this._('Drag tiles here to hide them') : '';
+        zone.style = empty ? 'border-radius: 999px; background-color: rgba(127, 127, 127, 0.12); font-size: 90%;' : '';
     }
 
 
@@ -678,6 +718,7 @@ export class ShadeEdit {
         if (this._drag || GLib.get_monotonic_time() - (this._dragEnded ?? -1e9) < 400000)
             return;
         const model = this._model;
+        const byKeyboard = this._focusOnTile();
         if (!model.lifted) {
             model.lift(id);
         } else if (model.lifted === id) {
@@ -688,7 +729,8 @@ export class ShadeEdit {
             this._finish(model.drop());
         }
         this._layoutTiles();
-        this._widgets.get(id)?.grab_key_focus();
+        if (byKeyboard)
+            this._widgets.get(id)?.grab_key_focus();
     }
 
     // a tap on an area's background: the lifted tile goes to the end of it
@@ -723,7 +765,10 @@ export class ShadeEdit {
 
     // the keys, the tiles or the row's size changed from outside: the lists again, a lifted tile aside
     refresh() {
-        if (this._editor && !this._model.lifted)
+        if (!this._editor)
+            return;
+        this._fit();
+        if (!this._model.lifted)
             this._refresh();
     }
 
@@ -780,9 +825,11 @@ export class ShadeEdit {
             this._endDrag(false);
         } else if (this._model.lifted) {
             const id = this._model.lifted;
+            const byKeyboard = this._focusOnTile();
             this._model.cancel();
             this._layoutTiles();
-            this._widgets.get(id)?.grab_key_focus();
+            if (byKeyboard)
+                this._widgets.get(id)?.grab_key_focus();
         } else {
             this.leave();
         }

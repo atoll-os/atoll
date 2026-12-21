@@ -167,6 +167,8 @@ const PARTS = [
         menu: Main.panel.statusArea.quickSettings?.menu,
         settings: extension.getSettings(),
         gettext: s => extension.gettext(s),
+        // what the system hides: the shadetiles part knows (without it, what does not show)
+        systemShows: tile => extension._parts[extension._running.indexOf('shadetiles')]?.wants(tile) ?? tile.visible,
     })],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)

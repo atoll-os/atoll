@@ -28,7 +28,7 @@ import {QuickMenuToggle, QuickToggle} from 'resource:///org/gnome/shell/ui/quick
 
 import {ShadeEdit} from './shadeedit.js';
 import {ROWS_PORTRAIT, ShadePager, paginate, rowsPerPage} from './shadepages.js';
-import {isTile} from './shadetiles.js';
+import {followIcon, isTile} from './shadetiles.js';
 
 // the collapsed row holds this many buttons at least and at most
 export const ROW_MIN = 4;
@@ -315,12 +315,14 @@ const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.Layo
     }
 });
 
-// The collapsed row: COUNT slots across the width, a button centred in each; its height the buttons' times
-// (1 - expansion).
+// The collapsed row: COUNT places across the width, the first button at its start and the last at its end; its height the
+// buttons' and the grid's margin above its first row, times (1 - expansion). Under the row are the grid's own margins
+// (the grid is shown, 0 px high).
 // COUNT follows the allocation: the buttons that fit the width; ONRECOUNT is called when it changes.
 const RowLayout = GObject.registerClass(class RowLayout extends Clutter.LayoutManager {
-    constructor(onRecount) {
+    constructor(grid, onRecount) {
         super();
+        this._grid = grid;
         this.expansion = 0;
         this.count = ROW_MIN;
         this._onRecount = onRecount;
@@ -343,7 +345,7 @@ const RowLayout = GObject.registerClass(class RowLayout extends Clutter.LayoutMa
     }
 
     vfunc_get_preferred_height(container, _forWidth) {
-        const height = Math.round(this.buttonSize(container) * (1 - this.expansion));
+        const height = Math.round((this._grid.margin_top + this.buttonSize(container)) * (1 - this.expansion));
         return [height, height];
     }
 
@@ -354,12 +356,13 @@ const RowLayout = GObject.registerClass(class RowLayout extends Clutter.LayoutMa
             this.count = count;
             this._onRecount();
         }
-        const slot = box.get_width() / Math.max(1, this.count);
+        const step = (box.get_width() - size) / Math.max(1, this.count - 1);
         const rtl = container.text_direction === Clutter.TextDirection.RTL;
+        const top = box.y1 + Math.round(this._grid.margin_top * (1 - this.expansion));
         const childBox = new Clutter.ActorBox();
         container.get_children().forEach((child, i) => {
-            const x = Math.round(slot * i + (slot - size) / 2);
-            childBox.set_origin(rtl ? box.x2 - x - size : box.x1 + x, box.y1);
+            const x = Math.round(step * i);
+            childBox.set_origin(rtl ? box.x2 - x - size : box.x1 + x, top);
             childBox.set_size(size, size);
             child.allocate(childBox);
         });
@@ -367,11 +370,13 @@ const RowLayout = GObject.registerClass(class RowLayout extends Clutter.LayoutMa
 });
 
 export class ShadeCollapse {
-    // @menu: the quick settings' menu; @settings: shell@atoll's Gio.Settings (the tile keys, to follow the row); @gettext
-    constructor({menu, settings, gettext}) {
+    // @menu: the quick settings' menu; @settings: shell@atoll's Gio.Settings (the tile keys, to follow the row); @gettext;
+    // @systemShows(tile): whether the system shows a tile, whatever the keys say
+    constructor({menu, settings, gettext, systemShows = tile => tile.visible}) {
         this._menu = menu;
         this._settings = settings;
         this._ = gettext;
+        this._systemShows = systemShows;
         this._shape = null;
         this._active = false;
         this._ids = [];
@@ -497,25 +502,21 @@ export class ShadeCollapse {
             onEdit: () => this.edit(),
             gettext: this._,
         });
-        this._edit = new ShadeEdit({collapse: this, menu, settings: this._settings, gettext: this._});
+        this._edit = new ShadeEdit({collapse: this, menu, settings: this._settings, gettext: this._,
+            systemShows: this._systemShows});
         this._layout.isPaged = child => isTile(grid, child);
         this._layout.dotsRow = this._pager.row;
         grid.add_child(this._pager.row);
         this._layout.child_set_property(grid, this._pager.row, 'column-span', -1);
 
         // the collapsed row above the grid, the handle under it
-        this._rowLayout = new RowLayout(() => this._queueRebuild());
-        this._row = new St.Widget({layout_manager: this._rowLayout, x_expand: true, reactive: false});
+        this._rowLayout = new RowLayout(grid, () => this._queueRebuild());
+        // the margins at the sides are the theme's for the grid, by its class: copied from the grid they were 0 on the 6T
+        // (no style yet at the takeover, and no signal says that a margin changed)
+        this._row = new St.Widget({layout_manager: this._rowLayout, x_expand: true, reactive: false,
+            style_class: 'quick-settings-grid', style: 'margin-top: 0; margin-bottom: 0;'});
         menu._innerBox.insert_child_below(this._row, grid);
-        const margins = () => {
-            for (const side of ['margin_left', 'margin_right', 'margin_top', 'margin_bottom'])
-                this._row[side] = grid[side];
-        };
-        margins();
-        this._own.push([grid, grid.connect('style-changed', () => {
-            margins();
-            this._queueRebuild();
-        })]);
+        this._own.push([grid, grid.connect('style-changed', () => this._queueRebuild())]);
         this._handle = new St.Button({
             can_focus: true,
             reactive: true,
@@ -651,9 +652,7 @@ export class ShadeCollapse {
     _range() {
         const grid = this._menu._grid;
         const width = this._menu._innerBox.width || grid.width;
-        const full = this._layout.fullHeight(grid, width) + grid.margin_top + grid.margin_bottom;
-        const row = this._rowLayout.buttonSize(this._row) + this._row.margin_top + this._row.margin_bottom;
-        return Math.max(1, full - row);
+        return Math.max(1, this._layout.fullHeight(grid, width) - this._rowLayout.buttonSize(this._row) - grid.margin_top);
     }
 
     _stopAnimation() {
@@ -872,8 +871,8 @@ export class ShadeCollapse {
             can_focus: true,
             child: icon,
         });
+        followIcon(tile, icon);
         const bindings = [
-            tile.bind_property('gicon', icon, 'gicon', GObject.BindingFlags.SYNC_CREATE),
             tile.bind_property('checked', button, 'checked', GObject.BindingFlags.SYNC_CREATE),
             tile.bind_property('reactive', button, 'reactive', GObject.BindingFlags.SYNC_CREATE),
             tile.bind_property('title', button, 'accessible-name', GObject.BindingFlags.SYNC_CREATE),

@@ -81,6 +81,19 @@ export function tileIdOf(tile) {
     return TILE_IDS[name] ?? name;
 }
 
+// ICON (an St.Icon) shows TILE's icon from now on, until ICON is destroyed. A QuickToggle fills `gicon` and `icon-name` from
+// each other; a QuickMenuToggle has only the one it was given and null in the other, so both are followed.
+export function followIcon(tile, icon) {
+    const sync = () => {
+        if (tile.gicon || !tile.icon_name)
+            icon.gicon = tile.gicon;
+        else
+            icon.icon_name = tile.icon_name;
+    };
+    tile.connectObject('notify::gicon', sync, 'notify::icon-name', sync, icon);
+    sync();
+}
+
 export class ShadeTiles {
     // @menu: the quick settings' menu (QuickSettingsMenu); @settings: shell@atoll's Gio.Settings
     constructor({menu, settings}) {
@@ -117,6 +130,11 @@ export class ShadeTiles {
 
     tileId(tile) {
         return tileIdOf(tile);
+    }
+
+    // whether the system shows TILE, whatever the hidden key says
+    wants(tile) {
+        return this._records.get(tile)?.wanted ?? tile.visible;
     }
 
     // the ids of the tiles now in the grid, in the shell's order

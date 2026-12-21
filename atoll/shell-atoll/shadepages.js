@@ -10,6 +10,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PageIndicators} from 'resource:///org/gnome/shell/ui/pageIndicators.js';
 
+import {touchButton} from './shadebutton.js';
+
 export const ROWS_PORTRAIT = 4;
 export const ROWS_LANDSCAPE = 2;
 // a sideways release faster than this (px/ms) goes on to the next page in its direction
@@ -58,14 +60,13 @@ export class ShadePager {
         this.dots.x_expand = true;
         this._dotsId = this.dots.connect('page-activated', (_d, page) => this.goTo(page));
         // the row in the grid: the layout puts it under the tiles, and shows it with more than one page
-        this.row = new St.BoxLayout({x_expand: true});
+        // the dots in the middle of the shade, whatever stands beside them
+        this.row = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true});
         this.row.add_child(this.dots);
         // the edit button, at the trailing end under the tiles it edits; not over the lock screen
-        this.editButton = new St.Button({
-            style_class: 'icon-button', can_focus: true, accessible_name: gettext('Edit Quick Settings'),
-            style: 'min-height: 44px; min-width: 44px;',
-            child: new St.Icon({icon_name: 'document-edit-symbolic', icon_size: 16}),
-        });
+        this.editButton = touchButton({iconName: 'document-edit-symbolic', accessibleName: gettext('Edit Quick Settings')});
+        this.editButton.x_expand = true;
+        this.editButton.x_align = Clutter.ActorAlign.END;
         this._editId = this.editButton.connect('clicked', () => onEdit());
         this.row.add_child(this.editButton);
         const locked = () => (this.editButton.visible = !Main.sessionMode.isLocked);
