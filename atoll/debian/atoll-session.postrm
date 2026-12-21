@@ -4,6 +4,8 @@ case $1 in
 remove | abort-install | disappear)
 	dpkg-divert --package atoll-session --remove --rename \
 		--divert /usr/share/wayland-sessions/vibeos.desktop.atoll-hidden /usr/share/wayland-sessions/vibeos.desktop
+	dpkg-divert --package atoll-session --remove --rename \
+		--divert /usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf.alsa-ucm-conf /usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf
 	;;
 esac
 

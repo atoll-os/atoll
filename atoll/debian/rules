@@ -41,6 +41,8 @@ execute_after_dh_install:
 		debian/atoll-session/usr/lib/systemd/user/vibeos-dialer-calls.service.d/50-atoll.conf
 	install -D -m 644 session/calls-daemon.conf \
 		debian/atoll-session/usr/lib/systemd/user/calls-daemon.service.d/50-atoll.conf
+	install -D -m 644 system/fajita-VoiceCall.conf \
+		debian/atoll-session/usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf
 
 override_dh_clean:
 	dh_clean
