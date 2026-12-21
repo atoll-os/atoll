@@ -90,8 +90,15 @@ export function displayConfig(method, params, type = null) {
         }));
 }
 
-// The accelerometer's readings while the watch runs: ONREADING(reading) with each, the first as it is once claimed. The
-// accelerometer is claimed on a system bus connection of the watch's own (iio-sensor-proxy keeps claims per
+// The way the phone is held, from iio-sensor-proxy's AccelerometerOrientation and AccelerometerTilt. A phone lying flat
+// keeps the orientation it had when it was laid down, with the tilt 'face-up' or 'face-down': no way it is held, so
+// 'undefined' (VibeOS's rotation.js, 522d0f86).
+export function heldReading(orientation, tilt) {
+    return tilt === 'face-up' || tilt === 'face-down' ? 'undefined' : orientation;
+}
+
+// The accelerometer's readings (heldReading) while the watch runs: ONREADING(reading) with each new one, the first as
+// it is once claimed. The accelerometer is claimed on a system bus connection of the watch's own (iio-sensor-proxy keeps claims per
 // connection); closing it releases the claim.
 export class SensorWatch {
     constructor(onReading) {
@@ -121,18 +128,27 @@ export class SensorWatch {
         }
         this._bus.signal_subscribe(SENSOR_BUS, 'org.freedesktop.DBus.Properties', 'PropertiesChanged', SENSOR_PATH,
             SENSOR_BUS, Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, params) => {
-                const reading = params.deepUnpack()[1].AccelerometerOrientation;
-                if (reading)
-                    this._onReading?.(reading.deepUnpack());
+                this._update(params.deepUnpack()[1]);
             });
         await this._call('ClaimAccelerometer', SENSOR_BUS, null);
         if (this._cancellable.is_cancelled())
             return;
-        // the property as it is once claimed (a reading from before the claim may be stale)
-        const [value] = (await this._call('Get', 'org.freedesktop.DBus.Properties',
-            new GLib.Variant('(ss)', [SENSOR_BUS, 'AccelerometerOrientation']))).deepUnpack();
+        // the properties as they are once claimed (a reading from before the claim may be stale)
+        const [all] = (await this._call('GetAll', 'org.freedesktop.DBus.Properties',
+            new GLib.Variant('(s)', [SENSOR_BUS]))).deepUnpack();
         if (!this._cancellable.is_cancelled())
-            this._onReading?.(value.deepUnpack());
+            this._update(all);
+    }
+
+    // PROPERTIES: those of the sensor that are new, by name
+    _update({AccelerometerOrientation: orientation, AccelerometerTilt: tilt}) {
+        this._orientation = orientation?.deepUnpack() ?? this._orientation;
+        this._tilt = tilt?.deepUnpack() ?? this._tilt;
+        const reading = heldReading(this._orientation, this._tilt);
+        if (reading === undefined || reading === this._last)
+            return;
+        this._last = reading;
+        this._onReading?.(reading);
     }
 
     _call(method, iface, params) {
