@@ -15,8 +15,8 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=fbf3770a105962a9dd8c89665e20a6e4248f7d81
-SHELL_COMMIT=fbf3770a105962a9dd8c89665e20a6e4248f7d81
+SHELL_REF=4d0a6247da5f8149043e56253030bf755f1c1c57
+SHELL_COMMIT=4d0a6247da5f8149043e56253030bf755f1c1c57
 PKG=atoll-mobile-shell
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
