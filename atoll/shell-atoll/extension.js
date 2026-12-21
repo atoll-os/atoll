@@ -1,7 +1,8 @@
 // Atoll's shell extension: GNOME Shell Mobile keeps its own UI, and this extension adds the phone functions of
-// VibeOS's extension, imported from where gnome-shell-extension-vibeos installs it: shell@vibeos next to this
-// extension's own directory (/usr/share/gnome-shell/extensions; a test's copy has its own). VibeOS's extension itself stays
-// disabled; nothing of it is patched or copied, so every VibeOS update arrives as it is.
+// VibeOS's extension. Most are imported from where gnome-shell-extension-vibeos installs it: shell@vibeos next to this
+// extension's own directory (/usr/share/gnome-shell/extensions; a test's copy has its own); nothing there is patched.
+// Some are copies in this folder (componentsync, oskfocus, the keyboard's slides and claims, and others: each file says
+// where it is from). VibeOS's extension itself stays disabled.
 //
 // Measured on a OnePlus 6T under gnome-shell-mobile 51.1.mobile.22 (2026-12-04): an extension can import these
 // modules by file URL. Each import is a module instance of its own, so with VibeOS's extension running too, a module
@@ -20,6 +21,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
@@ -31,6 +33,7 @@ import {isHandset} from './chassis.js';
 import {IdleInhibit, MprisSource} from './idleinhibit.js';
 import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
+import {TouchFocusKeyboard} from './oskfocus.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
@@ -53,7 +56,7 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
 // overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
-// the torch, the screen at the ear (proximity) and the screenshot chord. The parts whose code is not in this tree (the camera hole, the
+// the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the camera hole, the
 // on-screen keyboard's focus, the keys' sounds and haptics) keep running everywhere: their purpose is a phone's, but
 // what they do without one is not known here.
 //
@@ -98,10 +101,9 @@ const PARTS = [
     // keyring's password in a window of its own, over the apps, with no keyboard (measured on the 6T, 2026-12-05: two
     // prompts after the automatic login). componentsync.js turns the components the mode does not list off, has the
     // shell's prompter (off: every prompt cancelled) own the name, and ends a standalone prompter.
-    ['componentsync', 'componentsync.js', m => new m.ComponentSync(Main.componentManager, Main.sessionMode)],
-    // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1). The slides
-    // are VibeOS's keyboard/motion.js (pulpoff/vibeos#58) where the installed shell@vibeos has it, else null
-    ['keyboardshell', 'keyboard/motion.js', m => new KeyboardShell(m), {optional: true, phoneOnly: true}],
+    ['componentsync', null, () => new ComponentSync(Main.componentManager, Main.sessionMode)],
+    // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1)
+    ['keyboardshell', null, () => new KeyboardShell(), {phoneOnly: true}],
     // the shell's "Keep these display settings?" on the built-in panel, where a finger can answer it
     ['displaychange', 'displaychange.js', m => new m.DisplayChangeOnPanel()],
     // the camera hole, for apps to keep clear of
@@ -116,7 +118,7 @@ const PARTS = [
     ['framelog', 'framelog.js', m => new m.FrameLog()],
     // a tapped text field opens GNOME's on-screen keyboard also where the app never asks for it (a web page's fields,
     // a browser's address bar), and a button tapped while it is up is not moved away from under the finger
-    ['oskfocus', 'oskfocus.js', m => new m.TouchFocusKeyboard()],
+    ['oskfocus', null, () => new TouchFocusKeyboard()],
     // the keys' click (vibeos.Shell keyboard-sounds: off on a phone with a motor), let go when the extension is disabled
     ['sounds', 'sounds.js', m => ({destroy: () => m.destroySounds()})],
     // GNOME's on-screen keyboard's keys tick under the finger. Nothing else in the session starts feedbackd (the
@@ -493,12 +495,8 @@ export default class AtollExtension extends Extension {
                 wanted.push(part);
         }
         // imported together, each started as soon as it and the ones before it are in: componentsync waits for none
-        const imports = wanted.map(([name, file, , {optional} = {}]) => file === null ? Promise.resolve(null) :
+        const imports = wanted.map(([name, file]) => file === null ? Promise.resolve(null) :
             import(`${VIBEOS}/${file}`).catch(e => {
-                if (optional) {
-                    console.log(`Atoll: no ${file} in shell@vibeos (${e.message})`);
-                    return null;
-                }
                 console.error(`Atoll: ${name}: cannot import ${VIBEOS}/${file}: ${e}`);
                 return undefined;
             }));

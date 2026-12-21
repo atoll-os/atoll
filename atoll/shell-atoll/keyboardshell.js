@@ -1,55 +1,48 @@
 // What Priel's PrielKeyboardInset reads (atoll-os/priel#8, docs/design/keyboard-inset.md): `vibeos.Shell` on the session
-// bus, at /vibeos/Shell, with the property KeyboardOverlap and the signal KeyboardMotion, for a window whose desktop file
-// says X-Vibeos-Keyboard=overlay. In VibeOS that is extension/service.js, which Atoll does not run (shell@vibeos stays
-// off, and it brings the whole phone look); this is the keyboard's part of it and nothing else, so an app that works
-// with VibeOS's shell works in Atoll unchanged (atoll-os/atoll#1).
+// bus, at /vibeos/Shell, with the property KeyboardOverlap, the signal KeyboardMotion and the method HandleKeyboard, for
+// a window whose desktop file says X-Vibeos-Keyboard=overlay or whose app claimed the keys. In VibeOS that is
+// extension/service.js, which Atoll does not run (shell@vibeos stays off, and it brings the whole phone look); this is
+// the keyboard's part of it and nothing else, so an app that works with VibeOS's shell works in Atoll unchanged
+// (atoll-os/atoll#1).
 //
-// The slides themselves, keyboard/motion.js, are VibeOS's (pulpoff/vibeos#58) and imported from the installed
-// shell@vibeos, not copied. Without that file (a VibeOS before #58) the interface has KeyboardOverlap only, and Priel
-// takes each change as a jump, as it does for VibeOS before #58. The interface XML below is service.js's for these two
-// members; atoll/tests/keyboard-shell.sh checks both on the bus.
+// The slides are keyboardmotion.js, the claims keyboardclaims.js, which app's window is one of these keyboardoverlays.js:
+// copies of VibeOS's (GPL-2.0-or-later, as each says). The interface XML below is service.js's for these three members;
+// atoll/tests/keyboard-shell.sh checks them on the bus.
 import Gio from 'gi://Gio';
-import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
-import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Keyboard} from 'resource:///org/gnome/shell/ui/keyboard.js';
 
+import {KeyboardClaims} from './keyboardclaims.js';
+import {KeyboardMotion} from './keyboardmotion.js';
+import {keyboardClaimChanged, keyboardOverlays} from './keyboardoverlays.js';
+
 export const BUS_NAME = 'vibeos.Shell';
 export const OBJECT_PATH = '/vibeos/Shell';
 
-const OVERLAP_XML = `
-    <property name="KeyboardOverlap" type="u" access="read"/>`;
-const MOTION_XML = `
+export const INTERFACE_XML = `<node>
+  <interface name="vibeos.Shell">
+    <property name="KeyboardOverlap" type="u" access="read"/>
+    <method name="HandleKeyboard">
+      <arg type="s" name="app_id" direction="in"/>
+      <arg type="b" name="on" direction="in"/>
+    </method>
     <signal name="KeyboardMotion">
       <arg type="i" name="from"/>
       <arg type="i" name="to"/>
       <arg type="x" name="start"/>
       <arg type="u" name="duration"/>
       <arg type="s" name="curve"/>
-    </signal>`;
-
-export const interfaceXml = withMotion => `<node>
-  <interface name="vibeos.Shell">${OVERLAP_XML}${withMotion ? MOTION_XML : ''}
+    </signal>
   </interface>
 </node>`;
 
-// extension/keyboard/keyboard.js's keyboardOverlays(), which pulls in the whole VibeOS keyboard
-function keyboardOverlays(window) {
-    const app = window ? Shell.WindowTracker.get_default().get_window_app(window) : null;
-    const info = app?.get_app_info();
-    return info instanceof GioUnix.DesktopAppInfo && info.has_key('X-Vibeos-Keyboard') &&
-        info.get_string('X-Vibeos-Keyboard') === 'overlay';
-}
-
 export class KeyboardShell {
-    // Motion: VibeOS's keyboard/motion.js module, or null
-    constructor(Motion) {
+    constructor() {
         this._overlap = 0;
         this._sizedKeyboard = null;
         this._sizedWindow = null;
-        this._motion = null;
         // GNOME Shell Mobile's keyboard fits a maximized window above the keys (patches/gnome-shell/0003 of VibeOS), so
         // the window ends where the keys begin and there is nothing for an overlay app to make room for (CI, 2026-12-08:
         // KeyboardOverlap 0 with the keys up). VibeOS's own keyboard leaves such a window as it is (keyboard.js
@@ -63,17 +56,24 @@ export class KeyboardShell {
         };
         Main.keyboard.connectObject('visibility-changed', () => this._updateOverlap(), this);
         global.display.connectObject('notify::focus-window', () => this._updateOverlap(), this);
-        this._impl = Gio.DBusExportedObject.wrapJSObject(interfaceXml(!!Motion), this);
+        this._impl = Gio.DBusExportedObject.wrapJSObject(INTERFACE_XML, this);
         this._impl.export(Gio.DBus.session, OBJECT_PATH);
-        if (Motion) {
-            this._motion = new Motion.KeyboardMotion((...motion) =>
-                this._impl.emit_signal('KeyboardMotion', new GLib.Variant('(iixus)', motion)));
-        }
+        this._claims = new KeyboardClaims(appId => {
+            keyboardClaimChanged(appId);
+            this._updateOverlap();
+        });
+        this._motion = new KeyboardMotion((...motion) =>
+            this._impl.emit_signal('KeyboardMotion', new GLib.Variant('(iixus)', motion)));
         this._nameId = Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME, Gio.BusNameOwnerFlags.REPLACE, null, null, null);
     }
 
     get KeyboardOverlap() {
         return this._overlap;
+    }
+
+    HandleKeyboardAsync([appId, on], invocation) {
+        this._claims.handle(appId, on, invocation);
+        invocation.return_value(null);
     }
 
     // service.js's _updateOverlap: the keys' top edge against the bottom of the window in front, measured again
@@ -114,7 +114,8 @@ export class KeyboardShell {
         global.display.disconnectObject(this);
         this._sizedKeyboard?.disconnectObject(this);
         this._sizedWindow?.disconnectObject(this);
-        this._motion?.destroy();
+        this._motion.destroy();
+        this._claims.destroy();
         Keyboard.prototype._animateWindow = this._animateWindow;
         Gio.bus_unown_name(this._nameId);
         this._impl.unexport();

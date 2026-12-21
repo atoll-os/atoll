@@ -71,6 +71,8 @@ jobs:
         run: sh atoll/tests/volumegrabs.sh
       - name: idleinhibit.sh (shell@atoll's media wakelock, with a real MPRIS player on a bus of its own)
         run: sh atoll/tests/idleinhibit.sh
+      - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
+        run: sh atoll/tests/componentsync.sh
       - name: privacy.sh (shell@atoll's privacy switches, mirrored into the permission store)
         run: sh atoll/tests/privacy.sh
       - name: proximity.sh (shell@atoll's screen at the ear during a call, with stand-ins for ModemManager and the sensor)
@@ -151,6 +153,10 @@ jobs:
         run: |
           mkdir -p /run/systemd/seats
           sh atoll/tests/hotspot-menu.sh
+      - name: oskfocus.sh (a tap on the focused field brings the keyboard back, in a headless GNOME Shell)
+        run: |
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/oskfocus.sh
       - name: flatpak-remotes.sh --online
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sh atoll/tests/flatpak-remotes.sh --online
@@ -206,6 +212,8 @@ jobs:
         run: sh atoll/tests/lock-keeps-extension.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-shell.sh
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: oskfocus.sh
+        run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
       - name: desktop-mode.sh (the phone's parts are left out on a computer)
         run: |
           sh atoll/tests/desktop-mode.sh desktop /opt/gnome-mobile/bin/gnome-shell
