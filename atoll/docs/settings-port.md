@@ -13,14 +13,11 @@ writes them.
 
 ## Licence
 
-- VibeOS 0.1.9 moved VibeOS's own code from MIT to PolyForm Noncommercial 1.0.0 (commit `1f4fc9ff`
-  on VibeOS's `release-0.1.9`). Atoll's `main` has not merged that release: its merge-base with
-  VibeOS 0.1.9 is the release-0.1.8p5 merge. At `main`, `debian/copyright` says Expat (MIT) for
-  `Files: *`.
-- Every file of `apps/settings/src` was last touched between 2026-11-12 and 2026-12-08, before the
-  licence change. The content this document describes is the content at `main`: MIT, plus the
-  per-file exceptions below. A port must copy from a revision at or before `1f4fc9ff`, and say so in
-  the commit.
+- The content this document describes is the content of Atoll's tree (VibeOS at `6f1972ca`): MIT
+  (`debian/copyright`: Expat for `Files: *`), plus the per-file exceptions below.
+- VibeOS today is GPL-3.0-or-later (since commit `8425676d`, 2026-12-20; PolyForm Noncommercial
+  1.0.0 from 2026-12-10 until then). A port may copy from `8425676d` or later under the GPL, and
+  says in the commit which revision it took ([resync plan](plans/vibeos-resync.md#licences)).
 - Per-file exceptions, marked by their own `SPDX-License-Identifier: GPL-3.0-or-later` header:
   `ns-dots.*`, `ns-fingerprint.*`, `ns-fpauth.*`, `ns-fpmodel.*`, `ns-fprint.*`, `ns-lockstep.*`,
   `ns-pattern.*`, `ns-touches.*`, `vibeos-set-own-password.c`, `vibeos-ssh.c`. Merging GPL-3.0+
