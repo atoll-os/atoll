@@ -27,6 +27,10 @@ shell_setup() {
 	cp "$pkg/session/atoll.json" "$t/share/gnome-shell/modes/"
 	cp -r "$pkg/shell-atoll" "$t/share/gnome-shell/extensions/shell@atoll"
 	cp -r "$vibeos" "$t/share/gnome-shell/extensions/shell@vibeos"
+	# the modules shell@atoll carries itself are taken out of VibeOS's copy: an import of one from shell@vibeos fails
+	for m in componentsync.js oskfocus.js keyboard/motion.js keyboard/claims.js; do
+		rm -f "$t/share/gnome-shell/extensions/shell@vibeos/$m"
+	done
 	# VibeOS's modules read libvibeos's settings (vibeos.Interface, vibeos.Shell)
 	[ -d "$vibeos/../libvibeos/data" ] && cp "$vibeos"/../libvibeos/data/*.gschema.xml "$t/schemas/" 2>/dev/null || true
 	cp "$pkg/schemas/"*.gschema.xml "$t/schemas/"

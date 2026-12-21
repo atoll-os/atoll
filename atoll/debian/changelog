@@ -1,3 +1,23 @@
+atoll (0.1.29) unstable; urgency=medium
+
+  * shell@atoll carries four of VibeOS's modules itself, with the fixes made
+    since VibeOS 0.1.8, which is the version the phone runs:
+    - a tap on a page's focused field (a sign-in's password box) brings the
+      keyboard back. A tap elsewhere in the window does not: the caret is
+      read from the input method, as VibeOS's own check reads a field GNOME
+      Shell Mobile's keyboard does not have;
+    - turning the keyring's password dialog off a second time no longer
+      leaves the shell's other components as they were;
+    - an app that makes room for the keyboard itself (X-Vibeos-Keyboard=
+      overlay) hears of the keys' slides (vibeos.Shell KeyboardMotion), and
+      the key is read when it is added while the shell runs;
+    - an app can claim the keys while it runs (HandleKeyboard).
+    Not yet tested on a phone.
+  * tests: componentsync.sh, oskfocus.sh; keyboard-shell.sh checks the
+    slides and the claims.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 20:45:00 +0100
+
 atoll (0.1.28) unstable; urgency=medium
 
   * atoll-session recommends atoll-wakeup instead of depending on it: the

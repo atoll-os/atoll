@@ -1,7 +1,6 @@
-#!/bin/sh
 # keyboard-shell.sh [SHELL [VIBEOS_EXTENSION]]: shell@atoll announces the keyboard on vibeos.Shell as VibeOS's own extension
-# does (atoll-os/atoll#1), for Priel's PrielKeyboardInset. keyboard-shell.js says what is checked. The slides need
-# keyboard/motion.js of VibeOS's extension (pulpoff/vibeos#58); a VIBEOS_EXTENSION without it checks KeyboardOverlap alone.
+# does (atoll-os/atoll#1), for Priel's PrielKeyboardInset, and takes an app's claim of the keys. keyboard-shell.js says
+# what is checked. The slides and claims are shell-atoll's own copies (headless-shell.sh takes VibeOS's out).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
@@ -20,6 +19,9 @@ Name=KeyboardOverlay
 Exec=true
 X-Vibeos-Keyboard=overlay
 DESKTOP
+# and one whose file says nothing about the keys: it claims them, and gets the key later
+sed 's/^Name=.*/Name=KeyboardPlain/; /^X-Vibeos-Keyboard=/d' "$t/share/applications/test.atoll.KeyboardOverlay.desktop" \
+	> "$t/share/applications/test.atoll.KeyboardPlain.desktop"
 cp "$vibeos/tests/keyboard-overlay-client.js" "$t/"
 shell_run "$here/keyboard-shell.js"
 shell_report

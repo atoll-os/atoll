@@ -78,6 +78,22 @@ Comment: Copied from VibeOS's shell extension (extension/privacy.js at
  the changes are noted in the file.
 License: GPL-2+
 
+Files: shell-atoll/componentsync.js
+       shell-atoll/keyboardclaims.js
+       shell-atoll/keyboardmotion.js
+       shell-atoll/keyboardoverlays.js
+       shell-atoll/oskfocus.js
+       tests/componentsync-test.js
+Copyright: 2026 pulpoff <pashkovsky@gmail.com>
+           2026 Pascal Garber <pascal@artandcode.studio>
+Comment: Copied from VibeOS's shell extension at 772f20d3
+ (extension/componentsync.js, extension/oskfocus.js,
+ extension/keyboard/claims.js, extension/keyboard/motion.js, parts of
+ extension/keyboard/keyboard.js and extension/tests/componentsync.js), which
+ is GPL-2.0-or-later, as the GNOME Shell extension is; the changes are noted
+ in each file.
+License: GPL-2+
+
 License: remote-description
  Each remote publishes this file for anyone who adds the remote. It carries
  no licence statement; it holds only the remote's address, title, homepage,

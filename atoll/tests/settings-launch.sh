@@ -24,7 +24,6 @@ while [ -s "$t/todo" ]; do
 	f=$(head -n 1 "$t/todo"); sed -i 1d "$t/todo"
 	grep -qxF "$f" "$t/seen" && continue
 	echo "$f" >> "$t/seen"
-	# keyboard/motion.js is optional: shell@atoll takes it only where the installed shell@vibeos has it
 	[ -f "$ext/$f" ] || { echo "  (no $f in extension/)"; continue; }
 	d=$(dirname "$f")
 	for i in $(grep -oE "from '\.[^']*'" "$ext/$f" | sed "s/from '//; s/'\$//"); do
