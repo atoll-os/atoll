@@ -1,3 +1,12 @@
+atoll (0.1.28) unstable; urgency=medium
+
+  * atoll-session recommends atoll-wakeup instead of depending on it: the
+    package needs vibeos-daemons, which exists for arm64 alone, so 0.1.27's
+    session could not be installed on a computer (amd64). 0.1.27 was not put
+    into the apt archive.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 20:15:00 +0100
+
 atoll (0.1.27) unstable; urgency=medium
 
   * atoll-mobile-shell +atoll14: the lock screen no longer raises the
