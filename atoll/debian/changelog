@@ -5,8 +5,24 @@ atoll (0.1.25) unstable; urgency=medium
     them again under an action the daemon did not know, so their presses
     did nothing (seen on the 6T, 2026-12-21). The daemon is now told to
     grab them itself. Not yet tested on a phone.
+  * shell@atoll: the look of the quick settings' shade on the OnePlus 6T
+    (#115). The collapsed row and the edit mode show the icons of the
+    tiles with a menu (Wi-Fi, mobile data, Bluetooth, hotspot), which were
+    empty circles; the row has the shade's margins. The edit button,
+    "Done" and "Reset" look like the shell's own buttons, 38 px high with
+    44 px for the finger (they were 66 px). The edit mode leaves out the
+    tiles the system hides (their places in the keys stay), says in the
+    heading how many tiles the collapsed row has, shows no focus ring
+    after a touch, has the shade's margins with the scrollbar beside the
+    tiles, and ends where the sheet does, so that "Reset" can be reached.
+    The page dots are in the middle. Not yet tested on a phone.
+  * gnome-shell-extension-atoll: the translations also in the extension's
+    own locale folder, where the shell in /opt/gnome-mobile looks for
+    them: the tiles were English on a German phone.
+  * tests: extension-locale.sh, and shade-collapse.sh and shade-edit.sh
+    with the look.
 
- -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 09:10:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 09:30:00 +0100
 
 atoll (0.1.24) unstable; urgency=medium
 

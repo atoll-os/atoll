@@ -14,6 +14,8 @@ on:
       - "atoll/shell-atoll/shadecollapse.js"
       - "atoll/shell-atoll/shadepages.js"
       - "atoll/shell-atoll/shadeedit.js"
+      - "atoll/shell-atoll/shadebutton.js"
+      - "atoll/shell-atoll/shadetiles.js"
       - "atoll/tests/shade-edit.*"
       - "atoll/tests/shade-collapse.*"
       - "atoll/tests/shade-pages.*"

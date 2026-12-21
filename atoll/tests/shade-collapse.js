@@ -220,6 +220,18 @@ async function phone() {
         check('B: the row stands in for the first tiles of the shown order',
             part().rowTiles.length === first.length && part().rowTiles.every((t, i) => t === first[i]),
             part().rowTiles.map(t => t.tileId ?? t.constructor.name).join(' '));
+        // a QuickMenuToggle has its icon in icon-name alone, gicon stays null: the button showed none
+        const icons = () => part().row.get_children().map(b => b.child.gicon?.to_string() ?? 'none');
+        check('B: every button has its tile\'s icon, a tile with a menu too', part().rowTiles.includes(withMenu) &&
+            icons().every(i => i.includes('emblem-system-symbolic')), icons().join(' '));
+        withMenu.icon_name = 'starred-symbolic';
+        const changed = icons()[part().rowTiles.indexOf(withMenu)];
+        withMenu.icon_name = 'emblem-system-symbolic';
+        check('B: and follows it as it changes', changed.includes('starred-symbolic'), changed);
+        const g = extents(grid());
+        const [l, r] = [extents(buttons[0]), extents(buttons.at(-1))];
+        check('B: the row has the margins of the grid and goes from side to side', g.x > 0 && Math.abs(l.x - g.x) <= 1 &&
+            Math.abs(r.x + r.w - g.x - g.w) <= 1, `row ${l.x} to ${r.x + r.w}, grid ${g.x} to ${g.x + g.w}`);
         const t0 = plain[0];
         const button = buttons[part().rowTiles.indexOf(t0)];
         t0.checked = true;

@@ -15,6 +15,7 @@
 //   I  the drag: hold, lift (a clone above the areas, the gap in the layout), follow, drop; into the hidden area and back;
 //      a move before the hold scrolls and writes nothing; Escape during a drag writes nothing
 //   J  with the animations off the same drag writes the same keys and nothing runs
+//   N  a tile the system hides is not in the editor and keeps its place in the keys
 //   M  the model's logic on its own (EditModel)
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -226,7 +227,13 @@ async function phone() {
         check('A: the edit button is in the expanded shade, with one page too', pager().editButton.visible &&
             pager().count === 1 && pager().row.visible && pager().editButton.accessible_name.length > 0);
         const b = extents(pager().editButton);
-        check('A: and at least 44 px a side', b.w >= 44 && b.h >= 44, `${b.w}x${b.h}`);
+        check('A: it takes a touch on 44 px a side, no more', b.w === 44 && b.h === 44, `${b.w}x${b.h}`);
+        const look = extents(pager().editButton.child);
+        const own = extents(grid().get_first_child().get_first_child().get_children().find(c => c instanceof St.Button && c.visible));
+        const g = extents(grid());
+        check('A: and looks like the system row\'s buttons, at the grid\'s side', look.w === own.w && look.h === own.h &&
+            look.x + look.w === g.x + g.w && !pager().editButton.child.has_style_pseudo_class('insensitive'),
+            `${look.w}x${look.h}, the shell's ${own.w}x${own.h}`);
         await tap(centre(pager().editButton));
         await until(() => edit().active, 3000);
         await sleep(400);
@@ -237,8 +244,22 @@ async function phone() {
         check('A: the editor shows the tiles in the shown order, none hidden', edit().hiddenTiles.length === 0 &&
             mine.every(id => shown.includes(id)) && shown.indexOf('test.menu') < shown.indexOf('test.t0'),
             shown.join(' '));
-        check('A: the editor is as high as the screen under the panel', edit().editor.height >= monitor().height - Main.panel.height - 2,
-            `${edit().editor.height}`);
+        const e = extents(edit().editor);
+        const sheet = extents(menu().box);
+        check('A: the editor fills the sheet and does not go over its end', Math.abs(e.y + e.h - sheet.y - sheet.h) <= 1 &&
+            sheet.h > monitor().height * 0.8, `editor to ${e.y + e.h}, sheet to ${sheet.y + sheet.h}`);
+        const icons = edit().shownTiles.map(w => w.child.get_first_child().gicon?.to_string() ?? `none:${w.tileId}`);
+        check('A: every tile has its icon, one with a menu too', icons.every(i => !i.startsWith('none')), icons.join(' '));
+        check('A: no focus ring after a touch, but the keys are the editor\'s', global.stage.key_focus === edit().editor,
+            `${global.stage.key_focus}`);
+        const [t0, t1, done] = [edit().shownTiles[0], edit().shownTiles[part().layout.nColumns - 1], edit()._done.child].map(extents);
+        check('A: tiles, header and Reset have the grid\'s sides', t0.x === g.x && t1.x + t1.w === g.x + g.w &&
+            done.x + done.w === g.x + g.w && extents(edit()._reset.child).x === g.x,
+            `${t0.x} to ${t1.x + t1.w}, Done to ${done.x + done.w}, grid ${g.x} to ${g.x + g.w}`);
+        check('A: Done and Reset are as high as the pencil', done.h === look.h && extents(edit()._reset.child).h === look.h,
+            `${done.h}`);
+        check('A: the heading says how many the collapsed row has', part().rowCount >= 4 &&
+            edit()._rowNote.text.includes(`${part().rowCount}`), edit()._rowNote.text);
     });
 
     await step('B', async () => {
@@ -256,6 +277,42 @@ async function phone() {
         check('B: closing the shade leaves', !edit().active && grid().visible);
         await pullDown();
         check('B: the shade opens as before, collapsed', part().state === 'collapsed' && !edit().active);
+    });
+
+    await step('B1', async () => {
+        await expand();
+        pager().editButton.grab_key_focus();
+        await key(Clutter.KEY_Return);
+        await until(() => edit().active, 3000);
+        await sleep(300);
+        check('B: entered with the keyboard, the first tile has the focus', edit().active &&
+            global.stage.key_focus === edit().shownTiles[0], `${global.stage.key_focus}`);
+    });
+
+    // N: a tile the system hides is not in the editor, and keeps its place in the keys
+    await step('N', async () => {
+        plain[0].visible = false;
+        settings().set_strv('quick-settings-hidden-tiles', ['test.t1']);
+        await sleep(500);
+        await enterEdit();
+        const all = [...ids(edit().shownTiles), ...ids(edit().hiddenTiles)];
+        const seen = shownTiles().map(t => tileIdOf(t));
+        check('N: a tile the system hides is not in the editor, one the key hides is', !all.includes('test.t0') &&
+            ids(edit().hiddenTiles).join() === 'test.t1' && ids(edit().shownTiles).join() === seen.join(), all.join(' '));
+        await tapWidget(edit()._widgets.get('test.t2'));
+        await tapWidget(edit()._widgets.get('test.menu'));
+        const order = orderKey();
+        check('N: a drop keeps its place in the order', order.indexOf('test.t0') === order.indexOf('test.menu') + 1 &&
+            order.indexOf('test.t2') === order.indexOf('test.menu') - 1, order.join(' '));
+        check('N: one the key does not name is not added to it', !order.includes('wired'), order.join(' '));
+        check('N: a tap leaves no focus ring', !global.stage.key_focus?.tileId);
+        plain[0].visible = true;
+        await sleep(500);
+        check('N: shown again by the system, it is in the editor', ids(edit().shownTiles).includes('test.t0'));
+        await closeMenu();
+        settings().set_strv('quick-settings-tile-order', mine);
+        settings().set_strv('quick-settings-hidden-tiles', []);
+        await sleep(400);
     });
 
     await step('C', async () => {
@@ -367,7 +424,11 @@ async function phone() {
         check('G: an id with no tile stays after its predecessor', order.indexOf('test.zz') === 0 &&
             order.indexOf('test.yy') === order.indexOf(mine[1]) + 1 || order.includes('test.yy'), order.join(' '));
         check('G: the hidden key keeps an id with no tile', hiddenKey().includes('test.gone'), hiddenKey().join());
-        await scrollTo(edit()._reset);
+        const adj = edit()._scroll.vadjustment;
+        adj.value = adj.upper - adj.page_size;
+        await sleep(300);
+        const [r, s] = [extents(edit()._reset), extents(menu().box)];
+        check('G: Reset scrolls all the way into the sheet', r.y + r.h <= s.y + s.h, `${r.y + r.h} of ${s.y + s.h}`);
         await tap(centre(edit()._reset));
         await sleep(400);
         check('G: Reset restores both keys', settings().get_user_value('quick-settings-tile-order') === null &&
@@ -488,11 +549,19 @@ async function phone() {
     await step('I4', async () => {
         settings().set_strv('quick-settings-tile-order', mine);
         settings().set_strv('quick-settings-hidden-tiles', []);
+        // more tiles than the sheet holds
+        for (let i = 0; i < 12; i++)
+            addTile(`test.more${i}`);
         await sleep(500);
         await enterEdit();
         const adj = edit()._scroll.vadjustment;
         adj.value = 0;
         await sleep(200);
+        const bar = extents(edit()._scroll.get_children().find(c => c instanceof St.ScrollBar &&
+            c.orientation === Clutter.Orientation.VERTICAL));
+        const last = extents(edit().shownTiles[part().layout.nColumns - 1]);
+        check('I: the scrollbar is beside the tiles', bar.w > 0 && bar.x >= last.x + last.w,
+            `bar ${bar.x} (${bar.w} wide), tiles to ${last.x + last.w}`);
         const [x, y] = centre(w('test.t0'));
         touchscreen().notify_touch_down(now(), 0, x, y);
         await moveTo([x, y], [x, y - 200], 12);

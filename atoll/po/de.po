@@ -183,7 +183,7 @@ msgstr "Schnelleinstellungen ausklappen"
 
 #: shell-atoll/shadeedit.js
 msgid "Edit Quick Settings"
-msgstr "Schnelleinstellungen bearbeiten"
+msgstr "Kacheln bearbeiten"
 
 #: shell-atoll/shadeedit.js
 msgid "Done"
@@ -194,8 +194,13 @@ msgid "Reset"
 msgstr "Zurücksetzen"
 
 #: shell-atoll/shadeedit.js
-msgid "Shown when collapsed"
-msgstr "Eingeklappt sichtbar"
+msgid "Shown"
+msgstr "Sichtbar"
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "The first %d stay when collapsed"
+msgstr "Die ersten %d bleiben eingeklappt sichtbar"
 
 #: shell-atoll/shadeedit.js
 msgid "Hidden"

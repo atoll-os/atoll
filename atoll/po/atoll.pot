@@ -186,7 +186,12 @@ msgid "Reset"
 msgstr ""
 
 #: shell-atoll/shadeedit.js
-msgid "Shown when collapsed"
+msgid "Shown"
+msgstr ""
+
+#: shell-atoll/shadeedit.js
+#, c-format
+msgid "The first %d stay when collapsed"
 msgstr ""
 
 #: shell-atoll/shadeedit.js
