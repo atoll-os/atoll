@@ -8,6 +8,10 @@ case $1 in
 install | upgrade)
 	dpkg-divert --package atoll-session --add --rename \
 		--divert /usr/share/wayland-sessions/vibeos.desktop.atoll-hidden /usr/share/wayland-sessions/vibeos.desktop
+	# The OnePlus 6T's Voice Call verb with the loudspeaker in it (system/fajita-VoiceCall.conf): alsa-ucm-conf's own
+	# file has the earpiece only, so GNOME Calls' speaker button had nothing to switch to.
+	dpkg-divert --package atoll-session --add --rename \
+		--divert /usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf.alsa-ucm-conf /usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf
 	;;
 esac
 
