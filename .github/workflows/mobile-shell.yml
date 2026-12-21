@@ -20,6 +20,7 @@ on:
       - "atoll/tests/shade-collapse.*"
       - "atoll/tests/shade-pages.*"
       - "atoll/tests/lock-screen-keyboard.*"
+      - "atoll/tests/keyboard-fit.*"
       - ".github/workflows/mobile-shell.yml"
   push:
     tags: ["pkg/atoll-mobile-shell/**"]
@@ -139,6 +140,8 @@ jobs:
         run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: keyboard-fit.sh (a window above the on-screen keyboard)
+        run: sh atoll/tests/keyboard-fit.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
         run: sh atoll/tests/lockscreen-swipe.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-keeps-extension.sh
