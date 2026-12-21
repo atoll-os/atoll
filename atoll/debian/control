@@ -140,6 +140,20 @@ Description: Speech recognition as a session D-Bus service
  atoll-speech-recognize sends an audio file to the service and prints what
  it says.
 
+Package: atoll-wakeup
+Architecture: any
+Depends: vibeos-daemons,
+         ${shlibs:Depends},
+         ${misc:Depends},
+Description: Wakes the phone for alarms and keeps it up until they ring
+ The service behind vibeos.Wakeup on the system bus: apps say when they need
+ the phone, and it wakes from suspend then. The service holds the phone awake
+ for 30 seconds so that the app can take over, also when logind refuses that
+ at first because the phone is still resuming.
+ .
+ It is VibeOS's vibeos-wakeup in a newer version than the vibeos-daemons
+ package has, and runs in that package's systemd unit in place of its binary.
+
 Package: atoll-session
 Architecture: all
 Multi-Arch: foreign
@@ -150,6 +164,7 @@ Depends: gnome-session (>= 51~),
          gnome-shell-extension-atoll (= ${binary:Version}),
          atoll-flatpak-defaults (= ${binary:Version}),
          atoll-mobile-shell | vibeos-mobile-shell,
+         atoll-wakeup,
          gnome-backgrounds,
          python3,
          python3-gi,

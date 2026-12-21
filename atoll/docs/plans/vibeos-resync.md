@@ -1,6 +1,7 @@
 # What to take from VibeOS again
 
-Status: survey and proposal, 2026-12-21. Nothing here is built or decided. The order is a proposal.
+Status: survey, 2026-12-21. The owner decided the same day that Atoll's packages may take GPL-3.0-or-later code.
+Done: 1 (`89f86b3b`), 3, 7 and 9. Dropped: 8, see there. The order of the rest is a proposal.
 
 VibeOS is open source again, so Atoll can take more and newer code from it. What stays as before:
 GNOME Shell Mobile and GNOME's apps. VibeOS's look, and its apps that duplicate GNOME's, do not come.
@@ -194,6 +195,9 @@ Effort: S up to a day, M a few days, L more. "Phone" means the change needs the 
 
 ### 8. Speech gives a model's memory back
 
+Dropped: `atoll-speech` unloads its models only as it ends (a minute after the last recognition), and the process's
+end gives all memory back. The code would matter only for a service that unloads and stays.
+
 - **For the person:** more free memory after a change of dictation language or after an idle unload.
 - **Upstream:** `speech/src/dictate-release.c` (`f34d7215`): 34 lines (`mallopt`, `malloc_trim`).
 - **Atoll today:** `atoll-speech` unloads recognisers but neither call is in `atoll/speech/`.
@@ -268,7 +272,7 @@ Effort: S up to a day, M a few days, L more. "Phone" means the change needs the 
 
 ## For the owner to decide
 
-- **May Atoll's own packages become GPL-3.0-or-later?** Candidates 3, 8, 9 and 10 bring GPL-3 or LGPL
+- **Decided 2026-12-21: yes.** May Atoll's own packages become GPL-3.0-or-later? Candidates 3, 8, 9 and 10 bring GPL-3 or LGPL
   files. ADR 0012 says "Atoll stays MIT"; files keep their own licence, but combined programs will
   not be MIT.
 - **ADR 0007 and ADR 0012 (in werkstatt)** still say that VibeOS's code after `6f1972ca` may not be

@@ -121,6 +121,8 @@ o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /usr/share/dbus-1/services/org.at
 if [ "$o" = "atoll-speech: /usr/share/dbus-1/services/org.atollos.Speech.Recognizer.service" ]; then ok "org.atollos.Speech.Recognizer is atoll-speech's"; else fail "org.atollos.Speech.Recognizer.service is owned by \"$o\""; fi
 v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify atoll-speech 2>&1 || true)
 if [ -z "$v" ] && [ "$(status atoll-speech)" = "ii " ]; then ok "dpkg --verify atoll-speech is clean"; else fail "dpkg --verify atoll-speech: ${v:-package missing}"; fi
+V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-wakeup 2>/dev/null || true)
+if [ "$(status atoll-wakeup)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-wakeup $V (the version atoll/debian/changelog names)"; else fail "atoll-wakeup is not installed at $PW (found: ${V:-none})"; fi
 if grep -q '^URIs: ' "$M/etc/apt/sources.list.d/atoll.sources" 2>/dev/null; then ok "Atoll's apt source"; else fail "no /etc/apt/sources.list.d/atoll.sources"; fi
 for r in flathub flatpark; do
 	if grep -q "^\[remote \"$r\"\]" "$M/var/lib/flatpak/repo/config" 2>/dev/null; then ok "Flatpak remote $r"; else fail "no Flatpak remote $r in /var/lib/flatpak/repo/config"; fi
