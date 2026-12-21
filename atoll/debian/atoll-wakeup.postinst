@@ -1,0 +1,13 @@
+#!/bin/sh
+# The drop-in changes the program of VibeOS's running unit: read it and restart the service. Apps set their wake-ups
+# again when the bus name comes back.
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl try-restart vibeos-wakeup.service || true
+fi
+
+#DEBHELPER#
+
+exit 0

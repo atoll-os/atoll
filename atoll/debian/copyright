@@ -27,6 +27,15 @@ Comment: Copied from VibeOS Settings (apps/settings: vibeos-set-own-password.c,
  renamed; the changes are noted in each file.
 License: GPL-3+
 
+Files: wakeup/*
+       session/portal-restart.conf
+Copyright: 2026 pulpoff <pashkovsky@gmail.com>
+           2026 Pascal Garber <pascal@artandcode.studio>
+Comment: Copied from VibeOS (wakeup/ and session/systemd-user/ at 772f20d3),
+ which is GPL-3.0-or-later since 8425676d (2026-12-20); the changes are noted
+ in each file.
+License: GPL-3+
+
 Files: speech/moonshine-api.h
        speech/speech-library.c
        speech/speech-models.c
@@ -52,6 +61,13 @@ Comment: Copied from VibeOS's shell extension (extension/idleinhibit.js at
  debian/copyright gives the whole extension that licence (1f4fc9ff, 2026-12-10,
  where the rest of the tree moved to PolyForm Noncommercial 1.0.0), and
  Atoll's ADR 0012 point 3 records it. The changes are noted in each file.
+License: GPL-2+
+
+Files: shell-atoll/rotationsuggestion.js
+Copyright: 2026 pulpoff <pashkovsky@gmail.com>
+           2026 Pascal Garber <pascal@artandcode.studio>
+Comment: Follows VibeOS's shell extension (extension/rotation.js, last at
+ 522d0f86), which is GPL-2.0-or-later.
 License: GPL-2+
 
 Files: shell-atoll/privacy.js
