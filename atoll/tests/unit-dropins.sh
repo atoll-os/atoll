@@ -33,4 +33,7 @@ for u in xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk; do
 	if [ "$v" = "on-failure 20" ]; then ok "$u restarts on failure, a start ends after 20 s"; else fail "$u: $v"; fi
 	if m=$(systemd-analyze --user --man=no verify "$t/usr/lib/systemd/user/$u.service" 2>&1 | grep -F "$t"); then fail "$u: $m"; else ok "$u: systemd reads the drop-in without a complaint"; fi
 done
+# atoll-session is for every architecture; vibeos-daemons, which atoll-wakeup needs, is there for arm64 alone
+if dpkg-deb -f "$1" Depends | grep -qw atoll-wakeup; then fail "atoll-session depends on atoll-wakeup: not installable on a computer"; else ok "atoll-session does not depend on atoll-wakeup"; fi
+if dpkg-deb -f "$1" Recommends | grep -qw atoll-wakeup; then ok "it recommends atoll-wakeup"; else fail "atoll-session does not recommend atoll-wakeup"; fi
 [ "$FAILS" = 0 ] || { echo "$FAILS failed"; exit 1; }

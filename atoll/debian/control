@@ -164,13 +164,13 @@ Depends: gnome-session (>= 51~),
          gnome-shell-extension-atoll (= ${binary:Version}),
          atoll-flatpak-defaults (= ${binary:Version}),
          atoll-mobile-shell | vibeos-mobile-shell,
-         atoll-wakeup,
          gnome-backgrounds,
          python3,
          python3-gi,
          gir1.2-glib-2.0,
          ${misc:Depends},
-Recommends: atoll-branding
+Recommends: atoll-branding,
+            atoll-wakeup,
 Description: Atoll as a session the display manager offers
  GNOME's own session with GNOME Shell Mobile in the atoll mode, which turns
  on Atoll's shell extension and nothing else: GNOME Mobile's UI with
