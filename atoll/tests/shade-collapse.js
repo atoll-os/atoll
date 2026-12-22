@@ -3,8 +3,7 @@
 //
 // At the phone's size (the XSMALL size class):
 //   A  the shape check passes; the shade opens collapsed, from a short pull and from a long one
-//   B  the row holds the first tiles of the shown order, as many as the formula gives; a button follows its tile's
-//      checked state and a tap on it toggles the tile
+//   B  the row is the first tiles of the shown order themselves, as many as the formula gives, round; a tap on one toggles it
 //   C  the handle toggles; without animations the state switches at once
 //   D  a long press on a button expands the shade and opens the tile's menu under its tile; a menu opened collapsed
 //      expands the shade first
@@ -93,7 +92,7 @@ const centre = actor => {
 };
 const monitor = () => Main.layoutManager.primaryMonitor;
 // a tap is handled a frame later: wait for a stage, not just for no animation
-const settled = () => sleep(100).then(() => until(() => !part()._timeline && [0, 1].includes(part()._expansion), 3000))
+const settled = () => sleep(100).then(() => until(() => !part().settling && [0, 1].includes(part()._expansion), 3000))
     .then(() => sleep(200));
 
 async function pullDown(long = false) {
@@ -112,7 +111,7 @@ async function swipeOn(actor, dy, ms = 300, from = null) {
     const [cx, cy] = from ?? centre(actor);
     await swipe([cx, cy], [cx, Math.clamp(cy + dy, monitor().y + 2, monitor().y + monitor().height - 2)], ms);
     await sleep(100);
-    await until(() => !part()._timeline && !menu().box.get_transition('translation-y'), 3000);
+    await until(() => !part().settling && !menu().box.get_transition('translation-y'), 3000);
     await sleep(300);
 }
 
@@ -172,7 +171,7 @@ async function step(name, fn) {
 }
 
 async function phone() {
-    const {rowCount} = await import(ext().dir.get_child('shadecollapse.js').get_uri());
+    const {rowCount} = await import(ext().dir.get_child('shademorph.js').get_uri());
     ({isTile} = await import(ext().dir.get_child('shadetiles.js').get_uri()));
     check('A: the shape check passes on GNOME Shell Mobile', part().active && part().missing === null,
         `active ${part().active} missing ${part().missing}`);
@@ -197,7 +196,7 @@ async function phone() {
     await step('A', async () => {
         await pullDown();
         check('A: a pull from the top bar opens the shade collapsed', part().state === 'collapsed' &&
-            grid().height === 0 && grid().opacity === 0 && part().row.visible && part().handle.visible, `state ${part().state}`);
+            grid().height === part().rowTiles[0].height && part().handle.visible, `state ${part().state} grid ${grid().height} row ${part().rowTiles.map(t => `${t.tileId}:${t.height}/${t.get_preferred_height(-1)[1]}`)}`);
         await closeMenu();
         await pullDown(true);
         check('A: a long pull ends collapsed too', part().state === 'collapsed', `state ${part().state}`);
@@ -206,44 +205,33 @@ async function phone() {
     await step('B', async () => {
         if (!menu().isOpen)
             await pullDown();
-        const row = part().row;
-        const buttons = row.get_children();
-        const size = buttons[0]?.allocation.get_height();
-        const expected = rowCount(extents(row).w, size);
-        info(`B: row ${Math.round(extents(row).w)} px wide, buttons ${size} px, ${buttons.length} of them`);
-        check('B: the row holds as many buttons as the formula gives', buttons.length === expected &&
-            expected >= 4 && expected <= 8, `${buttons.length}, formula ${expected}`);
-        const tileHeight = withMenu.get_preferred_height(-1)[1];
-        check('B: a button is as high as a tile and square', Math.abs(size - tileHeight) <= 1 &&
-            Math.abs(buttons[0].allocation.get_width() - size) <= 1, `button ${size}, tile ${tileHeight}`);
-        const first = shownTiles().slice(0, expected);
-        check('B: the row stands in for the first tiles of the shown order',
-            part().rowTiles.length === first.length && part().rowTiles.every((t, i) => t === first[i]),
-            part().rowTiles.map(t => t.tileId ?? t.constructor.name).join(' '));
-        // a QuickMenuToggle has its icon in icon-name alone, gicon stays null: the button showed none
-        const icons = () => part().row.get_children().map(b => b.child.gicon?.to_string() ?? 'none');
-        check('B: every button has its tile\'s icon, a tile with a menu too', part().rowTiles.includes(withMenu) &&
-            icons().every(i => i.includes('emblem-system-symbolic')), icons().join(' '));
-        withMenu.icon_name = 'starred-symbolic';
-        const changed = icons()[part().rowTiles.indexOf(withMenu)];
-        withMenu.icon_name = 'emblem-system-symbolic';
-        check('B: and follows it as it changes', changed.includes('starred-symbolic'), changed);
+        const row = part().rowTiles;
+        const size = row[0]?.height;
         const g = extents(grid());
-        const [l, r] = [extents(buttons[0]), extents(buttons.at(-1))];
+        const expected = rowCount(g.w, size);
+        info(`B: row ${Math.round(g.w)} px wide, buttons ${size} px, ${row.length} of them`);
+        check('B: the row has as many buttons as the formula gives', row.length === expected &&
+            expected >= 4 && expected <= 8, `${row.length}, formula ${expected}`);
+        const tileHeight = withMenu.get_preferred_height(-1)[1];
+        check('B: a button is as high as a tile and square', row.every(t => Math.abs(t.height - tileHeight) <= 1 &&
+            Math.abs(t.width - t.height) <= 1), `buttons ${row.map(t => `${t.width}x${t.height}`)}, tile ${tileHeight}`);
+        const first = shownTiles().slice(0, expected);
+        check('B: the row is the first tiles of the shown order', row.every((t, i) => t === first[i]),
+            row.map(t => t.tileId ?? t.constructor.name).join(' '));
+        const [l, r] = [extents(row[0]), extents(row.at(-1))];
         check('B: the row has the margins of the grid and goes from side to side', g.x > 0 && Math.abs(l.x - g.x) <= 1 &&
             Math.abs(r.x + r.w - g.x - g.w) <= 1, `row ${l.x} to ${r.x + r.w}, grid ${g.x} to ${g.x + g.w}`);
-        const t0 = plain[0];
-        const button = buttons[part().rowTiles.indexOf(t0)];
-        t0.checked = true;
-        await sleep(100);
-        check('B: a button follows its tile\'s checked state', button.checked === true);
-        let clicked = 0;
-        const id = t0.connect('clicked', () => clicked++);
-        await tap(centre(button));
-        await sleep(400);
-        t0.disconnect(id);
-        check('B: a tap on the button toggles the tile', t0.checked === false && clicked === 1 && button.checked === false,
-            `checked ${t0.checked} clicked ${clicked}`);
+        for (const [name, tile, part_] of [['a tile', plain[0], 0.5], ['the end of a tile with a menu', withMenu, 0.8]]) {
+            const was = tile.checked;
+            let clicked = 0;
+            const id = tile.connect('clicked', () => clicked++);
+            const e = extents(tile);
+            await tap([e.x + e.w * part_, e.y + e.h / 2]);
+            await sleep(400);
+            tile.disconnect(id);
+            check(`B: a tap on ${name} in the row toggles it`, tile.checked === !was && clicked === 1 &&
+                !withMenu.menu.isOpen, `checked ${was} -> ${tile.checked} clicked ${clicked}`);
+        }
         check('B: and the shade stays collapsed', part().state === 'collapsed', part().state);
     });
 
@@ -253,7 +241,7 @@ async function phone() {
         const collapsedHeight = menu().box.height;
         await tap(centre(part().handle));
         await settled();
-        check('C: a tap on the handle expands', part().state === 'expanded' && grid().height > 0 && grid().opacity === 255 && !part().row.visible,
+        check('C: a tap on the handle expands', part().state === 'expanded' && grid().height > part().rowTiles[0].height,
             `state ${part().state}`);
         check('C: the sheet is higher expanded', menu().box.height > collapsedHeight,
             `${collapsedHeight} -> ${menu().box.height}`);
@@ -265,7 +253,7 @@ async function phone() {
         await until(() => !St.Settings.get().enable_animations, 2000);
         await tap(centre(part().handle));
         await sleep(40);
-        check('C: without animations the state switches at once', part().state === 'expanded' && !part()._timeline,
+        check('C: without animations the state switches at once', part().state === 'expanded' && !part().settling,
             part().state);
         iface.reset('enable-animations');
         await until(() => St.Settings.get().enable_animations, 2000);
@@ -276,12 +264,16 @@ async function phone() {
     await step('D', async () => {
         if (!menu().isOpen)
             await pullDown();
-        const button = part().row.get_children()[part().rowTiles.indexOf(withMenu)];
+        const button = withMenu;
+        let clicked = 0;
+        const clickedId = withMenu.connect('clicked', () => clicked++);
         await press(centre(button), 1200);
         await until(() => withMenu.menu.isOpen, 3000);
         await settled();
         check('D: a long press on a button expands the shade and opens the tile\'s menu',
             part().state === 'expanded' && withMenu.menu.isOpen, `state ${part().state} menu ${withMenu.menu.isOpen}`);
+        withMenu.disconnect(clickedId);
+        check('D: and does not toggle it', clicked === 0, `clicked ${clicked}`);
         await sleep(600);
         const tile = extents(withMenu);
         const sheet = extents(withMenu.menu.actor);
@@ -315,12 +307,12 @@ async function phone() {
     await step('F', async () => {
         if (!menu().isOpen)
             await pullDown();
-        await swipeOn(part().row, 300);
+        await swipeOn(grid(), 300);
         check('F: a pull down on the shade expands it', part().state === 'expanded', part().state);
         await swipeOn(grid(), -250, 400, [centre(grid())[0], extents(grid()).y + extents(grid()).h * 0.7]);
         check('F: a push up collapses it, the shade stays open', part().state === 'collapsed' && menu().isOpen,
             `${part().state} open ${menu().isOpen}`);
-        await swipeOn(part().row, -250, 400);
+        await swipeOn(grid(), -250, 400);
         await until(() => !menu().isOpen, 3000);
         check('F: the next push up closes it', !menu().isOpen, `open ${menu().isOpen}`);
         await pullDown();
@@ -389,7 +381,7 @@ async function phone() {
             !part().active && part().missing === '_panGesture', `active ${part().active} missing ${part().missing}`);
         check('I: the grid keeps the shell\'s layout manager', grid().layout_manager === shellLayout);
         await pullDown();
-        check('I: the shade still opens, with the shell\'s grid', menu().isOpen && grid().visible && !part().row);
+        check('I: the shade still opens, with the shell\'s grid', menu().isOpen && grid().visible && !part().handle);
         const {x, y, width, height} = monitor();
         await swipe([x + width / 2, y + height * 0.4], [x + width / 2, y + 20], 300);
         await until(() => !menu().isOpen, 3000);
@@ -415,7 +407,7 @@ async function phone() {
         check('J: the grid has the shell\'s layout manager back', grid().layout_manager === shellLayout);
         check('J: with the column spans as they were', [...spans].every(([c, s]) =>
             shellLayout.get_child_meta(grid(), c).column_span === s));
-        check('J: the row and the handle are gone, the list\'s gesture is on',
+        check('J: the handle is gone, the list\'s gesture is on',
             menu()._innerBox.get_children().length === 3 && listPan.enabled);
         await pullDown();
         check('J: the shell\'s shade opens with its grid shown', menu().isOpen && grid().visible && grid().opacity === 255);
@@ -444,7 +436,7 @@ async function phone() {
             part()._menu === menu());
         await pullDown();
         check('K: over the lock screen the shade opens collapsed', part().state === 'collapsed', part().state);
-        await swipeOn(part().row, 300);
+        await swipeOn(grid(), 300);
         check('K: a pull down expands it', part().state === 'expanded', part().state);
         await swipeOn(grid(), -250, 400, [centre(grid())[0], extents(grid()).y + extents(grid()).h * 0.7]);
         check('K: a push up collapses it', part().state === 'collapsed' && menu().isOpen, part().state);
@@ -467,7 +459,7 @@ async function phone() {
 async function large() {
     check('L: the part runs and stays off outside the XSMALL size class', part() && !part().active,
         `active ${part()?.active}`);
-    check('L: no row, no handle, the shell\'s layout manager', !part().row && !part().handle &&
+    check('L: no row, no handle, the shell\'s layout manager', part().rowTiles.length === 0 && !part().handle &&
         grid().layout_manager.constructor.name === 'QuickSettingsLayout', grid().layout_manager.constructor.name);
     menu().open();
     await until(() => menu().isOpen, 3000);
