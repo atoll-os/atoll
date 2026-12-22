@@ -1,0 +1,18 @@
+#!/bin/sh
+# atoll-builds.pref makes Debian's WebKitGTK apt's choice over VibeOS's +neoN, but a pin does not override a hold, and
+# phones have one on +neoN. VibeOS's vibeos-unhold-builds (vibeos-archive-keyring) lifts the holds on exactly the
+# versions vibeos-builds.pref pins; a hold on Debian's version, or on mutter, stays. dpkg's lock is the running
+# upgrade's until it ends, so the helper runs in a unit of its own and waits for it, as in vibeos-archive-keyring's
+# postinst: the next upgrade brings Debian's build. No helper (a computer) or no systemd (an image build): nothing to do.
+set -e
+
+#DEBHELPER#
+
+UNHOLD=/usr/libexec/vibeos-archive-keyring/vibeos-unhold-builds
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ] && [ -x "$UNHOLD" ]; then
+    systemd-run --no-block --quiet --collect --unit="atoll-unhold-builds-$(date +%s)" \
+        --description="Atoll: lift the holds on VibeOS's builds that Debian's or Atoll's replace" \
+        "$UNHOLD" > /dev/null 2>&1 || true
+fi
+
+exit 0
