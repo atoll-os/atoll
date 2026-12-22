@@ -170,6 +170,14 @@ msgstr ""
 msgid "The system update could not start"
 msgstr "Die Systemaktualisierung konnte nicht beginnen"
 
+#: updates/atoll-updates-notify
+msgid "The system update waits for the end of your call"
+msgstr "Die Systemaktualisierung wartet auf das Ende Ihres Anrufs"
+
+#: updates/atoll-updates-notify
+msgid "Install the updates after it."
+msgstr "Installieren Sie die Aktualisierungen danach."
+
 #: updates/atoll-updates-notify:80
 msgid "Another program is installing software."
 msgstr "Ein anderes Programm installiert gerade Software."

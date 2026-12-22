@@ -69,8 +69,10 @@ equal("the message with the restart stays", choose(ended("done", 1, restart=BOOT
 equal("battery: again", choose(ended("battery", 2, debian=3), after(0), NOW, BOOT),
       ("The system update needs more battery",
        "Connect the charger, then install the updates.\n2 packages were updated.", "install"))
+equal("a call: again", choose(ended("call", debian=3), after(0), NOW, BOOT),
+      ("The system update waits for the end of your call", "Install the updates after it.", "install"))
 equal("nothing is waiting any more: no button", choose(ended("stopped", 2), after(0), NOW, BOOT)[2], None)
-for result in ("repaired", "stopped", "battery", "busy", "space", "failed", "broken"):
+for result in ("repaired", "stopped", "battery", "call", "busy", "space", "failed", "broken"):
     title, text, _action = choose(ended(result), after(0), NOW, BOOT)
     equal(f"{result} has its words: {title}", bool(title and text), True)
 
@@ -81,7 +83,7 @@ equal("German", choose(state(1, 2, 3, held=["a"]), {}, NOW, BOOT),
        "1 Sicherheitsaktualisierung, 2 von Atoll, 3 von Debian.\n"
        "1 Paket wird zurückgehalten: Seine Aktualisierung passt noch nicht zu den anderen.", "install"))
 english = set()
-for result in ("done", "repaired", "stopped", "battery", "busy", "space", "failed", "broken"):
+for result in ("done", "repaired", "stopped", "battery", "call", "busy", "space", "failed", "broken"):
     notify._, notify.ngettext = gettext.NullTranslations().gettext, gettext.NullTranslations().ngettext
     before = notify.outcome(ended(result, 2, restart=BOOT, held=["a", "b"], unfixed=["a", "b"]), BOOT)
     notify._, notify.ngettext = german.gettext, german.ngettext
