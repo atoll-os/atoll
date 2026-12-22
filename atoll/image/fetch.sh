@@ -3,7 +3,8 @@
 #   vdebs/   VibeOS's packages of the release SYSTEM_VERSION (VDEBS), from its GitHub release, checked against its SHA256SUMS,
 #            without those of left-out.atoll
 #   mutter/  mutter 51.0-3+gp1 (MUTTER), from VibeOS's apt archive
-#   webkit/  WebKitGTK 6.0 +neoN (WEBKIT), from the same archive
+#   webkit/  WebKitGTK 6.0 +neoN (WEBKIT), from the same archive: build-system.sh insists on it, system.sh puts
+#            Debian's in its place afterwards (system-packages.atoll)
 #   mobile/  vibeos-mobile-shell (MOBILE_DEB), from the same archive: VibeOS's build-system.sh takes no other name
 #   atoll-shell/  atoll-mobile-shell at the VERSION of atoll/mobile-shell/build.sh: from Atoll's apt archive when that lists
 #            it, else from the GitHub release of the tag pkg/atoll-mobile-shell/VERSION (checked against its SHA256SUMS;
