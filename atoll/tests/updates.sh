@@ -4,9 +4,9 @@
 # ATOLL_TEST_THROWAWAY=1 and root: a container.
 #
 # An ordinary update; one that would remove a package; a hold, a device package, another origin; a wrong signature and a
-# changed package; the power gone while dpkg works, in both of its halves; low battery before and during; a metered
-# network; somebody else's apt; the setting. Stand-ins: NetworkManager and logind (updates-bus.py), the battery (files),
-# systemctl. Not here: systemd running the units, polkit, a real suspend.
+# changed package; the power gone while dpkg works, in both of its halves; low battery before and during; a call
+# before and during; a metered network; somebody else's apt; the setting. Stand-ins: NetworkManager, ModemManager and
+# logind (updates-bus.py), the battery (files), systemctl. Not here: systemd running the units, polkit, a real suspend.
 set -eu
 [ "${ATOLL_TEST_THROWAWAY:-}" = 1 ] && [ "$(id -u)" = 0 ] || { echo "ATOLL_TEST_THROWAWAY=1 and root: this changes the system it runs on" >&2; exit 2; }
 for c in gpg gpg-agent apt-ftparchive dbus-daemon pkill unattended-upgrade; do command -v $c > /dev/null || { echo "needs $c" >&2; exit 2; }; done
@@ -234,39 +234,65 @@ battery 39 0; updates install
 is "39 % and no charger" "$(state last.result) $(v t-cut) $(v t-half)" "battery 1.1 1.1"
 battery 14 1; updates install
 is "14 % on a charger" "$(state last.result) $(v t-cut) $(v t-half)" "battery 1.1 1.1"
-battery 41 0
-rm -f /run/t-there; touch /run/t-wait
-python3 "$here/updates-run.py" /usr/libexec/atoll-updates install >> "$t/log" 2>&1 & g=$!
-i=0; while [ ! -e /run/t-there ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+begin() { # an installation, up to where a package's script waits; go_on lets it go on
+	rm -f /run/t-there; touch /run/t-wait
+	python3 "$here/updates-run.py" /usr/libexec/atoll-updates install >> "$t/log" 2>&1 & g=$!
+	i=0; while [ ! -e /run/t-there ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+}
+go_on() { sleep 2.5; rm /run/t-wait; pkill -f 'sleep 60'; wait $g || fail "exit $?"; }
+battery 41 0; begin
 [ -e "$t/bus/held" ] && ok "the inhibitor is held while it installs" || fail "no inhibitor while it installs"
 is "somebody else sees it" "$(state installing)" True
-battery 39 0; sleep 2.5; rm /run/t-wait; pkill -f 'sleep 60'
-wait $g || fail "exit $?"
+battery 39 0; go_on
 is "below 40 % on the way: the step is ended, no other begun" "$(state last.result) $(v t-cut) $(v t-half)" "battery 1.2 1.1"
 sound "after the stop"
 is "the rest is still waiting" "$(state waiting.debian)" t-half
 battery 20 1; updates install
 is "on a charger it goes on" "$(state last.result) $(v t-half)" "done 1.2"
 
+echo "a call"
+call() { echo "$1" > "$t/bus/call"; }	# ModemManager's state of it: 3 ringing-in, 4 active, 7 terminated
+pkg old3 modemmanager 1.0; dpkg -i "$t/www/old3/modemmanager_1.0_all.deb" > /dev/null
+# it comes after t-cut, which it needs; the real one's postinst restarts the service that carries the call
+slow postinst; pkg debian t-cut 1.3
+pkg debian modemmanager 1.1 'Depends: t-cut'
+release debian Debian sid; due; updates check
+call 4; i=0; while [ ! -e "$t/bus/modem" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+updates install
+is "does not begin during one" "$(state last.result) $(v t-cut) $(v modemmanager)" "call 1.2 1.0"
+is "what was waiting still is" "$(state waiting.debian)" "modemmanager t-cut"
+call 3; updates install
+is "nor while it rings" "$(state last.result) $(v t-cut)" "call 1.2"
+call 7; begin; call 4; go_on
+is "one that comes meanwhile keeps ModemManager as it is" "$(state last.result) $(v t-cut) $(v modemmanager)" "call 1.3 1.0"
+call 7; updates install
+is "and after it that goes on" "$(state last.result) $(v modemmanager)" "done 1.1"
+slow postinst; pkg debian t-cut 1.4; slow postinst; pkg debian t-half 1.3; release debian Debian sid; due; updates check
+begin; call 4; go_on
+is "with nothing of the modem's or the network's waiting it goes on" "$(state last.result) $(v t-cut) $(v t-half)" "done 1.4 1.3"
+call 7
+
 echo "somebody else's apt"
-slow postinst; pkg debian t-cut 1.3; release debian Debian sid
+slow postinst; pkg debian t-cut 1.5; release debian Debian sid
 due; updates check
 python3 -c 'import fcntl, time; f = open("/var/lib/dpkg/lock-frontend", "a"); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(30)' & g=$!
 sleep 0.5; updates install
-is "is not disturbed" "$(state last.result) $(v t-cut)" "busy 1.2"
+is "is not disturbed" "$(state last.result) $(v t-cut)" "busy 1.4"
 kill $g
 
 echo "Automatic=yes"
 sed -i 's/^Automatic=no$/Automatic=yes/' /etc/atoll/updates.conf
 : > "$t/systemctl"; battery 80 0; updates check
 is "not without a charger" "$(cat "$t/systemctl")" ""
-battery 80 1; updates check
+battery 80 1; call 4; updates check
+is "not during a call" "$(cat "$t/systemctl")" ""
+call 7; updates check
 is "on a charger" "$(cat "$t/systemctl")" "start --no-block atoll-updates-install.service"
 
 echo "a hold after the download"
 sed -i 's/^Automatic=yes$/Automatic=no/' /etc/atoll/updates.conf
 apt-mark hold t-cut > /dev/null; updates install
-is "is respected, and not offered" "$(v t-cut | sed 's/^hi *//') $(state waiting.debian)" "1.2 "
+is "is respected, and not offered" "$(v t-cut | sed 's/^hi *//') $(state waiting.debian)" "1.4 "
 
 echo "what pkexec runs"
 : > "$t/systemctl"
