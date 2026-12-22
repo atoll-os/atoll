@@ -140,6 +140,8 @@ jobs:
         run: sh atoll/tests/software-center.sh --apt
       - name: "apps.sh (GNOME's apps in the Atoll session: role table, kit, hide script, profile.d, apt's resolver)"
         run: sh atoll/tests/apps.sh --apt
+      - name: leave-out.sh (VibeOS's packages the image leaves out)
+        run: sh atoll/tests/leave-out.sh
       - name: settings-launch.sh (no VibeOS module of the extension opens VibeOS Settings)
         run: sh atoll/tests/settings-launch.sh
       - name: repack-settings.sh (vibeos-settings beside the GNOME Settings fork, on VibeOS's released package)

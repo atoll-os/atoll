@@ -50,7 +50,10 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 # (vibeos-dialer-calls) is skipped once gnome-calls is installed (dialer-calls.conf); VibeOS's session keeps its own
 # and skips Calls' daemon (calls-daemon.conf). The shell's call window over the lock screen and its proximity blanking
 # (screenShield.js, sensorDaemon) know only org.gnome.Calls. Not yet tried with a call on the 6T.
-# later: SMS is the phone's own (ModemManager); Navi has offline maps, saved routes and keeps the screen on while
-# navigating
+# The map is GNOME Maps: it fits the phone (Mobile form factor, from 360 px, touch), shows where the phone is
+# (geoclue), searches, plans routes and opens geo: links, which Navi never did. It is no replacement for Navi in the
+# car: no spoken turn-by-turn guidance. Navi's saved routes stay in Navi. Atoll's image has no Navi any more
+# (image/left-out.atoll); a phone that has it keeps it, shown next to Maps. Not yet tried on the 6T.
+maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        x-scheme-handler/geo
+# later: SMS is the phone's own (ModemManager)
 messaging  later   -                 -                             vibeos.Messaging.desktop   -
-maps       later   gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        -

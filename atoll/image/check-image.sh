@@ -13,6 +13,7 @@
 #     +atoll1 repack (no Conflicts with the fork), owner of /usr/bin/vibeos-settings
 #   - the packages of system-packages.atoll at least at the version named there, those of archive-builds.atoll
 #     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at exactly that version and not held
+#   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
 #     session asks for one before its lock screen takes the password the image carries
@@ -52,7 +53,7 @@ status() { dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev}' "
 
 for p in atoll-session gnome-shell-extension-atoll atoll-flatpak-defaults atoll-archive-keyring atoll-apps atoll-branding \
 	atoll-os-release vibeos-session gnome-snapshot gnome-calendar gnome-software gnome-software-plugin-flatpak \
-	epiphany-browser firefox-esr; do
+	epiphany-browser firefox-esr gnome-maps; do
 	if [ "$(status "$p")" = "ii " ]; then ok "$p installed ($(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' "$p"))"; else fail "$p is not installed"; fi
 done
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-mobile-shell 2>/dev/null || true)
@@ -68,6 +69,9 @@ while read -r k p want; do
 	st=$(status "$p")
 	if [ "$st" = "ii " ] && [ "$v" = "$want" ]; then ok "$p $v (archive-builds.atoll), not held"; else fail "$p is not installed at $want, or held (found: ${v:-none}, status '$st')"; fi
 done < "$here/archive-builds.atoll"
+for p in $(sed 's/#.*//' "$here/left-out.atoll"); do
+	case "$(status "$p")" in ""|un*) ok "$p is not in the image" ;; *) fail "$p is in the image (left-out.atoll)" ;; esac
+done
 if [ "$(status vibeos-mobile-shell)" = "ii " ]; then fail "vibeos-mobile-shell is still installed"; else ok "vibeos-mobile-shell is not installed"; fi
 if [ "$(status gnome-software-plugin-deb)" = "ii " ]; then fail "gnome-software-plugin-deb is installed"; else ok "gnome-software-plugin-deb is not installed"; fi
 o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /opt/gnome-mobile 2>/dev/null || true)

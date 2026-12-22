@@ -53,6 +53,7 @@ grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll2\),$' "$ctl" && ok "atoll-apps want
 calls_v=$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")
 dpkg --compare-versions "$calls_v" ge 51.1-1+atoll2 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll2"
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
+[ "$(rows switch | awk '$1 == "maps" {print $4, $6}')" = "org.gnome.Maps.desktop x-scheme-handler/geo" ] && ok "GNOME Maps is the map, and opens geo: links" || fail "no maps row for GNOME Maps with geo:"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)
 for p in $(cat "$t/apps"); do
