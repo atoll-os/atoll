@@ -78,7 +78,8 @@ does not exist on Atoll, `unknown` when this document did not decide it.
 | Ring volume, alarm volume | Separate volume scales for calls and alarms | gsettings `vibeos.Dialer` `ring-volume`, `vibeos.Clock` `alarm-volume` | no | unknown — consumers are VibeOS's dialer and clock; Atoll's clocks fork exists (gnome-clocks 51.0-1+atoll4) | MIT | high | M |
 | Ringtones and alarm sound | Picks ringtone, notification sound, alarm sound with previews | `vibeos.Dialer` `ringtone`, `vibeos.Shell` `notification-sound`, `vibeos.Clock` `default-alarm-ringtone`; files from `sounds/` (Apache-2.0) | alert sound only | unknown — same consumers | MIT (lists Apache-2.0 audio) | medium | M |
 | Dial pad tones | Touch tones while dialing | `vibeos.Dialer` `dtmf-tone-when-dialing` | no | unknown | MIT | medium | S |
-| Screen locking sound | Sound at lock and unlock | `vibeos.Shell` `lockscreen-sounds`; played by VibeOS's extension (`locksound.js`) | no | no — shell@atoll does not import the sounds module | MIT | medium | S |
+| Screen locking sound | Sound at lock and unlock | `vibeos.Shell` `lockscreen-sounds`; played by VibeOS's extension (`locksound.js`) | no | yes: `org.gnome.shell.extensions.atoll` `lock-sounds`, `shell-atoll/locksound.js` | MIT | done (`system-sounds`) | S |
+| Charging sounds | The charger's plug and unplug sounds | `vibeos.Shell` `charging-sounds` (since `585f48f2`); VibeOS's extension (`chargesound.js`) | no | yes: `org.gnome.shell.extensions.atoll` `charging-sounds`, `shell-atoll/chargesound.js` | GPL-2.0-or-later (the part) | done (`system-sounds`) | S |
 | Keyboard sounds, volume change sound | Typing clicks, volume ticks | `vibeos.Shell` `keyboard-sounds`, `volume-change-sound`; unset value means: on without a motor, off with one | no | no — same module | MIT | low | S |
 
 ### Display
