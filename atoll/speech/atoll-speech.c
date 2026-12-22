@@ -61,15 +61,35 @@ typedef struct {
 static GPtrArray *models;       /* SpeechModel, set at start, then read only */
 static GHashTable *loaded;      /* model id -> Loaded */
 G_LOCK_DEFINE_STATIC (loaded);
-static int active;              /* atomic: recognitions running */
-static int last_activity;       /* atomic: monotonic seconds */
+static int active;              /* recognitions running; the main thread's, like the two below */
+static guint idle_seconds;
+static guint idle_timer;        /* armed while no recognition runs */
 static GMainLoop *loop;
 static int exit_status;
 
-static void
-touch (void)
+/* --- the idle exit: one timer, armed when the last recognition ends, so an idle process is not woken before it */
+
+static gboolean
+idle_expired (gpointer data)
 {
-  g_atomic_int_set (&last_activity, (int) (g_get_monotonic_time () / G_USEC_PER_SEC));
+  idle_timer = 0;
+  g_main_loop_quit (loop);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+arm_idle (void)
+{
+  idle_timer = g_timeout_add_seconds (idle_seconds, idle_expired, NULL);
+}
+
+/* on the main thread, posted by a recognition's thread */
+static gboolean
+recognition_done (gpointer data)
+{
+  if (--active == 0)
+    arm_idle ();
+  return G_SOURCE_REMOVE;
 }
 
 /* --- results */
@@ -365,8 +385,7 @@ recognize (gpointer data)
   close (request->audio_fd);
   close (request->result_fd);
   request_free (request);
-  touch ();
-  g_atomic_int_dec_and_test (&active);
+  g_idle_add (recognition_done, NULL);
   return NULL;
 }
 
@@ -443,8 +462,8 @@ on_recognize (AtollSpeechRecognizer *iface, GDBusMethodInvocation *invocation, G
   request->model = speech_model_copy (model);
   request->interim = interim;
   request->continuous = continuous;
-  g_atomic_int_inc (&active);
-  touch ();
+  active++;
+  g_clear_handle_id (&idle_timer, g_source_remove);
   g_thread_unref (g_thread_new ("recognize", recognize, request));
   atoll_speech_recognizer_complete_recognize (iface, invocation, NULL);
   return TRUE;
@@ -490,17 +509,6 @@ on_name_lost (GDBusConnection *connection, const char *name, gpointer data)
   g_main_loop_quit (loop);
 }
 
-static gboolean
-check_idle (gpointer data)
-{
-  int idle = GPOINTER_TO_INT (data);
-  int now = (int) (g_get_monotonic_time () / G_USEC_PER_SEC);
-
-  if (g_atomic_int_get (&active) == 0 && now - g_atomic_int_get (&last_activity) >= idle)
-    g_main_loop_quit (loop);
-  return G_SOURCE_CONTINUE;
-}
-
 int
 main (int argc, char **argv)
 {
@@ -521,10 +529,10 @@ main (int argc, char **argv)
   models = speech_models_installed ();
   loaded = g_hash_table_new (g_str_hash, g_str_equal);
   loop = g_main_loop_new (NULL, FALSE);
-  touch ();
+  idle_seconds = idle > 0 ? idle : DEFAULT_IDLE_S;
+  arm_idle ();
   owner = g_bus_own_name (G_BUS_TYPE_SESSION, BUS_NAME, G_BUS_NAME_OWNER_FLAGS_NONE, on_bus_acquired, NULL,
                           on_name_lost, NULL, NULL);
-  g_timeout_add_seconds (1, check_idle, GINT_TO_POINTER (idle > 0 ? idle : DEFAULT_IDLE_S));
   g_main_loop_run (loop);
   g_bus_unown_name (owner);
 

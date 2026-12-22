@@ -11,7 +11,7 @@
 # $XDG_DATA_DIRS; two tone bursts with silence between them give two final results, --once only the first; interim
 # results; a WAV file, raw samples and standard input; an unknown model and a language no model has are D-Bus errors,
 # silence is "no-speech"; a caller that closes its results early leaves the service alive and working; the service
-# ends by itself when idle; the D-Bus service file names the service and its systemd unit (none with
+# ends by itself when idle, stays while it recognises, and is not woken while it waits (/proc); the D-Bus service file names the service and its systemd unit (none with
 # ATOLL_SPEECH_UNIT=none, for a build without one). Needs python3 (the audio),
 # dbus-run-session and gdbus.
 set -eu
@@ -202,20 +202,63 @@ wait "$pid" 2>/dev/null || true
 pid=
 
 echo "idle exit"
-start ATOLL_SPEECH_IDLE_SECONDS=2
-"$cli" --lang de "$t/two.raw" >/dev/null 2>&1 || fail "no recognition on the idle instance"
-i=0
-while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
-	i=$((i + 1))
-	sleep 0.1
-done
-if kill -0 "$pid" 2>/dev/null; then
-	fail "the service still runs 10 s after its last recognition with an idle time of 2 s"
+# the service's process ends by itself within 10 s, with status 0
+ends_idle() {
+	i=0
+	while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+		i=$((i + 1))
+		sleep 0.1
+	done
+	if kill -0 "$pid" 2>/dev/null; then
+		fail "the service still runs 10 s $1 with an idle time of 3 s"
+		kill "$pid"
+		wait "$pid" 2>/dev/null || true
+	else
+		rc=0
+		wait "$pid" || rc=$?
+		if [ "$rc" = 0 ]; then ok "the service ends by itself $1 (status 0)"; else fail "the idle exit's status is $rc"; fi
+	fi
+	pid=
+}
+alive() {
+	if kill -0 "$pid" 2>/dev/null; then ok "the service stays $1"; else fail "the service ended $1"; fi
+}
+
+start ATOLL_SPEECH_IDLE_SECONDS=3
+ends_idle "when never used"
+
+start ATOLL_SPEECH_IDLE_SECONDS=3
+# a recognition longer than the idle time: the audio comes in two halves, 5 s apart
+{ head -c 64000 "$t/two.raw"; sleep 5; tail -c +64001 "$t/two.raw"; } |
+	"$cli" --lang de - >"$t/long.out" 2>"$t/err" &
+long=$!
+sleep 4.5
+alive "through a recognition longer than the idle time"
+rc=0
+wait "$long" || rc=$?
+if [ "$rc" = 0 ] && [ "$(cat "$t/long.out")" = "wort 1
+wort 2" ]; then ok "which gives both results"; else fail "the long recognition: exit $rc, $(cat "$t/long.out" "$t/err")"; fi
+sleep 1.5
+"$cli" --lang de "$t/two.raw" >/dev/null 2>&1 || fail "no second recognition on the idle instance"
+sleep 1.5
+alive "1.5 s after a second recognition, 3 s after the first: each one restarts the idle time"
+ends_idle "after its last recognition"
+
+# an idle process sleeps: it is not woken to look at the time. Counted as the context switches of all its threads.
+wakeups() { cat /proc/"$pid"/task/*/status | awk '/^voluntary_ctxt_switches:/ { n += $2 } END { print n }'; }
+start ATOLL_SPEECH_IDLE_SECONDS=300
+"$cli" --lang de "$t/two.raw" >/dev/null 2>&1 || fail "no recognition before counting wakeups"
+sleep 2
+before=$(wakeups)
+sleep 5
+woken=$(($(wakeups) - before))
+if [ "$woken" -le 1 ]; then
+	ok "an idle service is not woken ($woken context switches in 5 s)"
 else
-	rc=0
-	wait "$pid" || rc=$?
-	if [ "$rc" = 0 ]; then ok "the service ends by itself when idle (status 0)"; else fail "the idle exit's status is $rc"; fi
+	fail "an idle service was woken $woken times in 5 s"
 fi
+kill "$pid"
+wait "$pid" 2>/dev/null || true
 pid=
 
 # the image: fetch.sh's package loop carries atoll-speech, and check-image.sh really checks it (rules runs this, so the
