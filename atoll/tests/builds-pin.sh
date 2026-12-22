@@ -25,24 +25,33 @@ LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll1
 GC=51.1-1+atoll2
+WK=2.54.5-1
+NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
 
-# repo NAME [ORIGIN] PACKAGE=VERSION...: a flat repository (no files: apt-get -s needs none)
+# repo NAME [ORIGIN] PACKAGE=VERSION...: a flat repository, SUITE its suite (no files: apt-get -s needs none)
 repo() {
 	r=$t/repo-$1; origin=${2:-}; shift 2; mkdir -p "$r"
 	for pv; do
 		printf 'Package: %s\nVersion: %s\nArchitecture: arm64\nMaintainer: t <t@example.org>\nFilename: ./%s_%s_arm64.deb\nSize: 1\nSHA256: %s\nDescription: t\n\n' \
 			"${pv%%=*}" "${pv#*=}" "${pv%%=*}" "${pv#*=}" 0000000000000000000000000000000000000000000000000000000000000000 >> "$r/Packages"
 	done
-	(cd "$r" && apt-ftparchive ${origin:+-o APT::FTPArchive::Release::Origin=$origin} release . > Release)
+	(cd "$r" && apt-ftparchive ${origin:+-o APT::FTPArchive::Release::Origin=$origin} ${SUITE:+-o APT::FTPArchive::Release::Suite=$SUITE} release . > Release)
 }
+SUITE=unstable
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
-	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4
+	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
+	libwebkitgtk-6.0-4="$WK" libjavascriptcoregtk-6.0-1="$WK"
+SUITE=experimental
+repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
+SUITE=
 repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" gnome-calls="$GC" atoll-session=0.1.3
 repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 \
-	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1
+	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1 \
+	libwebkitgtk-6.0-4="$NEO" libjavascriptcoregtk-6.0-1="$NEO" \
+	libwebkitgtk-6.0-4=2.54.9-1+neo7 libjavascriptcoregtk-6.0-1=2.54.9-1+neo7
 mkdir -p "$t/lists/partial"
-for n in debian atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
+for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
 # root NAME [pref...]: a made-up root whose status holds what status() puts there, with the given preference files
 root() {
@@ -129,6 +138,43 @@ if [ -r "$VIBEOS" ]; then
 	want "VibeOS's ModemManager +surya12 installed: Atoll's over VibeOS's pin" "$(upgrade both-mm)" "modemmanager $MM;"
 	root both-vo "$VIBEOS" "$PREF"; status both-vo install vibeos-launcher 1:0.1.8
 	want "with VibeOS's pin too: VibeOS stays at 0.1.8" "$(upgrade both-vo)" ""
+
+	# WebKitGTK: Debian's over VibeOS's pin, once the hold is gone
+	WKUP="libjavascriptcoregtk-6.0-1 $WK;libwebkitgtk-6.0-4 $WK;"
+	wk() { for p in libwebkitgtk-6.0-4 libjavascriptcoregtk-6.0-1; do status "$1" "$2" $p "$3"; done; }
+	root wk "$VIBEOS" "$PREF"; wk wk install "$NEO"
+	want "VibeOS's WebKitGTK +neo6 installed: sid's, not VibeOS's newer +neo7 nor experimental's" "$(upgrade wk)" "$WKUP"
+	root wk-deb "$VIBEOS" "$PREF"; wk wk-deb install "$WK"
+	want "Debian's WebKitGTK installed: it stays" "$(upgrade wk-deb)" ""
+	root wk-nopref "$VIBEOS"; wk wk-nopref install "$WK"
+	want "WebKitGTK without the file: VibeOS's (why the pin)" "$(upgrade wk-nopref)" \
+		"libjavascriptcoregtk-6.0-1 2.54.9-1+neo7;libwebkitgtk-6.0-4 2.54.9-1+neo7;"
+
+	# a phone with +neo6 held: atoll-archive-keyring's postinst starts VibeOS's vibeos-unhold-builds, then the upgrade.
+	# systemd-run is a stand-in that runs the command, apt-mark one that edits the made-up status
+	root wk-held "$VIBEOS" "$PREF"; wk wk-held hold "$NEO"; status wk-held hold libmutter-51-0 51.0-3+gp1
+	want "+neo6 held: nothing comes before the hold is lifted" "$(upgrade wk-held)" ""
+	mkdir -p "$t/bin"
+	printf '#!/bin/sh\nexec /usr/bin/dpkg-query --admindir="%s" "$@"\n' "$t/root-wk-held/admin" > "$t/bin/dpkg-query"
+	cat > "$t/bin/apt-mark" <<-S
+	#!/bin/sh
+	[ "\$1" = unhold ] || exit 1; shift
+	for p; do sed -i "/^Package: \$p\$/,/^\$/s/^Status: hold /Status: install /" "$t/root-wk-held/admin/status"; done
+	S
+	cat > "$t/bin/systemd-run" <<-'S'
+	#!/bin/sh
+	while case ${1:-} in --*) true ;; *) false ;; esac; do shift; done
+	exec "$@"
+	S
+	cp "$here/../../archive/vibeos-unhold-builds" "$t/bin/unhold"; chmod 755 "$t/bin"/*
+	sed -e "s|/usr/libexec/vibeos-archive-keyring/vibeos-unhold-builds|$t/bin/unhold|" -e "s|/run/systemd/system|$t/bin|" \
+		"$here/../debian/atoll-archive-keyring.postinst" > "$t/postinst"
+	PATH="$t/bin:$PATH" VIBEOS_BUILDS_PREF="$VIBEOS" VIBEOS_UNHOLD_TRIES=1 sh "$t/postinst" configure 0.1.30 ||
+		bad "atoll-archive-keyring's postinst: exit $?"
+	want "+neo6 held, after the postinst: sid's; mutter's hold stays" "$(upgrade wk-held)" "$WKUP"
+	rm "$t/bin/unhold"
+	PATH="$t/bin:$PATH" sh "$t/postinst" configure "" && ok "the postinst without VibeOS's helper (a computer)" ||
+		bad "the postinst fails without VibeOS's helper"
 else
 	echo "  skipped: no VibeOS pin at $VIBEOS"
 fi
