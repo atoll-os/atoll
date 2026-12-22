@@ -102,6 +102,9 @@ export async function run() {
     const make = (ids, extra = {}) => new SessionSwitch({gettext, sessionsDir: sessions(ids), helper, spawn,
         current: () => 'atoll', ...extra});
     // the extension's own part has the real helper path, which a test machine has not: its item is hidden here
+    // and it looks for the menu every 200 ms until it is there: counted before that, its item came in the middle
+    const own = atoll.stateObj._parts[atoll.stateObj._running.indexOf('sessionswitch')];
+    check("the extension's own item is in the menu", await until(() => own.item, 10000));
     const before = items();
 
     const one = make(['atoll', 'gnome-classic', 'evil']);
