@@ -1,8 +1,8 @@
 // Atoll's shell extension: GNOME Shell Mobile keeps its own UI, and this extension adds the phone functions of
 // VibeOS's extension. Most are imported from where gnome-shell-extension-vibeos installs it: shell@vibeos next to this
 // extension's own directory (/usr/share/gnome-shell/extensions; a test's copy has its own); nothing there is patched.
-// Some are copies in this folder (componentsync, oskfocus, the keyboard's slides and claims, and others: each file says
-// where it is from). VibeOS's extension itself stays disabled.
+// Some are copies in this folder (componentsync, oskfocus, language, gc, turns, the keyboard's slides and claims, and
+// others: each file says where it is from). VibeOS's extension itself stays disabled.
 //
 // Measured on a OnePlus 6T under gnome-shell-mobile 51.1.mobile.22 (2026-12-04): an extension can import these
 // modules by file URL. Each import is a module instance of its own, so with VibeOS's extension running too, a module
@@ -30,9 +30,11 @@ import {ShadeTiles} from './shadetiles.js';
 import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
+import {CollectWhenStill} from './gc.js';
 import {IdleInhibit, MprisSource} from './idleinhibit.js';
 import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
+import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -45,6 +47,7 @@ import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
 import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
+import * as Turns from './turns.js';
 import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
@@ -109,9 +112,9 @@ const PARTS = [
     // the camera hole, for apps to keep clear of
     ['cutout', 'cutout.js', m => new m.Cutout()],
     // a new language from VibeOS's Settings: the shell's password prompt in it from the next one on
-    ['language', 'language.js', m => new m.LanguageFollow(Main.componentManager, Main.sessionMode)],
+    ['language', null, () => new LanguageFollow(Main.componentManager, Main.sessionMode)],
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
-    ['gc', 'gc.js', m => new m.CollectWhenStill()],
+    ['gc', null, () => new CollectWhenStill()],
     // windows drawn small (an app growing out of its icon, the overview's cards) with no mipmaps rebuilt at each frame
     ['mipmaps', 'mipmaps.js', m => new m.NoWindowMipmaps()],
     // frame times in the journal while $XDG_RUNTIME_DIR/vibeos-frame-log exists, to measure the session's animations
@@ -140,9 +143,9 @@ const PARTS = [
         hints: Clutter.InputContentHintFlags,
         settings: extension.getSettings(),
     }), {phoneOnly: true}],
-    // Android's rotation suggestion with auto-rotate off, in GNOME's look (rotationsuggestion.js); only VibeOS's turns.js
-    ['rotationsuggestion', 'turns.js', (m, extension) => new RotationSuggestion({
-        turns: m,
+    // Android's rotation suggestion with auto-rotate off, in GNOME's look (rotationsuggestion.js)
+    ['rotationsuggestion', null, (m, extension) => new RotationSuggestion({
+        turns: Turns,
         settings: extension.getSettings(),
         touchscreen: new Gio.Settings({schema_id: 'org.gnome.settings-daemon.peripherals.touchscreen'}),
         conditions: rotationConditions(),

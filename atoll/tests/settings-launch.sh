@@ -18,7 +18,7 @@ ext=$root/extension
 sed -n '/^const PARTS = \[/,/^\];/p' "$here/../shell-atoll/extension.js" | sed 's|//.*||' |
 	grep -oE "^    \['[a-z]+', '[a-z/]+\.js'" | sed "s/.*, '//; s/'//" | sort -u > "$t/todo"
 n=$(wc -l < "$t/todo")
-[ "$n" -ge 8 ] && ok "$n VibeOS modules in PARTS" || fail "only $n VibeOS modules found in PARTS"
+[ "$n" -ge 5 ] && ok "$n VibeOS modules in PARTS" || fail "only $n VibeOS modules found in PARTS"
 : > "$t/seen"
 while [ -s "$t/todo" ]; do
 	f=$(head -n 1 "$t/todo"); sed -i 1d "$t/todo"

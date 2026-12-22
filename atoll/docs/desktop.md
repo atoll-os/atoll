@@ -34,7 +34,7 @@ Classes: `phone-only` (wrong or meaningless without phone hardware or the phone 
 
 ## Shell parts imported from shell@vibeos
 
-Not read: these modules are not in this tree. Each row states what `atoll/shell-atoll/extension.js`
+Not read, except where a row says that this tree carries the module. Each row states what `atoll/shell-atoll/extension.js`
 says they do.
 
 | Part | What extension.js says it does | Class | File |
@@ -42,15 +42,15 @@ says they do.
 | componentsync | Turns off shell components the session mode does not list; owns the keyring prompter, so a locked start does not get a standalone prompter with no keyboard | unclear | `atoll/shell-atoll/extension.js` |
 | displaychange | GNOME's "Keep these display settings?" answered on the built-in panel, where a finger can reach it | unclear | `atoll/shell-atoll/extension.js` |
 | cutout | The camera hole's geometry, for apps to keep clear of it | unclear (the purpose is phone-only) | `atoll/shell-atoll/extension.js` |
-| language | The lock screen's password prompt follows the language set in VibeOS's Settings | unclear | `atoll/shell-atoll/extension.js` |
-| gc | Moves the JavaScript heap collection to a moment the screen is still | unclear | `atoll/shell-atoll/extension.js` |
+| language | The shell's password prompt follows a language that VibeOS's Settings sets (`vibeos.Locale.Changed`). Carried in this tree | unclear | `atoll/shell-atoll/language.js` |
+| gc | Moves the JavaScript heap collection to a moment the screen is still. Carried in this tree | unclear | `atoll/shell-atoll/gc.js` |
 | mipmaps | Skips mipmap rebuilds for windows drawn small | unclear | `atoll/shell-atoll/extension.js` |
 | framelog | Writes frame times to the journal while a runtime file exists | unclear | `atoll/shell-atoll/extension.js` |
 | oskfocus | Opens the on-screen keyboard for a tapped text field, also where the app never asks | unclear (the purpose is touch-only) | `atoll/shell-atoll/extension.js` |
 | sounds | The on-screen keyboard's key sounds | unclear | `atoll/shell-atoll/extension.js` |
 | keyhaptics | Starts feedbackd; the keys tick under the finger | unclear | `atoll/shell-atoll/extension.js` |
 | keyboard/motion.js | The keyboard's slide animation, exposed by keyboardshell.js | unclear | `atoll/shell-atoll/extension.js` |
-| turns.js | The phone turn math the rotation suggestion uses | unclear | `atoll/shell-atoll/extension.js` |
+| turns.js | The phone turn math the rotation suggestion uses. Carried in this tree | unclear | `atoll/shell-atoll/turns.js` |
 
 ## Packages and services
 
