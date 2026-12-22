@@ -46,11 +46,10 @@ grep -qE '^ +gnome-clocks \(>= 51\.0-1\+atoll4\),$' "$ctl" && ok "atoll-apps wan
 grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll3\),$' "$ctl" && ok "atoll-apps wants Atoll's GNOME Settings (>= 1:51.1-2+atoll3), not Debian's 1:51.1-2" || fail "no versioned gnome-control-center Depends"
 [ "1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")" = 1:51.1-2+atoll3 ] && ok "that is the VERSION atoll/settings/build.sh builds" || fail "the Depends and settings/build.sh's VERSION differ"
 [ "$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")" = 51.0-1+atoll4 ] && ok "that is the VERSION atoll/clocks/build.sh builds" || fail "the Depends and clocks/build.sh's VERSION differ"
-grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll1\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll1), not Debian's" || fail "no versioned gnome-calls Depends"
-# Calls' Depends follows the archive: atoll-apps asks for +atoll2 once Atoll's archive has it (image CI installs from there),
-# so until then build.sh's VERSION may be newer, never older
+grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll2\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll2), not Debian's" || fail "no versioned gnome-calls Depends"
+# Calls' Depends follows the archive (image CI installs from there), so build.sh's VERSION may be newer, never older
 calls_v=$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")
-dpkg --compare-versions "$calls_v" ge 51.1-1+atoll1 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll1"
+dpkg --compare-versions "$calls_v" ge 51.1-1+atoll2 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll2"
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)

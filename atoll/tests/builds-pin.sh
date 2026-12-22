@@ -24,7 +24,7 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll1
-GC=51.1-1+atoll1
+GC=51.1-1+atoll2
 echo "atoll-builds.pref ($PREF)"
 
 # repo NAME [ORIGIN] PACKAGE=VERSION...: a flat repository (no files: apt-get -s needs none)
@@ -100,7 +100,7 @@ want "modemmanager without the file: Debian's newer 1.24.2-3" "$(upgrade mm-nopr
 root gc-deb "$PREF"; status gc-deb install gnome-calls 51.1-1+b1
 want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
 root gc-nopref; status gc-nopref install gnome-calls 51.1-1
-want "gnome-calls without the file: Debian's +b1 sorts after +atoll1 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
+want "gnome-calls without the file: Debian's +b1 sorts after +atoll2 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
 
 root mu "$PREF"; status mu hold libmutter-51-0 51.0-3+gp1
 want "mutter +gp1 held (the phones today): the hold stays until it is lifted, the pin does not override it" "$(upgrade mu)" ""
