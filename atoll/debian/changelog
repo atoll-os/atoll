@@ -9,9 +9,9 @@ atoll (0.1.30) unstable; urgency=medium
     headset is gone back to, the default sink and the mic mute are put right
     at the end of the call. The unit tests (profile choice, version check,
     WirePlumber's profile pods) run in libcall-ui; the handler against a
-    card has not been run. Not yet tested on a phone. Not in atoll-apps'
-    Depends yet: that, and archive-builds.atoll, name +atoll2 once Atoll's
-    archive has it.
+    card has not been run. Not yet tested on a phone.
+  * atoll-apps: depends on gnome-calls >= 51.1-1+atoll2, and
+    image/archive-builds.atoll names it.
   * tests: apps.sh lets atoll-apps ask for an older Calls than the one
     build.sh builds.
 
