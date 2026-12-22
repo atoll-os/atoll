@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.atoll.SystemUpdate
+Exec=/usr/libexec/atoll-updates-notify --gapplication-service

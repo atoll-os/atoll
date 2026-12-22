@@ -1,0 +1,18 @@
+[Unit]
+Description=Finish a system update that was cut short
+Documentation=https://github.com/atoll-os/atoll/tree/main/atoll/updates
+# only after a cut: the mark of an installation of ours, or dpkg's journal, which anybody's apt leaves
+ConditionPathExists=|/var/lib/atoll-updates/running
+ConditionDirectoryNotEmpty=|/var/lib/dpkg/updates
+# before the shell and its session start from half-installed files
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-updates repair
+StateDirectory=atoll-updates
+TimeoutStartSec=20min
+TimeoutStopSec=15min
+
+[Install]
+WantedBy=multi-user.target

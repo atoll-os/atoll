@@ -1,0 +1,6 @@
+[Unit]
+Description=Say when system updates are waiting
+PartOf=gnome-session@atoll.target
+
+[Path]
+PathChanged=/var/lib/atoll-updates/state.json

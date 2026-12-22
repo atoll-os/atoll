@@ -1,0 +1,37 @@
+// Atoll's settings for unattended-upgrades, after its own 50unattended-upgrades. atoll-updates-check.timer looks for
+// updates and downloads them, the notification or /etc/atoll/updates.conf installs them.
+
+// apt's own timers (apt-daily, apt-daily-upgrade) do nothing: they ask neither whether the network is metered before
+// they fetch the lists nor again after a miss, and with unattended-upgrades' default they would install by themselves
+APT::Periodic::Update-Package-Lists "0";
+APT::Periodic::Download-Upgradeable-Packages "0";
+APT::Periodic::Unattended-Upgrade "0";
+
+// Debian's default names the codename of os-release, and Atoll's has none, so nothing of Debian's would match.
+// VibeOS's archive is not a source of updates, whatever package it offers; a build of its that atoll-builds.pref pins
+// over Debian's (mutter) stays as it is
+#clear Unattended-Upgrade::Origins-Pattern;
+#clear Unattended-Upgrade::Allowed-Origins;
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Atoll";
+	"origin=Debian,codename=sid";
+};
+
+// a phone's kernel modules and firmware belong to the kernel in its boot partition, which no package writes: newer
+// modules alone would leave the phone without modem and WLAN
+Unattended-Upgrade::Package-Blacklist {
+	"(atoll|vibeos)-device-";
+};
+
+// nothing is ever removed, not even what nothing needs any more
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";
+
+// one small set of packages after the other, so that a cut leaves little undone and a stop has a place to stop at
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::InstallOnShutdown "false";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Allow-downgrade "false";
+// Debian's own choice for sid, which unattended-upgrades cannot tell from Atoll's os-release
+Unattended-Upgrade::Allow-APT-Mark-Fallback "false";
