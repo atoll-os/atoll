@@ -13,6 +13,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as InputSources from 'resource:///org/gnome/shell/ui/status/keyboard.js';
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
@@ -269,7 +270,7 @@ const PARTS = [
     ['proximity', null, () => {
         const calls = new ModemCalls();
         const sensor = new ProximitySensor();
-        const speaker = new Speaker();
+        const speaker = new Speaker(undefined, undefined, Volume.getMixerControl());
         const panel = new Panel();
         const deaf = deafTouch();
         const part = new Proximity({

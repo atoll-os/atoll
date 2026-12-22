@@ -23,8 +23,12 @@
 //   P  the sensor service goes away while near: the panel is on, the touch works; back during the call: claimed again,
 //      also when it finds its sensor only later
 //   Q  the call ends in the moment the phone comes near, before the panel's state was read: the panel stays on
+//   R  the speaker by the card's profile, as GNOME Calls switches it through WirePlumber: callaudiod says nothing then.
+//      The profile wins over callaudiod while a card is in a call's profile, else callaudiod is asked
+//   S  blank(), restore() and turnOn() in quick succession: the panel ends as the last one said
 //   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import System from 'system';
 
@@ -160,13 +164,40 @@ displayObject.export(bus, '/org/gnome/Mutter/DisplayConfig');
 
 await Promise.all([own(MM), own(SENSOR), own(CALLAUDIO), own(DISPLAY)]);
 
+// ---- the stand-in mixer (the shell's Gvc.MixerControl, as far as the part uses it) ----------------------------------
+const Card = GObject.registerClass({
+    Properties: {'profile': GObject.ParamSpec.string('profile', '', '', GObject.ParamFlags.READWRITE, '')},
+}, class Card extends GObject.Object {});
+const Mixer = GObject.registerClass({
+    Signals: {'card-added': {param_types: [GObject.TYPE_UINT]}, 'card-removed': {param_types: [GObject.TYPE_UINT]},
+        'state-changed': {param_types: [GObject.TYPE_UINT]}},
+}, class Mixer extends GObject.Object {
+    cards = new Map();
+
+    get_cards() {
+        return [...this.cards.values()];
+    }
+
+    add(id, profile) {
+        const card = new Card({profile});
+        this.cards.set(id, card);
+        this.emit('card-added', id);
+        return card;
+    }
+
+    remove(id) {
+        this.cards.delete(id);
+        this.emit('card-removed', id);
+    }
+});
+
 // ---- the part, with the stand-ins -----------------------------------------------------------------------------------
-function rig({sensorName = SENSOR} = {}) {
+function rig({sensorName = SENSOR, mixer = null} = {}) {
     const t = {logs: [], deaf: false, deafened: 0};
     const panel = new Panel(bus);
     t.calls = new ModemCalls(bus);
     t.sensor = new ProximitySensor(bus, sensorName);
-    t.speaker = new Speaker(bus);
+    t.speaker = new Speaker(bus, CALLAUDIO, mixer);
     t.part = new Proximity({
         calls: t.calls,
         sensor: t.sensor,
@@ -494,6 +525,95 @@ function rig({sensorName = SENSOR} = {}) {
     setNear(false);
     display.mode = POWER_ON;
     t.destroy();
+}
+
+// ---- R ----
+{
+    const HIFI = 'HiFi (Mic1, Mic2, Speaker)';
+    const EAR = 'Voice Call (Earpiece, Mic)';
+    const LOUD = 'Voice Call (Mic, Speaker)';
+    const mixer = new Mixer();
+    const card = mixer.add(1, HIFI);
+    const t = rig({mixer});
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('R the speaker of music (HiFi) is not a call on the speaker: dark', display.mode === POWER_OFF && t.deaf);
+    card.profile = EAR;
+    await settle(150);
+    check('R the earpiece: dark', display.mode === POWER_OFF && t.deaf);
+    card.profile = LOUD;
+    await until(() => display.mode === POWER_ON);
+    check('R the speaker by the profile, near: the panel is on, the touch works', display.mode === POWER_ON && !t.deaf,
+        `${display.mode} ${t.deaf}`);
+    setNear(false);
+    await settle(50);
+    setNear(true);
+    await settle(200);
+    check('R ... and another near leaves it on', display.mode === POWER_ON && !t.deaf, `${display.mode} ${t.deaf}`);
+    card.profile = EAR;
+    await until(() => display.mode === POWER_OFF);
+    check('R back to the earpiece while near: dark', display.mode === POWER_OFF && t.deaf);
+    setSpeaker(1);
+    await settle(150);
+    check('R callaudiod says speaker, the profile the earpiece: dark', display.mode === POWER_OFF && t.deaf);
+    card.profile = HIFI;
+    await until(() => display.mode === POWER_ON);
+    check('R no card in a call profile: callaudiod counts', display.mode === POWER_ON && !t.deaf);
+    setSpeaker(0);
+    await until(() => display.mode === POWER_OFF);
+    const late = mixer.add(2, LOUD);
+    await until(() => display.mode === POWER_ON);
+    check('R a card that comes later is read', display.mode === POWER_ON && !t.deaf);
+    mixer.remove(2);
+    await until(() => display.mode === POWER_OFF);
+    check('R a card that goes no longer counts', display.mode === POWER_OFF && t.deaf);
+    late.profile = EAR;
+    setCall(call, 7);
+    await until(() => display.mode === POWER_ON && held() === 0);
+    removeCall(call);
+    setNear(false);
+    t.destroy();
+    let calledBack = 0;
+    t.speaker.onChanged(() => calledBack++);
+    card.profile = LOUD;
+    mixer.add(3, LOUD);
+    check('R destroy(): the mixer is let go', calledBack === 0, `${calledBack}`);
+}
+
+// ---- S ----
+{
+    const run = async (name, start, steps, want) => {
+        const panel = new Panel(bus);
+        display.mode = POWER_ON;
+        if (start === 'dark') {
+            panel.blank();
+            await until(() => display.mode === POWER_OFF);
+            await settle(50);
+        } else if (start === 'off') {
+            display.mode = POWER_OFF;
+        }
+        for (const s of steps)
+            panel[s]();
+        await settle(150);
+        check(`S ${name}: ${start}, ${steps.join(', ')}`, display.mode === want, `${display.mode}`);
+        // whatever came before, the part still brings the panel back from its own dark
+        if (want === POWER_OFF && start !== 'off') {
+            panel.restore();
+            await until(() => display.mode === POWER_ON);
+            check(`S ${name}: ... and restore() turns it on`, display.mode === POWER_ON, `${display.mode}`);
+        }
+        display.mode = POWER_ON;
+    };
+    await run('near and far at once', 'on', ['blank', 'restore'], POWER_ON);
+    await run('near, far, near at once', 'on', ['blank', 'restore', 'blank'], POWER_OFF);
+    await run('far and near at once', 'dark', ['restore', 'blank'], POWER_OFF);
+    await run('far, near, far at once', 'dark', ['restore', 'blank', 'restore'], POWER_ON);
+    await run('the power key, then far', 'dark', ['turnOn', 'restore'], POWER_ON);
+    await run('the power key, then far, near', 'dark', ['turnOn', 'restore', 'blank'], POWER_OFF);
+    await run('the power key, then far, on a panel another turned off', 'off', ['turnOn', 'restore'], POWER_ON);
+    await run('near and far on a panel another turned off', 'off', ['blank', 'restore'], POWER_OFF);
 }
 
 console.log(failures ? `FAILED ${failures}` : 'ALL PASSED');
