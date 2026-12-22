@@ -160,7 +160,8 @@ export async function run() {
         const modalsAsked = Main.modalCount;
         if (prompt instanceof Gcr.SystemPrompt)
             prompt.close(null);
-        k.enable();
+        // its own enable() too: componentsync's does nothing for a component it knows to be on
+        Object.getPrototypeOf(k).enable.call(k);
         check("the keyring's prompter turns off twice under a prompt", !thrown, `${thrown ?? ''}`);
         check('a prompt that asks after the prompter is off is cancelled', answer === null, `${answer}`);
         check('and opens no dialog', modalsAsked === modals, `modal count ${modals} -> ${modalsAsked}`);

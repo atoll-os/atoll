@@ -1,5 +1,5 @@
 // Copied from VibeOS's extension/tests/componentsync.js at 772f20d3 (GPL-2.0-or-later, Copyright 2026 pulpoff and
-// Pascal Garber); for Atoll it imports shell-atoll/componentsync.js.
+// Pascal Garber). Changes for Atoll: it imports shell-atoll/componentsync.js, and pendingAtStart() is new.
 // componentsync.js against a ComponentManager whose updates race as GNOME Shell's do (ui/components.js: a module
 // loaded before a component is turned on, the record written after): the session starting on the lock screen while
 // the user mode's update is still loading. Without ComponentSync the keyring stays on under the lock; with it, off
@@ -102,6 +102,8 @@ class Prompt {
 // components/keyring.js: the prompter's bus name claimed on the first enable() only, kept after disable(); a new
 // prompt gets the modal dialog while on, the dummy that cancels while off; disable() cancels the prompt in progress
 let prompterOwner = null;
+// called after each enable(), if set
+let turnedOn = null;
 class Keyring extends Component {
     constructor() {
         super();
@@ -116,10 +118,12 @@ class Keyring extends Component {
 
     enable() {
         if (!this._registered) {
-            prompterOwner = this;
+            // a second prompter's registration fails: the first keeps the name
+            prompterOwner ??= this;
             this._registered = true;
         }
         super.enable();
+        turnedOn?.(this);
     }
 
     disable() {
@@ -426,6 +430,97 @@ async function disableTwice() {
     sync.destroy();
 }
 
+// An update already under way when ComponentSync starts, on a manager that has a record: the session started locked, the
+// unlock's update is loading the user mode's components, and shell@atoll comes on then (or a moment later, locked
+// again). That update makes its own instances. Its imports come in after any number of promise steps, so each is
+// tried, at once or one step apart, with the phone locked again before or after. Whichever way: no keyring that is on
+// under the lock (made by whomever, in the manager's table or not), and after an unlock one that is on, the one that
+// has the name on the bus.
+async function pendingAtStart() {
+    const bad = {locked: [], unlocked: [], owner: [], again: [], record: [], meanwhile: []};
+    const steps = async n => {
+        for (let i = 0; i < n; i++)
+            // eslint-disable-next-line no-await-in-loop
+            await null;
+    };
+    const on = () => instances.filter(([n, c]) => n === 'keyring' && c.enabled).map(([, c]) => c);
+    let runs = 0;
+    for (const lockedAtStart of [false, true]) {
+        for (const reverse of [false, true]) {
+            for (const apart of [0, 1, 7]) {
+                for (let release = 0; release <= 40; release++) {
+                    for (const relock of [0, 1, 3, 8, 20, 50]) {
+                        const what = JSON.stringify({lockedAtStart, reverse, apart, release, relock});
+                        runs++;
+                        prompterOwner = null;
+                        instances = [];
+                        const mode = new Mode();
+                        mode.components = LOCKED;
+                        mode.isLocked = true;
+                        const manager = new Manager(mode);
+                        /* eslint-disable no-await-in-loop */
+                        await settle();
+                        mode.set(USER, false);
+                        if (lockedAtStart) {
+                            mode.set(LOCKED, true);
+                            await steps(20);
+                        }
+                        const sync = new ComponentSync(manager, mode, load, fakeBus());
+                        // the prompter is turned on under the lock only to be turned off again at once (its name)
+                        turnedOn = keyring => mode.isLocked && Promise.resolve().then(() =>
+                            keyring.enabled && mode.isLocked && bad.meanwhile.push(what));
+                        const imports = (async () => {
+                            await steps(release);
+                            const pending = manager._pending.splice(0);
+                            for (const resolve of reverse ? pending.reverse() : pending) {
+                                resolve();
+                                await steps(apart);
+                            }
+                        })();
+                        await steps(relock);
+                        // locked, or with the lock already there at the start: unlocked for a moment
+                        if (lockedAtStart)
+                            mode.set(USER, false);
+                        mode.set(LOCKED, true);
+                        await imports;
+                        for (let i = 0; i < 3; i++) {
+                            manager.release();
+                            await settle();
+                        }
+                        if (on().length)
+                            bad.locked.push(what);
+                        if (JSON.stringify(manager._enabledComponents) !== JSON.stringify(LOCKED))
+                            bad.record.push(what);
+                        mode.set(USER, false);
+                        manager.release();
+                        await settle();
+                        if (on().length !== 1)
+                            bad.unlocked.push(what);
+                        else if (on()[0] !== prompterOwner)
+                            bad.owner.push(what);
+                        mode.set(LOCKED, true);
+                        await settle();
+                        if (on().length)
+                            bad.again.push(what);
+                        sync.destroy();
+                        turnedOn = null;
+                        /* eslint-enable no-await-in-loop */
+                    }
+                }
+            }
+        }
+    }
+    const report = (what, list) => check(`update pending at the start: ${what}` +
+        `${list.length ? ` (${list.length} of ${runs} orders, the first ${list[0]})` : ''}`, !list.length);
+    report('locked, no keyring on', bad.locked);
+    report('locked, no keyring turned on, not even for a moment', bad.meanwhile);
+    report("locked, the record is the mode's", bad.record);
+    report('unlocked, one keyring on', bad.unlocked);
+    report('unlocked, the one that has the name on the bus', bad.owner);
+    report('locked again, no keyring on', bad.again);
+    check('update pending at the start: nothing thrown', errors.length === 0);
+}
+
 const loop = new GLib.MainLoop(null, false);
 (async () => {
     await run('unsynced', false, true);
@@ -437,6 +532,7 @@ const loop = new GLib.MainLoop(null, false);
     await promptUnderLock(false);
     await promptUnderLock(true);
     await disableTwice();
+    await pendingAtStart();
 })().catch(e => {
     logError(e);
     failed++;

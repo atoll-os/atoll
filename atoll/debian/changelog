@@ -12,6 +12,13 @@ atoll (0.1.30) unstable; urgency=medium
     card has not been run. Not yet tested on a phone.
   * atoll-apps: depends on gnome-calls >= 51.1-1+atoll2, and
     image/archive-builds.atoll names it.
+  * shell@atoll: the keyring's password dialog no longer stays on under the
+    lock screen when the shell was still turning its components on as the
+    extension started. The shell and the extension then each made one, and
+    the one that answers programs was never turned off (atoll-os/atoll#175).
+    Found with a stand-in for the shell's component manager; not yet tested
+    on a phone.
+  * tests: componentsync.sh starts under such an update, in every order.
   * tests: apps.sh lets atoll-apps ask for an older Calls than the one
     build.sh builds.
   * shell@atoll carries three more of VibeOS's modules itself, as they are at

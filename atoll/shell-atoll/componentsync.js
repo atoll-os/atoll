@@ -1,6 +1,7 @@
 // Copied from VibeOS's shell extension (extension/componentsync.js at 772f20d3, with the fix of 29fd2834), GPL-2.0-or-later;
 // Copyright 2026 pulpoff and Pascal Garber. Changes for Atoll:
-// the log messages say Atoll.
+// the log messages say Atoll; an update already under way when the sync starts turns nothing on that the mode leaves off
+// and makes no second instance (_guard(), _keepFirst(), atoll-os/atoll#175).
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -16,6 +17,10 @@ import GLib from 'gi://GLib';
 // Here the updates run one at a time; after each, every loaded component the mode does not list is turned off (each
 // component's disable() may run twice) and the record is the mode's list. A record written by an update that was
 // already under way when the extension came on starts another round.
+// Such an update still has its components to make and to turn on, whatever the mode has become since. A component made
+// a second time took the first one's place in the manager's table, and the first stayed on where no round reached it,
+// with the prompter's name on the bus: password dialogs under the lock screen until the shell ended. So the first
+// instance of a component is the one that is kept and turned on, and none is turned on while the mode does not list it.
 // The shell's keyring prompter claims org.gnome.keyring.SystemPrompter only the first time it is turned on
 // (components/keyring.js, enable()), and the manager does not even load a component while locked. A session that starts
 // on the lock screen leaves the name free, D-Bus starts the standalone gcr-prompter for the first program asking, and its
@@ -72,8 +77,14 @@ export class ComponentSync {
         this._unwatch = null;
         this._running = null;
         this._again = false;
-        this._off = new Set();
-        this._held = null;
+        // whether each component is on, by name, as far as known: one from before the sync has no entry until it is
+        // turned on or off
+        this._on = new Map();
+        this._guarded = new Map();      // component -> its own enable() and disable()
+        this._components = manager._allComponents;
+        for (const [name, component] of Object.entries(this._components))
+            this._guard(name, component);
+        manager._allComponents = this._keepFirst(this._components);
         this._update = manager._sessionModeUpdated;
         manager._sessionModeUpdated = () => this._sync();
 
@@ -83,19 +94,11 @@ export class ComponentSync {
             enumerable: true,
             get: () => this._enabled,
             set: written => {
-                // an update that started under another mode, finishing during a round: its record is stale, and
-                // what the round has turned off since is off, not on. The round runs once more with the rest
-                const want = this._wanted();
-                const stale = !!this._running && JSON.stringify(written) !== JSON.stringify(want);
-                const value = stale ? written.filter(name => want.includes(name) || !this._off.has(name)) : written;
-                // ones the manager turned off itself, and ones it may have turned on, change what is off
-                this._enabled.filter(name => !value.includes(name)).forEach(name => this._off.add(name));
-                value.forEach(name => this._off.delete(name));
-                this._enabled = value;
-                this._holdPrompts();
+                // an update that started under another mode records what that mode lists: what is off is not on
+                this._enabled = written.filter(name => this._on.get(name) !== false);
                 if (!this._running)
                     this._sync().catch(logError);
-                else if (stale)
+                else if (JSON.stringify(this._enabled) !== JSON.stringify(this._wanted()))
                     this._again = true;
             },
         });
@@ -109,26 +112,56 @@ export class ComponentSync {
         return this._mode.components ?? [];
     }
 
-    // the keyring's disable(), whoever calls it, followed by the dismissal of the prompt it let go (see above)
-    _holdPrompts() {
-        const keyring = this._manager._allComponents?.keyring;
-        if (!keyring || this._held === keyring)
-            return;
-        this._held = keyring;
-        const disable = keyring.disable;
-        keyring.disable = () => {
-            const prompt = keyring._currentPrompt;
-            // a second turn-off under a prompt throws (this._currentPrompt is null, GNOME Shell 51's keyring.js); the
-            // manager's update calls this too, and a throw there would leave the rest of its components and its
-            // record undone
-            try {
-                disable.call(keyring);
-            } catch (e) {
-                logError(e, "Atoll: turning the shell's keyring off");
-            }
-            if (prompt)
-                this._dismiss(keyring, prompt);
+    // the manager's table, in which the first instance of a component stays. An update that made another one turns on
+    // what it made: that is passed on to the first
+    _keepFirst(components) {
+        return new Proxy(components, {
+            set: (target, name, component) => {
+                const first = target[name];
+                if (first) {
+                    component.enable = () => first.enable();
+                    return true;
+                }
+                target[name] = component;
+                this._on.set(name, false);
+                this._guard(name, component);
+                return true;
+            },
+        });
+    }
+
+    // a component's enable() and disable(), whoever calls them: on only while the mode lists it, and once
+    _guard(name, component) {
+        const {enable, disable} = component;
+        this._guarded.set(component, {enable, disable});
+        component.enable = () => {
+            if (this._on.get(name) || !this._wanted().includes(name))
+                return;
+            this._on.set(name, true);
+            enable.call(component);
         };
+        component.disable = () => {
+            this._on.set(name, false);
+            if (name === 'keyring')
+                this._disableKeyring(component, disable);
+            else
+                disable.call(component);
+        };
+    }
+
+    // the keyring's own disable(), followed by the dismissal of the prompt it let go (see above)
+    _disableKeyring(keyring, disable) {
+        const prompt = keyring._currentPrompt;
+        // a second turn-off under a prompt throws (this._currentPrompt is null, GNOME Shell 51's keyring.js); the
+        // manager's update calls this too, and a throw there would leave the rest of its components and its record
+        // undone
+        try {
+            disable.call(keyring);
+        } catch (e) {
+            logError(e, "Atoll: turning the shell's keyring off");
+        }
+        if (prompt)
+            this._dismiss(keyring, prompt);
     }
 
     _dismiss(keyring, prompt) {
@@ -142,19 +175,14 @@ export class ComponentSync {
             prompt.connect('prompt-close', done));
     }
 
-    // every loaded component the mode does not list, off; the record, the mode's list
+    // every loaded component the mode does not list, off; the record, what is left of it
     _sweep() {
         const want = this._wanted();
-        for (const [name, component] of Object.entries(this._manager._allComponents ?? {})) {
-            if (want.includes(name)) {
-                this._off.delete(name);
-                continue;
-            }
+        for (const [name, component] of Object.entries(this._components)) {
             // a component is turned off once, not on every sync: the keyring's disable() throws on a second call while
             // its prompt is still being cancelled (components/keyring.js)
-            if (this._off.has(name))
+            if (want.includes(name) || this._on.get(name) === false)
                 continue;
-            this._off.add(name);
             // one that fails to turn off keeps none of the others on
             try {
                 component.disable();
@@ -162,7 +190,8 @@ export class ComponentSync {
                 logError(e, `Atoll: turning the shell's ${name} off`);
             }
         }
-        this._enabled = [...want];
+        // not the mode's list: a mode set during the round has components that only the next round turns on
+        this._enabled = this._enabled.filter(name => want.includes(name));
     }
 
     // the keyring's prompter on the bus while the mode leaves it off (see above)
@@ -174,11 +203,10 @@ export class ComponentSync {
             const Component = await this._load('keyring');
             keyring = this._manager._allComponents.keyring ??= new Component();
         }
-        this._holdPrompts();
         if (keyring._registered === false && !this._wanted().includes('keyring')) {
-            keyring.enable();
+            // its own enable(): the guard's does nothing in this mode
+            this._guarded.get(keyring).enable.call(keyring);
             keyring.disable();
-            this._off.add('keyring');
         }
     }
 
@@ -212,7 +240,6 @@ export class ComponentSync {
                     this._again = false;
                     // eslint-disable-next-line no-await-in-loop
                     await this._update.call(this._manager);
-                    this._holdPrompts();
                     this._sweep();
                     // eslint-disable-next-line no-await-in-loop
                     await this._claimPrompter().catch(e => logError(e, "Atoll: the keyring's prompter"));
@@ -228,9 +255,12 @@ export class ComponentSync {
     destroy() {
         this._unwatch?.();
         this._unwatch = null;
-        if (this._held)
-            delete this._held.disable;
-        this._held = null;
+        for (const component of this._guarded.keys()) {
+            delete component.enable;
+            delete component.disable;
+        }
+        this._guarded.clear();
+        this._manager._allComponents = this._components;
         const enabled = this._enabled;
         delete this._manager._enabledComponents;
         this._manager._enabledComponents = enabled;
