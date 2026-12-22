@@ -142,6 +142,10 @@ export function isLocked() {
     return !!Main.screenShield?.locked;
 }
 
+// The power key while the phone is held awake: locked at once. With the lock turned off in Settings only the panel goes off
 export function lock() {
-    Main.screenShield?.lock(true);
+    if (new Gio.Settings({schema_id: 'org.gnome.desktop.screensaver'}).get_boolean('lock-enabled'))
+        Main.screenShield?.lock(true);
+    else
+        blankPanel();
 }
