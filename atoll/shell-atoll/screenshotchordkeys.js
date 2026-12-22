@@ -2,8 +2,8 @@
 // taken, and the shot, taken and stored as GNOME Shell's own Print key does it (the 'screenshot' keybinding in
 // screenshot.js: the whole stage, the shell's sound, the file and the clipboard, the "Screenshot captured" banner).
 //
-// Its filter comes first (accelerators.js), before the power key's handlers (powerkey.js, proximity, stayawake,
-// idleinhibit): a lone power press reaches them 150 ms late, and a chord's press never does, so Stay Awake or playing
+// Its filter comes first (accelerators.js), before the power key's handlers (powerkey.js, proximity,
+// stayawake): a lone power press reaches them 150 ms late, and a chord's press never does, so Stay Awake or playing
 // music does not lock the phone instead of taking the shot. A screenshot is refused where the panel is off (mutter's
 // PowerSaveMode, powerkey.js's DisplayPanel: such a press wakes the phone, at once), on the lock and unlock screens
 // (the PIN pad) and the login screen, and under a system-modal prompt such as the keyring's (the owner: no keyring

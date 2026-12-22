@@ -1,16 +1,24 @@
-// stayawake.sh's test: shell-atoll/stayawake.js on gjs alone, with stand-ins for gnome-session, logind, the tile, the
-// power key and the lock screen.
+// stayawake.sh's test: shell-atoll/stayawake.js on gjs alone, on a bus of the test's own (session and system bus in one)
+// with real MPRIS players and a logind that only signals; stand-ins for the clock, gnome-session, the tile, the power key
+// and the lock screen.
 //   A  nothing holds: the tile off, no subtitle, no icon; the power key goes to gsd-media-keys
-//   B  a tap takes a suspend inhibitor under shell@atoll, a second tap gives it back
+//   B  a tap takes the inhibitor, a second tap gives it back, also one that comes before gnome-session answered
 //   C  an app's suspend inhibitor: the tile stays off, the app's name is its subtitle, the icon shows; an idle-only
-//      inhibitor and the tile's own are no holders
+//      inhibitor and the part's own are no holders
 //   D  logind: a "block" sleep inhibitor holds; delay, block-weak and shutdown-only ones do not
 //   E  held awake, the power key is the shell's: it locks an unlocked phone and turns the lit lock screen off
-//   F  gnome-session's signal and the quick settings opening read again; an older read answering late loses
-//   G  a refused inhibit leaves the tile off; destroy() gives the hold back, also one that answers after it
+//   F  gnome-session's and logind's signals read again (an installation that starts later); an older read answering late
+//      loses; sessionManager and logind themselves: the inhibitor's fields, BlockInhibited and nothing else
+//   G  a refused inhibit leaves the tile off, and the power key is still the shell's for the other reasons; destroy()
+//      gives the hold back, also one that answers after it
+//   H  several reasons, one inhibitor: given back with the last of them
+//   I  a reason that lingers: held until its time is over, not longer for being ended again, for good when it is back
+//   J  media: a player that plays holds; paused or stopped it lingers PAUSE_LINGER_MS, gone GONE_LINGER_MS; two players
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {APP_ID, StayAwake, SUSPEND, holders} from '../shell-atoll/stayawake.js';
+import {APP_ID, GONE_LINGER_MS, MediaPlayers, PAUSE_LINGER_MS, REASON, StayAwake, SUSPEND, holders, logind,
+    sessionManager} from '../shell-atoll/stayawake.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -23,17 +31,51 @@ const flush = () => new Promise(resolve => GLib.idle_add(GLib.PRIORITY_DEFAULT, 
     return GLib.SOURCE_REMOVE;
 }));
 
+async function until(cond, ms = 5000) {
+    for (const end = GLib.get_monotonic_time() + ms * 1000; !cond() && GLib.get_monotonic_time() < end;)
+        await new Promise(resolve => GLib.timeout_add_once(GLib.PRIORITY_DEFAULT, 10, resolve));
+    return cond();
+}
+
+// time as the test moves it
+class Clock {
+    constructor() {
+        this.time = 0;
+        this.timers = new Set();
+    }
+
+    now() {
+        return this.time;
+    }
+
+    later(ms, callback) {
+        const timer = {at: this.time + ms, callback};
+        this.timers.add(timer);
+        return () => this.timers.delete(timer);
+    }
+
+    async advance(ms) {
+        this.time += ms;
+        for (const timer of [...this.timers].filter(t => t.at <= this.time)) {
+            this.timers.delete(timer);
+            timer.callback();
+        }
+        await flush();
+        await flush();
+    }
+}
+
 function rig({locked = false, hookable = true, refuse = false, slowInhibit = false} = {}) {
-    const t = {states: [], inhibitors: [], logind: [], calls: [], locks: 0, blanks: 0, locked, watch: null, open: null,
-        power: null, restored: false, destroyed: false, nextCookie: 7, pendingInhibit: null};
+    const t = {states: [], inhibitors: [], logind: [], calls: [], locks: 0, blanks: 0, locked, watch: null, watchLogin: null,
+        power: null, restored: false, destroyed: false, nextCookie: 7, pendingInhibit: null, clock: new Clock()};
     const session = {
-        inhibit: reason => {
-            t.calls.push(['inhibit', reason]);
+        inhibit: () => {
+            t.calls.push(['inhibit']);
             const take = () => {
                 if (refuse)
                     throw new Error('GDBus.Error: refused');
                 const cookie = t.nextCookie++;
-                t.inhibitors.push({appId: APP_ID, reason, flags: SUSPEND, cookie});
+                t.inhibitors.push({appId: APP_ID, flags: SUSPEND, cookie});
                 return cookie;
             };
             if (slowInhibit)
@@ -50,7 +92,7 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
             t.calls.push(['uninhibit', cookie]);
             t.inhibitors = t.inhibitors.filter(i => i.cookie !== cookie);
         },
-        inhibitors: async () => t.inhibitors.map(({appId, reason, flags}) => ({appId, reason, flags})),
+        inhibitors: async () => t.inhibitors.map(({appId, flags}) => ({appId, flags})),
         watch: callback => {
             t.watch = callback;
             return () => (t.watch = null);
@@ -60,10 +102,6 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
         makeToggle: onTap => {
             t.tap = onTap;
             return {setState: s => t.states.push(s), destroy: () => (t.destroyed = true)};
-        },
-        onOpen: callback => {
-            t.open = callback;
-            return () => (t.open = null);
         },
         hookPowerKey: handler => {
             if (!hookable)
@@ -75,10 +113,18 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
         lock: () => t.locks++,
         blank: () => t.blanks++,
         session,
-        logind: async () => t.logind,
+        logind: {
+            inhibitors: async () => t.logind,
+            watch: callback => {
+                t.watchLogin = callback;
+                return () => (t.watchLogin = null);
+            },
+        },
+        clock: t.clock,
         appName: id => ({'org.gnome.Clocks': 'Clocks'})[id] ?? id,
     });
     t.last = () => t.states.at(-1);
+    t.held = () => t.inhibitors.filter(i => i.appId === APP_ID).length;
     return t;
 }
 
@@ -100,9 +146,7 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     await flush();
     await flush();
     check('B a tap holds', t.last().own === true && t.part.awake, JSON.stringify(t.last()));
-    const held = t.inhibitors.find(i => i.appId === APP_ID);
-    check('B under shell@atoll with the suspend flag', held?.flags === SUSPEND && held.reason === 'Stay Awake is on',
-        JSON.stringify(held));
+    check('B one inhibitor', t.held() === 1, JSON.stringify(t.inhibitors));
     check('B its own hold is no holder', t.last().holders.length === 0, JSON.stringify(t.last()));
     t.tap();
     await flush();
@@ -110,6 +154,16 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     check('B a second tap gives it back', t.last().own === false && t.inhibitors.length === 0 &&
         t.calls.at(-1).join() === 'uninhibit,7', JSON.stringify(t.calls));
     t.part.destroy();
+
+    const s = rig({slowInhibit: true});
+    s.tap();
+    s.tap();
+    s.pendingInhibit();
+    await flush();
+    await flush();
+    check('B a second tap before the answer: given back', !s.last().own && s.held() === 0 && s.calls.length === 2,
+        JSON.stringify(s.calls));
+    s.part.destroy();
 }
 
 // ---- C ----
@@ -169,11 +223,11 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     const t = rig();
     await flush();
     t.logind.push({what: 'sleep', who: 'Installer', why: '', mode: 'block'});
-    check('F logind not read before the menu opens', t.last().holders.length === 0);
-    t.open();
+    t.watchLogin();
     await flush();
     await flush();
-    check('F read when the menu opens', t.last().holders.join() === 'Installer', JSON.stringify(t.last()));
+    check('F read when logind says so', t.last().holders.join() === 'Installer', JSON.stringify(t.last()));
+    check('F the press does not suspend the installation', t.power() === true && t.locks === 1);
 
     // an older read that answers after a newer one is dropped
     let releaseOld;
@@ -192,7 +246,7 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     check('F the later read wins', !t.last().holders.includes('stale'), JSON.stringify(t.last()));
     session.inhibitors = inhibitors;
     t.part.destroy();
-    check('F destroy disconnects', t.open === null && t.watch === null && t.destroyed);
+    check('F destroy disconnects', t.watchLogin === null && t.watch === null && t.destroyed);
 }
 
 // ---- G ----
@@ -202,6 +256,10 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     await flush();
     await flush();
     check('G refused: off', t.last().own === false && !t.part.awake);
+    t.part.want('media', true);
+    await flush();
+    await flush();
+    check('G refused for another reason: the power key is still the shell\'s', t.power() === true && t.locks === 1);
     t.part.destroy();
 
     const h = rig();
@@ -221,6 +279,182 @@ function rig({locked = false, hookable = true, refuse = false, slowInhibit = fal
     await flush();
     await flush();
     check('G a hold that answers after destroy is given back', s.inhibitors.length === 0, JSON.stringify(s.calls));
+}
+
+// ---- F, on the bus ----
+const bus = () => Gio.DBusConnection.new_for_address_sync(GLib.getenv('DBUS_SESSION_BUS_ADDRESS'),
+    Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+const own = (connection, name) => new Promise(resolve =>
+    Gio.bus_own_name_on_connection(connection, name, Gio.BusNameOwnerFlags.NONE, resolve, null));
+{
+    const service = bus();
+    const calls = [];
+    Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.gnome.SessionManager">
+        <method name="Inhibit"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/>
+            <arg type="u" direction="in"/><arg type="u" direction="out"/></method>
+        <method name="Uninhibit"><arg type="u" direction="in"/></method></interface></node>`, {
+        Inhibit(...args) {
+            calls.push(args.slice(0, 4));
+            return 5;
+        },
+        Uninhibit(...args) {
+            calls.push(args.slice(0, 1));
+        },
+    }).export(service, '/org/gnome/SessionManager');
+    await own(service, 'org.gnome.SessionManager');
+    await own(service, 'org.freedesktop.login1');
+    await sessionManager.uninhibit(await sessionManager.inhibit());
+    check('F gnome-session: shell@atoll, the suspend flag, the cookie back',
+        JSON.stringify(calls) === JSON.stringify([[APP_ID, 0, REASON, SUSPEND], [5]]), JSON.stringify(calls));
+
+    let heard = 0;
+    const unwatch = logind.watch(() => heard++);
+    const say = (changed, invalidated = []) => service.emit_signal(null, '/org/freedesktop/login1',
+        'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+        new GLib.Variant('(sa{sv}as)', ['org.freedesktop.login1.Manager', changed, invalidated]));
+    say({DelayInhibited: new GLib.Variant('s', 'sleep'), NCurrentInhibitors: new GLib.Variant('t', 3)});
+    say({BlockInhibited: new GLib.Variant('s', 'sleep')});
+    say({}, ['BlockInhibited']);
+    await until(() => heard >= 2);
+    check('F logind: BlockInhibited only', heard === 2, `${heard}`);
+    unwatch();
+    say({BlockInhibited: new GLib.Variant('s', '')});
+    await sessionManager.uninhibit(1);
+    await flush();
+    check('F logind: not after the disconnect', heard === 2, `${heard}`);
+    service.close_sync(null);
+}
+
+// ---- H ----
+{
+    const t = rig();
+    t.part.want('media', true);
+    t.part.want('hotspot', true);
+    t.tap();
+    await flush();
+    await flush();
+    check('H three reasons, one inhibitor', t.held() === 1 && t.calls.length === 1, JSON.stringify(t.calls));
+    t.part.want('media', false);
+    t.tap();
+    await flush();
+    await flush();
+    check('H the hotspot still holds, the tile is off', t.held() === 1 && t.last().own === false && t.power() === true);
+    t.part.want('hotspot', false);
+    await flush();
+    await flush();
+    check('H the last one gone: given back', t.held() === 0 && t.calls.length === 2 && t.power() === false,
+        JSON.stringify(t.calls));
+    t.part.want('hotspot', false, 1000);
+    check('H ended without having come: nothing', !t.part.awake && t.clock.timers.size === 0);
+    t.part.destroy();
+}
+
+// ---- I ----
+{
+    const t = rig();
+    t.part.want('media', true);
+    await flush();
+    t.part.want('media', false, 100);
+    await t.clock.advance(60);
+    t.part.want('media', false, 100);
+    await t.clock.advance(39);
+    check('I lingers: held, the power key too', t.held() === 1 && t.power() === true);
+    await t.clock.advance(1);
+    check('I over: given back, not longer for the second end', t.held() === 0 && t.power() === false);
+    t.part.want('media', true);
+    t.part.want('media', false, 100);
+    t.part.want('media', false, 10);
+    await t.clock.advance(10);
+    check('I a shorter end wins', t.held() === 0);
+    t.part.want('media', true);
+    t.part.want('media', false, 100);
+    t.part.want('media', true);
+    await t.clock.advance(1000);
+    check('I back while it lingered: held for good, no timer', t.held() === 1 && t.clock.timers.size === 0);
+    t.part.want('media', false, 100);
+    t.part.destroy();
+    await flush();
+    check('I destroy: given back, no timer', t.held() === 0 && t.clock.timers.size === 0);
+}
+
+// ---- J ----
+class Player {
+    constructor(name) {
+        this.bus = bus();
+        this.name = `org.mpris.MediaPlayer2.${name}`;
+        this.status = 'Stopped';
+        const state = this;
+        this.object = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.mpris.MediaPlayer2.Player">
+            <property name="PlaybackStatus" type="s" access="read"/></interface></node>`, {
+            get PlaybackStatus() {
+                return state.status;
+            },
+        });
+        this.object.export(this.bus, '/org/mpris/MediaPlayer2');
+    }
+
+    set(status) {
+        this.status = status;
+        this.object.emit_property_changed('PlaybackStatus', new GLib.Variant('s', status));
+        this.object.flush();
+    }
+
+    quit() {
+        this.bus.close_sync(null);
+    }
+}
+{
+    const wants = [];
+    const last = () => JSON.stringify(wants.at(-1));
+    const is = (on, ms) => () => last() === JSON.stringify([on, ms]) || (on && wants.at(-1)?.[0] === true);
+    const one = new Player('one');
+    one.status = 'Playing';
+    await own(one.bus, one.name);
+    const media = new MediaPlayers((...args) => wants.push(args));
+    check('J a player that played before', await until(is(true)), last());
+    one.set('Paused');
+    check('J paused: lingers', await until(is(false, PAUSE_LINGER_MS)), last());
+    one.set('Playing');
+    check('J plays again', await until(is(true)), last());
+    one.set('Stopped');
+    check('J stopped, as between two tracks: lingers', await until(is(false, PAUSE_LINGER_MS)), last());
+
+    const two = new Player('two');
+    await own(two.bus, two.name);
+    two.set('Playing');
+    check('J a player that came later plays', await until(is(true)), last());
+    one.quit();
+    await until(() => media._players.size === 1);
+    check('J another one gone: it still plays', is(true)(), last());
+    const three = new Player('three');
+    await own(three.bus, three.name);
+    await until(() => media._players.size === 2);
+    two.set('Paused');
+    await until(is(false, PAUSE_LINGER_MS));
+    three.quit();
+    await until(() => media._players.size === 1);
+    check('J one that never played gone: the pause goes on', is(false, PAUSE_LINGER_MS)(), last());
+    const idle = new Player('idle');
+    await own(idle.bus, idle.name);
+    await until(() => media._players.size === 2);
+    two.set('Playing');
+    await until(is(true));
+    two.quit();
+    check('J the player gone while it played, another there: the shorter time', await until(is(false, GONE_LINGER_MS)), last());
+
+    const four = new Player('four');
+    await own(four.bus, four.name);
+    await until(() => media._players.size === 2);
+    media.destroy();
+    const n = wants.length;
+    four.set('Playing');
+    await sessionManager.uninhibit(1).catch(() => {});
+    await flush();
+    check('J destroy: nothing more', wants.length === n && media._players.size === 0);
+    four.quit();
+    idle.quit();
+    check('J a pause is over before gsd-power\'s 300 s, and longer than two minutes',
+        PAUSE_LINGER_MS < 300000 && PAUSE_LINGER_MS >= 120000 && GONE_LINGER_MS < PAUSE_LINGER_MS);
 }
 
 console.log(failures === 0 ? 'TEST ALL PASSED' : `TEST ${failures} FAILED`);

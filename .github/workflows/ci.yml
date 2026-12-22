@@ -53,7 +53,7 @@ jobs:
         run: sh atoll/tests/flashlight.sh
       - name: hotspot.sh (shell@atoll's Hotspot tile, with a stand-in NetworkManager)
         run: sh atoll/tests/hotspot.sh
-      - name: stayawake.sh (shell@atoll's Stay Awake tile, with stand-ins for gnome-session and logind)
+      - name: stayawake.sh (shell@atoll's reasons to stay awake, with real MPRIS players on a bus of its own)
         run: sh atoll/tests/stayawake.sh
       - name: powerkey.sh (shell@atoll's power key on a dark screen, with stand-ins for the panel and mutter's DisplayConfig)
         run: sh atoll/tests/powerkey.sh
@@ -69,8 +69,6 @@ jobs:
         run: sh atoll/tests/keyrepeat.sh
       - name: volumegrabs.sh (shell@atoll's volume keys' grabs, made to report the releases)
         run: sh atoll/tests/volumegrabs.sh
-      - name: idleinhibit.sh (shell@atoll's media wakelock, with a real MPRIS player on a bus of its own)
-        run: sh atoll/tests/idleinhibit.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
       - name: language.sh (a new language for the shell's password prompt, with stand-ins)
