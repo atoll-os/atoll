@@ -224,3 +224,7 @@ msgstr "%s, %d von %d, sichtbar"
 #, c-format
 msgid "%s, %d of %d, hidden"
 msgstr "%s, %d von %d, ausgeblendet"
+
+#: shell-atoll/extension.js:138
+msgid "Lock sound"
+msgstr "Sperrgeräusch"

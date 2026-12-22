@@ -216,3 +216,7 @@ msgstr ""
 #, c-format
 msgid "%s, %d of %d, hidden"
 msgstr ""
+
+#: shell-atoll/extension.js:138
+msgid "Lock sound"
+msgstr ""

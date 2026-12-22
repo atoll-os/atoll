@@ -4,11 +4,13 @@ shell-atoll/keyboardshell.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardclaims.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardmotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardoverlays.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/chargesound.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/componentsync.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/oskfocus.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/language.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/gc.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/turns.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/locksound.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/bootloader.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/sessionswitch.js usr/share/gnome-shell/extensions/shell@atoll
 debian/locale/* usr/share/locale
