@@ -22,7 +22,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps \
+          apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps gpg-agent \
             build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
