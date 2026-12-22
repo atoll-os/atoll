@@ -9,6 +9,7 @@ is the base (Preview 1); Fedora Atomic's image-based updates come after it.
 | updates are waiting | a notification says how many: security fixes, Atoll's, Debian's, and how many are held back. Its button is "Install" |
 | "Install", or `Automatic=yes` in `/etc/atoll/updates.conf` and a charger | the updates are installed in the background, in small steps; the phone stays usable, and does not suspend meanwhile |
 | below 40 % of battery without a charger, below 15 % with one | the installation does not begin; one that is under way ends after the step it is in |
+| a call is active or rings | the installation does not begin: `Automatic=yes` tries again three hours later, "Install" says so and stays. A call that comes meanwhile ends it after its step, if ModemManager or NetworkManager is still to come |
 | the power went away in the middle | the next start finishes the interrupted step before the login screen |
 
 A notification a person closed comes back the next day when a security fix or an update of Atoll's is in it, otherwise
@@ -55,8 +56,8 @@ Why not something else:
   ModemManager, NetworkManager and others). One that lacks a security fix by it is counted in the notification.
 - Flatpaks: GNOME Software updates them.
 
-An update of ModemManager or NetworkManager restarts its service, which ends a call or the connection. Nothing here
-checks for a call.
+An update of ModemManager or NetworkManager restarts its service, which ends a call or the connection. A call that comes
+while that very step runs, or in the five seconds before it, is not saved. Calls of apps (VoIP) are not looked for.
 
 ## Looking into it
 

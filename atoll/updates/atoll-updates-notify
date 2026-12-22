@@ -77,6 +77,7 @@ def outcome(state, boot):
         "stopped": (_("The system update was interrupted"), [changed, _("The rest is still waiting.")], again),
         "battery": (_("The system update needs more battery"),
                     [_("Connect the charger, then install the updates.")], again),
+        "call": (_("The system update waits for the end of your call"), [_("Install the updates after it.")], again),
         "busy": (_("The system update could not start"), [_("Another program is installing software.")], again),
         "space": (_("The system update needs more storage"), [_("Free some space, then install the updates.")], again),
         "failed": (_("The system update did not finish"), [_("The system works, and nothing is left half done.")],

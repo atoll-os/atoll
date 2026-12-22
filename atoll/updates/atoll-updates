@@ -47,10 +47,12 @@ EVERY = 20 * HOUR           # a look a day; the timer comes every three hours, s
 STALE = 7 * 24 * HOUR       # no look for so long: the person is told
 MIN_BATTERY = 40            # percent, to begin and to go on without a charger
 MIN_CHARGING = 15           # the same on a charger: a weak one can lose against a phone at work
-WATCH = 20                  # seconds between two looks at the battery while installing
+WATCH = 5                   # seconds between two looks at the battery and for a call while installing
 APT_GET = ["apt-get", "-q", "-o", "DPkg::Lock::Timeout=300"]
 CONFIGURE = ["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"]
 KEEP_CONFFILES = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+# their maintainer scripts restart the service that carries a call
+CARRY_CALLS = {"modemmanager", "network-manager"}
 # what a running session keeps using in the old version without having the file mapped
 RESTART = re.compile(r"gnome-shell-extension-|atoll-session$|linux-image-|firmware-")
 
@@ -93,7 +95,7 @@ def automatic():
         return False
 
 
-# ---- power and network
+# ---- power, network and calls
 
 def power():
     """(battery in percent or None without one, whether a charger is connected)"""
@@ -118,16 +120,30 @@ def power_ok():
     return level is None or level >= (MIN_CHARGING if charger else MIN_BATTERY)
 
 
+def ask(service, path, interface, method, arguments=None):
+    """The answer of a service on the system bus, None without one"""
+    try:
+        return Gio.bus_get_sync(Gio.BusType.SYSTEM).call_sync(
+            f"org.freedesktop.{service}", path, f"org.freedesktop.DBus.{interface}", method, arguments, None,
+            Gio.DBusCallFlags.NO_AUTO_START, 5000).unpack()[0]
+    except GLib.Error:
+        return None
+
+
 def metered():
     """NetworkManager's word, as unattended-upgrades reads it; without NetworkManager there is no mobile data"""
-    try:
-        reply = Gio.bus_get_sync(Gio.BusType.SYSTEM).call_sync(
-            "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.DBus.Properties",
-            "Get", GLib.Variant("(ss)", ("org.freedesktop.NetworkManager", "Metered")), GLib.VariantType("(v)"),
-            Gio.DBusCallFlags.NO_AUTO_START, 5000)
-    except GLib.Error:
-        return False
-    return reply.unpack()[0] in (1, 3)      # yes, guessed yes
+    return ask("NetworkManager", "/org/freedesktop/NetworkManager", "Properties", "Get",
+               GLib.Variant("(ss)", ("org.freedesktop.NetworkManager", "Metered"))) in (1, 3)   # yes, guessed yes
+
+
+def calling():
+    """ModemManager has a call that is not over, also one that rings; without ModemManager there is none"""
+    modems = ask("ModemManager1", "/org/freedesktop/ModemManager1", "ObjectManager", "GetManagedObjects") or {}
+    calls = [call for modem in modems.values()
+             for call in modem.get("org.freedesktop.ModemManager1.Modem.Voice", {}).get("Calls", [])]
+    return any(ask("ModemManager1", call, "Properties", "Get",
+                   GLib.Variant("(ss)", ("org.freedesktop.ModemManager1.Call", "State")))
+               not in (None, 7) for call in calls)      # gone meanwhile, terminated
 
 
 def inhibit():
@@ -324,11 +340,11 @@ def check():
     if busy():
         return
     last = state.get("last", {})
-    if power_ok() and not (last.get("result") == "broken" and 0 <= now - last["time"] < EVERY):
+    if power_ok() and not calling() and not (last.get("result") == "broken" and 0 <= now - last["time"] < EVERY):
         tidy(state, not metered())
     if not 0 <= now - state.get("checked", 0) < EVERY:
         look_again(state, now)
-    if automatic() and count(state) and power()[1] and power_ok():
+    if automatic() and count(state) and power()[1] and power_ok() and not calling():
         run(["systemctl", "start", "--no-block", "atoll-updates-install.service"])
 
 
@@ -379,11 +395,15 @@ def install_waiting(state):
         return "busy"
     if not power_ok():
         return "battery"
+    if calling():
+        return "call"
     if unfinished() and not mend(False):
         return "broken"
     disk = os.statvfs("/usr")
     if disk.f_bavail * disk.f_frsize < 3 * state.get("size", 0) + (300 << 20):
         return "space"
+    before = versions()
+    carry = CARRY_CALLS & {name for names in state.get("waiting", {}).values() for name in names}
     child = subprocess.Popen([UNATTENDED, "--verbose"], stdin=subprocess.DEVNULL,
                              env={**os.environ, "LC_ALL": "C.UTF-8", "APT_CONFIG": INSTALL_CONF})
     why = []
@@ -402,6 +422,8 @@ def install_waiting(state):
         except subprocess.TimeoutExpired:
             if not power_ok():
                 stop("battery")
+            elif carry and calling() and any(versions().get(name) == before.get(name) for name in carry):
+                stop("call")
     return why[0] if why else "failed" if code else None
 
 
