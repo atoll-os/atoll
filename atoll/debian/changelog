@@ -26,6 +26,12 @@ atoll (0.1.30) unstable; urgency=medium
     (GJS's collection while the screen is still) and turns (the rotation
     suggestion's turns). Nothing changes for the person using the phone.
   * tests: language.sh, gc.sh, turns.sh.
+  * shell@atoll: the Hotspot tile's menu on the lock screen shows the
+    network's name and the number of devices only. The password could be
+    turned on there, with its QR code, by anyone holding the phone: it is no
+    longer read while locked, a shown one is dropped as the screen locks,
+    an open network's QR code and Hotspot Settings are left out, and a tap
+    with no hotspot set up does not open Settings.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 
