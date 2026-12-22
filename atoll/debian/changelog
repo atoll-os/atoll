@@ -14,6 +14,11 @@ atoll (0.1.30) unstable; urgency=medium
     image/archive-builds.atoll names it.
   * tests: apps.sh lets atoll-apps ask for an older Calls than the one
     build.sh builds.
+  * shell@atoll carries three more of VibeOS's modules itself, as they are at
+    772f20d3: language (the password prompt in a newly set language), gc
+    (GJS's collection while the screen is still) and turns (the rotation
+    suggestion's turns). Nothing changes for the person using the phone.
+  * tests: language.sh, gc.sh, turns.sh.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 

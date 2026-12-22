@@ -73,6 +73,12 @@ jobs:
         run: sh atoll/tests/idleinhibit.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
+      - name: language.sh (a new language for the shell's password prompt, with stand-ins)
+        run: sh atoll/tests/language.sh
+      - name: gc.sh (GJS's collection moved to a still screen, with stand-in timers named as libgjs names them)
+        run: sh atoll/tests/gc.sh
+      - name: turns.sh (a phone's turns as the panel's transforms)
+        run: sh atoll/tests/turns.sh
       - name: privacy.sh (shell@atoll's privacy switches, mirrored into the permission store)
         run: sh atoll/tests/privacy.sh
       - name: proximity.sh (shell@atoll's screen at the ear during a call, with stand-ins for ModemManager and the sensor)

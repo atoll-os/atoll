@@ -1,4 +1,4 @@
-// rotationsuggestion.sh's test: shell-atoll/rotationsuggestion.js on gjs alone, with VibeOS's real turns.js and stand-ins
+// rotationsuggestion.sh's test: shell-atoll/rotationsuggestion.js on gjs alone, with the real turns.js and stand-ins
 // for the settings, the shell's conditions, the button, the accelerometer, mutter's display config and the timer.
 //   A  where the button goes for a reading: corner and turn, none held as the panel is, lying flat or upside down
 //   B  the accelerometer is claimed only while it may show: key on, orientation lock on, the shell's conditions
@@ -10,9 +10,7 @@
 import GLib from 'gi://GLib';
 
 import {RotationSuggestion, SensorWatch, suggestionFor, buttonPosition, SUGGEST_MS, KEY} from '../shell-atoll/rotationsuggestion.js';
-
-const DIR = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
-const turns = await import(`file://${GLib.build_filenamev([DIR, '..', '..', 'extension'])}/turns.js`);
+import * as turns from '../shell-atoll/turns.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {

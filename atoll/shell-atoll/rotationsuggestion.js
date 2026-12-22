@@ -41,7 +41,7 @@ const FROM_BOTTOM = 32;
 // The button for a phone held for transform @reading's way while the panel is at @current: null if it is held as the
 // panel is, lies flat (no reading), or is upside down; else {target, corner, angle}: the panel's transform to turn to,
 // the screen's corner that is bottom-right as the phone is held, and the turn of the screen's content that gets there,
-// degrees clockwise. @turns: VibeOS's turns.js (phoneTurn).
+// degrees clockwise. @turns: turns.js (phoneTurn).
 export function suggestionFor(current, reading, naturalLandscape, turns) {
     const target = READINGS.get(reading) ?? null;
     if (target === null || current === null || target === current)
@@ -184,7 +184,7 @@ const GLIB_TIMERS = {
 
 export class RotationSuggestion {
     // Everything the shell gives is handed in, so that the decisions run outside it (tests/rotationsuggestion-test.js):
-    //   turns        VibeOS's turns.js
+    //   turns        turns.js
     //   settings     shell@atoll's settings (get_boolean, connect, disconnect): the suggest-rotation key
     //   touchscreen  GNOME's touchscreen settings, or null (no schema: never suggests): the orientation-lock key
     //   conditions   {ok(): the screen on and unlocked, touch mode, the phone's own panel alone, an app in front;

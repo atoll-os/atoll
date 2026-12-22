@@ -131,8 +131,22 @@ Effort: S up to a day, M a few days, L more. "Phone" means the change needs the 
   This is ADR 0012 point 6 step 6: at the end `gnome-shell-extension-atoll` no longer depends on
   `gnome-shell-extension-vibeos`, and with it on `vibeos-launcher` and `vibeos-daemons`.
 - **Licence:** GPL-2.0-or-later.
-- **Risk:** the modules read `vibeos.Shell` schema keys and `keyboard/` files; which of those must
-  come along is **not checked**.
+- **Carried so far:** `componentsync`, `oskfocus`, `keyboard/motion.js`, `keyboard/claims.js`
+  (`c1c71095`), then `language`, `gc` and `turns`, which read no schema and no `keyboard/` file.
+- **Still imported, and what each needs** (read at `772f20d3`):
+
+  | File | Needs |
+  | --- | --- |
+  | `mipmaps.js` | nothing |
+  | `framelog.js` | `flagfile.js` |
+  | `displaychange.js` | `vibeos.Interface` `display-size` (optional: without the schema it always asks) |
+  | `cutout.js` | `units.js`, gmobile. The part starts only `Cutout`, which nothing in `shell-atoll` reads; `vibeos.Shell` `cutout-extend-apps` is `CutoutBand`'s, which Atoll does not start |
+  | `sounds.js` | `flagfile.js`, `vibeos.Shell` `keyboard-sounds` and `volume-change-sound` |
+  | `keyhaptics.js` | `sounds.js` (together with it) |
+  | `keyboard/suggest.js` | `keyboard/words/` (5.1 MB in the tree) |
+
+  `vibeos.Shell`'s schema is in `vibeos-launcher`, `vibeos.Interface`'s in `libvibeos`: the keys have to move to a
+  schema of Atoll's before those dependencies can go.
 
 ### 3. Alarms: the wake-up hold survives a resume
 
