@@ -1,7 +1,7 @@
 # What to take from VibeOS again
 
 Status: survey, 2026-12-21. The owner decided the same day that Atoll's packages may take GPL-3.0-or-later code.
-Done: 1 (`89f86b3b`), step one of 2 (`c1c71095`), 3 (`7594b42a`), 4 (`b3161b4b`), 6 (`c1c71095`), 7 (`358769d7`),
+Done: 1 (`89f86b3b`; the part is gone since, as nothing read it: the keys are gnome-settings-daemon's alone), step one of 2 (`c1c71095`), 3 (`7594b42a`), 4 (`b3161b4b`), 6 (`c1c71095`), 7 (`358769d7`),
 9 (`7594b42a`) and 11 (`chargesound`, `locksound`). Dropped: 8, see there. The order of the rest is a proposal.
 
 VibeOS is open source again, so Atoll can take more and newer code from it. What stays as before:
