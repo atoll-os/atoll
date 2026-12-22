@@ -11,6 +11,10 @@ The Sound panel has a "Vibration" group with a slider for the strength of the vi
 that picks between Sound, Vibrate and Silent. They write feedbackd's `max-haptic-strength` and `profile` and show only
 where feedbackd's schema is installed, so a desktop without feedbackd is as upstream.
 
+The Sound panel's "Sounds" group has two switches, "Charging Sounds" and "Lock Sounds". They write
+`org.gnome.shell.extensions.atoll`'s `charging-sounds` and `lock-sounds` (`shell-atoll/chargesound.js`, `locksound.js`),
+and each shows only where that schema and its key are installed.
+
 The Wi-Fi hotspot dialog has a "Band" row that picks between Automatic, 2.4 GHz and 5 GHz. It writes NetworkManager's
 `802-11-wireless` `band` property on the hotspot connection, so the band is saved with the hotspot and read back when the
 dialog opens.
