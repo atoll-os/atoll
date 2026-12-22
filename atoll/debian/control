@@ -212,6 +212,7 @@ Depends: epiphany-browser,
          gnome-console,
          gnome-contacts,
          gnome-control-center (>= 1:51.1-2+atoll3),
+         gnome-maps,
          gnome-snapshot,
          gnome-software,
          gnome-weather,
@@ -220,8 +221,8 @@ Depends: epiphany-browser,
 Description: GNOME's apps and two browsers, in place of VibeOS's apps
  GNOME Web (Epiphany) and Firefox ESR with postmarketOS's mobile
  configuration as the browsers, and GNOME's Calculator, Calls, Console,
- Contacts, Files (Nautilus), Software and Weather, and Atoll's fork of GNOME
- Settings (gnome-control-center, which replaces VibeOS Settings). The Atoll
+ Contacts, Files (Nautilus), Maps, Software and Weather, and Atoll's fork of
+ GNOME Settings (gnome-control-center, which replaces VibeOS Settings). The Atoll
  session shows these instead of VibeOS's apps of the same roles
  (/usr/share/atoll/apps lists the roles); VibeOS's own session keeps its
  apps.
