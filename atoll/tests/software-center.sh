@@ -40,7 +40,14 @@ done
 want=$(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" { n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] }' | grep -cxFf - "$root/image/kit/ourapps-remove" || true)
 n=$(diff "$root/image/kit/ourapps-remove" "$l" | grep -c '^<' || true)
 [ "$n" -eq "$want" ] && ok "$n lines fewer than VibeOS's list: the table's packages" || fail "$n lines differ, the table names $want"
-for f in home-layout.json 90-rom-home.gschema.override 50-mobile.conf; do cmp -s "$root/image/kit/$f" "$t/kit/$f" && ok "$f as VibeOS's" || fail "$f differs"; done
+sed 's/"vibeos.Software.desktop"/"org.gnome.Software.desktop"/' "$root/image/kit/home-layout.json" | cmp -s - "$t/kit/home-layout.json" &&
+	ok "the home screen of VibeOS's session: as VibeOS's, with GNOME Software for the store the image leaves out" ||
+	fail "home-layout.json is not VibeOS's with GNOME Software in the store's place"
+for p in $(sed 's/#.*//' "$here/../image/left-out.atoll"); do
+	grep -qi "\"vibeos\.${p#vibeos-}\.desktop\"" "$t/kit/home-layout.json" && fail "the home screen names $p, which the image leaves out" ||
+		ok "the home screen does not name $p"
+done
+for f in 90-rom-home.gschema.override 50-mobile.conf; do cmp -s "$root/image/kit/$f" "$t/kit/$f" && ok "$f as VibeOS's" || fail "$f differs"; done
 
 if [ "${1:-}" = --apt ]; then
 	echo "apt's plan (Debian's gnome-software 51):"

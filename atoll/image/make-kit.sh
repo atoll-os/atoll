@@ -15,3 +15,11 @@ kept=$(mktemp)
 trap 'rm -f "$kept"' EXIT
 sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" { n = split($3, p, ","); for (i = 1; i <= n; i++) if (p[i] != "-") print p[i] }' >"$kept"
 grep -vxFf "$kept" "$here/../../image/kit/ourapps-remove" >"$dir/ourapps-remove" || true
+# The home screen of VibeOS's session names apps by their desktop file, and build-system.sh wants each of them in the
+# image. A package Atoll's image leaves out (left-out.atoll, vibeos-software) has its place there taken by the GNOME app
+# of its role (org.gnome.Software.desktop for vibeos.Software.desktop).
+for p in $(sed 's/#.*//' "$here/left-out.atoll"); do
+	sed 's/#.*//' "$here/../session/apps" | awk -v p="${p#vibeos-}" '$2 == "switch" && tolower($5) == "vibeos." p ".desktop" { print $5, $4 }'
+done | while read -r from to; do
+	sed -i "s/\"$from\"/\"$to\"/" "$dir/home-layout.json"
+done
