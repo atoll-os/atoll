@@ -84,6 +84,17 @@
     <property name="Models" type="a(sstas)" access="read" />
 
     <!--
+    ModelDirectories:
+
+    The directories, as absolute paths, under which this provider looks for
+    models. A provider may exit when idle and then cannot say that Models
+    changed, so a client can watch these and read Models again, starting the
+    provider, when something under them changes. They need not exist. Optional:
+    a client treats a provider without it as having none.
+  -->
+    <property name="ModelDirectories" type="as" access="read" />
+
+    <!--
     Name:
 
     A localizable, human readable, name for this provider.

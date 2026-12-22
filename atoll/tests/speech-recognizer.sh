@@ -8,7 +8,7 @@
 #                 usr/share/dbus-1/services)
 #
 # Checked: the Models property lists the test model and the models found through $ATOLL_SPEECH_MODEL_PATH and
-# $XDG_DATA_DIRS; two tone bursts with silence between them give two final results, --once only the first; interim
+# $XDG_DATA_DIRS, and ModelDirectories names those directories; two tone bursts with silence between them give two final results, --once only the first; interim
 # results; a WAV file, raw samples and standard input; an unknown model and a language no model has are D-Bus errors,
 # silence is "no-speech"; a caller that closes its results early leaves the service alive and working; the service
 # ends by itself when idle, stays while it recognises, and is not woken while it waits (/proc); the D-Bus service file names the service and its systemd unit (none with
@@ -136,6 +136,11 @@ if [ -n "$vosk_missing" ]; then
 else
 	echo "  skip: libvosk.so is installed here, so no model can lack it"
 fi
+dirs=$(props ModelDirectories)
+case $dirs in
+*"'$t/mp'"*"'$t/share/atoll-speech/models'"*) ok "ModelDirectories lists where the models are looked for" ;;
+*) fail "ModelDirectories lacks $t/mp or $t/share/atoll-speech/models: $dirs" ;;
+esac
 case $(props Name) in
 *"'"*"'"*) ok "Name is set" ;;
 *) fail "Name is empty" ;;
