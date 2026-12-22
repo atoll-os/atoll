@@ -38,7 +38,6 @@ shell-atoll/firstpin.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/chassis.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyrepeat.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/volumegrabs.js usr/share/gnome-shell/extensions/shell@atoll
-shell-atoll/idleinhibit.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/privacy.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/privacyindicator.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/proximity.js usr/share/gnome-shell/extensions/shell@atoll

@@ -1,35 +1,46 @@
-// "Stay Awake": a toggle in GNOME's quick settings that keeps the phone out of suspend, and that shows when an app or a
-// service already keeps it out. The toggle and the top bar's icon are stayawaketoggle.js; this part decides.
+// The reasons to keep the phone awake: the Stay Awake tile, media that plays, a hotspot that is on. This part holds one
+// inhibitor and one hook on the power key for all of them; the tile and the top bar's icon are stayawaketoggle.js.
 //
 // Who suspends an Atoll phone (journal of the 6T, 2026-12-11): gnome-settings-daemon alone. gsd-power after
 // sleep-inactive-battery-timeout (300 s on battery), and gsd-media-keys at once when the power key is pressed
 // (power-button-action 'suspend'). VibeOS's sleepd does not run on the 6T.
 //
-// Holding: the toggle takes a gnome-session inhibitor with the suspend flag, as a GtkApplication's
-// gtk_application_inhibit() does. gsd-power then schedules no idle suspend, and gnome-session mirrors it to logind as a
-// block-weak sleep inhibitor. gnome-session drops it when the shell's bus name goes, so a crashed shell keeps nothing.
-// The power key is the other half: gsd-media-keys suspends with SD_LOGIND_SKIP_INHIBITORS and asks no session
-// inhibitor, so while the phone is held awake the shell takes the key itself and locks (the screen saver going active
-// has gsd-power blank the panel at once). On the lock screen a press turns the panel off. It did nothing there
-// before, and the owner could not turn the lit lock screen off (the 6T, 2026-12-18).
+// Holding: a gnome-session inhibitor with the suspend flag, as a GtkApplication's gtk_application_inhibit() takes.
+// gsd-power then schedules no idle suspend (an inhibitor at logind alone would not tell it), and gnome-session mirrors it
+// to logind as a block-weak sleep inhibitor. gnome-session drops it when the shell's bus name goes, so a crashed shell
+// keeps nothing. The power key is the other half: gsd-media-keys suspends with SD_LOGIND_SKIP_INHIBITORS and asks no
+// session inhibitor, so while the phone is held awake the shell takes the key itself and locks (the screen saver going
+// active has gsd-power blank the panel at once). On the lit lock screen a press turns the panel off.
 //
-// What counts as held awake: a gnome-session inhibitor with the suspend flag (an app; only-idle inhibitors such as a
-// video's keep the screen on, not out of suspend), or a logind "block" inhibitor on sleep (a service: an install, an
-// update). gnome-session's own block-weak mirror and the delay inhibitors (NetworkManager, ModemManager, gsd-power) do
-// not. The toggle shows on only for the hold it took itself; what others hold is its subtitle, and the top bar's icon
-// shows either. gnome-session says when its inhibitors change; logind does not, so its inhibitors are read again
-// when the quick settings open.
+// A reason may linger: gsd-power's idle time counts from the last input, not from the end of the hold, so a podcast
+// paused on the headset after ten minutes in the pocket had the phone suspend at once, and the headset could not play on.
 //
-// Not kept across sessions: a new session starts with the toggle off, as a forgotten toggle costs a night's battery.
+// Others hold the phone awake too: an app by a gnome-session inhibitor with the suspend flag (an idle-only one, such as
+// a video's, keeps the screen on, not the phone out of suspend), a service by a logind "block" inhibitor on sleep (an
+// install, an update). gnome-session's own block-weak mirror and the delay inhibitors (NetworkManager, ModemManager,
+// gsd-power) do not count. The power key is taken for them as well; both services say when their inhibitors change
+// (logind: PropertiesChanged with BlockInhibited, seen with systemd 262). The tile is on only for its own reason; what
+// others hold is its subtitle, and the top bar's icon shows either.
+//
+// Not kept across sessions: a new session starts with the tile off, as a forgotten one costs a night's battery.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const SUSPEND = 4;               // GsmInhibitorFlag: GSM_INHIBITOR_FLAG_SUSPEND
 export const APP_ID = 'shell@atoll';
+export const REASON = 'Stay Awake, media or a hotspot';
 // the power key's xkb keycode on Wayland: the evdev KEY_POWER (116) + 8
 export const POWER_KEYCODE = 124;
+// After a pause: long enough for a ticket inspector or a few words, and short of gsd-power's 300 s, so that a pause made
+// on the screen delays no idle suspend. Gaps between two tracks are in it
+export const PAUSE_LINGER_MS = 180 * 1000;
+// After the player is gone: it may be starting again, but nobody can press play on it
+export const GONE_LINGER_MS = 30 * 1000;
 
 const SM = ['org.gnome.SessionManager', '/org/gnome/SessionManager', 'org.gnome.SessionManager'];
+const LOGIND = ['org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager'];
+const DBUS = ['org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus'];
+const MPRIS = 'org.mpris.MediaPlayer2';
 
 function call(bus, [name, path, iface], method, args, type) {
     return new Promise((resolve, reject) => bus.call(name, path, iface, method, args,
@@ -44,22 +55,22 @@ function call(bus, [name, path, iface], method, args, type) {
 
 // gnome-session on the session bus
 export const sessionManager = {
-    async inhibit(reason) {
+    async inhibit() {
         const [cookie] = await call(Gio.DBus.session, SM, 'Inhibit',
-            new GLib.Variant('(susu)', [APP_ID, 0, reason, SUSPEND]), '(u)');
+            new GLib.Variant('(susu)', [APP_ID, 0, REASON, SUSPEND]), '(u)');
         return cookie;
     },
     async uninhibit(cookie) {
         await call(Gio.DBus.session, SM, 'Uninhibit', new GLib.Variant('(u)', [cookie]), null);
     },
-    // [{appId, reason, flags}]; an inhibitor gone between the list and its read is left out
+    // [{appId, flags}]; an inhibitor gone between the list and its read is left out
     async inhibitors() {
         const [paths] = await call(Gio.DBus.session, SM, 'GetInhibitors', null, '(ao)');
         const one = async path => {
             const at = [SM[0], path, 'org.gnome.SessionManager.Inhibitor'];
-            const [[appId], [reason], [flags]] = await Promise.all(['GetAppId', 'GetReason', 'GetFlags']
+            const [[appId], [flags]] = await Promise.all(['GetAppId', 'GetFlags']
                 .map(m => call(Gio.DBus.session, at, m, null, null)));
-            return {appId, reason, flags};
+            return {appId, flags};
         };
         return (await Promise.allSettled(paths.map(one))).filter(r => r.status === 'fulfilled').map(r => r.value);
     },
@@ -74,54 +85,75 @@ export const sessionManager = {
     },
 };
 
-// logind's inhibitors: [{what, who, why, mode}]
-export async function logindInhibitors() {
-    const [list] = await call(Gio.DBus.system, ['org.freedesktop.login1', '/org/freedesktop/login1',
-        'org.freedesktop.login1.Manager'], 'ListInhibitors', null, '(a(ssssuu))');
-    return list.map(([what, who, why, mode]) => ({what, who, why, mode}));
-}
+export const logind = {
+    // [{what, who, mode}]
+    async inhibitors() {
+        const [list] = await call(Gio.DBus.system, LOGIND, 'ListInhibitors', null, '(a(ssssuu))');
+        return list.map(([what, who, , mode]) => ({what, who, mode}));
+    },
+    // callback() whenever a block inhibitor comes or goes; returns the disconnect
+    watch(callback) {
+        const id = Gio.DBus.system.signal_subscribe(LOGIND[0], 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+            LOGIND[1], LOGIND[2], Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _iface, _signal, params) => {
+                const [, changed, invalidated] = params.deepUnpack();
+                if ('BlockInhibited' in changed || invalidated.includes('BlockInhibited'))
+                    callback();
+            });
+        return () => Gio.DBus.system.signal_unsubscribe(id);
+    },
+};
 
 // The names of what holds the phone awake besides this part: apps by their name, services by logind's "who"
-export function holders(sessionInhibitors, logind, appName = id => id) {
+export function holders(sessionInhibitors, logindInhibitors, appName = id => id) {
     const names = [];
     for (const {appId, flags} of sessionInhibitors) {
         if ((flags & SUSPEND) && appId !== APP_ID)
             names.push(appName(appId) || appId);
     }
-    for (const {what, who, mode} of logind) {
+    for (const {what, who, mode} of logindInhibitors) {
         if (mode === 'block' && what.split(':').includes('sleep'))
             names.push(who);
     }
     return [...new Set(names.filter(n => n))];
 }
 
+const clock = {
+    now: () => GLib.get_monotonic_time() / 1000,
+    later(ms, callback) {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            callback();
+            return GLib.SOURCE_REMOVE;
+        });
+        return () => GLib.source_remove(id);
+    },
+};
+
 export class StayAwake {
     // Everything the shell gives is handed in, so that the decisions run outside it (tests/stayawake-test.js):
     //   makeToggle   (onTap) => {setState({own, holders}), destroy()}
-    //   onOpen       (callback) => disconnect: calls back whenever the quick settings open
     //   hookPowerKey (handler) => restore or null: handler() is called on each power key press and returns true when
     //                it took the press (gsd-media-keys then does not hear of it)
     //   isLocked     () => the lock screen is up
     //   lock         () => locks the screen (and the screen saver going active blanks it)
     //   blank        () => turns the panel off; a press on the lit lock screen does that
-    //   session      sessionManager's shape; logind () => logindInhibitors()'s shape; appName (appId) => name
-    constructor({makeToggle, onOpen, hookPowerKey, isLocked, lock, blank = () => {}, gettext = s => s,
-        session = sessionManager, logind = logindInhibitors, appName = id => id}) {
+    //   session, logind   sessionManager's and logind's shape; appName (appId) => name
+    //   clock        {now() => ms, later(ms, callback) => cancel}
+    constructor({makeToggle, hookPowerKey, isLocked, lock, blank, session = sessionManager, logind: login = logind,
+        appName = id => id, clock: time = clock}) {
         this._session = session;
-        this._logind = logind;
+        this._logind = login;
         this._appName = appName;
         this._isLocked = isLocked;
         this._lock = lock;
         this._blank = blank;
-        this._reason = gettext('Stay Awake is on');
-        this._cookie = null;            // this part's inhibitor
-        this._busy = false;
-        this._destroyed = false;
+        this._clock = time;
+        this._reasons = new Map();      // its name: {until, cancel}, until Infinity while it lasts
+        this._cookie = null;            // the inhibitor
+        this._syncing = false;
         this._holders = [];
         this._generation = 0;
-        this._toggle = makeToggle(() => this._tapped());
-        this._unwatch = session.watch(() => this.refresh());
-        this._disconnect = onOpen(() => this.refresh());
+        this._toggle = makeToggle(() => this.want('switch', !this.own));
+        this._unwatch = [session, login].map(s => s.watch(() => this.refresh()));
         this._restorePowerKey = hookPowerKey(() => this._powerKey());
         if (!this._restorePowerKey)
             console.error('Atoll: stay awake: the power key cannot be taken; it suspends even while held awake');
@@ -129,75 +161,86 @@ export class StayAwake {
         this.refresh();
     }
 
+    // the tile's own reason
     get own() {
-        return this._cookie !== null;
-    }
-
-    get holders() {
-        return this._holders;
+        return this._reasons.has('switch');
     }
 
     get awake() {
-        return this.own || this._holders.length > 0;
+        return this._reasons.size > 0 || this._holders.length > 0;
     }
 
-    destroy() {
-        this._destroyed = true;
-        this._unwatch?.();
-        this._disconnect?.();
-        this._restorePowerKey?.();
-        this._unwatch = this._disconnect = this._restorePowerKey = null;
-        this._release();
-        this._toggle?.destroy();
-        this._toggle = null;
+    // A reason comes (on) or ends, now or lingerMs from now. A reason that lingers already never lingers longer for
+    // being ended again, only shorter
+    want(reason, on, lingerMs = 0) {
+        const until = on ? Infinity : this._clock.now() + lingerMs;
+        const before = this._reasons.get(reason);
+        if (on ? before?.until !== until : before?.until > until) {
+            before?.cancel?.();
+            if (on || lingerMs > 0)
+                this._reasons.set(reason, {until, cancel: on ? null : this._clock.later(lingerMs, () => this._end(reason))});
+            else
+                this._reasons.delete(reason);
+            this._log();
+        }
+        this._sync();
+        this._show();
+    }
+
+    _end(reason) {
+        this._reasons.delete(reason);
+        this._log();
+        this._sync();
+    }
+
+    _log() {
+        const reasons = [...this._reasons].map(([name, {until}]) => until === Infinity ? name
+            : `${name} for ${Math.round((until - this._clock.now()) / 1000)} s`);
+        console.log(`Atoll: stay awake: ${reasons.join(', ') || 'no reason'}`);
+    }
+
+    // The inhibitor follows the reasons, one call at a time: what changed while gnome-session answered is seen after
+    async _sync() {
+        if (this._syncing)
+            return;
+        this._syncing = true;
+        while (this._reasons.size > 0 !== (this._cookie !== null)) {
+            const cookie = this._cookie;
+            this._cookie = null;
+            try {
+                if (cookie === null)
+                    this._cookie = await this._session.inhibit();
+                else
+                    await this._session.uninhibit(cookie);
+            } catch (e) {
+                console.error(`Atoll: stay awake: ${cookie === null ? 'not held' : 'not released'}: ${e.message ?? e}`);
+                if (cookie !== null)
+                    continue;
+                // the tile does not say on for a hold there is not; for the others the power key is still taken
+                this._reasons.delete('switch');
+                this._show();
+                break;
+            }
+        }
+        this._syncing = false;
     }
 
     // reads who else holds the phone awake; a later read wins over an earlier one that answers after it
     async refresh() {
         const generation = ++this._generation;
-        const [session, logind] = await Promise.allSettled([this._session.inhibitors(), this._logind()]);
-        if (generation !== this._generation || this._destroyed)
+        const [session, login] = await Promise.allSettled([this._session.inhibitors(), this._logind.inhibitors()]);
+        if (generation !== this._generation)
             return;
-        for (const r of [session, logind]) {
+        for (const r of [session, login]) {
             if (r.status === 'rejected')
                 console.error(`Atoll: stay awake: inhibitors not read: ${r.reason}`);
         }
-        this._holders = holders(session.value ?? [], logind.value ?? [], this._appName);
+        this._holders = holders(session.value ?? [], login.value ?? [], this._appName);
         this._show();
     }
 
     _show() {
         this._toggle?.setState({own: this.own, holders: this._holders});
-    }
-
-    _release() {
-        if (this._cookie === null)
-            return;
-        const cookie = this._cookie;
-        this._cookie = null;
-        this._session.uninhibit(cookie).catch(e => console.error(`Atoll: stay awake: not released: ${e}`));
-    }
-
-    async _tapped() {
-        if (this._busy || this._destroyed)
-            return;
-        this._busy = true;
-        if (this._cookie !== null) {
-            this._release();
-        } else {
-            try {
-                const cookie = await this._session.inhibit(this._reason);
-                this._cookie = cookie;
-                if (this._destroyed)
-                    this._release();
-            } catch (e) {
-                console.error(`Atoll: stay awake: not held: ${e.message ?? e}`);
-            }
-        }
-        this._busy = false;
-        this._show();
-        if (!this._destroyed)
-            this.refresh();
     }
 
     // true: the press is this part's (the phone stays awake); false: gsd-media-keys suspends as before
@@ -209,5 +252,83 @@ export class StayAwake {
         else
             this._lock();
         return true;
+    }
+
+    destroy() {
+        this._generation++;
+        this._unwatch.splice(0).forEach(unwatch => unwatch());
+        this._restorePowerKey?.();
+        this._restorePowerKey = null;
+        this._reasons.forEach(({cancel}) => cancel?.());
+        this._reasons.clear();
+        this._sync();
+        this._toggle?.destroy();
+        this._toggle = null;
+    }
+}
+
+// The reason "media", as Android's media session holds a wakelock: an MPRIS player on the session bus whose
+// PlaybackStatus is "Playing". The audio of an app without MPRIS is not seen. How the players are watched (the bus's
+// names for them, a proxy per player) is from VibeOS's extension/idleinhibit.js (https://github.com/pulpoff/vibeos),
+// GPL-2.0-or-later; its rules for the screen are not carried over.
+export class MediaPlayers {
+    // want(on, lingerMs): something plays, or nothing does any more
+    constructor(want, bus = Gio.DBus.session) {
+        this._want = want;
+        this._bus = bus;
+        this._players = new Map();      // its bus name: {cancellable, proxy, id}
+        this._last = null;              // the player that plays, or the last one that did
+        // the sender is left open: the bus daemon signals with its own unique name
+        this._ownerId = bus.signal_subscribe(null, DBUS[2], 'NameOwnerChanged', DBUS[1], MPRIS,
+            Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, (_bus, _sender, _path, _iface, _signal, params) => {
+                const [name, , owner] = params.deepUnpack();
+                if (owner)
+                    this._add(name);
+                else
+                    this._remove(name);
+            });
+        call(bus, DBUS, 'ListNames', null, '(as)')
+            .then(([names]) => names.filter(n => n.startsWith(`${MPRIS}.`)).forEach(n => this._add(n)))
+            .catch(e => console.error(`Atoll: stay awake: the media players on the bus not read: ${e.message ?? e}`));
+    }
+
+    _add(name) {
+        if (!this._ownerId || this._players.has(name))
+            return;
+        const player = {cancellable: new Gio.Cancellable(), proxy: null, id: 0};
+        this._players.set(name, player);
+        Gio.DBusProxy.new(this._bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, name, '/org/mpris/MediaPlayer2',
+            `${MPRIS}.Player`, player.cancellable, (_o, res) => {
+                try {
+                    player.proxy = Gio.DBusProxy.new_finish(res);
+                } catch {
+                    return;             // gone meanwhile
+                }
+                player.id = player.proxy.connect('g-properties-changed', () => this._sync());
+                this._sync();
+            });
+    }
+
+    _remove(name) {
+        const player = this._players.get(name);
+        player?.cancellable.cancel();
+        player?.proxy?.disconnect(player.id);
+        if (this._players.delete(name))
+            this._sync();
+    }
+
+    _sync() {
+        const plays = [...this._players].find(([, {proxy}]) =>
+            proxy?.get_cached_property('PlaybackStatus')?.unpack() === 'Playing')?.[0];
+        this._last = plays ?? this._last;
+        if (this._last)
+            this._want(!!plays, this._players.has(this._last) ? PAUSE_LINGER_MS : GONE_LINGER_MS);
+    }
+
+    destroy() {
+        this._want = () => {};
+        this._bus.signal_unsubscribe(this._ownerId);
+        this._ownerId = 0;
+        [...this._players.keys()].forEach(name => this._remove(name));
     }
 }

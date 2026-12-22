@@ -161,10 +161,6 @@ msgstr ""
 msgid "Stay Awake"
 msgstr ""
 
-#: shell-atoll/stayawake.js:114
-msgid "Stay Awake is on"
-msgstr ""
-
 #: shell-atoll/shadecollapse.js:503
 msgid "Collapse Quick Settings"
 msgstr ""
