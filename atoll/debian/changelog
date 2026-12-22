@@ -1,3 +1,34 @@
+atoll (0.1.31) unstable; urgency=medium
+
+  * shell@atoll: the pull-down shade changes its shape under the finger instead
+    of fading between two layouts. Each round button of the small view is its
+    tile: it moves to its place in the grid and widens there, title and arrow
+    come in once they have room, the other rows are uncovered by the sheet's
+    edge. A release goes on with the finger's speed. Without animations the
+    two views switch at once. Not yet tested on a phone.
+  * tests: shade-geometry.sh, shade-morph.sh; shade-frames.sh reads the frame
+    times of the running session.
+  * atoll-updates (new): system updates. Once a day, on a network that is not
+    metered and without waking the phone, new versions are looked for and
+    downloaded; a notification says how many are waiting (security, Atoll,
+    Debian) and installs them on request. unattended-upgrades does it in
+    small steps: nothing is ever removed, an update that needs a removal is
+    held back, and holds and pins stay. It wants 40 % of battery or a
+    charger, does not begin during a call, and an installation cut short is
+    finished at the next start. Installing without asking is off
+    (/etc/atoll/updates.conf). The 6T's kernel does not come this way.
+    Not yet tested on a phone.
+  * atoll-session recommends atoll-updates; the image carries it.
+  * tests: updates.sh, updates-notify.sh.
+  * shell@atoll: online accounts that need attention are checked again once,
+    after the first unlock. The session starts with the keyring closed, so
+    GNOME Online Accounts' first check said "Failed to sign in" of accounts
+    that were fine, and said nothing later when a password was refused
+    (atoll-os/atoll#108). Measured with goa-daemon in a container, not yet
+    tested on a phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 00:00:00 +0100
+
 atoll (0.1.30) unstable; urgency=medium
 
   * calls: gnome-calls 51.1-1+atoll2 (atoll/calls) takes libcall-ui from
