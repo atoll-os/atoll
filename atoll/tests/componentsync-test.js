@@ -357,10 +357,23 @@ async function promptUnderLock(withSync) {
     const later = keyring.newPrompt();
     later.prompt.askPassword();
     check('unlocked: a new prompt opens its dialog', later.dialog.open && !later.prompt.cancelled);
-    // the prompt in progress when the phone locks, already asking: disable() itself cancels it
+    later.prompt.cancel();
+    // a prompt that is over is disposed, though the prompter keeps it: the lock leaves it alone
+    let touched = false;
+    later.prompt.connect = () => (touched = true);
     mode.set(LOCKED, true);
     await settle();
-    check('locked while asking: its dialog closed', !later.dialog.open && later.prompt.cancelled);
+    check('locked after a finished prompt: the prompt left alone', !touched);
+    mode.set(USER, false);
+    manager.release();
+    await settle();
+    // the prompt in progress when the phone locks, already asking: disable() itself cancels it
+    const asking = keyring.newPrompt();
+    asking.prompt.askPassword();
+    check('unlocked again: a new prompt opens its dialog', asking.dialog.open && !asking.prompt.cancelled);
+    mode.set(LOCKED, true);
+    await settle();
+    check('locked while asking: its dialog closed', !asking.dialog.open && asking.prompt.cancelled);
     check('prompt under the lock: no component turned off twice', errors.length === 0);
     sync.destroy();
     check("destroyed: the keyring's own disable() back", !Object.hasOwn(keyring, 'disable'));
