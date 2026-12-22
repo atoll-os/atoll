@@ -77,6 +77,7 @@ export class ComponentSync {
         this._unwatch = null;
         this._running = null;
         this._again = false;
+        this._destroyed = false;
         // whether each component is on, by name, as far as known: one from before the sync has no entry until it is
         // turned on or off
         this._on = new Map();
@@ -201,6 +202,8 @@ export class ComponentSync {
         let keyring = this._manager._allComponents.keyring;
         if (!keyring) {
             const Component = await this._load('keyring');
+            if (this._destroyed)
+                return;
             keyring = this._manager._allComponents.keyring ??= new Component();
         }
         if (keyring._registered === false && !this._wanted().includes('keyring')) {
@@ -240,11 +243,15 @@ export class ComponentSync {
                     this._again = false;
                     // eslint-disable-next-line no-await-in-loop
                     await this._update.call(this._manager);
+                    // destroyed meanwhile: the manager is on its own again
+                    if (this._destroyed)
+                        return;
                     this._sweep();
                     // eslint-disable-next-line no-await-in-loop
                     await this._claimPrompter().catch(e => logError(e, "Atoll: the keyring's prompter"));
-                    this._guardPrompter();
-                } while (this._again);
+                    if (!this._destroyed)
+                        this._guardPrompter();
+                } while (this._again && !this._destroyed);
             } finally {
                 this._running = null;
             }
@@ -253,6 +260,7 @@ export class ComponentSync {
     }
 
     destroy() {
+        this._destroyed = true;
         this._unwatch?.();
         this._unwatch = null;
         for (const component of this._guarded.keys()) {
