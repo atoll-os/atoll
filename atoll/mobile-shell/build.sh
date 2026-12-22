@@ -9,14 +9,14 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll14
+VERSION=51.2.mobile.8-0+atoll15
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=4d0a6247da5f8149043e56253030bf755f1c1c57
-SHELL_COMMIT=4d0a6247da5f8149043e56253030bf755f1c1c57
+SHELL_REF=be724dffd3f32407abfc769195015d9ae693aff9
+SHELL_COMMIT=be724dffd3f32407abfc769195015d9ae693aff9
 PKG=atoll-mobile-shell
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
@@ -235,7 +235,7 @@ EOF
 chmod 644 "$DOC/copyright" "$DOC/changelog.Debian.gz"
 chmod -R go-w "$D"
 
-# 9. the package
+# 9. the package. Breaks: the lock screen shows a call only in the window with the app ID that Calls has since +atoll3
 SIZE=$(du -sk --exclude=DEBIAN "$D" | cut -f1)
 cat > "$D/DEBIAN/control" <<EOF
 Package: $PKG
@@ -246,6 +246,7 @@ Installed-Size: $SIZE
 Depends: $SHLIBS, $(printf '%s' "$GIR" | tr '\n' ' ' | sed 's/  */ /g')
 Provides: vibeos-mobile-shell (= $DEB_VERSION)
 Conflicts: vibeos-mobile-shell
+Breaks: gnome-calls (<< 51.1-1+atoll3~)
 Replaces: vibeos-mobile-shell
 Section: gnome
 Priority: optional

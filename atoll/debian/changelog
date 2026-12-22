@@ -73,6 +73,16 @@ atoll (0.1.30) unstable; urgency=medium
     have the three keep them.
   * atoll-apps: depends on gnome-maps, which takes the map's role and opens
     geo: links. It gives no spoken turn-by-turn guidance as Navi does.
+  * atoll-mobile-shell +atoll15: only the call window shows over the lock
+    screen, and only while Calls reports a call. Before, every window with
+    Calls' app ID did, at any time: the dial pad, the history, or another
+    app under that ID. A call that was running before the screen locked now
+    shows too. The Emergency button lists the emergency numbers in a dialog
+    of the shell and no longer opens Calls. The session stays locked
+    throughout. Not yet tested on a phone.
+  * calls: gnome-calls 51.1-1+atoll3 gives the call window an app ID of its
+    own, which the above needs, and dials every emergency number it lists.
+  * tests: call-lock.sh.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 
