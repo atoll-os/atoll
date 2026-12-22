@@ -12,9 +12,11 @@
 //   active, because a claim keeps the sensor (and the DSP behind it) running; ReleaseProximity when the call ends. The
 //   claim is bound to the shell's bus connection, so a crashed shell keeps nothing. polkit allows the claim only to
 //   an active local session (net.hadess.SensorProxy.claim-sensor): the shell is one, an ssh login is not;
-// - the speaker: callaudiod's SpeakerState (org.mobian_project.CallAudio, session bus). With the speaker on the phone
-//   is held away from the head, and the screen stays on. A connected headset is NOT covered: callaudiod does not
-//   publish it, and PipeWire's routes are not read here.
+// - the speaker: the profile of the sound card, through the shell's own mixer. With the speaker on the phone is held
+//   away from the head, and the screen stays on. GNOME Calls (Atoll's, since 51.1-1+atoll2) switches the card between
+//   "Voice Call (Earpiece, Mic)" and "Voice Call (Mic, Speaker)" itself, through WirePlumber, and callaudiod does not
+//   notice. Where no card is in a call's profile, callaudiod's SpeakerState (org.mobian_project.CallAudio, session bus)
+//   is asked: it is right on a phone whose speaker is a port and not a profile. A connected headset is NOT covered.
 //
 // What it does when near: the panel is turned off (org.gnome.Mutter.DisplayConfig PowerSaveMode 3, the way
 // gnome-settings-daemon blanks it) and the touchscreen is made deaf (the `screen` the extension hands in swallows the
@@ -286,29 +288,63 @@ export class ProximitySensor {
     }
 }
 
-// callaudiod's speaker: `loud` is true with the speaker on. Without callaudiod it is false for good.
+// The same names libcall-ui goes by (cui-audio-routing.c)
+const isCallProfile = name => /Voice ?Call/.test(name ?? '');
+
+// The speaker of a call: `loud` is true with it on. mixer is the shell's Gvc.MixerControl, or null; without a card in a
+// call's profile callaudiod says it, and without callaudiod it is false.
 export class Speaker {
-    constructor(bus = Gio.DBus.session, name = CALLAUDIO) {
+    constructor(bus = Gio.DBus.session, name = CALLAUDIO, mixer = null) {
         this._handlers = new Set();
         this._proxy = null;
+        this._destroyed = false;
+        this._mixer = mixer;
+        this._cards = new Map();        // card => handler id of its notify::profile
+        // the cards come, go (a sound server that restarts too) and are told of again when they change
+        this._mixerIds = ['card-added', 'card-removed', 'state-changed'].map(signal => mixer?.connect(signal, () => {
+            this._watchCards();
+            this._changed();
+        })).filter(Boolean);
+        this._watchCards();
         Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, name, CALLAUDIO_PATH, CALLAUDIO, null,
             (_o, res) => {
+                let proxy;
                 try {
-                    this._proxy = Gio.DBusProxy.new_finish(res);
+                    proxy = Gio.DBusProxy.new_finish(res);
                 } catch {
                     return;
                 }
-                this._id = this._proxy.connect('g-properties-changed', () => {
-                    for (const h of [...this._handlers])
-                        h();
-                });
-                for (const h of [...this._handlers])
-                    h();
+                if (this._destroyed)
+                    return;
+                this._proxy = proxy;
+                this._id = proxy.connect('g-properties-changed', () => this._changed());
+                this._changed();
             });
     }
 
     get loud() {
+        const profiles = [...this._cards.keys()].map(card => card.profile).filter(isCallProfile);
+        if (profiles.length)
+            return profiles.some(p => p.includes('Speaker'));
         return this._proxy?.get_cached_property('SpeakerState')?.unpack() === SPEAKER_ON;
+    }
+
+    _changed() {
+        for (const h of [...this._handlers])
+            h();
+    }
+
+    _watchCards(cards = this._mixer?.get_cards() ?? []) {
+        for (const [card, id] of [...this._cards]) {
+            if (!cards.includes(card)) {
+                card.disconnect(id);
+                this._cards.delete(card);
+            }
+        }
+        for (const card of cards) {
+            if (!this._cards.has(card))
+                this._cards.set(card, card.connect('notify::profile', () => this._changed()));
+        }
     }
 
     onChanged(callback) {
@@ -317,18 +353,27 @@ export class Speaker {
     }
 
     destroy() {
+        this._destroyed = true;
         this._handlers.clear();
+        this._mixerIds.forEach(id => this._mixer.disconnect(id));
+        this._mixerIds = [];
+        this._watchCards([]);
         if (this._proxy && this._id)
             this._proxy.disconnect(this._id);
     }
 }
 
 // The panel, through mutter's DisplayConfig. restore() turns it on only when blank() turned it off and it is still off.
+// The three calls only say what is wanted; one loop at a time brings the panel there and looks again after each answer
+// of mutter's, so that the last call counts, however quickly they come.
 export class Panel {
     constructor(bus = Gio.DBus.session) {
         this._bus = bus;
-        this._ours = false;
-        this._wanted = false;
+        this._ours = false;         // this part turned the panel off
+        this._dark = false;         // wanted: off
+        this._force = false;        // wanted: on, whoever turned it off
+        this._asked = 0;            // counts the calls: a step whose answer comes after another call is taken again
+        this._running = false;
     }
 
     _get() {
@@ -341,44 +386,56 @@ export class Panel {
             new GLib.Variant('(ssv)', [DISPLAY, 'PowerSaveMode', new GLib.Variant('i', mode)]), null);
     }
 
-    async blank() {
-        this._wanted = true;
-        try {
-            if (await this._get() !== POWER_ON)
-                return;     // already off, and not by this part
-            if (!this._wanted)
-                return;     // the call ended, or the phone left the ear, before the answer came
-            this._ours = true;
-            await this._set(POWER_OFF);
-        } catch (e) {
-            this._ours = false;
-            console.error(`Atoll: proximity: the panel was not turned off: ${e.message ?? e}`);
-        }
+    blank() {
+        this._want(true, false);
     }
 
     // The panel on, whoever turned it off: the owner pressed the power key
-    async turnOn() {
-        this._wanted = false;
-        this._ours = false;
-        try {
-            if (await this._get() !== POWER_ON)
-                await this._set(POWER_ON);
-        } catch (e) {
-            console.error(`Atoll: proximity: the panel was not turned on: ${e.message ?? e}`);
-        }
+    turnOn() {
+        this._want(false, true);
     }
 
-    async restore() {
-        this._wanted = false;
-        if (!this._ours)
+    restore() {
+        this._want(false, this._force);
+    }
+
+    async _want(dark, force) {
+        this._dark = dark;
+        this._force = force;
+        this._asked++;
+        if (this._running)
             return;
-        this._ours = false;
-        try {
-            if (await this._get() === POWER_OFF)
-                await this._set(POWER_ON);
-        } catch (e) {
-            console.error(`Atoll: proximity: the panel was not turned on: ${e.message ?? e}`);
+        this._running = true;
+        for (let done = -1; done !== this._asked;) {
+            const asked = this._asked;
+            try {
+                await this._step(asked);
+            } catch (e) {
+                console.error(`Atoll: proximity: the panel was not turned ${this._dark ? 'off' : 'on'}: ${e.message ?? e}`);
+            }
+            done = asked;
         }
+        this._running = false;
+    }
+
+    async _step(asked) {
+        if (!this._dark && !this._ours && !this._force)
+            return;     // on is wanted, and this part did not turn it off
+        const mode = await this._get();
+        if (asked !== this._asked)
+            return;     // something else is wanted by now
+        if (this._dark) {
+            if (mode !== POWER_ON)
+                return;     // off already; whose it is stays as it was
+            this._ours = true;      // also if the answer is an error: the panel may be off all the same
+            await this._set(POWER_OFF);
+            return;
+        }
+        if (mode === POWER_OFF || (this._force && mode !== POWER_ON))
+            await this._set(POWER_ON);
+        this._ours = false;
+        if (asked === this._asked)
+            this._force = false;
     }
 }
 

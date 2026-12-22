@@ -1,7 +1,8 @@
 #!/bin/sh
 # proximity.sh: shell-atoll/proximity.js, the screen at the ear during a call: dark and deaf while the phone is near,
 # back when it is away, the sensor claimed only during a call (proximity-test.js: gjs alone, with stand-ins for
-# ModemManager, iio-sensor-proxy, callaudiod and mutter's DisplayConfig on a bus of the test's own, dbus-run-session).
+# ModemManager, iio-sensor-proxy, callaudiod and mutter's DisplayConfig on a bus of the test's own, dbus-run-session,
+# and for the shell's mixer).
 #
 # Not checked here: the part in a running shell, the deaf touch screen (the stage's events), a real sensor and its
 # polkit claim, gnome-settings-daemon's reaction to a touch on a dark panel, a headset, and a real call (all phone
