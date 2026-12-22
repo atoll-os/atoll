@@ -62,6 +62,7 @@ has() { seq "$1" "$2" | grep -qxF "cset \"name='$3' $4\""; }
 
 VOICE_EAR="SLIMBUS_0_RX Voice Mixer VoiceMMode1"
 VOICE_SPK="QUAT_MI2S_RX Voice Mixer VoiceMMode1"
+MM1_EAR="SLIMBUS_0_RX Audio Mixer MultiMedia1"
 MM1_SPK="QUAT_MI2S_RX Audio Mixer MultiMedia1"
 
 # the verb plays the call's voice nowhere itself: a playback Voice Mixer route there would stay on with the speaker
@@ -75,13 +76,20 @@ has Earpiece Disable "$VOICE_EAR" 0 && ok "Earpiece takes the voice off the earp
 	fail "the voice stays on the earpiece after Earpiece"
 seq Earpiece Enable | grep -q 'QUAT_MI2S_RX' && fail "Earpiece routes to the loudspeaker" || ok "Earpiece leaves the loudspeaker off"
 
+# MultiMedia1 has one port at a time: the speaker takes it, the earpiece has to take it back. PipeWire opens the PCM with
+# the verb alone, and drops both profiles when it has no port then.
+has Earpiece Enable "$MM1_EAR" 1 && ok "Earpiece takes MultiMedia1 back from the loudspeaker" ||
+	fail "no sound on the earpiece after the speaker was on"
+has verb Enable "$MM1_EAR" 1 && ok "the verb gives MultiMedia1 a port, for PipeWire's probe" ||
+	fail "the verb leaves MultiMedia1 without a port: PipeWire drops the Voice Call profiles"
+
 has Speaker Enable "$VOICE_SPK" 1 && ok "Speaker routes the voice to the loudspeaker" || fail "Speaker does not route the voice"
 has Speaker Enable "$MM1_SPK" 1 && ok "Speaker plays MultiMedia1 (tones in the call) on the loudspeaker" ||
 	fail "Speaker does not play MultiMedia1"
 has Speaker Disable "$VOICE_SPK" 0 && has Speaker Disable "$MM1_SPK" 0 && ok "Speaker takes both off when left" ||
 	fail "Speaker leaves a route on"
-seq Speaker Enable | grep -q 'SLIMBUS_0_RX Voice' && fail "Speaker routes the voice to the earpiece too" ||
-	ok "Speaker leaves the earpiece's voice route off"
+has Speaker Enable "$VOICE_EAR" 0 && ok "Speaker takes the voice off the earpiece (the HiFi verb leaves it on)" ||
+	fail "the voice stays on the earpiece with the speaker on"
 
 # alsaucm: the file parses, has both devices, and both play on the same PCM
 if command -v alsaucm > /dev/null 2>&1; then
@@ -100,8 +108,8 @@ if command -v alsaucm > /dev/null 2>&1; then
 	pcm() { ucm get "PlaybackPCM/$1/Voice Call" | sed 's/.*=//'; }
 	prio() { ucm get "PlaybackPriority/$1/Voice Call" | sed 's/.*=//'; }
 	e=$(pcm Earpiece) s=$(pcm Speaker)
-	[ -n "$e" ] && [ "$e" = "$s" ] && ok "earpiece and loudspeaker play on one PCM ($e): one sink, two ports" ||
-		fail "earpiece on '$e', loudspeaker on '$s': callaudiod cannot switch between two sinks"
+	[ -n "$e" ] && [ "$e" = "$s" ] && ok "earpiece and loudspeaker play on one PCM ($e)" ||
+		fail "earpiece on '$e', loudspeaker on '$s': not one PCM"
 	[ "$(prio Earpiece)" -gt "$(prio Speaker)" ] 2> /dev/null && ok "a call starts on the earpiece (higher priority)" ||
 		fail "the loudspeaker outranks the earpiece"
 else
