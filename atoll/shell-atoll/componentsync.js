@@ -152,7 +152,9 @@ export class ComponentSync {
 
     // the keyring's own disable(), followed by the dismissal of the prompt it let go (see above)
     _disableKeyring(keyring, disable) {
-        const prompt = keyring._currentPrompt;
+        // a prompt that is over stays in _currentPrompt, disposed: only one still in progress is there to be dismissed.
+        // The prompter counts it as in progress from the program's request on, before it asks (gcr-system-prompter.c)
+        const prompt = keyring.prompting ? keyring._currentPrompt : null;
         // a second turn-off under a prompt throws (this._currentPrompt is null, GNOME Shell 51's keyring.js); the
         // manager's update calls this too, and a throw there would leave the rest of its components and its record
         // undone
