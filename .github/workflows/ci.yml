@@ -55,6 +55,8 @@ jobs:
         run: sh atoll/tests/hotspot.sh
       - name: stayawake.sh (shell@atoll's reasons to stay awake, with real MPRIS players on a bus of its own)
         run: sh atoll/tests/stayawake.sh
+      - name: onlineaccounts.sh (shell@atoll's second look at online accounts after the unlock, with a stand-in goa-daemon)
+        run: sh atoll/tests/onlineaccounts.sh
       - name: powerkey.sh (shell@atoll's power key on a dark screen, with stand-ins for the panel and mutter's DisplayConfig)
         run: sh atoll/tests/powerkey.sh
       - name: screenshotchord.sh (shell@atoll's screenshot chord and accelerator filters, with stand-ins)
