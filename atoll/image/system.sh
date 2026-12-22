@@ -18,8 +18,8 @@
 #     that script removes gnome-control-center, aborts if it is installed, and has vibeos-settings Conflict with it.
 #     vibeos-settings goes first, repacked as +atoll1 without the Conflicts and the files the fork owns
 #     (settings/repack-vibeos-settings.sh), then the fork and atoll-apps in one apt run
-#   - the packages of system-packages.atoll at Debian's version, at least the one named there (the 6T's device zip
-#     relies on them)
+#   - the packages of system-packages.atoll at Debian's version, at least the one named there (WebKitGTK, in place of
+#     VibeOS's +neoN)
 #   - Plymouth's theme is atoll (atoll-branding's, /etc/plymouth/plymouthd.conf), os-release says ID=atoll
 #     (atoll-os-release's diversion, from the package itself)
 #   - the user's session is ATOLL_DEFAULT_SESSION (atoll when unset); VibeOS's session stays installed and offered
