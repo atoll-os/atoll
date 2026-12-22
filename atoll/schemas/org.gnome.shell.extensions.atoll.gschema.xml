@@ -11,6 +11,16 @@
       <summary>Word suggestions</summary>
       <description>Show word suggestions in the on-screen keyboard's strip.</description>
     </key>
+    <key name="charging-sounds" type="b">
+      <default>true</default>
+      <summary>Charging sounds</summary>
+      <description>Play the sound theme's sounds when the charger is connected or disconnected.</description>
+    </key>
+    <key name="lock-sounds" type="b">
+      <default>false</default>
+      <summary>Lock sounds</summary>
+      <description>Play a sound when the screen is locked or unlocked. Silent in the Vibrate and Silent sound modes, in Do Not Disturb and during a call.</description>
+    </key>
     <key name="quick-settings-tile-order" type="as">
       <default>['wifi', 'mobile-data', 'bluetooth', 'atoll.flashlight', 'auto-rotate', 'do-not-disturb', 'airplane-mode', 'atoll.hotspot', 'atoll.stay-awake', 'dark-style', 'night-light', 'power-mode']</default>
       <summary>Quick settings tile order</summary>

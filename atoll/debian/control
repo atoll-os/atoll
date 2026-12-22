@@ -191,6 +191,7 @@ Depends: gnome-shell (>= 51~),
          ${misc:Depends},
 Recommends: gir1.2-gnomeqr-4.0,
          iw,
+         vibeos-sounds,
 Description: Atoll's shell extension
  The phone's functions for GNOME Shell Mobile (the camera hole, display
  changes answered on the built-in panel, ...), taken from VibeOS's extension
