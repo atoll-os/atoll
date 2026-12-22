@@ -81,7 +81,8 @@ atoll (0.1.30) unstable; urgency=medium
     of the shell and no longer opens Calls. The session stays locked
     throughout. Not yet tested on a phone.
   * calls: gnome-calls 51.1-1+atoll3 gives the call window an app ID of its
-    own, which the above needs, and dials every emergency number it lists.
+    own, which the above needs, dials every emergency number it lists, and
+    always lists 112.
   * tests: call-lock.sh.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
