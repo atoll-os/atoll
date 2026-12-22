@@ -1,6 +1,7 @@
 #!/bin/sh
 # fetch.sh DIR: the inputs of image/build-system.sh, as DIR (new) holds them:
-#   vdebs/   VibeOS's packages of the release SYSTEM_VERSION (VDEBS), from its GitHub release, checked against its SHA256SUMS
+#   vdebs/   VibeOS's packages of the release SYSTEM_VERSION (VDEBS), from its GitHub release, checked against its SHA256SUMS,
+#            without those of left-out.atoll
 #   mutter/  mutter 51.0-3+gp1 (MUTTER), from VibeOS's apt archive
 #   webkit/  WebKitGTK 6.0 +neoN (WEBKIT), from the same archive
 #   mobile/  vibeos-mobile-shell (MOBILE_DEB), from the same archive: VibeOS's build-system.sh takes no other name
@@ -16,10 +17,10 @@
 #            fork; Atoll's apt archive when that lists it, else the release of the tag pkg/atoll-settings/VERSION, checked
 #            against its SHA256SUMS), vibeos-settings repacked as +atoll1 so that the two install together
 #            (atoll/settings/repack-vibeos-settings.sh), and atoll-apps, whose Depends names the fork
-#   speech/  the vibeos-dictate-* packages (SPEECH), from the same archive: VibeOS Dictate and Navi read only their
-#            paths, and atoll-speech (in extra/) takes the same libraries and models until those apps leave the image
-#   extra/   EXTRA_DEBS with its SHA256SUMS: libggml0 and libllama0 of the release (Debian dropped them) and Atoll's
-#            packages from Atoll's apt archive. build-system.sh refuses packages it does not know, except these by name
+#   speech/  the vibeos-dictate-* packages (SPEECH), from the same archive: VibeOS Dictate reads only its
+#            paths, and atoll-speech (in extra/) takes the same libraries and models until that app leaves the image
+#   extra/   EXTRA_DEBS with its SHA256SUMS: Atoll's packages from Atoll's apt archive (not the release's libggml0 and
+#            libllama0, which only vibeos-vibe needs). build-system.sh refuses packages it does not know, except these by name
 #            and version; Atoll's names contain none of vibeos, spongy, tonal, so it takes them.
 # Everything from an apt archive comes through apt's own signature check, with the key the repository carries
 # (archive/vibeos-archive-keyring.gpg, atoll/archive/atoll-archive-keyring.gpg) and the archive's address from the
@@ -116,8 +117,9 @@ else
 		{ echo "$f: not in the release's SHA256SUMS, or it differs" >&2; exit 1; }
 fi
 
-# the release: its packages, and the two Debian dropped
-gh release download "v$SV" -R pulpoff/vibeos -D "$OUT/release" -p "*_${SV}_*.deb" -p 'libggml0_*.deb' -p 'libllama0_*.deb' -p SHA256SUMS
+# the release: its packages, without those the image leaves out. One that stays and depends on one that goes would only
+# fail in build-system.sh, a quarter of an hour later: said here
+gh release download "v$SV" -R pulpoff/vibeos -D "$OUT/release" -p "*_${SV}_*.deb" -p SHA256SUMS
 (
 	cd "$OUT/release"
 	for f in *.deb; do
@@ -125,7 +127,7 @@ gh release download "v$SV" -R pulpoff/vibeos -D "$OUT/release" -p "*_${SV}_*.deb
 	done
 )
 mv "$OUT"/release/*_"${SV}"_*.deb "$OUT/vdebs/"
-mv "$OUT"/release/libggml0_*.deb "$OUT"/release/libllama0_*.deb "$OUT/extra/"
+sh "$here/leave-out.sh" "$OUT/vdebs"
 (cd "$OUT/extra" && sha256sum *.deb > SHA256SUMS)
 rm -rf "$OUT/release"
 sh "$here/../settings/repack-vibeos-settings.sh" "$OUT"/vdebs/vibeos-settings_"${SV}"_*.deb "$OUT/late" > /dev/null

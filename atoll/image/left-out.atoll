@@ -1,0 +1,11 @@
+# VibeOS packages of the release that Atoll's image does not carry, one a line. fetch.sh drops them from what
+# image/build-system.sh installs (it takes every package it is given), check-image.sh fails an image that has one.
+# This is about new images only: nothing here is a Conflicts, a phone that has them keeps them.
+#
+# vibeos-vibe and vibeos-navi 0.1.8 depend on libonnxruntime1.23, which Debian sid can no longer install (it needs
+# libonnxruntime-providers 1.23.2, sid has 1.32), and nobody rebuilds 0.1.8. GNOME Maps has the role maps
+# (session/apps). vibeos-software is VibeOS's store: GNOME Software has its role, and the store's updates are not
+# Atoll's.
+vibeos-navi
+vibeos-software
+vibeos-vibe
