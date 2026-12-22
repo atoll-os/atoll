@@ -1,6 +1,6 @@
 #!/bin/sh
 # schema.sh [SCHEMAS_DIR]: shell@atoll's GSettings schema (schemas/org.gnome.shell.extensions.atoll.gschema.xml)
-# compiles strictly, and both keys are booleans that default to true. gnome-shell-extension-atoll installs it into
+# compiles strictly, and its switches are booleans with their defaults. gnome-shell-extension-atoll installs it into
 # /usr/share/glib-2.0/schemas, where libglib2.0's trigger compiles it with the others.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,9 +12,10 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 cp "$dir"/org.gnome.shell.extensions.atoll.gschema.xml "$t/"
 glib-compile-schemas --strict "$t" && ok "the schema compiles (--strict)" || fail "the schema does not compile"
-for key in suggest-rotation word-suggestions; do
+for key in suggest-rotation=true word-suggestions=true charging-sounds=true lock-sounds=false; do
+	want=${key#*=} key=${key%=*}
 	v=$(GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$t" gsettings get org.gnome.shell.extensions.atoll "$key" 2>&1) || true
-	[ "$v" = true ] && ok "$key defaults to true" || fail "$key: $v"
+	[ "$v" = "$want" ] && ok "$key defaults to $want" || fail "$key: $v"
 	r=$(GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$t" gsettings range org.gnome.shell.extensions.atoll "$key" 2>&1) || true
 	[ "$r" = "type b" ] && ok "$key is a boolean" || fail "$key range: $r"
 done

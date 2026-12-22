@@ -21,6 +21,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
@@ -45,6 +46,7 @@ import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
 import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
+import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
@@ -65,7 +67,7 @@ import {resetStackLeftovers} from './workspaces.js';
 //   headsup, taskbar, keyguard, secret, authprompt, startcover, endmark, theme, contrast, gtkcss, keyboard/keyboard;
 // - built on that look: power, powermenu, chord (its screenshot is Atoll's own, screenshotchord.js), keylaunch, keys
 //   (Power and KeyLaunch take Keyguard, PowerMenu and the Shade), whenlocked, micprompt, pairdialog, bluetooth (their dialogs and the pairing agent take Keyguard),
-//   locksound, volume, notifysound (GNOME's own banner plays the sound), modalwatch;
+//   locksound (Atoll's own follows it, locksound.js here), volume, notifysound (GNOME's own banner plays the sound), modalwatch;
 // - GNOME Mobile does it itself and two would fight: rotation (a VibeOS policy of its own over mutter's; only its
 //   suggestion button is Atoll's own, rotationsuggestion.js, in GNOME's look), closebutton (the title bars' ×);
 // - not on an Atoll phone yet: osk (Waydroid's keyboard), dock, tvhold, tvhome (a display plugged in);
@@ -121,6 +123,20 @@ const PARTS = [
     ['oskfocus', null, () => new TouchFocusKeyboard()],
     // the keys' click (vibeos.Shell keyboard-sounds: off on a phone with a motor), let go when the extension is disabled
     ['sounds', 'sounds.js', m => ({destroy: () => m.destroySounds()})],
+    // the charger's plug and unplug sounds, which gsd-power plays, off with Settings' Charging Sounds (chargesound.js)
+    ['chargesound', null, (m, extension) => new ChargingSounds({
+        settings: extension.getSettings(),
+        sound: new Gio.Settings({schema_id: 'org.gnome.desktop.sound'}),
+    })],
+    // Atoll's own: a sound as the screen locks and unlocks, on with Settings' Lock Sounds (locksound.js)
+    ['locksound', null, (m, extension) => new LockSounds({
+        shield: Main.screenShield,
+        settings: extension.getSettings(),
+        notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
+        feedbackd: feedbackdSettings(),
+        calls: new ModemCalls(),
+        play: shellPlayer(extension.gettext('Lock sound')),
+    })],
     // GNOME's on-screen keyboard's keys tick under the finger. Nothing else in the session starts feedbackd (the
     // shell's haptics only find it running), so it is started here, as VibeOS's extension does
     ['keyhaptics', 'keyhaptics.js', m => {

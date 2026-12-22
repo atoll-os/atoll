@@ -73,6 +73,10 @@ jobs:
         run: sh atoll/tests/idleinhibit.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
+      - name: chargesound.sh (shell@atoll's switch for the charger's sounds, libcanberra's .disabled files)
+        run: sh atoll/tests/chargesound.sh
+      - name: locksound.sh (shell@atoll's lock and unlock sounds, with stand-ins)
+        run: sh atoll/tests/locksound.sh
       - name: privacy.sh (shell@atoll's privacy switches, mirrored into the permission store)
         run: sh atoll/tests/privacy.sh
       - name: proximity.sh (shell@atoll's screen at the ear during a call, with stand-ins for ModemManager and the sensor)

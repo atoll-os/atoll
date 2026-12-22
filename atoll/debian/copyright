@@ -80,6 +80,17 @@ Comment: Follows VibeOS's shell extension (extension/rotation.js, last at
  522d0f86), which is GPL-2.0-or-later.
 License: GPL-2+
 
+Files: shell-atoll/chargesound.js
+       shell-atoll/locksound.js
+       tests/chargesound-test.js
+Copyright: 2026 pulpoff <pashkovsky@gmail.com>
+           2026 Pascal Garber <pascal@artandcode.studio>
+Comment: From VibeOS's shell extension at 585f48f2: extension/chargesound.js
+ and extension/tests/charging-sound-check.js copied, extension/locksound.js
+ followed. It is GPL-2.0-or-later, as the GNOME Shell extension is; the changes
+ are noted in each file.
+License: GPL-2+
+
 Files: shell-atoll/privacy.js
 Copyright: 2026 pulpoff <pashkovsky@gmail.com>
            2026 Pascal Garber <pascal@artandcode.studio>
