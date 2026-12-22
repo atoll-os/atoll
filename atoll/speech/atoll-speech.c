@@ -489,7 +489,10 @@ on_bus_acquired (GDBusConnection *connection, const char *name, gpointer data)
 {
   AtollSpeechRecognizer *iface = atoll_speech_recognizer_skeleton_new ();
   g_autoptr (GError) error = NULL;
+  g_autoptr (GPtrArray) roots = speech_models_roots ();
 
+  g_ptr_array_add (roots, NULL);
+  atoll_speech_recognizer_set_model_directories (iface, (const char *const *) roots->pdata);
   atoll_speech_recognizer_set_models (iface, models_variant ());
   atoll_speech_recognizer_set_name (iface, "Atoll speech recognition");
   g_signal_connect (iface, "handle-recognize", G_CALLBACK (on_recognize), NULL);
