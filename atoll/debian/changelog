@@ -84,6 +84,14 @@ atoll (0.1.30) unstable; urgency=medium
     own, which the above needs, dials every emergency number it lists, and
     always lists 112.
   * tests: call-lock.sh.
+  * atoll-mobile-shell +atoll15: the speech recognizer is no longer started
+    again each time it exits (atoll-os/atoll#111). It ends after a minute
+    without use, and the shell, told so, asked it for its models, which
+    started it: about once a minute, all day. The models are now read again
+    only when the service runs or its model directories change.
+  * atoll-speech sleeps until its idle exit instead of waking every second,
+    and names its model directories (ModelDirectories) on the bus. Not yet
+    tested on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 
