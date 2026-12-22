@@ -73,6 +73,7 @@ export class ShadePager {
         locked();
         this._sessionId = Main.sessionMode.connect('updated', locked);
         this._editing = false;
+        this._expanded = false;
 
         this.gesture = new Clutter.PanGesture({pan_axis: Clutter.PanAxis.X, enabled: false});
         this._ids = [
@@ -110,8 +111,21 @@ export class ShadePager {
         this._syncGesture();
     }
 
+    // and collapsed too: the row is not paged
+    setExpanded(expanded) {
+        if (expanded === this._expanded)
+            return;
+        this._expanded = expanded;
+        this._syncGesture();
+    }
+
+    // the dots at POS while the shade itself moves the pages (collapsing from another page than the first)
+    showPos(pos) {
+        this.dots.setCurrentPosition(pos);
+    }
+
     _syncGesture() {
-        this.gesture.enabled = this.count > 1 && !this._editing;
+        this.gesture.enabled = this.count > 1 && this._expanded && !this._editing;
     }
 
     _set(pos) {

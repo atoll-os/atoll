@@ -1,6 +1,9 @@
 // The quick settings' shade in two stages on the phone: collapsed (one row of icon buttons over the notifications) and
 // expanded (the shell's grid), with the gestures between them (plan: docs/plans/shade-collapse.md, phase 2, #115).
 //
+// It is one layout that changes shape: `expansion`, 0 collapsed to 1 expanded, is all the state there is, and shadelayout.js
+// places the shell's own tiles for it. The finger, the release and a tap on the handle all only change that number.
+//
 // Three states: closed, collapsed, expanded; one gesture moves one stage. The shade always opens collapsed: closing sets
 // it back at once (on menu-closed, so the top bar's next pull measures the collapsed sheet). A pull down on the open
 // shade expands it, a push up collapses it, the next push up closes it as the shell does. The handle under the tiles
@@ -11,11 +14,11 @@
 // Outside the XSMALL size class (a desktop, Debian's gnome-shell, which has no size classes) the part does nothing either.
 //
 // While on, it owns:
-// - menu._grid's layout manager (ShadeLayout): the shell's rows, with the height scaled by the expansion. The column
-//   spans are copied into its own child meta and back, because a layout manager's meta does not survive a swap;
+// - menu._grid's layout manager (ShadeLayout) and the inside of its tiles (TileMorph). The column spans are copied into its
+//   own child meta and back, because a layout manager's meta does not survive a swap;
 // - the four handlers of menu._panGesture: blocked, and the part's own connected; the closing calls the shell's;
 // - the notification list's pan gesture: disabled while expanded, so a push up on the list collapses the tiles first;
-// - two actors of its own in menu._innerBox: the collapsed row and the handle.
+// - an actor of its own in menu._innerBox: the handle.
 // destroy() gives all of it back.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -27,24 +30,19 @@ import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import {QuickMenuToggle, QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import {ShadeEdit} from './shadeedit.js';
-import {ROWS_PORTRAIT, ShadePager, paginate, rowsPerPage} from './shadepages.js';
-import {followIcon, isTile} from './shadetiles.js';
+import {ShadeLayout, TileMorph} from './shadelayout.js';
+import {pageAt} from './shademorph.js';
+import {Spring} from './shademotion.js';
+import {ShadePager, rowsPerPage} from './shadepages.js';
+import {isTile} from './shadetiles.js';
 
-// the collapsed row holds this many buttons at least and at most
-export const ROW_MIN = 4;
-export const ROW_MAX = 8;
-// the least space between two buttons of the row: the theme's $base_padding (gnome-shell-sass/_common.scss, 6px)
-export const ROW_SPACING = 6;
 // a release faster than this (px/ms) goes on in its direction: the number the shell's closing uses
 const FLICK = 0.9;
+// the release and the tap: libadwaita's sheet stiffness, critically damped, so the sheet does not swing past its stage
+export const SETTLE_SPRING = Object.freeze({damping: 1, stiffness: 400, mass: 1});
+// and it is there once it is this near (px)
+const SETTLED = 0.5;
 const PAN_SIGNALS = ['recognize', 'pan-update', 'end', 'cancel'];
-
-// How many buttons fit in a row WIDTH wide, each BUTTON square, with at least SPACING between them, clamped to 4 to 8.
-export function rowCount(width, button, spacing = ROW_SPACING) {
-    if (!(button > 0))
-        return ROW_MIN;
-    return Math.clamp(Math.floor((width + spacing) / (button + spacing)), ROW_MIN, ROW_MAX);
-}
 
 // Where a released pan settles (0 collapsed, 1 expanded): MODE 'expand' (from collapsed, down) or 'collapse' (from
 // expanded, up), at EXPANSION, released at VELOCITY (px/ms, down positive). The thresholds are the shell's closing ones:
@@ -101,274 +99,6 @@ export function shadeShape(menu) {
     return {missing: null, layout, placeholder, handlers, scrollView, listPan};
 }
 
-const ShadeMeta = GObject.registerClass({
-    Properties: {
-        'column-span': GObject.ParamSpec.int('column-span', null, null, GObject.ParamFlags.READWRITE,
-            -1, GLib.MAXINT32, 1),
-    },
-}, class ShadeMeta extends Clutter.LayoutMeta {});
-
-// The grid's layout while the part is on: rows of N columns filled in child order, a child of span -1 the whole row; the
-// overlay placeholder (the room an open tile menu takes) goes under the row of the open menu. The height is the full
-// grid's times `expansion`; the children are placed as in the full grid, so the grid's clip shows them from the top.
-// The spacing and the columns come from the grid's style, as the shell's layout reads them.
-const ShadeLayout = GObject.registerClass(class ShadeLayout extends Clutter.LayoutManager {
-    constructor(placeholder, {nColumns, rowSpacing, columnSpacing}) {
-        super();
-        this._placeholder = placeholder;
-        this.nColumns = nColumns;
-        this.rowSpacing = rowSpacing;
-        this.columnSpacing = columnSpacing;
-        this.expansion = 1;
-        this.pagePos = 0;
-        this.rowsPerPage = ROWS_PORTRAIT;
-        // set by the part: whether a child may stand on a page; the row of the page dots
-        this.isPaged = null;
-        this.dotsRow = null;
-        this._container = null;
-        this._styleId = 0;
-    }
-
-    vfunc_get_child_meta_type() {
-        return ShadeMeta.$gtype;
-    }
-
-    vfunc_set_container(container) {
-        if (this._container && this._styleId)
-            this._container.disconnect(this._styleId);
-        this._styleId = 0;
-        this._container = container;
-        if (container)
-            this._styleId = container.connect('style-changed', () => this._readStyle());
-    }
-
-    _readStyle() {
-        const node = this._container.get_theme_node();
-        let changed = false;
-        for (const [name, field] of [['spacing-rows', 'rowSpacing'], ['spacing-columns', 'columnSpacing']]) {
-            const [found, length] = node.lookup_length(name, false);
-            if (found && this[field] !== length) {
-                this[field] = length;
-                changed = true;
-            }
-        }
-        const [found, columns] = node.lookup_double('n-columns', false);
-        if (found && this.nColumns !== columns) {
-            this.nColumns = columns;
-            changed = true;
-        }
-        if (changed)
-            this.layout_changed();
-    }
-
-    setExpansion(expansion) {
-        if (this.expansion === expansion)
-            return;
-        this.expansion = expansion;
-        this.layout_changed();
-    }
-
-    setPagePos(pos) {
-        if (this.pagePos === pos)
-            return;
-        this.pagePos = pos;
-        this.layout_changed();
-    }
-
-    span(container, child) {
-        const span = this.get_child_meta(container, child).column_span;
-        return span === -1 ? this.nColumns : Math.clamp(span, 1, this.nColumns);
-    }
-
-    // the rows of the shown children in child order, apart from the overlay placeholder and the page dots' row
-    rows(container) {
-        const rows = [];
-        let row = null;
-        let used = 0;
-        for (const child of container) {
-            if (!child.visible || child === this._placeholder || child === this.dotsRow)
-                continue;
-            const span = this.span(container, child);
-            if (!row || used + span > this.nColumns) {
-                row = [];
-                rows.push(row);
-                used = 0;
-            }
-            row.push(child);
-            used += span;
-        }
-        return rows;
-    }
-
-    _rowHeight(row) {
-        return Math.max(0, ...row.map(c => c.get_preferred_height(-1)[1]));
-    }
-
-    // Where the rows go, top to bottom: single rows, then the tiles' pages (the rows of tiles only, cut into pages, at the
-    // place of the first of them) with the dots' row under them. {blocks: [{row} or {pages}, or {dots}], count: pages}.
-    plan(container) {
-        const rows = this.rows(container);
-        const paged = rows.filter(row => this.isPaged && row.every(c => this.isPaged(c)));
-        const pages = paged.length ? paginate(paged, this.rowsPerPage) : null;
-        const blocks = [];
-        for (const row of rows) {
-            if (!paged.includes(row))
-                blocks.push({row});
-            else if (row === paged[0])
-                blocks.push({pages}, ...(this.dotsRow?.visible ? [{dots: this.dotsRow}] : []));
-        }
-        return {blocks, count: pages?.length ?? 1};
-    }
-
-    pageCount(container) {
-        return this.plan(container).count;
-    }
-
-    // the page CHILD is on (0 for a child that is not on a page)
-    pageOf(container, child) {
-        const pages = this.plan(container).blocks.find(b => b.pages)?.pages ?? [];
-        return Math.max(0, pages.findIndex(page => page.some(row => row.includes(child))));
-    }
-
-    _opensMenu(row) {
-        return row.some(c => c.menu?.actor.visible);
-    }
-
-    // one block's height, for a width, the overlay's room under an open menu's row counted
-    _blockHeight(block, overlay) {
-        const rowsHeight = rows => rows.reduce((h, r) => h + this._rowHeight(r) + (this._opensMenu(r) ? overlay : 0), 0) +
-            Math.max(0, rows.length - 1) * this.rowSpacing;
-        if (block.pages)
-            return Math.max(...block.pages.map(rowsHeight));
-        if (block.dots)
-            return block.dots.get_preferred_height(-1)[1];
-        return rowsHeight([block.row]);
-    }
-
-    // the grid's height expanded
-    fullHeight(container, forWidth) {
-        const {blocks} = this.plan(container);
-        const [, overlay] = this._placeholder.get_preferred_height(forWidth);
-        return blocks.reduce((h, b) => h + this._blockHeight(b, overlay), 0) +
-            Math.max(0, blocks.length - 1) * this.rowSpacing;
-    }
-
-    vfunc_get_preferred_width(container, _forHeight) {
-        let [min, nat] = [0, 0];
-        for (const child of container) {
-            if (child === this._placeholder || child === this.dotsRow)
-                continue;
-            const [cMin, cNat] = child.get_preferred_width(-1);
-            const span = this.span(container, child);
-            min = Math.max(min, cMin / span);
-            nat = Math.max(nat, cNat / span);
-        }
-        const spacing = (this.nColumns - 1) * this.columnSpacing;
-        return [min * this.nColumns + spacing, nat * this.nColumns + spacing];
-    }
-
-    vfunc_get_preferred_height(container, forWidth) {
-        const height = Math.round(this.fullHeight(container, forWidth) * this.expansion);
-        return [height, height];
-    }
-
-    vfunc_allocate(container, box) {
-        const width = box.get_width();
-        const [, overlay] = this._placeholder.get_preferred_height(width);
-        this._placeholder.allocate_available_size(0, 0, width, overlay);
-        const column = Math.floor((width - (this.nColumns - 1) * this.columnSpacing) / this.nColumns);
-        const rtl = container.text_direction === Clutter.TextDirection.RTL;
-        const childBox = new Clutter.ActorBox();
-        // the rows of one page, at Y, shifted sideways by SHIFT; their height
-        const place = (rows, y, shift) => {
-            let top = y;
-            for (const row of rows) {
-                const height = this._rowHeight(row);
-                let index = 0;
-                for (const child of row) {
-                    const span = this.span(container, child);
-                    const w = column * span + this.columnSpacing * (span - 1);
-                    const offset = index * (column + this.columnSpacing) + shift;
-                    childBox.set_origin(rtl ? box.x2 - offset - w : box.x1 + offset, top);
-                    childBox.set_size(w, height);
-                    child.allocate(childBox);
-                    index += span;
-                }
-                top += height + this.rowSpacing;
-                if (this._opensMenu(row))
-                    top += overlay;
-            }
-        };
-        let y = box.y1;
-        for (const block of this.plan(container).blocks) {
-            if (block.pages) {
-                block.pages.forEach((page, i) => place(page, y, Math.round((i - this.pagePos) * width)));
-            } else if (block.dots) {
-                childBox.set_origin(box.x1, y);
-                childBox.set_size(width, block.dots.get_preferred_height(width)[1]);
-                block.dots.allocate(childBox);
-            } else {
-                place([block.row], y, 0);
-            }
-            y += this._blockHeight(block, overlay) + this.rowSpacing;
-        }
-    }
-});
-
-// The collapsed row: COUNT places across the width, the first button at its start and the last at its end; its height the
-// buttons' and the grid's margin above its first row, times (1 - expansion). Under the row are the grid's own margins
-// (the grid is shown, 0 px high).
-// COUNT follows the allocation: the buttons that fit the width; ONRECOUNT is called when it changes.
-const RowLayout = GObject.registerClass(class RowLayout extends Clutter.LayoutManager {
-    constructor(grid, onRecount) {
-        super();
-        this._grid = grid;
-        this.expansion = 0;
-        this.count = ROW_MIN;
-        this._onRecount = onRecount;
-    }
-
-    setExpansion(expansion) {
-        if (this.expansion === expansion)
-            return;
-        this.expansion = expansion;
-        this.layout_changed();
-    }
-
-    buttonSize(container) {
-        const first = container.get_first_child();
-        return first ? first.get_preferred_height(-1)[1] : 0;
-    }
-
-    vfunc_get_preferred_width(_container, _forHeight) {
-        return [0, 0];
-    }
-
-    vfunc_get_preferred_height(container, _forWidth) {
-        const height = Math.round((this._grid.margin_top + this.buttonSize(container)) * (1 - this.expansion));
-        return [height, height];
-    }
-
-    vfunc_allocate(container, box) {
-        const size = this.buttonSize(container);
-        const count = size > 0 ? rowCount(box.get_width(), size) : this.count;
-        if (count !== this.count) {
-            this.count = count;
-            this._onRecount();
-        }
-        const step = (box.get_width() - size) / Math.max(1, this.count - 1);
-        const rtl = container.text_direction === Clutter.TextDirection.RTL;
-        const top = box.y1 + Math.round(this._grid.margin_top * (1 - this.expansion));
-        const childBox = new Clutter.ActorBox();
-        container.get_children().forEach((child, i) => {
-            const x = Math.round(step * i);
-            childBox.set_origin(rtl ? box.x2 - x - size : box.x1 + x, top);
-            childBox.set_size(size, size);
-            child.allocate(childBox);
-        });
-    }
-});
-
 export class ShadeCollapse {
     // @menu: the quick settings' menu; @settings: shell@atoll's Gio.Settings (the tile keys, to follow the row); @gettext;
     // @systemShows(tile): whether the system shows a tile, whatever the keys say
@@ -412,13 +142,9 @@ export class ShadeCollapse {
         return this._expansion === 1 ? 'expanded' : 'moving';
     }
 
-    // the tiles the collapsed row stands in for, in its order
+    // the tiles of the collapsed row, in its order
     get rowTiles() {
-        return this._standIns?.map(s => s.tile) ?? [];
-    }
-
-    get row() {
-        return this._row ?? null;
+        return this._active ? this._layout.rowTiles(this._menu._grid) : [];
     }
 
     get pager() {
@@ -431,7 +157,7 @@ export class ShadeCollapse {
 
     // how many buttons the collapsed row holds
     get rowCount() {
-        return this._rowLayout?.count ?? 0;
+        return this._layout?.count ?? 0;
     }
 
     get editing() {
@@ -447,9 +173,6 @@ export class ShadeCollapse {
         else
             this._edit.enter();
     }
-
-    // the mode was left
-    editLeft() {}
 
     get handle() {
         return this._handle ?? null;
@@ -474,25 +197,29 @@ export class ShadeCollapse {
         const grid = menu._grid;
         this._active = true;
         this._expansion = 0;
-        this._timeline = null;
+        this._stopSettling = null;
         this._pan = null;
-        this._standIns = [];
-        this._tileMenus = new Map();
+        this._tiles = new Map();   // child of the grid -> {morph, ids} of what this part hangs on it
         this._own = [];   // [object, id] of this takeover
         this._rebuildIdle = 0;
-        this._visibleWatched = new Map();
+        this._focused = null;
 
         // the grid's layout, with the column spans copied over
         this._shellLayout = layout;
         const spans = new Map(grid.get_children().map(c => [c, layout.get_child_meta(grid, c).column_span]));
         this._layout = new ShadeLayout(placeholder, {
             nColumns: layout.nColumns, rowSpacing: layout.row_spacing, columnSpacing: layout.column_spacing,
+            onRow: () => {
+                this._syncStates();
+                this._queueRebuild();
+            },
         });
         grid.layout_manager = this._layout;
         for (const [child, span] of spans)
             this._layout.child_set_property(grid, child, 'column-span', span);
-        this._gridWas = {clip: grid.clip_to_allocation, opacity: grid.opacity};
-        grid.clip_to_allocation = true;
+        // the layout cuts the grid itself
+        this._gridClipped = grid.clip_to_allocation;
+        grid.clip_to_allocation = false;
 
         // the tiles in pages: the dots' row is a child of the grid, the layout puts it under the tiles
         this._pager = new ShadePager({
@@ -504,19 +231,14 @@ export class ShadeCollapse {
         });
         this._edit = new ShadeEdit({collapse: this, menu, settings: this._settings, gettext: this._,
             systemShows: this._systemShows});
-        this._layout.isPaged = child => isTile(grid, child);
+        this._layout.isTile = child => isTile(grid, child);
         this._layout.dotsRow = this._pager.row;
         grid.add_child(this._pager.row);
         this._layout.child_set_property(grid, this._pager.row, 'column-span', -1);
 
-        // the collapsed row above the grid, the handle under it
-        this._rowLayout = new RowLayout(grid, () => this._queueRebuild());
-        // the margins at the sides are the theme's for the grid, by its class: copied from the grid they were 0 on the 6T
-        // (no style yet at the takeover, and no signal says that a margin changed)
-        this._row = new St.Widget({layout_manager: this._rowLayout, x_expand: true, reactive: false,
-            style_class: 'quick-settings-grid', style: 'margin-top: 0; margin-bottom: 0;'});
-        menu._innerBox.insert_child_below(this._row, grid);
         this._own.push([grid, grid.connect('style-changed', () => this._queueRebuild())]);
+
+        // the handle under the grid
         this._handle = new St.Button({
             can_focus: true,
             reactive: true,
@@ -540,30 +262,18 @@ export class ShadeCollapse {
             [pan, pan.connect('cancel', g => this._panCancel(g))]);
         this._listPan = listPan;
 
-        // collapsed, the grid is 0 px high but shown (hidden, the shell's overlay for the tiles' menus, bound to the grid's
-        // place, is laid out at NaN); keyboard focus moving into it expands the shade
-        this._own.push([global.stage, global.stage.connect('notify::key-focus', () => {
-            const focus = global.stage.key_focus;
-            if (!focus || !this._menu.isOpen || !grid.contains(focus))
-                return;
-            if (this._expansion < 1)
-                this.expand();
-            // a tile on another page: that page comes into view
-            let child = focus;
-            while (child && child.get_parent() !== grid)
-                child = child.get_parent();
-            if (child && child !== this._pager.row)
-                this._pager.goTo(this._layout.pageOf(grid, child));
-        })]);
+        this._own.push([global.stage, global.stage.connect('notify::key-focus', () => this._onFocus())]);
         this._own.push([Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._queueRebuild())]);
 
         // closing sets the shade back at once, before the next open lays it out
         this._own.push([menu, menu.connect('menu-closed', () => this._reset())]);
         this._own.push([menu, menu.connect('open-state-changed', (_m, open) => {
-            if (open)
+            if (open) {
+                this._focused = null;
                 this._rebuild();
-            else
+            } else {
                 this._reset();
+            }
         })]);
         this._own.push([grid, grid.connect('child-added', () => this._queueRebuild())]);
         this._own.push([grid, grid.connect('child-removed', (_g, child) => {
@@ -588,13 +298,8 @@ export class ShadeCollapse {
         this._rebuildIdle = 0;
         for (const [obj, id] of this._own.splice(0))
             obj.disconnect(id);
-        for (const [, ids] of this._tileMenus)
-            ids.forEach(([obj, id]) => obj.disconnect(id));
-        this._tileMenus.clear();
-        for (const [child, id] of this._visibleWatched)
-            child.disconnect(id);
-        this._visibleWatched.clear();
-        this._clearStandIns();
+        for (const child of [...this._tiles.keys()])
+            this._forgetTile(child);
         this._edit.destroy();
         this._edit = null;
         this._pager.destroy();
@@ -609,39 +314,57 @@ export class ShadeCollapse {
         grid.layout_manager = this._shellLayout;
         for (const [child, span] of spans)
             this._shellLayout.child_set_property(grid, child, 'column-span', span);
-        grid.clip_to_allocation = this._gridWas.clip;
-        grid.opacity = this._gridWas.opacity;
+        this._layout.release(grid);
+        grid.clip_to_allocation = this._gridClipped;
 
-        this._row.destroy();
         this._handle.destroy();
-        this._row = this._handle = this._layout = this._rowLayout = null;
+        this._handle = this._layout = null;
         this._active = false;
     }
 
     _setExpansion(expansion) {
-        const collapsing = expansion < this._expansion;
+        const before = this._expansion;
         this._expansion = expansion;
-        const grid = this._menu._grid;
         this._layout.setExpansion(expansion);
-        this._rowLayout.setExpansion(expansion);
-        grid.opacity = Math.round(255 * expansion);
-        this._row.visible = expansion < 1;
-        this._row.opacity = Math.round(255 * (1 - expansion));
+        // the row is always the first page's: that one slides in while the shade collapses from another
+        if (expansion === 0)
+            this._pager.reset();
+        else
+            this._pager.showPos(pageAt(this._pager.pos, expansion));
+        if (expansion < 1) {
+            this._pager.setExpanded(false);
+            // a tile's menu has its place in the expanded grid only: collapsing closes it (expanding to open one does not)
+            if (expansion < before) {
+                this._edit?.leave();
+                this._menu._activeMenu?.close(false);
+            }
+        } else {
+            this._pager.setExpanded(true);
+        }
         // expanded, a push up on the list collapses the tiles instead of scrolling it
         this._listPan.enabled = expansion < 1;
-        this._handle.accessible_name = expansion === 1
-            ? this._('Collapse Quick Settings') : this._('Expand Quick Settings');
-        // a tile's menu has its place in the expanded grid only: collapsing closes it (expanding to open one does not)
-        if (collapsing) {
-            this._edit?.leave();
-            this._menu._activeMenu?.close(false);
-        }
+        // the rest is by state, and a change of style costs more than a frame's layout
+        if (this._isRest(before) || this._isRest(expansion))
+            this._syncStates();
+    }
+
+    _isRest(expansion) {
+        return expansion === 0 || expansion === 1;
+    }
+
+    // what the tiles and the handle are in the state the shade is in: collapsed, expanded or on the way
+    _syncStates() {
+        const expanded = this._expansion === 1;
+        const row = this._expansion === 0 ? this.rowTiles : [];
+        const shaped = expanded ? [] : this._layout.shapedTiles(this._menu._grid);
+        for (const [child, {morph}] of this._tiles)
+            morph?.setState(shaped.includes(child), row.includes(child));
+        this._handle.accessible_name = expanded ? this._('Collapse Quick Settings') : this._('Expand Quick Settings');
     }
 
     _reset() {
         this._stopAnimation();
         this._pan = null;
-        this._standIns?.forEach(s => (s.longPressed = false));
         this._edit?.leave();
         this._pager?.reset();
         if (this._expansion !== 0)
@@ -651,79 +374,120 @@ export class ShadeCollapse {
     // the difference between the expanded and the collapsed sheet, in px
     _range() {
         const grid = this._menu._grid;
-        const width = this._menu._innerBox.width || grid.width;
-        return Math.max(1, this._layout.fullHeight(grid, width) - this._rowLayout.buttonSize(this._row) - grid.margin_top);
+        return this._layout.range(grid, grid.width);
+    }
+
+    // The keyboard's focus. Collapsed it goes along the row's buttons; past them the shade expands, and coming in from
+    // outside it starts at the first button, not at the system row that stands before the tiles in the grid. Expanded, a tile
+    // on another page brings its page into view.
+    _onFocus() {
+        const grid = this._menu._grid;
+        const from = this._focused;
+        const focus = global.stage.key_focus;
+        this._focused = focus;
+        if (!focus || !this._menu.isOpen || !grid.contains(focus))
+            return;
+        const row = this.rowTiles;
+        if (this._expansion === 0) {
+            if (row.some(tile => tile.contains(focus)))
+                return;
+            if (row.length && !row.some(tile => from && tile.contains(from))) {
+                row[0].navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+                return;
+            }
+        }
+        if (this._expansion < 1)
+            this.expand();
+        const child = grid.get_children().find(c => c.contains(focus));
+        if (child && child !== this._pager.row)
+            this._pager.goTo(this._layout.pageOf(grid, child));
     }
 
     _stopAnimation() {
-        if (!this._timeline)
-            return;
-        const timeline = this._timeline;
-        this._timeline = null;
-        timeline.stop();
+        this._stopSettling?.();
+        this._stopSettling = null;
+    }
+
+    get _animated() {
+        return St.Settings.get().enable_animations && this._menu.isOpen && this._menu.box.mapped;
+    }
+
+    // STEP(ms) on every frame for DURATION ms or until it returns true, then ONDONE. Returns what stops it half way. The time
+    // runs from now: a timeline's own starts at its first frame, where the shade would stand still for a frame after a release.
+    _run(duration, step, onDone) {
+        const slow = St.Settings.get().slow_down_factor;
+        const timeline = new Clutter.Timeline({
+            actor: this._menu.box,
+            duration: Math.max(1, Math.round(duration * slow)),
+        });
+        const start = GLib.get_monotonic_time();
+        let running = true;
+        const end = () => {
+            if (!running)
+                return;
+            running = false;
+            timeline.stop();
+            if (this._active)
+                onDone();
+        };
+        timeline.connect('new-frame', () => {
+            if (running && step((GLib.get_monotonic_time() - start) / 1000 / slow))
+                end();
+        });
+        timeline.connect('completed', end);
+        timeline.start();
+        return () => {
+            running = false;
+            timeline.stop();
+        };
     }
 
     // APPLY(value) from FROM to TO over DISTANCE px (VELOCITY px/ms at the start, 0 for none), at once without
     // animations; then ONDONE. Returns what stops it half way.
     _tween(from, to, velocity, distance, apply, onDone) {
-        const settings = St.Settings.get();
-        if (from === to || !settings.enable_animations || !this._menu.isOpen || !this._menu.box.mapped) {
+        const finish = () => {
             apply(to);
             onDone?.();
+        };
+        if (from === to || !this._animated) {
+            finish();
             return () => {};
         }
-        const duration = (velocity ? Math.clamp(Math.abs(to - from) * distance / Math.abs(velocity), 100, 300) : 250) *
-            settings.slow_down_factor;
-        const timeline = new Clutter.Timeline({
-            actor: this._menu.box,
-            duration: Math.max(1, Math.round(duration)),
-            progress_mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        });
-        let running = true;
-        timeline.connect('new-frame', () => apply(from + (to - from) * timeline.get_progress()));
-        timeline.connect('stopped', (_t, finished) => {
-            running = false;
-            if (!finished || !this._active)
-                return;
-            apply(to);
-            onDone?.();
-        });
-        timeline.start();
-        return () => {
-            if (running)
-                timeline.stop();
-        };
+        const duration = velocity ? Math.clamp(Math.abs(to - from) * distance / Math.abs(velocity), 100, 300) : 250;
+        return this._run(duration, ms => {
+            const t = Math.min(1, ms / duration);
+            apply(from + (to - from) * t * (2 - t));
+        }, finish);
     }
 
-    // to TARGET (0 or 1), at once without animations; then ONDONE
+    // to TARGET (0 or 1), going on with the finger's VELOCITY (px/ms), at once without animations; then ONDONE
     animateTo(target, velocity = 0, onDone = null) {
         this._stopAnimation();
-        const from = this._expansion;
-        const settings = St.Settings.get();
-        if (from === target || !settings.enable_animations || !this._menu.isOpen || !this._menu.box.mapped) {
+        const finish = () => {
+            this._stopSettling = null;
             this._setExpansion(target);
             onDone?.();
+        };
+        if (this._expansion === target || !this._animated) {
+            finish();
             return;
         }
-        const distance = Math.abs(target - from) * this._range();
-        const duration = (velocity ? Math.clamp(distance / Math.abs(velocity), 100, 300) : 250) *
-            settings.slow_down_factor;
-        const timeline = new Clutter.Timeline({
-            actor: this._menu.box,
-            duration: Math.max(1, Math.round(duration)),
-            progress_mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        });
-        timeline.connect('new-frame', () => this._setExpansion(from + (target - from) * timeline.get_progress()));
-        timeline.connect('stopped', (_t, finished) => {
-            if (this._timeline === timeline)
-                this._timeline = null;
-            if (!finished || !this._active)
-                return;
-            this._setExpansion(target);
-            onDone?.();
-        });
-        this._timeline = timeline;
-        timeline.start();
+        const range = this._range();
+        const way = Math.sign(target - this._expansion);
+        const spring = new Spring({from: this._expansion * range, to: target * range, velocity, ...SETTLE_SPRING});
+        this._stopSettling = this._run(spring.duration, ms => {
+            const value = spring.valueAt(ms);
+            // a fast release would carry it past the stage: it stops there
+            if ((target * range - value) * way <= SETTLED)
+                return true;
+            this._setExpansion(Math.clamp(value / range, 0, 1));
+            return false;
+        }, finish);
+    }
+
+    // whether the shade is moving to a stage by itself
+    get settling() {
+        return !!this._stopSettling;
     }
 
     expand(onDone = null) {
@@ -744,7 +508,7 @@ export class ShadeCollapse {
     // the sheet's pan: the direction is taken from the first movement
     _panBegin() {
         this._stopAnimation();
-        this._pan = {mode: this.editing ? 'none' : null, start: this._expansion, range: this._range()};
+        this._pan = {mode: this.editing ? 'none' : null, start: this._expansion, at: this._expansion};
     }
 
     _panUpdate(gesture) {
@@ -765,7 +529,16 @@ export class ShadeCollapse {
         if (pan.mode === 'close')
             this._menu._panUpdate(gesture);
         else if (pan.mode !== 'none')
-            this._setExpansion(Math.clamp(this._expansion + dy / pan.range, 0, 1));
+            this._panTo(pan, Math.clamp(pan.at + dy / this._range(), 0, 1));
+    }
+
+    // the finger is at the expansion AT. Without animations nothing is shown half way: the stage changes as soon as the
+    // finger has gone as far as a release would need
+    _panTo(pan, at) {
+        pan.at = at;
+        const shown = St.Settings.get().enable_animations ? at : settleTarget(pan.mode, at, 0);
+        if (shown !== this._expansion)
+            this._setExpansion(shown);
     }
 
     _panEnd(gesture) {
@@ -778,7 +551,7 @@ export class ShadeCollapse {
             return;
         }
         const velocity = gesture.get_velocity().get_y();
-        this.animateTo(settleTarget(pan.mode, this._expansion, velocity), velocity);
+        this.animateTo(settleTarget(pan.mode, pan.at, velocity), velocity);
     }
 
     _panCancel(gesture) {
@@ -788,11 +561,6 @@ export class ShadeCollapse {
             this._menu._panCancel(gesture);
         else if (pan)
             this.animateTo(pan.start);
-    }
-
-    // a toggle of one column, shown: what the row may stand in for
-    _isTile(child) {
-        return child.visible && isTile(this._menu._grid, child);
     }
 
     _queueRebuild() {
@@ -807,99 +575,55 @@ export class ShadeCollapse {
         });
     }
 
-    _clearStandIns() {
-        for (const standIn of this._standIns.splice(0)) {
-            standIn.bindings.forEach(b => b.unbind());
-            standIn.button.destroy();
-        }
+    // GONE: CHILD is being destroyed, there is nothing to give back
+    _forgetTile(child, gone = false) {
+        const tile = this._tiles.get(child);
+        if (!tile)
+            return;
+        this._tiles.delete(child);
+        this._layout.morphs.delete(child);
+        tile.ids.forEach(([obj, id]) => obj.disconnect(id));
+        if (!gone)
+            tile.morph?.destroy();
     }
 
-    _forgetTile(child) {
-        if (this._visibleWatched.has(child)) {
-            child.disconnect(this._visibleWatched.get(child));
-            this._visibleWatched.delete(child);
+    // what this part hangs on a child of the grid
+    _watchTile(child) {
+        const ids = [[child, child.connect('destroy', () => this._forgetTile(child, true))]];
+        // a tile the system shows or hides changes the row
+        if (child instanceof QuickToggle || child instanceof QuickMenuToggle)
+            ids.push([child, child.connect('notify::visible', () => this._queueRebuild())]);
+        // a menu opening by itself, collapsed: the shade expands, where the menu has its place
+        if (child.menu) {
+            ids.push([child.menu, child.menu.connect('open-state-changed', (_m, open) => {
+                if (open && this._expansion < 1)
+                    this.expand();
+            })]);
         }
-        const ids = this._tileMenus.get(child);
-        ids?.forEach(([obj, id]) => obj.disconnect(id));
-        this._tileMenus.delete(child);
-    }
-
-    // a tile's menu opening by itself, collapsed: the shade expands at once, where the menu has its place
-    _watchMenus() {
-        for (const child of this._menu._grid.get_children()) {
-            if (!child.menu || this._tileMenus.has(child))
-                continue;
-            this._tileMenus.set(child, [
-                [child.menu, child.menu.connect('open-state-changed', (_m, open) => {
-                    if (open && this._expansion < 1)
-                        this.animateTo(1, 0);
-                })],
-                [child, child.connect('destroy', () => this._forgetTile(child))],
-            ]);
+        let morph = null;
+        if (isTile(this._menu._grid, child)) {
+            // a long press on a button of the collapsed row expands the shade and opens the tile's menu there
+            morph = new TileMorph(child, () => this.expand(() => {
+                if (child.menuEnabled !== false && child.menu)
+                    child.menu.open(true);
+            }));
+            this._layout.morphs.set(child, morph);
         }
+        this._tiles.set(child, {morph, ids});
     }
 
     _rebuild() {
-        this._watchMenus();
-        this._clearStandIns();
         const grid = this._menu._grid;
+        for (const child of grid.get_children()) {
+            if (child !== this._shape.placeholder && child !== this._pager.row && !this._tiles.has(child))
+                this._watchTile(child);
+        }
         const monitor = Main.layoutManager.primaryMonitor;
         this._layout.rowsPerPage = rowsPerPage(monitor.width, monitor.height);
         this._layout.layout_changed();
         this._pager.setCount(this._layout.pageCount(grid));
-        const tiles = grid.get_children().filter(c => this._isTile(c));
-        // as many as fit the row's width: RowLayout counts them on allocation
-        for (const tile of tiles.slice(0, this._rowLayout.count))
-            this._standIns.push(this._makeStandIn(tile));
-        // a tile the system shows or hides changes the row
-        for (const child of grid.get_children()) {
-            if ((child instanceof QuickToggle || child instanceof QuickMenuToggle) && !this._visibleWatched.has(child))
-                this._visibleWatched.set(child, child.connect('notify::visible', () => this._queueRebuild()));
-        }
-        this._rowLayout.layout_changed();
+        this._syncStates();
         this._edit?.refresh();
-    }
-
-    // a round icon button bound to TILE's icon, checked state and sensitivity; a tap does what a tap on the tile does,
-    // a long press expands the shade and opens the tile's menu there; in the row.
-    _makeStandIn(tile) {
-        const icon = new St.Icon({style_class: 'quick-toggle-icon', x_expand: true, y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-        const button = new St.Button({
-            style_class: 'quick-toggle button',
-            style: 'min-width: 0; padding: 0;',
-            can_focus: true,
-            child: icon,
-        });
-        followIcon(tile, icon);
-        const bindings = [
-            tile.bind_property('checked', button, 'checked', GObject.BindingFlags.SYNC_CREATE),
-            tile.bind_property('reactive', button, 'reactive', GObject.BindingFlags.SYNC_CREATE),
-            tile.bind_property('title', button, 'accessible-name', GObject.BindingFlags.SYNC_CREATE),
-        ];
-        const standIn = {tile, button, bindings, longPressed: false};
-        button.connect('clicked', () => {
-            // a long press that StButton still took for a click
-            if (standIn.longPressed) {
-                standIn.longPressed = false;
-                return;
-            }
-            // what StButton does on a click of the tile: a toggle button flips, then "clicked"
-            if (tile.toggle_mode)
-                tile.checked = !tile.checked;
-            tile.emit('clicked', Clutter.BUTTON_PRIMARY);
-        });
-        const longPress = new Clutter.LongPressGesture();
-        longPress.connect('recognize', () => {
-            standIn.longPressed = true;
-            this.expand(() => {
-                if (tile.menuEnabled !== false && tile.menu)
-                    tile.menu.open(true);
-            });
-        });
-        button.add_action(longPress);
-        this._row.add_child(button);
-        return standIn;
     }
 
     destroy() {

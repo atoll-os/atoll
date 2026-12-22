@@ -65,6 +65,8 @@ jobs:
         run: sh atoll/tests/chassis.sh
       - name: shade-motion.sh (the edit mode's spring and slot rules)
         run: sh atoll/tests/shade-motion.sh
+      - name: shade-geometry.sh (where the shade's tiles stand between collapsed and expanded)
+        run: sh atoll/tests/shade-geometry.sh
       - name: keyrepeat.sh (shell@atoll's keys that are held down, with stand-ins for the stage)
         run: sh atoll/tests/keyrepeat.sh
       - name: volumegrabs.sh (shell@atoll's volume keys' grabs, made to report the releases)

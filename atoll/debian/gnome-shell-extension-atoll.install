@@ -27,6 +27,8 @@ shell-atoll/hotspottoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadebutton.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadecollapse.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadeedit.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/shadelayout.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/shademorph.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadepages.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shademotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadetiles.js usr/share/gnome-shell/extensions/shell@atoll
