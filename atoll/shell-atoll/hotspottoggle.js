@@ -195,7 +195,7 @@ export function openWifiSettings() {
 
 export class HotspotToggle {
     // @onTap: called on a tap; @gettext: the extension's;
-    // @menu: what the menu tells back, {opened(open), reveal(shown), settings()} (hotspot.js)
+    // @menu: what the menu tells back, {opened(open), reveal(shown), settings(), lockChanged()} (hotspot.js)
     constructor(onTap, gettext, menu) {
         this._gettext = gettext;
         this._menuCallbacks = menu;
@@ -208,7 +208,14 @@ export class HotspotToggle {
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
-        this.setMenu({ssid: null});
+        this.setMenu({ssid: null, locked: this.locked});
+        // the mode changes first when the screen locks, and last when it is unlocked
+        this._lockIds = [[Main.sessionMode, 'updated'], [Main.screenShield, 'locked-changed']].filter(([o]) => o)
+            .map(([object, signal]) => [object, object.connect(signal, () => menu.lockChanged())]);
+    }
+
+    get locked() {
+        return !!(Main.sessionMode.isLocked || Main.screenShield?.locked);
     }
 
     // state 'on', 'off' or 'unavailable' (shown, and does not answer a tap); ssid: the subtitle while on
@@ -246,6 +253,8 @@ export class HotspotToggle {
             if (model.qr)
                 this._addQr(menu, model.qr);
         }
+        if (model.locked)
+            return;
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction(_('Hotspot Settings'), () => this._menuCallbacks.settings());
     }
@@ -273,6 +282,7 @@ export class HotspotToggle {
     }
 
     destroy() {
+        this._lockIds.splice(0).forEach(([object, id]) => object.disconnect(id));
         this._indicator.quickSettingsItems.forEach(item => item.destroy());
         this._indicator.destroy();
     }

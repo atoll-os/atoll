@@ -9,6 +9,8 @@
 //      CLIENTS_POLL_MS; the row left out where unreadable); Hotspot Settings
 //   H  the password: read only when "Show password" goes on, dropped when it goes off, the menu closes or the hotspot
 //      goes down; an open network has none; the QR code shows with it (hotspot.sh: no password in the output)
+//   K  locked: only the network's name and the number of devices; the password is not read, a shown one and the QR code
+//      are dropped when the screen locks, and nothing opens Settings
 //   I  wifiQrText: WPA and open networks, escaping, hexadecimal values quoted; countStations on iw's text
 //   J  the QR code's pixels from GnomeQR (where its typelib is there)
 import {CLIENTS_POLL_MS, Hotspot, READY_TIMEOUT_MS, countStations, wifiQrText} from '../shell-atoll/hotspot.js';
@@ -29,8 +31,8 @@ function check(name, ok, detail = '') {
 }
 
 function rig({device = true, enabled = true, ready = true, hotspots = [], active = null, fail = false,
-    count = 2, password = PASSWORD} = {}) {
-    const t = {device, enabled, isReady: ready, list: hotspots, current: active, fail, callbacks: new Set(),
+    count = 2, password = PASSWORD, locked = false} = {}) {
+    const t = {locked, device, enabled, isReady: ready, list: hotspots, current: active, fail, callbacks: new Set(),
         activated: [], deactivated: 0, settings: 0, enabledCalls: 0, timers: new Map(), id: 0, shown: null,
         count, password, passwordCalls: 0, clientCalls: 0, models: 0, model: null, pending: []};
     t.changed = () => [...t.callbacks].forEach(c => c());
@@ -80,6 +82,9 @@ function rig({device = true, enabled = true, ready = true, hotspots = [], active
             t.tap = onTap;
             t.menu = menu;
             return {
+                get locked() {
+                    return t.locked;
+                },
                 setState: s => (t.shown = s),
                 setMenu: m => {
                     t.models++;
@@ -95,6 +100,10 @@ function rig({device = true, enabled = true, ready = true, hotspots = [], active
             return () => t.timers.delete(id);
         },
     });
+    t.lock = locked => {
+        t.locked = locked;
+        t.menu.lockChanged?.();
+    };
     t.fire = () => {
         const all = [...t.timers.values()];
         t.timers.clear();
@@ -329,6 +338,52 @@ check('READY_TIMEOUT_MS is set', READY_TIMEOUT_MS > 0);
     await settle();
     check('H the hotspot off: no password read', t.passwordCalls === 0);
 
+}
+
+{
+    // K the locked phone
+    const bare = m => m.locked === true && !m.secured && !m.revealed && m.password === null && m.qr === null &&
+        !JSON.stringify(m).includes(PASSWORD);
+    let t = rig({hotspots: [home], active: live, locked: true});
+    t.menu.opened(true);
+    await settle();
+    check('K locked: the name and the devices, nothing else', t.model.ssid === 'Phone' && t.model.on &&
+        t.model.devices === 2 && bare(t.model), JSON.stringify(t.model));
+    t.menu.reveal(true);
+    await settle();
+    check('K locked: the password is not even read', t.passwordCalls === 0 && bare(t.model));
+    t.menu.settings();
+    check('K locked: Settings is not opened', t.settings === 0);
+    t.lock(false);
+    check('K unlocked: the switch is back, still off', t.model.locked === false && t.model.secured && !t.model.revealed &&
+        t.model.password === null);
+    t.menu.reveal(true);
+    await settle();
+    check('K unlocked: and works', t.model.password === PASSWORD);
+    t.lock(true);
+    check('K the screen locks: the shown password and QR code are dropped', bare(t.model));
+    t.lock(false);
+    check('K and not back after the unlock', !t.model.revealed && t.model.password === null && t.model.qr === null);
+    t.hold = true;
+    t.menu.reveal(true);
+    t.lock(true);
+    t.lock(false);
+    t.pending.splice(0).forEach(f => f());
+    await settle();
+    check('K an answer from before the lock is dropped', !t.model.revealed && t.model.password === null);
+    t.hold = false;
+
+    t = rig({hotspots: [open], active: {id: 'h2', ssid: 'Lobby', secured: false}, locked: true});
+    check('K an open network: no QR code either', t.model.ssid === 'Lobby' && bare(t.model));
+    t.lock(false);
+    check('K and there again after the unlock', t.model.qr === 'WIFI:T:nopass;S:Lobby;;');
+
+    t = rig({locked: true});
+    t.tap();
+    check('K none set up: a tap does not open Settings', t.settings === 0 && t.shown.state === 'off');
+    t = rig({hotspots: [home], locked: true});
+    t.tap();
+    check('K a tap still turns the hotspot on', t.activated.join() === 'h1');
 }
 
 {

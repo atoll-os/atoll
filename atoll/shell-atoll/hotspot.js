@@ -19,6 +19,11 @@
 // on, held only while it stays on (and the menu open), and never logged; the QR code carries it, so it shows with it
 // (an open network has none: its code shows at once). The count is what the nl80211 station list says (clients()),
 // asked while the menu is open and the hotspot is on, every CLIENTS_POLL_MS. Where it cannot be read the row is left out.
+//
+// The extension runs on the lock screen too, where anyone who picks the phone up can open that menu. While locked it has
+// the network's name and the number of devices only: the password is not read, one that shows is dropped when the screen
+// locks, no QR code (an open network's neither), and nothing here opens Settings. The tile still turns the hotspot on
+// and off, as the shell's own Wi-Fi tile does.
 import GLib from 'gi://GLib';
 
 export const READY_TIMEOUT_MS = 10000;
@@ -54,8 +59,9 @@ export class Hotspot {
     //   wirelessEnabled(), enableWireless()
     //   activate(id) => Promise, deactivate() => Promise
     // @makeToggle: (onTap, menu) => the tile, with setState({state: 'on'|'off'|'unavailable', ssid}),
-    //   setMenu(model) and destroy(). menu is what its menu tells back: {opened(open), reveal(shown), settings()}.
-    //   model: {ssid: the network's name (the active one's, else the last one's; null: none set up), on,
+    //   setMenu(model), destroy() and locked: the phone is locked (anything but false counts as locked). menu is what
+    //   its menu tells back: {opened(open), reveal(shown), settings(), lockChanged(): locked may have changed}.
+    //   model: {locked, ssid: the network's name (the active one's, else the last one's; null: none set up), on,
     //     devices: number|null, secured, revealed, password: only while revealed, qr: the text of the QR code or null}
     // @openSettings: () => Settings' Wi-Fi page
     // @later: (ms, callback) => cancel
@@ -74,10 +80,15 @@ export class Hotspot {
         this._toggle = makeToggle(() => this._tap(), {
             opened: open => this._menuOpened(open),
             reveal: shown => this._reveal(shown),
-            settings: () => this._openSettings(),
+            settings: () => this._settings(),
+            lockChanged: () => this._lockChanged(),
         });
         this._unwatch = nm.onChanged(() => this._show());
         this._show();
+    }
+
+    get _locked() {
+        return this._toggle?.locked !== false;
     }
 
     get state() {
@@ -104,11 +115,13 @@ export class Hotspot {
             return;
         const active = this._nm.active();
         const shown = active ?? this._newest();
-        const model = {ssid: shown?.ssid ?? null, on: !!active, devices: active ? this._clients : null,
-            secured: !!shown?.secured, revealed: !!this._revealed, password: this._revealed?.password ?? null, qr: null};
-        if (active && active.ssid) {
-            if (this._revealed)
-                model.qr = wifiQrText({ssid: active.ssid, password: this._revealed.password});
+        const locked = this._locked;
+        const revealed = locked ? null : this._revealed;
+        const model = {locked, ssid: shown?.ssid ?? null, on: !!active, devices: active ? this._clients : null,
+            secured: !locked && !!shown?.secured, revealed: !!revealed, password: revealed?.password ?? null, qr: null};
+        if (!locked && active?.ssid) {
+            if (revealed)
+                model.qr = wifiQrText({ssid: active.ssid, password: revealed.password});
             else if (!active.secured)
                 model.qr = wifiQrText({ssid: active.ssid});
         }
@@ -121,20 +134,37 @@ export class Hotspot {
 
     _menuOpened(open) {
         this._menuOpen = open;
-        if (!open) {
-            this._revealToken++;
-            this._revealed = null;
-        }
+        if (!open)
+            this._forget();
         this._syncPolling();
         this._showMenu();
     }
 
-    // "Show password": the password is read when the switch goes on and dropped when it goes off, the menu closes or the
-    // hotspot goes down
+    // the password that shows and one still being read
+    _forget() {
+        this._revealToken++;
+        this._revealed = null;
+    }
+
+    _lockChanged() {
+        if (this._locked)
+            this._forget();
+        this._showMenu();
+    }
+
+    _settings() {
+        if (this._locked)
+            console.log('Atoll: hotspot: Settings not opened on the lock screen');
+        else
+            this._openSettings();
+    }
+
+    // "Show password": the password is read when the switch goes on and dropped when it goes off, the menu closes, the
+    // hotspot goes down or the screen locks; on the lock screen it is not read
     _reveal(shown) {
         const token = ++this._revealToken;
         const active = this._nm.active();
-        if (!shown || !active?.secured) {
+        if (!shown || !active?.secured || this._locked) {
             this._revealed = null;
             this._showMenu(true);
             return;
@@ -142,7 +172,7 @@ export class Hotspot {
         this._nm.password(active.id).then(password => {
             if (!password)
                 throw new Error('none stored');
-            if (token !== this._revealToken || this._nm.active()?.id !== active.id)
+            if (token !== this._revealToken || this._locked || this._nm.active()?.id !== active.id)
                 return;
             this._revealed = {id: active.id, password};
             this._showMenu(true);
@@ -215,8 +245,8 @@ export class Hotspot {
         }
         const hotspot = this._newest();
         if (!hotspot) {
-            console.log('Atoll: hotspot: none set up yet; opening Settings\' Wi-Fi page');
-            this._openSettings();
+            console.log('Atoll: hotspot: none set up yet: Settings\' Wi-Fi page');
+            this._settings();
             return;
         }
         if (this._nm.ready()) {
@@ -262,8 +292,7 @@ export class Hotspot {
 
     destroy() {
         this._stopPolling();
-        this._revealToken++;
-        this._revealed = null;
+        this._forget();
         this._stopWaiting();
         this._unwatch?.();
         this._unwatch = null;
