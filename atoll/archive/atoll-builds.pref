@@ -20,11 +20,19 @@ Package: libmutter-51-0 gir1.2-mutter-51 mutter-common mutter-common-bin
 Pin: version /\+gp[0-9]+$/
 Pin-Priority: 1001
 
+# WebKitGTK 6.0 (GNOME Web, VibeOS's Browser) is Debian's: VibeOS's 2.54.3-1+neo6 lacks the security fixes of 2.54.4,
+# and vibeos-builds.pref pins it at 1001, over every newer version of Debian's. 1002 for sid's build is over that. A
+# hold on +neoN keeps it out all the same: atoll-archive-keyring's postinst has VibeOS's own helper lift it.
+Package: libwebkitgtk-6.0-4 libjavascriptcoregtk-6.0-1 gir1.2-webkit-6.0 gir1.2-javascriptcoregtk-6.0
+         libwebkitgtk-6.0-dev libjavascriptcoregtk-6.0-dev
+Pin: release o=Debian,a=unstable
+Pin-Priority: 1002
+
 # VibeOS's own packages stay at the release the phone has (Atoll's images carry 0.1.8): Atoll is a distribution of its
 # own, no longer built on VibeOS. A newer VibeOS would also change the extension Atoll's session runs and add
 # packages Atoll does not ship. -1 keeps every version from VibeOS's archive out, so apt neither upgrades what is
-# installed nor installs anything new from there; what is installed stays until Atoll replaces it. VibeOS's builds of Debian packages (WebKitGTK, mutter) are not named here: their
-# pins above and in vibeos-builds.pref decide them until Atoll builds its own.
+# installed nor installs anything new from there; what is installed stays until Atoll replaces it. VibeOS's build of
+# Debian's mutter is not named here: its pin above decides it until Atoll builds its own.
 Package: vibeos* libvibeos* gnome-shell-extension-vibeos sim-apn libspongy* gir1.2-spongy-1 libtonal* fonts-vibeos-*
 Pin: release o=VibeOS
 Pin-Priority: -1
