@@ -48,8 +48,9 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 # The phone is Atoll's fork of GNOME Calls (atoll/calls, gnome-calls 51.1-1+atoll2; atoll-apps depends on that
 # version). In this session its daemon (calls-daemon.service) answers the calls and VibeOS's call service
 # (vibeos-dialer-calls) is skipped once gnome-calls is installed (dialer-calls.conf); VibeOS's session keeps its own
-# and skips Calls' daemon (calls-daemon.conf). The shell's call window over the lock screen and its proximity blanking
-# (screenShield.js, sensorDaemon) know only org.gnome.Calls. Not yet tried with a call on the 6T.
+# and skips Calls' daemon (calls-daemon.conf). The shell shows a call over the lock screen only in the call window of
+# whoever owns the bus name org.gnome.Calls (screenShield.js, app ID org.gnome.Calls.CallWindow). Not yet tried with
+# a call on the 6T.
 # The map is GNOME Maps: it fits the phone (Mobile form factor, from 360 px, touch), shows where the phone is
 # (geoclue), searches, plans routes and opens geo: links, which Navi never did. It is no replacement for Navi in the
 # car: no spoken turn-by-turn guidance. Navi's saved routes stay in Navi. Atoll's image has no Navi any more

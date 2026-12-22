@@ -6,14 +6,15 @@
 # Settings: JOBS (the container's cores).
 set -eu
 
-# the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits (today: its libcall-ui wrap points to
-# atoll-os/libcall-ui, whose WirePlumber audio handler is what the speaker button needs on the 6T). DEBIAN is the Debian version of that
+# the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits (the call window's own app ID, the
+# emergency numbers, and a libcall-ui wrap that points to atoll-os/libcall-ui, whose WirePlumber audio handler is what
+# the speaker button needs on the 6T). DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=bf3f2a30fe9fa2f251dd52fdd53078b18542a4c9
+COMMIT=f7520c42b99e53a304745b2d66a634d981b7f32f
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll2
+VERSION=51.1-1+atoll3
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -76,7 +77,10 @@ done < debian/patches/series
 	printf 'gnome-calls (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Built from the atoll-os/calls fork (PATCHES.md), with libcall-ui from\n'
 	printf '    atoll-os/libcall-ui: the speaker button switches the card profile\n'
-	printf '    through WirePlumber (Debian sid has 0.5.21) where it routes calls.\n\n'
+	printf '    through WirePlumber (Debian sid has 0.5.21) where it routes calls.\n'
+	printf '  * The call window has an app ID of its own (org.gnome.Calls.CallWindow),\n'
+	printf '    which atoll-mobile-shell +atoll15 shows over the lock screen; every\n'
+	printf '    emergency number that is listed over D-Bus can be dialled.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
