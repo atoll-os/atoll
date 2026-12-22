@@ -85,7 +85,7 @@ const centre = actor => {
 };
 const monitor = () => Main.layoutManager.primaryMonitor;
 // a tap is handled a frame later: wait for a stage, not just for no animation
-const settled = () => sleep(100).then(() => until(() => !part()._timeline && [0, 1].includes(part()._expansion), 3000))
+const settled = () => sleep(100).then(() => until(() => !part().settling && [0, 1].includes(part()._expansion), 3000))
     .then(() => sleep(200));
 
 async function pullDown(long = false) {
@@ -104,7 +104,7 @@ async function swipeOn(actor, dy, ms = 300, from = null) {
     const [cx, cy] = from ?? centre(actor);
     await swipe([cx, cy], [cx, Math.clamp(cy + dy, monitor().y + 2, monitor().y + monitor().height - 2)], ms);
     await sleep(100);
-    await until(() => !part()._timeline && !menu().box.get_transition('translation-y'), 3000);
+    await until(() => !part().settling && !menu().box.get_transition('translation-y'), 3000);
     await sleep(300);
 }
 

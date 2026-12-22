@@ -67,6 +67,8 @@ jobs:
         run: sh atoll/tests/chassis.sh
       - name: shade-motion.sh (the edit mode's spring and slot rules)
         run: sh atoll/tests/shade-motion.sh
+      - name: shade-geometry.sh (where the shade's tiles stand between collapsed and expanded)
+        run: sh atoll/tests/shade-geometry.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
       - name: language.sh (a new language for the shell's password prompt, with stand-ins)

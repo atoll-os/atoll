@@ -12,6 +12,10 @@ mode with animated drag and drop), the work is a part of `shell@atoll` where an 
 and Priel's behaviour vocabulary may be shared. Decisions 1 and 5, the phases and the risks changed;
 the Settings panel and the D-Bus interface are gone.
 
+Revised on 2026-12-22 after the owner used the shade: the two states were two layouts with a fade
+between them, and now one layout changes its shape under the finger. Decision 7 is new and says what
+it replaces in decisions 2 to 4. The phases below stand as they were planned, stand-ins included.
+
 ## What the code looks like today
 
 Read at `atoll-os/gnome-shell-mobile`, branch `atoll-51`:
@@ -147,12 +151,12 @@ phone. A desktop running the extension follows the keys but has no editor in thi
   fixed count would either waste the landscape width or crowd a narrower phone.
 - **Icon only**, round, in the toggle's own colours: accent when on, the neutral fill when off. The
   title is the accessible name. A subtitle (the Wi-Fi network's name) shows only expanded.
-- **The buttons are stand-ins, not the tiles moved.** Each binds to its tile's icon, checked state,
-  visibility and sensitivity, and a tap activates the tile. The tiles stay in the grid, so an
-  extension's tile and its signal handlers are never reparented.
+- **The buttons are the tiles themselves**, given a square of their height by the grid's layout
+  manager (decision 7; until 2026-12-22 they were stand-ins bound to the tiles). They stay children
+  of the grid, so an extension's tile and its signal handlers are never reparented.
 - **A tap does what a tap on the tile's label half does expanded.** For Wi-Fi, Bluetooth and Hotspot
   that is on and off. The same icon never does two things depending on the state of the shade.
-- **A menu never opens over the collapsed row.** A long press on a collapsed button (the stand-in's own long-press gesture: the
+- **A menu never opens over the collapsed row.** A long press on a collapsed button (a long-press gesture of the extension's: the
   existing `popup-menu` signal does not fire under touch), or any tile that opens its menu by itself, expands the shade first and opens
   the menu there. The menu's overlay is placed relative to the grid, so this is also the only place
   it can sit correctly. The extension connects to each tile menu's `open-state-changed`, which
@@ -214,7 +218,8 @@ Three states: closed, collapsed, expanded. **One gesture moves one stage.**
   because the list's stepping aside at its ends is unchanged; `lockscreen-swipe.sh` guards it.
 - **The power key (#145).** Neither state adds a grab or changes the sheet's modality; the pan
   gestures only move actors. The gate presses the power key with the shade collapsed and expanded.
-- **Without animations** (`St.Settings.enable_animations` off) the states switch at once.
+- **Without animations** (`St.Settings.enable_animations` off) the states switch at once, also under
+  the finger: nothing is shown half way, and the state changes where a release would settle on it.
 
 ### 4. The expanded grid
 
@@ -243,8 +248,7 @@ and the edit button, the background-apps item, the handle, the notifications.
   of the open menu. Children also stay in the resolved order, so focus order follows.
 - **The look** uses what the theme has: `.quick-toggle` for the tiles and the collapsed buttons, the
   page indicator's style for the dots, the sheet's own background. No new colour, no new shape
-  beyond the handle. Between the states the row fades out as the grid fades in while the tile area
-  grows.
+  beyond the handle. Between the states the tiles change their shape (decision 7).
 - **A tile's menu on a later page** opens over the grid as on the first; the overlay's placeholder
   stays the grid's child. The pages test covers it.
 
@@ -394,6 +398,60 @@ ships it, apart from following the two keys.
   follow the layout the user sees.
 - A change of the size class while the shade is open (a monitor plugged in) closes the shade.
 
+### 7. Between the states: one layout that changes shape
+
+The first version showed the row and the grid as two layouts and faded one into the other. The owner's
+word on it: the small view is good, but it is a different layout that changes by a fade, instead of the
+view changing as you pull. So a button of the row now is the grid's tile, on its way.
+
+- **The real tiles, laid out in every state by the one layout manager** (`shadelayout.js`), not
+  clones or stand-ins moved by transforms. There is one actor per tile, so an icon cannot double or
+  blink, a tap, the focus and the checked state need no second path, and the ends are the resting
+  states by construction. It also removed the stand-ins, their bindings and the fade.
+- **`expansion` is all the state there is.** `shademorph.js` is the maths alone: from the rows of the
+  grid, the width and `expansion` it gives every tile's place, size and how much of it shows. It has
+  no memory, so the way back is the way there, and a finger can catch the shade anywhere.
+- **The row parts first, then widens.** In a straight line from the row to a grid of two columns the
+  tiles would cross. So the tiles that end in different rows of the grid part downwards first, the
+  lowest at the sheet's edge and one to one with the finger; once the rows are clear of each other the
+  tiles slide to their columns and widen.
+- **The rest is uncovered by the edge.** The rows below the first ones and the dots stand in their
+  place and come in one after the other as the sheet's edge passes them. The system row and the
+  sliders come in from above, with the tiles that make room for them.
+- **The inside of a tile** is laid out as wide as in the grid at every step (`TileMorph`,
+  constraints on the content), so the icon stands still in it and no title is ellipsized again. The
+  title and the menu arrow fade in once there is room for them. The tile's own style draws the
+  background, and it is round in both states, so colour and corners have nothing to change to.
+- **The first page is the row's.** Collapsing from another page slides the pages back to the first
+  over the first half of the way.
+- **The release and a tap on the handle** run the same number on a critically damped spring
+  (`shademotion.js`) that starts with the finger's velocity and stops at the stage.
+
+**What it costs.** Transforms of clones were the other choice, because they need no layout. But the
+notifications hang on the sheet's edge, so the sheet's height has to change on every frame either
+way, and that is most of the layout: moving the tiles by transforms alone took 0.17 ms of layout per
+frame, with the sheet's height changing too it took 3.6 ms.
+
+Measured on 2026-12-22 with GNOME Shell Mobile 51.2.mobile.8, headless at 360x780 with software
+rendering, on a desktop computer that did other work too. The old and the new code ran side by side
+on four cores each, three rounds of 240 frames; the numbers are the middle one of the three rounds'
+medians per frame, in ms. They are good for comparing the columns and say nothing about the 6T.
+
+| | the fade (before) | the tiles laid out (now) | transforms and the sheet's height |
+| --- | --- | --- | --- |
+| no notifications: layout | 2.5 | 1.9 | 2.1 |
+| no notifications: whole frame | 6.5 | 5.5 | 6.6 |
+| 20 notifications: layout | 7.4 | 6.6 | 6.1 |
+| 20 notifications: whole frame | 18.1 | 16.7 | 15.1 |
+
+So it costs no more than the fade did, and clones would save a tenth of a frame at the most, with the
+long list, where the list itself is the cost. The layout keeps what the tiles measured until one of
+them changes; before that a frame computed the grid 7.6 times over, at about 0.12 ms each.
+
+Tests: `shade-geometry.sh` (the maths alone, eleven grids: every way monotonic, nothing overlapping,
+outside or cut), `shade-morph.sh` (the shell with a finger, at 360x780 and 780x360). Not looked at yet:
+right-to-left (the code mirrors, no test does), large text, the 6T.
+
 ## Phases
 
 Each phase is one pull request in `atoll` with its test added to
@@ -507,8 +565,9 @@ Hotspot (#146) needs nothing from this plan beyond phase 1's `tileId`; it can la
   let the top bar's pull go on into the expansion after the sheet is fully in. Decide on the phone,
   not before.
 - **Frame times while expanding.** The tile area changing height relays out the notification list on
-  every frame. Measure on the 6T with many notifications. The fallback is to move the list by
-  translation during the drag and lay out once at the end.
+  every frame. Decision 7 has the numbers of a headless shell on a desktop; measure on the 6T with many
+  notifications. The fallback is to move the list by translation during the drag and lay out once at
+  the end.
 - **The row's count and touch targets.** Six buttons at 360 wide is arithmetic from the theme's
   variables, not a measurement; `$scalable_icon_size` scales with the text size. Check the count and
   the hit rate with large text.

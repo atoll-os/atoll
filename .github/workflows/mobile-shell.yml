@@ -15,9 +15,13 @@ on:
       - "atoll/shell-atoll/shadepages.js"
       - "atoll/shell-atoll/shadeedit.js"
       - "atoll/shell-atoll/shadebutton.js"
+      - "atoll/shell-atoll/shadelayout.js"
+      - "atoll/shell-atoll/shademorph.js"
+      - "atoll/shell-atoll/shademotion.js"
       - "atoll/shell-atoll/shadetiles.js"
       - "atoll/tests/shade-edit.*"
       - "atoll/tests/shade-collapse.*"
+      - "atoll/tests/shade-morph.*"
       - "atoll/tests/shade-pages.*"
       - "atoll/tests/lock-screen-keyboard.*"
       - "atoll/tests/keyboard-fit.*"
@@ -119,6 +123,10 @@ jobs:
         run: sh atoll/tests/shade-collapse.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shade-collapse.sh (no collapse on a 1920x1080 monitor)
         run: SHELL_MONITOR=1920x1080 sh atoll/tests/shade-collapse.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-morph.sh (the shade between collapsed and expanded, at the phone's 360x780)
+        run: sh atoll/tests/shade-morph.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shade-morph.sh (landscape, 780x360)
+        run: SHELL_MONITOR=780x360 sh atoll/tests/shade-morph.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shade-pages.sh (the tiles in pages, at the phone's 360x780)
         run: sh atoll/tests/shade-pages.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shade-pages.sh (landscape, 780x360)

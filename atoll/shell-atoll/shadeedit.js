@@ -240,7 +240,7 @@ export class ShadeEdit {
         const grid = menu._grid;
         const collapse = this._collapse;
         const byKeyboard = global.stage.key_focus === collapse.pager.editButton;
-        this._hidden = [collapse.row, grid, collapse.handle, menu._messageList].filter(Boolean)
+        this._hidden = [grid, collapse.handle, menu._messageList]
             .map(actor => [actor, actor.visible]);
         this._hidden.forEach(([actor]) => (actor.visible = false));
         collapse.pager.setEditing(true);
@@ -305,7 +305,6 @@ export class ShadeEdit {
             actor.visible = visible;
         this._hidden = [];
         this._collapse.pager?.setEditing(false);
-        this._collapse.editLeft();
     }
 
     destroy() {
