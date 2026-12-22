@@ -169,10 +169,6 @@ msgstr "PIN wird gesetzt …"
 msgid "Stay Awake"
 msgstr "Wach bleiben"
 
-#: shell-atoll/stayawake.js:114
-msgid "Stay Awake is on"
-msgstr "„Wach bleiben“ ist eingeschaltet"
-
 #: shell-atoll/shadecollapse.js:503
 msgid "Collapse Quick Settings"
 msgstr "Schnelleinstellungen einklappen"

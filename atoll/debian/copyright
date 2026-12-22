@@ -60,17 +60,18 @@ Comment: From VibeOS Dictate at 6f1972ca (apps/dictate/src, the recogniser
  changes are noted in each file.
 License: Expat
 
-Files: shell-atoll/idleinhibit.js
+Files: shell-atoll/stayawake.js
        shell-atoll/keyrepeat.js
        shell-atoll/volumegrabs.js
 Copyright: 2026 pulpoff <pashkovsky@gmail.com>
            2026 Pascal Garber <pascal@artandcode.studio>
-Comment: Copied from VibeOS's shell extension (extension/idleinhibit.js at
- 260da0af, extension/keyrepeat.js at a1007f31 and extension/volumegrabs.js at
- e18ddfff), which is GPL-2.0-or-later, as the GNOME Shell extension is: VibeOS's
- debian/copyright gives the whole extension that licence (1f4fc9ff, 2026-12-10,
- where the rest of the tree moved to PolyForm Noncommercial 1.0.0), and
- Atoll's ADR 0012 point 3 records it. The changes are noted in each file.
+Comment: From VibeOS's shell extension (stayawake.js's MediaPlayers follows
+ extension/idleinhibit.js at 260da0af; extension/keyrepeat.js at a1007f31 and
+ extension/volumegrabs.js at e18ddfff are copied), which is GPL-2.0-or-later,
+ as the GNOME Shell extension is: VibeOS's debian/copyright gives the whole
+ extension that licence (1f4fc9ff, 2026-12-10, where the rest of the tree moved
+ to PolyForm Noncommercial 1.0.0), and Atoll's ADR 0012 point 3 records it. The
+ changes are noted in each file.
 License: GPL-2+
 
 Files: shell-atoll/rotationsuggestion.js

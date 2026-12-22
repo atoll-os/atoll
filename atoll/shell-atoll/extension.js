@@ -33,7 +33,6 @@ import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
-import {IdleInhibit, MprisSource} from './idleinhibit.js';
 import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {LanguageFollow} from './language.js';
@@ -43,7 +42,7 @@ import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
 import {ScreenshotChordKeys} from './screenshotchordkeys.js';
 import {SessionSwitch} from './sessionswitch.js';
-import {StayAwake} from './stayawake.js';
+import {MediaPlayers, StayAwake} from './stayawake.js';
 import {StayAwakeToggle, blankPanel, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
 import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
@@ -212,6 +211,7 @@ const PARTS = [
             openSettings: openWifiSettings,
         });
         return {
+            nm,                         // stayawake asks it whether the hotspot is on
             destroy() {
                 part.destroy();
                 nm.destroy();
@@ -243,39 +243,30 @@ const PARTS = [
         fading: () => !!Main.screenShield?._longLightbox?.visible,
         wake: () => Main.screenShield?._wakeUpScreen?.(),
     })],
-    // Atoll's own: a "Stay Awake" tile in GNOME's quick settings that keeps the phone out of suspend, its subtitle and
-    // a top bar icon saying when an app or a service already does (stayawake.js)
-    ['stayawake', null, (m, extension) => new StayAwake({
-        makeToggle: onTap => new StayAwakeToggle(onTap, s => extension.gettext(s), extension.dir),
-        onOpen: callback => {
-            const menu = Main.panel.statusArea.quickSettings.menu;
-            const id = menu.connect('open-state-changed', (_menu, open) => open && callback());
-            return () => menu.disconnect(id);
-        },
-        hookPowerKey,
-        isLocked,
-        lock,
-        blank: blankPanel,
-        gettext: s => extension.gettext(s),
-        appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
-    })],
-    // Atoll's own: the phone stays awake while something plays, as Android's media wakelock does (idleinhibit.js).
-    // A suspend inhibitor for the time that an MPRIS player plays, and the power key while it plays: gsd-media-keys
-    // suspends with SD_LOGIND_SKIP_INHIBITORS and asks no session inhibitor, so the inhibitor alone would not keep
-    // the phone up on a press of the power key. After powerkey and stayawake, which want the key first
-    ['idleinhibit', null, () => {
-        const source = new MprisSource();
-        const part = new IdleInhibit({
-            players: source,
+    // Atoll's own: what keeps the phone awake (stayawake.js): the "Stay Awake" tile in GNOME's quick settings, media
+    // that plays, and a hotspot that is on, whose guests would lose the network. The tile's subtitle and a top bar icon
+    // say when an app or a service holds it too. After powerkey, which wants the key first, and after hotspot
+    ['stayawake', null, (m, extension) => {
+        const part = new StayAwake({
+            makeToggle: onTap => new StayAwakeToggle(onTap, s => extension.gettext(s), extension.dir),
             hookPowerKey,
             isLocked,
             lock,
             blank: blankPanel,
+            appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
         });
+        const media = new MediaPlayers((on, lingerMs) => part.want('media', on, lingerMs));
+        const nm = extension._parts[extension._running.indexOf('hotspot')]?.nm;
+        const hotspot = () => part.want('hotspot', !!nm.active());
+        const unwatch = nm?.onChanged(hotspot);
+        if (nm)
+            hotspot();
         return {
+            part,
             destroy() {
+                unwatch?.();
+                media.destroy();
                 part.destroy();
-                source.destroy();
             },
         };
     }],
