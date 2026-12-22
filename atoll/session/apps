@@ -31,6 +31,8 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 
 # The Calendar's reminders stay VibeOS's: vibeos-calendar-reminders, a user service apart from the app, reads them
 # from evolution-data-server and wakes the phone for them (vibeos-wakeup) in either session.
+# VibeOS's Software looks for updates in the background too, and sends its store the list of installed packages for it:
+# skipped in this session (software-updates.conf).
 # Snapshot streams the 6T's three cameras through libcamera and PipeWire as VibeOS's Camera does (tried 2026-12-11).
 # The clock is Atoll's fork of GNOME Clocks (atoll/clocks, gnome-clocks 51.0-1+atoll4; atoll-apps depends on that
 # version): its alarms go to vibeos.Wakeup, which wakes a sleeping phone, and its autostart entry keeps it running in
