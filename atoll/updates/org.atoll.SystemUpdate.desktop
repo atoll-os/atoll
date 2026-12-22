@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Update
+Comment=Notifications about system updates
+Exec=/usr/libexec/atoll-updates-notify
+Icon=software-update-available-symbolic
+DBusActivatable=true
+NoDisplay=true

@@ -1,0 +1,13 @@
+[Unit]
+Description=Look for system updates
+
+# Every three hours while the phone is up; atoll-updates looks once a day and otherwise returns at once, so a time
+# without Wi-Fi is made up for soon. It does not wake the phone (no WakeSystem=): a time missed in suspend or
+# switched off is caught up with afterwards.
+[Timer]
+OnCalendar=*-*-* 0/3:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

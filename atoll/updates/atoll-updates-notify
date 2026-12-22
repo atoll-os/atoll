@@ -1,0 +1,193 @@
+#!/usr/bin/python3 -I
+"""atoll-updates-notify: the notifications about system updates (org.atoll.SystemUpdate on the session bus).
+
+The session bus starts it for a notification's button, and atoll-updates-notify.service for the action "changed" when
+the state of atoll-updates changed or the session began. It has no window. "Install" goes through pkexec
+(org.atoll.system-update), which starts one system unit and passes nothing on.
+"""
+import gettext
+import json
+import os
+import sys
+import time
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+STATE = "/var/lib/atoll-updates/state.json"
+START = "/usr/libexec/atoll-updates-start"
+SEEN = os.path.join(GLib.get_user_state_dir(), "atoll-updates", "seen.json")
+DAY = 24 * 3600
+
+_ = gettext.translation("atoll", fallback=True).gettext
+ngettext = gettext.translation("atoll", fallback=True).ngettext
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def waiting(state):
+    return {group: len(names) for group, names in state.get("waiting", {}).items() if names}
+
+
+def left_out(state):
+    """What stays as it is, as sentences"""
+    held, unfixed = len(state.get("held", [])), len(state.get("unfixed", []))
+    text = []
+    if held:
+        text.append(ngettext("%d package is held back: its update does not fit the others yet.",
+                             "%d packages are held back: their updates do not fit the others yet.", held) % held)
+    if unfixed:
+        text.append(ngettext("%d package stays without its security fix for now.",
+                             "%d packages stay without their security fixes for now.", unfixed) % unfixed)
+    return text
+
+
+def offer(state):
+    """(title, text, action) for what is waiting"""
+    n = waiting(state)
+    parts = []
+    if "security" in n:
+        parts.append(ngettext("%d security update", "%d security updates", n["security"]) % n["security"])
+    if "atoll" in n:
+        parts.append(ngettext("%d from Atoll", "%d from Atoll", n["atoll"]) % n["atoll"])
+    if "debian" in n:
+        parts.append(ngettext("%d from Debian", "%d from Debian", n["debian"]) % n["debian"])
+    return _("System updates are ready"), "\n".join([", ".join(parts) + ".", *left_out(state)]), "install"
+
+
+def outcome(state, boot):
+    """(title, text, action) for how the last installation ended"""
+    last = state["last"]
+    changed = ngettext("%d package was updated.", "%d packages were updated.", last["count"]) % last["count"]
+    again = "install" if waiting(state) else None
+    restart = state.get("restart") == boot
+    done = [changed] if last["count"] else []
+    if restart:
+        done.append(_("Restart to use the new versions."))
+    title, text, action = {
+        "done": (_("System updated"), [changed, *left_out(state)], None),
+        "repaired": (_("An interrupted update was finished"), [changed], None),
+        "stopped": (_("The system update was interrupted"), [changed, _("The rest is still waiting.")], again),
+        "battery": (_("The system update needs more battery"),
+                    [_("Connect the charger, then install the updates.")], again),
+        "busy": (_("The system update could not start"), [_("Another program is installing software.")], again),
+        "space": (_("The system update needs more storage"), [_("Free some space, then install the updates.")], again),
+        "failed": (_("The system update did not finish"), [_("The system works, and nothing is left half done.")],
+                   again),
+        "broken": (_("The system update needs help"),
+                   [_("Some packages are not set up completely. The next start tries again.")], None),
+    }[last["result"]]
+    text = [*text, *(line for line in done if line not in text)]
+    return title, "\n".join(text), "restart" if restart else action
+
+
+def choose(state, seen, now, boot):
+    """What to say after a change: (title, text, action), "withdraw", or None for nothing new; seen is brought up to
+    date. What a person closed comes back after a day with a security fix or an update of Atoll's in it, else after a
+    week: sid has something new every day."""
+    last = state.get("last", {}).get("time", 0)
+    if state.get("installing"):
+        return _("Installing system updates"), _("No suspend and no shutdown until this is done."), None
+    if last > seen.get("last", 0):
+        seen.update(last=last, offered=now)
+        return outcome(state, boot)
+    n = waiting(state)
+    urgent = "security" in n or "atoll" in n or not state.get("tracker")
+    if not 0 <= now - seen.get("offered", 0) < (0.8 * DAY if urgent else 7 * DAY):
+        if n:
+            seen["offered"] = now
+            return offer(state)
+        if state.get("stale"):
+            seen["offered"] = now
+            return (_("No system updates for a week"),
+                    _("They are looked for on a network that is not metered, such as Wi-Fi. If there was one, a "
+                      "package source does not answer or has a wrong signature."), None)
+    return None if n or state.get("stale") or state.get("restart") == boot else "withdraw"
+
+
+class SystemUpdate(Gio.Application):
+    def __init__(self):
+        super().__init__(application_id="org.atoll.SystemUpdate")
+        # a button pressed as the process ends would be lost: it stays a little after each action
+        self.set_inactivity_timeout(10000)
+        for name, run in (("changed", self.changed), ("install", self.install), ("restart", self.restart)):
+            action = Gio.SimpleAction(name=name)
+            action.connect("activate", lambda _action, _parameter, run=run: run())
+            self.add_action(action)
+
+    def show(self, message):
+        title, text, action = message
+        notification = Gio.Notification.new(title)
+        notification.set_body(text)
+        notification.set_icon(Gio.ThemedIcon.new("software-update-available-symbolic"))
+        if action:
+            notification.add_button({"install": _("Install"), "restart": _("Restart…")}[action], f"app.{action}")
+        self.send_notification("system-update", notification)
+
+    def boot(self):
+        with open("/proc/sys/kernel/random/boot_id") as f:
+            return f.read().strip()
+
+    def changed(self):
+        seen = read(SEEN)
+        message = choose(read(STATE), seen, time.time(), self.boot())
+        if message == "withdraw":
+            self.withdraw_notification("system-update")
+        elif message:
+            self.show(message)
+            os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+            with open(SEEN, "w") as f:
+                json.dump(seen, f)
+
+    def do_activate(self):
+        # a tap on the notification itself closes it: it is said again, nothing starts by such a tap
+        state = read(STATE)
+        if state.get("restart") == self.boot() and "last" in state:
+            self.show(outcome(state, self.boot()))
+        elif waiting(state):
+            self.show(offer(state))
+
+    def install(self):
+        self.hold()
+        try:
+            process = Gio.Subprocess.new(["pkexec", START], Gio.SubprocessFlags.NONE)
+        except GLib.Error as e:
+            self.refused(e.message)
+            return
+        process.wait_check_async(None, self.started)
+
+    def started(self, process, result):
+        try:
+            process.wait_check_finish(result)
+            self.release()
+        except GLib.Error as e:
+            self.refused(e.message)
+
+    def refused(self, why):
+        print(f"atoll-updates-start: {why}", file=sys.stderr)
+        self.show((_("The system update could not start"), "", "install"))
+        self.release()
+
+    def restart(self):
+        # gnome-session asks first, with what is still open
+        def answered(bus, result):
+            try:
+                bus.call_finish(result)
+            except GLib.Error as e:
+                print(f"restart: {e.message}", file=sys.stderr)
+            self.release()
+        self.hold()
+        self.get_dbus_connection().call("org.gnome.SessionManager", "/org/gnome/SessionManager",
+                                        "org.gnome.SessionManager", "Reboot", None, None, Gio.DBusCallFlags.NONE,
+                                        GLib.MAXINT, None, answered)
+
+
+if __name__ == "__main__":
+    sys.exit(SystemUpdate().run(sys.argv))

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  The notification's "Install". The program takes no argument and starts atoll-updates-install.service, which installs
+  newer versions of installed packages from the signed archives apt is set up with. The person in front of the phone
+  may do that without a password, as PackageKit's org.freedesktop.packagekit.system-update has it; an ssh login or a
+  session in the background may not.
+-->
+<policyconfig>
+  <vendor>Atoll</vendor>
+  <vendor_url>https://github.com/atoll-os/atoll</vendor_url>
+
+  <action id="org.atoll.system-update">
+    <description>Install system updates</description>
+    <message>Authentication is required to install system updates</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/atoll-updates-start</annotate>
+  </action>
+</policyconfig>

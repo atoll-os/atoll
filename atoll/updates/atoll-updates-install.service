@@ -1,0 +1,12 @@
+[Unit]
+Description=Install the system updates that are waiting
+Documentation=https://github.com/atoll-os/atoll/tree/main/atoll/updates
+
+# Started by atoll-updates-start (the notification) or by atoll-updates check (Automatic=yes). A stop reaches
+# atoll-updates alone, which lets unattended-upgrades end the step it is in; dpkg itself is never signalled.
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-updates install
+StateDirectory=atoll-updates
+KillMode=mixed
+TimeoutStopSec=30min

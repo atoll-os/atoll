@@ -1,0 +1,7 @@
+[Unit]
+Description=Notification about system updates
+After=org.gnome.Shell@atoll.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/gapplication action org.atoll.SystemUpdate changed
