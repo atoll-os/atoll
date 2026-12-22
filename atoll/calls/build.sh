@@ -11,7 +11,7 @@ set -eu
 # the speaker button needs on the 6T). DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=f7520c42b99e53a304745b2d66a634d981b7f32f
+COMMIT=4456a1b5718170b853e26d79e6f61f9060a11171
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
 VERSION=51.1-1+atoll3
