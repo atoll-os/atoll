@@ -295,6 +295,7 @@ const PARTS = [
                 unhook?.();
                 part.destroy();
                 deaf.off();
+                sensor.destroy();
                 calls.destroy();
                 speaker.destroy();
             },

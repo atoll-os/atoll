@@ -14,6 +14,12 @@ atoll (0.1.30) unstable; urgency=medium
     image/archive-builds.atoll names it.
   * tests: apps.sh lets atoll-apps ask for an older Calls than the one
     build.sh builds.
+  * shell@atoll: the screen that is dark at the ear comes back when
+    iio-sensor-proxy goes away during a call (until now it stayed dark until
+    the call ended), and the sensor is claimed again when the service is
+    back. A call that ends in the moment the phone comes near no longer
+    leaves the screen off.
+  * tests: proximity.sh P and Q.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 

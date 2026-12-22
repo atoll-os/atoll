@@ -20,6 +20,9 @@
 //   L  destroy() gives the claim and the panel back
 //   M  the power key on the dark screen turns it on; near is ignored until far, the next near darkens it; logged
 //   N  the power key's effect ends with the call
+//   P  the sensor service goes away while near: the panel is on, the touch works; back during the call: claimed again,
+//      also when it finds its sensor only later
+//   Q  the call ends in the moment the phone comes near, before the panel's state was read: the panel stays on
 //   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -50,8 +53,9 @@ const settle = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAU
 }));
 
 const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
-const own = name => new Promise(resolve => Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE,
-    () => resolve(), null));
+const names = new Map();
+const own = name => new Promise(resolve => names.set(name, Gio.bus_own_name_on_connection(bus, name,
+    Gio.BusNameOwnerFlags.NONE, () => resolve(), null)));
 
 // ---- the stand-in ModemManager --------------------------------------------------------------------------------------
 const OM_XML = `<node><interface name="org.freedesktop.DBus.ObjectManager">
@@ -431,6 +435,65 @@ function rig({sensorName = SENSOR} = {}) {
         held() === 0 && display.mode === POWER_ON && !t.deaf, `${held()} ${display.mode} ${t.deaf}`);
     removeCall(call);
     setNear(false);
+}
+
+// ---- P ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    Gio.bus_unown_name(names.get(SENSOR));
+    sensor.claims = sensor.releases = 0;        // its claims are gone with it
+    await until(() => display.mode === POWER_ON);
+    check('P the sensor service gone while near: the panel is on, the touch works', display.mode === POWER_ON && !t.deaf,
+        `${display.mode} ${t.deaf}`);
+    check('P ... and it is logged', t.logs.some(l => l.includes('went away')), JSON.stringify(t.logs));
+    await own(SENSOR);
+    await until(() => display.mode === POWER_OFF);
+    check('P back during the call, still near: claimed again, dark', held() === 1 && display.mode === POWER_OFF && t.deaf,
+        `${held()} ${display.mode}`);
+
+    Gio.bus_unown_name(names.get(SENSOR));
+    sensor.claims = sensor.releases = 0;
+    await until(() => display.mode === POWER_ON);
+    sensor.has = false;
+    await own(SENSOR);
+    await settle(200);
+    check('P back without its sensor yet: not claimed, the panel on', held() === 0 && display.mode === POWER_ON);
+    sensor.has = true;
+    sensorObject.emit_property_changed('HasProximity', new GLib.Variant('b', true));
+    await until(() => display.mode === POWER_OFF);
+    check('P the sensor found: claimed again, dark', held() === 1 && display.mode === POWER_OFF, `${held()}`);
+    setCall(call, 7);
+    await until(() => display.mode === POWER_ON);
+    check('P the call ends: the panel is on, the claim given back', display.mode === POWER_ON && held() === 0 && !t.deaf);
+    Gio.bus_unown_name(names.get(SENSOR));
+    await settle(100);
+    await own(SENSOR);
+    await settle(200);
+    check('P the service restarted with no call: not claimed', held() === 0);
+    removeCall(call);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- Q ----
+{
+    const t = rig();
+    const call = addCall(CALL_ACTIVE);
+    await until(() => held() === 1);
+    setNear(true);
+    setCall(call, 7);
+    await until(() => held() === 0);
+    await settle(300);
+    check('Q the call ends as the phone comes near: the panel is on, the touch works', display.mode === POWER_ON && !t.deaf,
+        `${display.mode} ${t.deaf}`);
+    removeCall(call);
+    setNear(false);
+    display.mode = POWER_ON;
+    t.destroy();
 }
 
 console.log(failures ? `FAILED ${failures}` : 'ALL PASSED');

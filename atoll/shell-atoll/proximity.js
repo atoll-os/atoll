@@ -33,6 +33,9 @@
 // moment earlier): restore() leaves such a panel off, and the owner's call on the 6T (2026-12-19 10:36:12) stayed dark
 // after the press, with "screen on" in the journal.
 //
+// iio-sensor-proxy going away during a call (a crash, a restart) takes the claim with it, and no reading comes any more:
+// the screen comes back at once, and the sensor is claimed again when the service is back and the call still on.
+//
 // A phone without a usable sensor is left alone: no HasProximity, no iio-sensor-proxy, or a refused claim make the
 // part inert for that call, with ONE log line per reason, not one per call. The next call asks again, so a sensor that
 // shows up later is used.
@@ -179,7 +182,10 @@ export class ProximitySensor {
         this._proxy = null;
         this._claimed = false;
         this._changedId = 0;
+        this._ownerId = 0;
+        this._hasId = 0;
         this._handlers = new Set();
+        this._ownerHandlers = new Set();
     }
 
     // 'ok', or why not: 'absent' (no iio-sensor-proxy), 'none' (it has no proximity sensor), 'denied' (the claim
@@ -200,7 +206,21 @@ export class ProximitySensor {
             }
         }
         const proxy = this._proxy;
-        if (!proxy.get_name_owner())
+        this._ownerId ||= proxy.connect('notify::g-name-owner', () => {
+            const present = proxy.get_name_owner() !== null;
+            if (!present)
+                this._forget();
+            for (const h of [...this._ownerHandlers])
+                h(present);
+        });
+        // a service that has just started may find its sensor later than it takes its name
+        this._hasId ||= proxy.connect('g-properties-changed', (_p, changed) => {
+            if (changed.lookup_value('HasProximity', null)?.unpack() === true)
+                for (const h of [...this._ownerHandlers])
+                    h(true);
+        });
+        const owner = proxy.get_name_owner();
+        if (!owner)
             return 'absent';
         if (proxy.get_cached_property('HasProximity')?.unpack() !== true)
             return 'none';
@@ -208,8 +228,10 @@ export class ProximitySensor {
             await call(this._bus, this._name, SENSOR_PATH, SENSOR, 'ClaimProximity', null, null);
         } catch (e) {
             this._why = e.message ?? `${e}`;
-            return 'denied';
+            return proxy.get_name_owner() === owner ? 'denied' : 'absent';
         }
+        if (proxy.get_name_owner() !== owner)
+            return 'absent';        // gone right after it took the claim
         this._claimed = true;
         this._changedId = proxy.connect('g-properties-changed', (_p, changed) => {
             if (changed.lookup_value('ProximityNear', null) !== null)
@@ -232,11 +254,33 @@ export class ProximitySensor {
         return () => this._handlers.delete(callback);
     }
 
-    release() {
+    // callback(present) when the service goes away, which ends a claim, or comes (back)
+    onServiceChanged(callback) {
+        this._ownerHandlers.add(callback);
+        return () => this._ownerHandlers.delete(callback);
+    }
+
+    _forget() {
         if (!this._claimed)
-            return;
+            return false;
         this._claimed = false;
         this._proxy.disconnect(this._changedId);
+        return true;
+    }
+
+    destroy() {
+        this.release();
+        this._handlers.clear();
+        this._ownerHandlers.clear();
+        for (const id of [this._ownerId, this._hasId].filter(i => i))
+            this._proxy.disconnect(id);
+        this._ownerId = 0;
+        this._hasId = 0;
+    }
+
+    release() {
+        if (!this._forget())
+            return;
         call(this._bus, this._name, SENSOR_PATH, SENSOR, 'ReleaseProximity', null, null)
             .catch(e => console.error(`Atoll: proximity: not released: ${e.message ?? e}`));
     }
@@ -284,6 +328,7 @@ export class Panel {
     constructor(bus = Gio.DBus.session) {
         this._bus = bus;
         this._ours = false;
+        this._wanted = false;
     }
 
     _get() {
@@ -297,9 +342,12 @@ export class Panel {
     }
 
     async blank() {
+        this._wanted = true;
         try {
             if (await this._get() !== POWER_ON)
                 return;     // already off, and not by this part
+            if (!this._wanted)
+                return;     // the call ended, or the phone left the ear, before the answer came
             this._ours = true;
             await this._set(POWER_OFF);
         } catch (e) {
@@ -310,6 +358,7 @@ export class Panel {
 
     // The panel on, whoever turned it off: the owner pressed the power key
     async turnOn() {
+        this._wanted = false;
         this._ours = false;
         try {
             if (await this._get() !== POWER_ON)
@@ -320,6 +369,7 @@ export class Panel {
     }
 
     async restore() {
+        this._wanted = false;
         if (!this._ours)
             return;
         this._ours = false;
@@ -334,7 +384,7 @@ export class Panel {
 
 export class Proximity {
     // calls   {active, onChanged(cb) => disconnect}
-    // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect}
+    // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect, onServiceChanged(cb) => disconnect}
     // speaker {loud, onChanged(cb) => disconnect} or null
     // screen  {blank(), restore(), wake()}: the panel off and the touch deaf, and back; wake() also turns on a panel
     //         that something else turned off
@@ -348,10 +398,12 @@ export class Proximity {
         this._logged = new Set();
         this._claimed = false;
         this._pending = false;
+        this._again = false;
         this._dark = false;
         this._woken = false;
         this._destroyed = false;
         this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._sensorChanged()),
+            sensor.onServiceChanged(present => this._serviceChanged(present)),
             speaker?.onChanged(() => this._apply())].filter(Boolean);
         this._sync();
     }
@@ -376,6 +428,12 @@ export class Proximity {
         this._pending = true;
         const result = await this._sensor.claim();
         this._pending = false;
+        const again = this._again;
+        this._again = false;
+        if (result !== 'ok' && again) {
+            this._sync();       // the service came back while the claim was on its way
+            return;
+        }
         if (result !== 'ok') {
             if (!this._logged.has(result)) {
                 this._logged.add(result);
@@ -404,6 +462,17 @@ export class Proximity {
         this._apply();
         this._screen.wake?.();
         return true;
+    }
+
+    // The sensor's service: gone, the claim is lost, the screen comes back; there (again), claimed if a call is on
+    _serviceChanged(present) {
+        if (!present && this._claimed) {
+            this._log('Atoll: proximity: the sensor service went away');
+            this._release();
+        } else if (present) {
+            this._again = this._pending;
+            this._sync();
+        }
     }
 
     _sensorChanged() {
