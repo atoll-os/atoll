@@ -36,6 +36,7 @@ import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
+import {AccountRecheck} from './onlineaccounts.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
@@ -209,6 +210,9 @@ const PARTS = [
             },
         };
     }],
+    // GNOME Online Accounts' own notification says when an account needs attention; its check at a locked start finds the
+    // keyring closed, so the flagged accounts are checked again after the first unlock (onlineaccounts.js, #108)
+    ['onlineaccounts', null, () => new AccountRecheck({shield: Main.screenShield})],
     // Atoll's own: the power key on a dark screen only wakes the phone (powerkey.js); before stayawake, which has the
     // key only while the panel is on
     ['powerkey', null, () => new PowerKeyWake({
