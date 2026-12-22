@@ -9,7 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js), and the phone's ones
-const PARTS = ['keyrepeat', 'volumegrabs', 'componentsync', 'keyboardshell', 'displaychange', 'cutout', 'language', 'gc', 'mipmaps',
+const PARTS = ['componentsync', 'keyboardshell', 'displaychange', 'cutout', 'language', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'sounds', 'chargesound', 'locksound', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'privacy', 'powerkey', 'stayawake', 'proximity',
     'screenshotchord'];

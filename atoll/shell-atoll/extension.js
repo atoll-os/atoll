@@ -33,7 +33,6 @@ import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
-import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
@@ -50,7 +49,6 @@ import {PrivacyIndicator} from './privacyindicator.js';
 import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
 import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
-import {VolumeGrabs} from './volumegrabs.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -77,30 +75,6 @@ import {resetStackLeftovers} from './workspaces.js';
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
-    // Atoll's own: which keys are held down, as mutter's autorepeat says (keyrepeat.js). A key whose release never
-    // reached the shell is let go once its repeat is overdue, so a key is not held for ever. Every part that wants to
-    // know whether a key is held asks this one
-    ['keyrepeat', null, () => {
-        const part = new KeyRepeat({
-            clutter: {
-                type: {KEY_PRESS: Clutter.EventType.KEY_PRESS, KEY_RELEASE: Clutter.EventType.KEY_RELEASE},
-                flags: {FLAG_REPEATED: Clutter.EventFlags.FLAG_REPEATED},
-            },
-        });
-        part.watch(global.stage);
-        return part;
-    }],
-    // Atoll's own: the volume keys' grabs made to report the keys' releases (volumegrabs.js). gnome-settings-daemon
-    // grabs the volume keys without asking for their releases, so the shell was never told that a volume key was let
-    // go, and a key that was held was held from its first press on
-    ['volumegrabs', null, () => new VolumeGrabs({
-        dbus: () => Main.shellDBusService,
-        display: global.display,
-        meta: {
-            flags: {TRIGGER_RELEASE: Meta.KeyBindingFlags.TRIGGER_RELEASE},
-            action: {NONE: Meta.KeyBindingAction.NONE},
-        },
-    })],
     // The shell's components kept to the session mode: GNOME Shell's ComponentManager left the keyring's prompter on
     // under the lock screen, and a session that starts locked had GNOME's standalone gcr-prompter ask for the
     // keyring's password in a window of its own, over the apps, with no keyboard (measured on the 6T, 2026-12-05: two

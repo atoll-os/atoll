@@ -36,8 +36,6 @@ shell-atoll/stayawaketoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/icons/atoll-stay-awake-symbolic.svg usr/share/gnome-shell/extensions/shell@atoll/icons
 shell-atoll/firstpin.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/chassis.js usr/share/gnome-shell/extensions/shell@atoll
-shell-atoll/keyrepeat.js usr/share/gnome-shell/extensions/shell@atoll
-shell-atoll/volumegrabs.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/privacy.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/privacyindicator.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/proximity.js usr/share/gnome-shell/extensions/shell@atoll

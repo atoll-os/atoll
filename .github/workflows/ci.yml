@@ -25,7 +25,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
-            gnome-settings-daemon-common gir1.2-gnomeqr-4.0 dconf-service dconf-gsettings-backend alsa-utils
+            gnome-settings-daemon-common gir1.2-gnomeqr-4.0 alsa-utils
       - name: Build
         working-directory: atoll
         run: dpkg-buildpackage -us -uc -b
@@ -65,10 +65,6 @@ jobs:
         run: sh atoll/tests/chassis.sh
       - name: shade-motion.sh (the edit mode's spring and slot rules)
         run: sh atoll/tests/shade-motion.sh
-      - name: keyrepeat.sh (shell@atoll's keys that are held down, with stand-ins for the stage)
-        run: sh atoll/tests/keyrepeat.sh
-      - name: volumegrabs.sh (shell@atoll's volume keys' grabs, made to report the releases)
-        run: sh atoll/tests/volumegrabs.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
       - name: language.sh (a new language for the shell's password prompt, with stand-ins)
