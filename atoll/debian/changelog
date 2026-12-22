@@ -92,6 +92,11 @@ atoll (0.1.30) unstable; urgency=medium
   * atoll-speech sleeps until its idle exit instead of waking every second,
     and names its model directories (ModelDirectories) on the bus. Not yet
     tested on a phone.
+  * atoll-session: the 6T's earpiece plays again after the loudspeaker was
+    on in the Voice Call profiles. MultiMedia1 has one port in the driver,
+    and nothing gave it back to the earpiece. Measured on a 6T without a
+    call: both profiles, back and forth, with a tone and the phone's own
+    microphone. With a call not yet tested.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 
