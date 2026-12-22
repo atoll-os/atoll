@@ -1,0 +1,15 @@
+updates/atoll-updates usr/libexec
+updates/atoll-updates-start usr/libexec
+updates/atoll-updates-notify usr/libexec
+updates/install.conf usr/share/atoll-updates
+updates/updates.conf etc/atoll
+updates/52atoll-updates etc/apt/apt.conf.d
+updates/atoll-updates-check.timer usr/lib/systemd/system
+updates/atoll-updates-check.service usr/lib/systemd/system
+updates/atoll-updates-install.service usr/lib/systemd/system
+updates/atoll-updates-repair.service usr/lib/systemd/system
+updates/atoll-updates-notify.path usr/lib/systemd/user
+updates/atoll-updates-notify.service usr/lib/systemd/user
+updates/org.atoll.SystemUpdate.service usr/share/dbus-1/services
+build/org.atoll.system-update.policy usr/share/polkit-1/actions
+build/org.atoll.SystemUpdate.desktop usr/share/applications

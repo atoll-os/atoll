@@ -1,0 +1,13 @@
+[Unit]
+Description=Look for system updates and download them
+Documentation=https://github.com/atoll-os/atoll/tree/main/atoll/updates
+After=network-online.target NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-updates check
+StateDirectory=atoll-updates
+Nice=19
+IOSchedulingClass=idle
+# a repair may be under way, which a stop lets finish
+TimeoutStopSec=15min

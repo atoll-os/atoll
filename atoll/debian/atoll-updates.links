@@ -1,0 +1,2 @@
+usr/lib/systemd/user/atoll-updates-notify.path usr/lib/systemd/user/gnome-session@atoll.target.wants/atoll-updates-notify.path
+usr/lib/systemd/user/atoll-updates-notify.service usr/lib/systemd/user/gnome-session@atoll.target.wants/atoll-updates-notify.service

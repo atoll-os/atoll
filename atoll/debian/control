@@ -20,6 +20,8 @@ Build-Depends: debhelper-compat (= 13),
  dbus-daemon <!nocheck>,
  python3 <!nocheck>,
  libglib2.0-bin <!nocheck>,
+ python3-gi <!nocheck>,
+ gir1.2-glib-2.0 <!nocheck>,
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/atoll-os/atoll
@@ -170,6 +172,7 @@ Depends: gnome-session (>= 51~),
          gir1.2-glib-2.0,
          ${misc:Depends},
 Recommends: atoll-branding,
+            atoll-updates,
             atoll-wakeup,
 Description: Atoll as a session the display manager offers
  GNOME's own session with GNOME Shell Mobile in the atoll mode, which turns
@@ -181,6 +184,31 @@ Description: Atoll as a session the display manager offers
  which the shell's "Switch Session..." in the power menu runs through pkexec
  (polkit action org.atoll.session.switch, answered with the owner's PIN); from
  VibeOS's session an "Atoll" entry in its launcher does the same.
+
+Package: atoll-updates
+Architecture: all
+Multi-Arch: foreign
+Depends: unattended-upgrades (>= 2.14),
+         ca-certificates,
+         gir1.2-glib-2.0,
+         libglib2.0-bin,
+         pkexec,
+         python3,
+         python3-apt,
+         python3-gi,
+         ${misc:Depends},
+Description: System updates that are looked for, announced and installed
+ Looks for newer versions of the installed packages once a day while the
+ phone is up and on a network that is not metered, downloads them, and says
+ in a notification how many are waiting: security fixes, Atoll's, Debian's.
+ Its button installs them in the background, on a charger or with 40 % of
+ battery.
+ .
+ unattended-upgrades does the work, set up for Debian sid with Atoll's
+ archive: nothing is ever removed, an update that needs a removal is held
+ back and named. An installation cut short by a power loss is finished at
+ the next start. Installing without asking is off, and one line in
+ /etc/atoll/updates.conf turns it on.
 
 Package: gnome-shell-extension-atoll
 Architecture: all

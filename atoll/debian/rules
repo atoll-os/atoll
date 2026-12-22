@@ -18,6 +18,8 @@ override_dh_auto_build:
 	mkdir -p build
 	GETTEXTDATADIRS=$(CURDIR)/po msgfmt --xml -d po --template session/org.atoll.session.switch.policy -o build/org.atoll.session.switch.policy
 	msgfmt --desktop -d po --template session/org.atoll.SwitchToAtoll.desktop -o build/org.atoll.SwitchToAtoll.desktop
+	GETTEXTDATADIRS=$(CURDIR)/po msgfmt --xml -d po --template updates/org.atoll.system-update.policy -o build/org.atoll.system-update.policy
+	msgfmt --desktop -d po --template updates/org.atoll.SystemUpdate.desktop -o build/org.atoll.SystemUpdate.desktop
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall $(LDFLAGS) -o build/atoll-set-own-password password/atoll-set-own-password.c -lpam
 	mkdir -p build/pam
 	cp password/atoll-set-own-password.pam build/pam/atoll-set-own-password
@@ -43,8 +45,17 @@ execute_after_dh_install:
 		debian/atoll-session/usr/lib/systemd/user/calls-daemon.service.d/50-atoll.conf
 	install -D -m 644 session/software-updates.conf \
 		debian/atoll-session/usr/lib/systemd/user/vibeos-software-updates.service.d/50-atoll.conf
+	install -D -m 644 updates/unattended-upgrades.conf \
+		debian/atoll-updates/usr/lib/systemd/system/unattended-upgrades.service.d/50-atoll.conf
 	install -D -m 644 system/fajita-VoiceCall.conf \
 		debian/atoll-session/usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf
+
+# an update of atoll-updates runs inside its own atoll-updates-install.service: a stop from the maintainer scripts would
+# wait for the unit, and the unit for dpkg. So only the timer is started and stopped; the repair is for the boot
+override_dh_installsystemd:
+	dh_installsystemd -Natoll-updates
+	dh_installsystemd -patoll-updates atoll-updates-check.timer
+	dh_installsystemd -patoll-updates --no-start --no-stop-on-upgrade atoll-updates-repair.service
 
 override_dh_clean:
 	dh_clean
@@ -61,4 +72,5 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh tests/password.sh --refusals build/atoll-set-own-password password
 	sh tests/speech-recognizer.sh build/speech/atoll-speech build/speech/atoll-speech-recognize build/speech
 	meson test -C build/wakeup --print-errorlogs
+	sh tests/updates-notify.sh
 endif

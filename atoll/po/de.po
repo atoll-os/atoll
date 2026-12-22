@@ -13,6 +13,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: shell-atoll/bootloader.js:83
 msgid "Restart to Bootloader…"
@@ -83,6 +84,168 @@ msgstr "Atoll"
 #: session/org.atoll.SwitchToAtoll.desktop:4
 msgid "Try Atoll's session"
 msgstr "Atolls Sitzung ausprobieren"
+
+#: updates/atoll-updates-notify:44
+#, python-format
+msgid "%d package is held back: its update does not fit the others yet."
+msgid_plural ""
+"%d packages are held back: their updates do not fit the others yet."
+msgstr[0] ""
+"%d Paket wird zurückgehalten: Seine Aktualisierung passt noch nicht zu den "
+"anderen."
+msgstr[1] ""
+"%d Pakete werden zurückgehalten: Ihre Aktualisierungen passen noch nicht zu "
+"den anderen."
+
+#: updates/atoll-updates-notify:47
+#, python-format
+msgid "%d package stays without its security fix for now."
+msgid_plural "%d packages stay without their security fixes for now."
+msgstr[0] "%d Paket bleibt vorerst ohne seine Sicherheitskorrektur."
+msgstr[1] "%d Pakete bleiben vorerst ohne ihre Sicherheitskorrekturen."
+
+#: updates/atoll-updates-notify:57
+#, python-format
+msgid "%d security update"
+msgid_plural "%d security updates"
+msgstr[0] "%d Sicherheitsaktualisierung"
+msgstr[1] "%d Sicherheitsaktualisierungen"
+
+#: updates/atoll-updates-notify:59
+#, python-format
+msgid "%d from Atoll"
+msgid_plural "%d from Atoll"
+msgstr[0] "%d von Atoll"
+msgstr[1] "%d von Atoll"
+
+#: updates/atoll-updates-notify:61
+#, python-format
+msgid "%d from Debian"
+msgid_plural "%d from Debian"
+msgstr[0] "%d von Debian"
+msgstr[1] "%d von Debian"
+
+#: updates/atoll-updates-notify:62
+msgid "System updates are ready"
+msgstr "Systemaktualisierungen stehen bereit"
+
+#: updates/atoll-updates-notify:68
+#, python-format
+msgid "%d package was updated."
+msgid_plural "%d packages were updated."
+msgstr[0] "%d Paket wurde aktualisiert."
+msgstr[1] "%d Pakete wurden aktualisiert."
+
+#: updates/atoll-updates-notify:73
+msgid "Restart to use the new versions."
+msgstr "Starten Sie neu, um die neuen Versionen zu verwenden."
+
+#: updates/atoll-updates-notify:75
+msgid "System updated"
+msgstr "System aktualisiert"
+
+#: updates/atoll-updates-notify:76
+msgid "An interrupted update was finished"
+msgstr "Eine unterbrochene Aktualisierung wurde abgeschlossen"
+
+#: updates/atoll-updates-notify:77
+msgid "The system update was interrupted"
+msgstr "Die Systemaktualisierung wurde unterbrochen"
+
+#: updates/atoll-updates-notify:77
+msgid "The rest is still waiting."
+msgstr "Der Rest steht noch aus."
+
+#: updates/atoll-updates-notify:78
+msgid "The system update needs more battery"
+msgstr "Die Systemaktualisierung braucht mehr Akkuladung"
+
+#: updates/atoll-updates-notify:79
+msgid "Connect the charger, then install the updates."
+msgstr ""
+"Schließen Sie das Ladegerät an und installieren Sie dann die "
+"Aktualisierungen."
+
+#: updates/atoll-updates-notify:80 updates/atoll-updates-notify:173
+msgid "The system update could not start"
+msgstr "Die Systemaktualisierung konnte nicht beginnen"
+
+#: updates/atoll-updates-notify:80
+msgid "Another program is installing software."
+msgstr "Ein anderes Programm installiert gerade Software."
+
+#: updates/atoll-updates-notify:81
+msgid "The system update needs more storage"
+msgstr "Die Systemaktualisierung braucht mehr Speicherplatz"
+
+#: updates/atoll-updates-notify:81
+msgid "Free some space, then install the updates."
+msgstr ""
+"Geben Sie Speicherplatz frei und installieren Sie dann die Aktualisierungen."
+
+#: updates/atoll-updates-notify:82
+msgid "The system update did not finish"
+msgstr "Die Systemaktualisierung wurde nicht fertig"
+
+#: updates/atoll-updates-notify:82
+msgid "The system works, and nothing is left half done."
+msgstr "Das System funktioniert, und nichts ist halb installiert."
+
+#: updates/atoll-updates-notify:84
+msgid "The system update needs help"
+msgstr "Die Systemaktualisierung braucht Hilfe"
+
+#: updates/atoll-updates-notify:85
+msgid "Some packages are not set up completely. The next start tries again."
+msgstr ""
+"Einige Pakete sind nicht vollständig eingerichtet. Der nächste Start "
+"versucht es erneut."
+
+#: updates/atoll-updates-notify:97
+msgid "Installing system updates"
+msgstr "Systemaktualisierungen werden installiert"
+
+#: updates/atoll-updates-notify:97
+msgid "No suspend and no shutdown until this is done."
+msgstr "Bis zum Ende gibt es weder Bereitschaft noch Ausschalten."
+
+#: updates/atoll-updates-notify:109
+msgid "No system updates for a week"
+msgstr "Seit einer Woche keine Systemaktualisierungen"
+
+#: updates/atoll-updates-notify:110
+msgid ""
+"They are looked for on a network that is not metered, such as Wi-Fi. If "
+"there was one, a package source does not answer or has a wrong signature."
+msgstr ""
+"Gesucht wird in einem Netzwerk ohne getaktete Verbindung, etwa im WLAN. War "
+"eines da, antwortet eine Paketquelle nicht oder hat eine falsche Signatur."
+
+#: updates/atoll-updates-notify:129
+msgid "Install"
+msgstr "Installieren"
+
+#: updates/atoll-updates-notify:129
+msgid "Restart…"
+msgstr "Neu starten …"
+
+#: updates/org.atoll.system-update.policy:15
+msgid "Install system updates"
+msgstr "Systemaktualisierungen installieren"
+
+#: updates/org.atoll.system-update.policy:16
+msgid "Authentication is required to install system updates"
+msgstr ""
+"Zum Installieren von Systemaktualisierungen ist eine Legitimierung "
+"erforderlich"
+
+#: updates/org.atoll.SystemUpdate.desktop:3
+msgid "System Update"
+msgstr "Systemaktualisierung"
+
+#: updates/org.atoll.SystemUpdate.desktop:4
+msgid "Notifications about system updates"
+msgstr "Benachrichtigungen über Systemaktualisierungen"
 
 #: shell-atoll/rotationbutton.js:19
 msgid "Rotate screen"

@@ -22,7 +22,8 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
+          apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps \
+            build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
             gnome-settings-daemon-common gir1.2-gnomeqr-4.0 dconf-service dconf-gsettings-backend alsa-utils
@@ -176,6 +177,8 @@ jobs:
       - name: flatpak-remotes.sh --online
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sh atoll/tests/flatpak-remotes.sh --online
+      - name: updates.sh on the package (system updates with real apt and dpkg; last, it takes this container's apt sources)
+        run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/updates.sh "$(ls atoll-updates_*_all.deb)"
       - uses: actions/upload-artifact@v4
         with:
           name: atoll-packages

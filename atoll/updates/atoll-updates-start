@@ -1,0 +1,5 @@
+#!/bin/sh
+# atoll-updates-start: what pkexec runs for the notification's "Install" (polkit action org.atoll.system-update). It
+# starts the installation's unit and nothing else; it takes no argument, so a caller has nothing to choose.
+[ $# = 0 ] || { echo "usage: atoll-updates-start" >&2; exit 2; }
+exec /usr/bin/systemctl start --no-block atoll-updates-install.service
