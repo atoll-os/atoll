@@ -9,6 +9,7 @@
 # systemctl. Not here: systemd running the units, polkit, a real suspend.
 set -eu
 [ "${ATOLL_TEST_THROWAWAY:-}" = 1 ] && [ "$(id -u)" = 0 ] || { echo "ATOLL_TEST_THROWAWAY=1 and root: this changes the system it runs on" >&2; exit 2; }
+for c in gpg gpg-agent apt-ftparchive dbus-daemon pkill unattended-upgrade; do command -v $c > /dev/null || { echo "needs $c" >&2; exit 2; }; done
 here=$(cd "$(dirname "$0")" && pwd)
 deb=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 FAILS=0
@@ -50,10 +51,14 @@ key() { gpg --batch --quiet --passphrase '' --quick-generate-key "$1" ed25519 si
 key good@example.org; key bad@example.org
 gpg --export good@example.org > /usr/share/keyrings/test.gpg
 # release ARCHIVE ORIGIN CODENAME [KEY]
+stamp=0
 release() {
+	stamp=$((stamp + 1))
 	(cd "$t/www/$1" && rm -f InRelease Release && apt-ftparchive packages . > Packages 2> /dev/null &&
 		apt-ftparchive -o APT::FTPArchive::Release::Origin="$2" -o APT::FTPArchive::Release::Codename="$3" release . > "$t/Release" &&
-		gpg --batch --yes --quiet -u "${4:-good@example.org}" --clearsign -o InRelease "$t/Release")
+		gpg --batch --yes --quiet -u "${4:-good@example.org}" --clearsign -o InRelease "$t/Release" &&
+		# a second one in the same second is "not modified" for apt
+		touch -d "@$(($(date +%s) + stamp))" InRelease Packages)
 }
 port=$((20000 + $$ % 20000))
 source() { printf 'deb [signed-by=/usr/share/keyrings/test.gpg] http://localhost:%s/%s ./\n' $port "$1"; }
