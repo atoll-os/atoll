@@ -10,8 +10,6 @@ atoll (0.1.30) unstable; urgency=medium
     at the end of the call. The unit tests (profile choice, version check,
     WirePlumber's profile pods) run in libcall-ui; the handler against a
     card has not been run. Not yet tested on a phone.
-  * atoll-apps: depends on gnome-calls >= 51.1-1+atoll2, and
-    image/archive-builds.atoll names it.
   * shell@atoll: the keyring's password dialog no longer stays on under the
     lock screen when the shell was still turning its components on as the
     extension started. The shell and the extension then each made one, and
@@ -63,8 +61,7 @@ atoll (0.1.30) unstable; urgency=medium
   * tests: chargesound.sh, locksound.sh.
   * settings: GNOME Settings' Sound panel has the two switches (Charging
     Sounds, Lock Sounds). gnome-control-center 1:51.1-2+atoll4
-    (atoll/settings), pinned at e83ef21f. Not in atoll-apps' Depends yet:
-    that names +atoll4 once Atoll's archive has it.
+    (atoll/settings), pinned at e83ef21f.
   * tests: apps.sh lets atoll-apps ask for an older GNOME Settings than the
     one build.sh builds.
   * image: no vibeos-vibe, vibeos-navi and vibeos-software in Atoll's image
@@ -97,6 +94,25 @@ atoll (0.1.30) unstable; urgency=medium
     and nothing gave it back to the earpiece. Measured on a 6T without a
     call: both profiles, back and forth, with a tone and the phone's own
     microphone. With a call not yet tested.
+  * shell@atoll: one part for the reasons to stay awake (stayawake.js): the
+    Stay Awake tile, media that plays and a hotspot that is on share one
+    inhibitor and one hook on the power key. A hotspot keeps the phone awake
+    with the screen off. A pause holds on for 3 minutes, a player that is gone
+    for 30 s. An installation that begins later is seen (logind's signal).
+  * shell@atoll: held awake with the lock turned off in Settings, the power
+    key only turns the panel off.
+  * shell@atoll: keyrepeat.js and volumegrabs.js are gone, nothing read them.
+  * shell@atoll: a password prompt that is over no longer fills the journal
+    at each lock.
+  * tests: stayawake-shell.sh presses the power key in a running shell.
+  * archive, image: Debian's WebKitGTK instead of VibeOS's 2.54.3-1+neo6,
+    which lacks the five security fixes of 2.54.4 (WSA-2026-0008). Phones get
+    it with the upgrade after this one: atoll-archive-keyring has the hold on
+    +neo6 lifted. VibeOS's patches for smoother scrolling in web pages go
+    with it.
+  * atoll-apps: depends on gnome-calls >= 51.1-1+atoll3 and
+    gnome-control-center >= 1:51.1-2+atoll4, and image/archive-builds.atoll
+    names that Calls.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 21 Dec 2026 22:00:00 +0100
 
