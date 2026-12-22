@@ -521,6 +521,40 @@ async function pendingAtStart() {
     check('update pending at the start: nothing thrown', errors.length === 0);
 }
 
+// destroyed after any number of promise steps of a round, the keyring loaded before or not: the rest of the round does
+// nothing more, and no watch on the bus is left
+async function destroyedInARound() {
+    const thrown = [], watched = [];
+    for (const loaded of [false, true]) {
+        for (let steps = 0; steps <= 40; steps++) {
+            /* eslint-disable no-await-in-loop */
+            prompterOwner = null;
+            const mode = new Mode();
+            if (!loaded)
+                mode.set(LOCKED, true);
+            const manager = new Manager(mode);
+            manager.release();
+            await settle();
+            if (loaded)
+                manager._allComponents.keyring._registered = true;
+            const bus = fakeBus();
+            const before = errors.length;
+            const sync = new ComponentSync(manager, mode, load, bus);
+            for (let i = 0; i < steps; i++)
+                await null;
+            sync.destroy();
+            await settle();
+            if (errors.length !== before)
+                thrown.push(`${loaded} ${steps}`);
+            if (bus.active)
+                watched.push(`${loaded} ${steps}`);
+            /* eslint-enable no-await-in-loop */
+        }
+    }
+    check(`destroyed in a round: nothing thrown ${thrown.join()}`, !thrown.length);
+    check(`destroyed in a round: the bus no longer watched ${watched.join()}`, !watched.length);
+}
+
 const loop = new GLib.MainLoop(null, false);
 (async () => {
     await run('unsynced', false, true);
@@ -533,6 +567,7 @@ const loop = new GLib.MainLoop(null, false);
     await promptUnderLock(true);
     await disableTwice();
     await pendingAtStart();
+    await destroyedInARound();
 })().catch(e => {
     logError(e);
     failed++;
