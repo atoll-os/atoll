@@ -1,0 +1,236 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 12:00:00 +0100
+Subject: [PATCH] shared-qmi: don't lose early indications when injecting
+ assistance data
+
+Each part of the assistance data is acknowledged twice: by the response to
+the request and by an indication with the result. The handler of the
+indication was only connected once the response had been processed. A modem
+that sends the indication first, seen by others on Qualcomm SoCs reached
+over QRTR, then had its indication dropped, and 10 seconds later the
+injection failed with "Failed to receive indication with the server update
+result", on the first part.
+
+Connect the handler and start the timeout before sending the request, for
+both the predicted orbits and the XTRA data messages. The request's own
+callback now holds a reference to the task, which the indication may have
+completed by then. The handler is also disconnected when the timeout fires.
+
+This is what merge requests !1473 (closed) and !1456 (open, XTRA data
+message only) do, written for 1.24.2 with the shared cleanup in one place.
+
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/1473
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/1456
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/issues/1128
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/issues/417
+---
+
+--- a/src/mm-shared-qmi.c
++++ b/src/mm-shared-qmi.c
+@@ -6811,13 +6811,26 @@
+     return g_task_propagate_boolean (G_TASK (res), error);
+ }
+ 
++/* The indication handler and the timeout share one reference to the task: the
++ * first one to run stops the other. Returns FALSE if none was waiting any more,
++ * i.e. if the task was already completed. */
+ static gboolean
+-loc_location_inject_data_indication_timed_out (GTask *task)
++inject_assistance_data_stop_waiting (InjectAssistanceDataContext *ctx)
+ {
+-    InjectAssistanceDataContext *ctx;
++    if (!ctx->indication_id)
++        return FALSE;
+ 
+-    ctx = g_task_get_task_data (task);
++    g_signal_handler_disconnect (ctx->client, ctx->indication_id);
++    ctx->indication_id = 0;
++    g_source_remove (ctx->timeout_id);
+     ctx->timeout_id = 0;
++    return TRUE;
++}
++
++static gboolean
++loc_location_inject_data_indication_timed_out (GTask *task)
++{
++    inject_assistance_data_stop_waiting (g_task_get_task_data (task));
+ 
+     g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+                              "Failed to receive indication with the server update result");
+@@ -6832,9 +6845,10 @@
+                                              QmiIndicationLocInjectXtraDataOutput *output,
+                                              GTask                                *task)
+ {
+-    InjectAssistanceDataContext *ctx;
+-    QmiLocIndicationStatus       status;
+-    GError                      *error = NULL;
++    QmiLocIndicationStatus  status;
++    GError                 *error = NULL;
++
++    inject_assistance_data_stop_waiting (g_task_get_task_data (task));
+ 
+     if (!qmi_indication_loc_inject_xtra_data_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+@@ -6850,14 +6864,6 @@
+         return;
+     }
+ 
+-    ctx = g_task_get_task_data (task);
+-
+-    g_source_remove (ctx->timeout_id);
+-    ctx->timeout_id = 0;
+-
+-    g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-    ctx->indication_id = 0;
+-
+     inject_xtra_data_next (task);
+ }
+ 
+@@ -6874,23 +6880,19 @@
+ 
+     output = qmi_client_loc_inject_xtra_data_finish (client, res, &error);
+     if (!output || !qmi_message_loc_inject_xtra_data_output_get_result (output, &error)) {
++        /* Nothing to do if the task was already completed */
++        if (!inject_assistance_data_stop_waiting (ctx)) {
++            g_error_free (error);
++            goto out;
++        }
+         g_task_return_error (task, error);
+         g_object_unref (task);
+-        goto out;
+     }
+ 
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "inject-xtra-data",
+-                                           G_CALLBACK (loc_location_inject_xtra_data_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
+-                                             task);
+ out:
+     if (output)
+         qmi_message_loc_inject_xtra_data_output_unref (output);
++    g_object_unref (task);
+ }
+ 
+ static void
+@@ -6939,6 +6941,17 @@
+ 
+     ctx->i += count;
+ 
++    /* The task ownership is shared between signal and timeout; the one which is
++     * scheduled first will cancel the other. Connect before sending the request:
++     * the indication may arrive before the response. */
++    ctx->indication_id = g_signal_connect (ctx->client,
++                                           "inject-xtra-data",
++                                           G_CALLBACK (loc_location_inject_xtra_data_indication_cb),
++                                           task);
++    ctx->timeout_id = g_timeout_add_seconds (10,
++                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
++                                             task);
++
+     mm_obj_dbg (self, "injecting xtra data: %" G_GSIZE_FORMAT " bytes (%u/%u)",
+                 count, (guint) ctx->n_part, (guint) ctx->total_parts);
+     qmi_client_loc_inject_xtra_data (ctx->client,
+@@ -6946,7 +6959,7 @@
+                                      10,
+                                      NULL,
+                                      (GAsyncReadyCallback) inject_xtra_data_ready,
+-                                     task);
++                                     g_object_ref (task));
+ 
+     qmi_message_loc_inject_xtra_data_input_unref (input);
+ }
+@@ -6974,9 +6987,10 @@
+                                                          QmiIndicationLocInjectPredictedOrbitsDataOutput *output,
+                                                          GTask                                           *task)
+ {
+-    InjectAssistanceDataContext *ctx;
+-    QmiLocIndicationStatus       status;
+-    GError                      *error = NULL;
++    QmiLocIndicationStatus  status;
++    GError                 *error = NULL;
++
++    inject_assistance_data_stop_waiting (g_task_get_task_data (task));
+ 
+     if (!qmi_indication_loc_inject_predicted_orbits_data_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+@@ -6992,14 +7006,6 @@
+         return;
+     }
+ 
+-    ctx = g_task_get_task_data (task);
+-
+-    g_source_remove (ctx->timeout_id);
+-    ctx->timeout_id = 0;
+-
+-    g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-    ctx->indication_id = 0;
+-
+     inject_assistance_data_next (task);
+ }
+ 
+@@ -7016,6 +7022,11 @@
+ 
+     output = qmi_client_loc_inject_predicted_orbits_data_finish (client, res, &error);
+     if (!output || !qmi_message_loc_inject_predicted_orbits_data_output_get_result (output, &error)) {
++        /* Nothing to do if the task was already completed */
++        if (!inject_assistance_data_stop_waiting (ctx)) {
++            g_error_free (error);
++            goto out;
++        }
+         /* Try with InjectXtra if InjectPredictedOrbits is unsupported */
+         if (g_error_matches (error, QMI_PROTOCOL_ERROR, QMI_PROTOCOL_ERROR_NOT_SUPPORTED)) {
+             g_error_free (error);
+@@ -7025,21 +7036,12 @@
+         g_prefix_error (&error, "QMI operation failed: ");
+         g_task_return_error (task, error);
+         g_object_unref (task);
+-        goto out;
+     }
+ 
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "inject-predicted-orbits-data",
+-                                           G_CALLBACK (loc_location_inject_predicted_orbits_data_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
+-                                             task);
+ out:
+     if (output)
+         qmi_message_loc_inject_predicted_orbits_data_output_unref (output);
++    g_object_unref (task);
+ }
+ 
+ static void
+@@ -7092,6 +7094,17 @@
+ 
+     ctx->i += count;
+ 
++    /* The task ownership is shared between signal and timeout; the one which is
++     * scheduled first will cancel the other. Connect before sending the request:
++     * the indication may arrive before the response. */
++    ctx->indication_id = g_signal_connect (ctx->client,
++                                           "inject-predicted-orbits-data",
++                                           G_CALLBACK (loc_location_inject_predicted_orbits_data_indication_cb),
++                                           task);
++    ctx->timeout_id = g_timeout_add_seconds (10,
++                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
++                                             task);
++
+     mm_obj_dbg (self, "injecting predicted orbits data: %" G_GSIZE_FORMAT " bytes (%u/%u)",
+                 count, (guint) ctx->n_part, (guint) ctx->total_parts);
+     qmi_client_loc_inject_predicted_orbits_data (ctx->client,
+@@ -7099,7 +7112,7 @@
+                                                  10,
+                                                  NULL,
+                                                  (GAsyncReadyCallback) inject_predicted_orbits_data_ready,
+-                                                 task);
++                                                 g_object_ref (task));
+ 
+     qmi_message_loc_inject_predicted_orbits_data_input_unref (input);
+ }
