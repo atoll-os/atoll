@@ -1,9 +1,9 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: priel
 Upstream-Contact: Pascal Garber <pascal@artandcode.studio>
-Source: https://github.com/JumpLink/priel
-Comment: The upstream tarball is a git archive of the commit named in the
- commit file next to debian/. The library (src/) is LGPL-2.1-or-later; its
+Source: https://github.com/atoll-os/priel
+Comment: The upstream tarball is GitHub's archive of Priel's release tag, pinned
+ by its sha256 in Atoll's atoll/priel/build.sh. The library (src/) is LGPL-2.1-or-later; its
  behaviour layer (behaviour/, statically linked in, not installed) is MIT.
 
 Files: *
@@ -34,8 +34,9 @@ Comment: Ported from libspongy (MIT, with its author's leave); the constants
 License: Expat and Apache-2.0
 
 Files: README.md AGENTS.md NOTICE docs/* .editorconfig .clang-format .gitignore
-       po/* subprojects/*.wrap .github/* bench/traces/* demo/data/*
-       demo/*.xml.in demo/*.desktop.in demo/*.json
+       po/*.po po/*.pot po/LINGUAS po/POTFILES.in subprojects/*.wrap .github/*
+       bench/traces/* demo/data/* demo/icons/* demo/*.xml.in demo/*.desktop.in
+       demo/*.json npm/*
 Copyright: 2026 Pascal Garber
 License: CC0-1.0
 
@@ -80,6 +81,7 @@ License: Apache-2.0
 
 License: CC0-1.0
  To the extent possible under law, the author has waived all copyright and
- related or neighboring rights to these files. The full legal code is in
- LICENSES/CC0-1.0.txt of the source package, and at
- https://creativecommons.org/publicdomain/zero/1.0/legalcode.
+ related or neighboring rights to these files.
+ .
+ On Debian systems, the complete text of the CC0 1.0 Universal license can be
+ found in /usr/share/common-licenses/CC0-1.0.

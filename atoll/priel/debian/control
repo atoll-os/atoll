@@ -5,17 +5,17 @@ Maintainer: Pascal Garber <pascal@artandcode.studio>
 Build-Depends: debhelper-compat (= 13),
                dh-sequence-gir,
                gettext,
-               gir1.2-adw-1 (>= 1.10),
-               gir1.2-gtk-4.0 (>= 4.24),
+               gir1.2-adw-1 (>= 1.9),
+               gir1.2-gtk-4.0 (>= 4.22),
                gobject-introspection,
-               libadwaita-1-dev (>= 1.10),
-               libgtk-4-dev (>= 4.24),
+               libadwaita-1-dev (>= 1.9),
+               libgtk-4-dev (>= 4.22),
                meson (>= 1.0.0),
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
-Homepage: https://github.com/JumpLink/priel
-Vcs-Git: https://github.com/JumpLink/atoll.git
-Vcs-Browser: https://github.com/JumpLink/atoll
+Homepage: https://github.com/atoll-os/priel
+Vcs-Git: https://github.com/atoll-os/atoll.git
+Vcs-Browser: https://github.com/atoll-os/atoll
 
 Package: libpriel-0-0
 Architecture: any
@@ -44,11 +44,13 @@ Package: libpriel-0-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: gir1.2-priel-0 (= ${binary:Version}),
-         libadwaita-1-dev (>= 1.10),
-         libgtk-4-dev (>= 4.24),
+Depends: ${gir:Depends},
+         gir1.2-priel-0 (= ${binary:Version}),
+         libadwaita-1-dev (>= 1.9),
+         libgtk-4-dev (>= 4.22),
          libpriel-0-0 (= ${binary:Version}),
          ${misc:Depends},
+Provides: ${gir:Provides}
 Description: touch-first Adwaita widgets - development files
  Priel is a set of Adwaita widgets that libadwaita does not ship, for phones
  and touch screens.
