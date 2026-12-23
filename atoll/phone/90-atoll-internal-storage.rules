@@ -1,0 +1,11 @@
+# Origin: VibeOS's session/90-vibeos-internal-storage.rules at 772f20d3 (https://github.com/pulpoff/vibeos), GPL-3.0-or-later.
+# Changed: without the rules that mount an ext4 card or USB drive by itself, as in VibeOS 0.1.8.
+#
+# The phone's own storage is not a drive to open: Android's partitions on it (modem, persist, vendor and others) and the
+# system's own. udisks marks them ignored, so Files and the file picker leave them out; an SD card or a USB drive still
+# shows. After 60-persistent-storage.rules, which sets ID_PATH.
+
+# UFS: the host controller's platform device is named ufs or ufshc (1d84000.ufshc on Qualcomm's sdm845)
+SUBSYSTEM=="block", ENV{ID_PATH}=="platform-*.ufs*", ENV{UDISKS_IGNORE}="1"
+# eMMC: the card is type MMC (an SD card is type SD)
+SUBSYSTEM=="block", KERNEL=="mmcblk*", ATTRS{type}=="MMC", ENV{UDISKS_IGNORE}="1"
