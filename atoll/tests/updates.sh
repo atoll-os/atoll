@@ -82,7 +82,7 @@ dpkg -i "$t"/www/old/*.deb > /dev/null
 apt-mark hold t-hold > /dev/null
 echo mine > /etc/t-conf
 printf 'Package: t-pinned\nPin: release o=Debian\nPin-Priority: -1\n' > /etc/apt/preferences.d/test
-# as atoll-builds.pref has mutter: the build of an archive that is no source of updates, pinned over Debian's
+# as vibeos-builds.pref pins VibeOS's builds: the build of an archive that is no source of updates, pinned over Debian's
 pkg vibeos t-gp 1.0+gp1; dpkg -i "$t/www/vibeos/t-gp_1.0+gp1_all.deb" > /dev/null
 printf '\nPackage: t-gp\nPin: version /\\+gp[0-9]+$/\nPin-Priority: 1001\n' >> /etc/apt/preferences.d/test
 # the archives: Debian's, Atoll's and somebody else's

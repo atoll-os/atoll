@@ -52,8 +52,8 @@ Why not something else:
   to leave it alone, because modules without their kernel would leave the phone without modem and Wi-Fi. So the updates
   here cannot break them, **and kernel security fixes need a new device zip**. The programs for the modem (`qrtr`,
   `rmtfs`, `tqftpserv` and others) are held by the phone's first boot; ModemManager and NetworkManager are Atoll's builds.
-- **Debian's versions of a package with a pinned build** (`atoll-builds.pref`: VibeOS's mutter, Atoll's libcamera,
-  ModemManager, NetworkManager and others). One that lacks a security fix by it is counted in the notification.
+- **Debian's versions of a package with a pinned build** (`atoll-builds.pref`: Atoll's libcamera, ModemManager,
+  NetworkManager and others). One that lacks a security fix by it is counted in the notification.
 - Flatpaks: GNOME Software updates them.
 
 An update of ModemManager or NetworkManager restarts its service, which ends a call or the connection. A call that comes

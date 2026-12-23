@@ -5,6 +5,12 @@
 # libpisp1, libpisp-common and libyuv0 were here for the 6T's +fajita libcamera 0.7, which the device zip no longer
 # carries (archive-builds.atoll has the 6T's libcamera now, and apt brings what it needs).
 # WebKitGTK 6.0: build-system.sh insists on VibeOS's +neo6 (2.54.3), which lacks the security fixes of 2.54.4; Debian's
-# replaces it afterwards (atoll-builds.pref's pin makes it apt's choice).
+# replaces it afterwards.
 pkg libwebkitgtk-6.0-4 2.54.5-1
 pkg libjavascriptcoregtk-6.0-1 2.54.5-1
+# mutter: the same with VibeOS's 51.0-3+gp1. The login screen and the plain GNOME session use it, Atoll's session has its
+# own in /opt/gnome-mobile.
+pkg libmutter-51-0 51.0-3
+pkg gir1.2-mutter-51 51.0-3
+pkg mutter-common 51.0-3
+pkg mutter-common-bin 51.0-3
