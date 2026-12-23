@@ -53,8 +53,8 @@ Build the packages on Debian sid: `cd atoll && dpkg-buildpackage -us -uc -b`.
 Try the session without a phone: [`atoll/sim`](../atoll/sim/README.md) runs it in a container,
 with a remote control and an MCP server for agents.
 
-How adaptive the shipped apps are (libadwaita widgets, declared widths, touch):
-[`atoll/docs/adaptive-apps.md`](../atoll/docs/adaptive-apps.md).
+How the shipped GNOME apps do on a phone, and which ones Atoll forks in which order:
+[`atoll/docs/mobile-apps.md`](../atoll/docs/mobile-apps.md).
 
 ## Branches and merging
 
