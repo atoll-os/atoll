@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=20bdd7250dca143e2b4e0f1228a541c9e38e74a2
+COMMIT=c798461dbef816e39641810ad1027a2d3bb0abb7
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
-VERSION=51.3-1+atoll2
+VERSION=51.3-1+atoll3
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -64,6 +64,9 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 {
 	printf 'epiphany-browser (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Web for a phone (atoll-os/epiphany, PATCHES.md).\n'
+	printf '  * The downloads are a sheet; a finished one opens from its message.\n'
+	printf '  * The start page has two columns and undistorted pictures.\n'
+	printf '  * Web apps: a message when one is installed, and a list that fits in 360 px.\n'
 	printf '  * Pull a page down at its top to reload it.\n'
 	printf '  * With an on-screen keyboard open the field stays in view and the bars make room.\n'
 	printf '  * Swipe a tab in the overview to the side to close it.\n'
