@@ -11,7 +11,6 @@ shell-atoll/chargesound.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/componentsync.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/oskfocus.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/onlineaccounts.js usr/share/gnome-shell/extensions/shell@atoll
-shell-atoll/language.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/gc.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/turns.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/locksound.js usr/share/gnome-shell/extensions/shell@atoll
