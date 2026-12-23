@@ -25,6 +25,8 @@ on:
       - "atoll/tests/shade-pages.*"
       - "atoll/tests/lock-screen-keyboard.*"
       - "atoll/tests/keyboard-fit.*"
+      - "atoll/tests/oskfocus*"
+      - "atoll/shell-atoll/oskfocus.js"
       - "atoll/tests/call-lock*"
       - "atoll/tests/ringing-lock*"
       - "atoll/tests/lock-window*"
@@ -156,6 +158,8 @@ jobs:
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-fit.sh (a window above the on-screen keyboard)
         run: sh atoll/tests/keyboard-fit.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: oskfocus.sh (shell@atoll wraps this keyboard's open and close)
+        run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
       - name: call-lock.sh (a call over the lock screen, and nothing else)
         run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
