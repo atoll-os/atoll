@@ -21,7 +21,7 @@ pkg libnm0 1.58.1-1+fajita1
 pkg gir1.2-nm-1.0 1.58.1-1+fajita1
 pkg network-manager-tui 1.58.1-1+fajita1
 pkg network-manager-l10n 1.58.1-1+fajita1
-pkg gnome-calls 51.1-1+atoll4
+pkg gnome-calls 51.1-1+atoll5
 pkg gnome-software 51.1-1+next202612130119
 pkg gnome-software-common 51.1-1+next202612130119
 pkg gnome-software-plugin-flatpak 51.1-1+next202612130119
