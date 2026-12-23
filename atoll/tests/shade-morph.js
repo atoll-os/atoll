@@ -519,7 +519,9 @@ async function phone() {
         };
         info(`E: ${moving.length} frames after the release, ${off(release.velocity).toFixed(1)} px from the spring with the ` +
             `finger's velocity, ${off(0).toFixed(1)} px from one without`);
-        check('E: from the moment of the release on, frame by frame', moving.length > 0 && off(release.velocity) <= 1 && off(release.velocity) < off(0),
+        // a busy machine draws a frame late: 1.0 px off was seen for the right spring, 3.3 for the one without the velocity
+        check('E: from the moment of the release on, frame by frame', moving.length > 0 && off(release.velocity) <= 2 &&
+            off(release.velocity) < off(0) / 2,
             `${off(release.velocity).toFixed(1)} ${off(0).toFixed(1)}`);
 
         // caught on its way; again if the machine was so busy that the shade was there before the finger
