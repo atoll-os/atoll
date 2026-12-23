@@ -23,38 +23,33 @@ Classes: `phone-only` (wrong or meaningless without phone hardware or the phone 
 | Restart to Bootloader | A power-menu item reboots with logind's reboot parameter `bootloader` | Shows only when `/proc/device-tree` has `mode-bootloader`; a desktop has no device tree | No-op | phone-only | `atoll/shell-atoll/bootloader.js` |
 | Switch Session | A power-menu item runs `atoll-try-session`: it sets the automatic login's session and restarts GDM | Exists because the phone logs in automatically and never shows GDM's chooser. On a desktop it is redundant and restarts GDM, which ends the session | Hide: GDM's own session chooser covers it | phone-only | `atoll/shell-atoll/sessionswitch.js` |
 | Keyboard shell | A D-Bus interface (`vibeos.Shell` / `KeyboardOverlap`) for apps that make room for the on-screen keyboard | Only meaningful while GNOME's on-screen keyboard is up; the overlap stays 0 without it | No-op | phone-only | `atoll/shell-atoll/keyboardshell.js` |
-| Word suggestions | Fills the on-screen keyboard's suggestion strip from VibeOS's word lists | The strip exists only while the on-screen keyboard is up. A hardware keyboard never shows it | No-op | phone-only | `atoll/shell-atoll/wordsuggestions.js` |
+| Word suggestions | Fills the on-screen keyboard's suggestion strip from the word lists in `shell-atoll/words/` | The strip exists only while the on-screen keyboard is up. A hardware keyboard never shows it | No-op | phone-only | `atoll/shell-atoll/wordsuggestions.js` |
 | Workspace leftovers reset | Resets `dynamic-workspaces=false` and `num-workspaces=1` that a VibeOS session left in dconf | Runs only when those exact user values are set, which only a VibeOS session writes | Keep | both | `atoll/shell-atoll/workspaces.js` |
 | Locked startup | Holds the shell's startup and locks the screen at every session start | The session starts through automatic login, so it must start locked. Without a lock screen (no GDM) the stage stays hidden and the session is unusable | Different default: lock only after an automatic login, not after a login the user made themselves | phone-only | `atoll/shell-atoll/extension.js` (`holdAtStartup`, `lockAtStartup`) |
 | Favourites reset on phone | Clears favourites that GNOME Shell Mobile's app grid dropped when the size class became XSMALL | Active only in the XSMALL (phone) size class | No-op on a desktop size class | phone-only | `atoll/shell-atoll/extension.js` (`forgetFavoritesOnPhone`) |
 | Overview gesture layout | Lays out the overview controls before the first bottom-edge gesture after a held startup | A workaround for GNOME Mobile's gesture and the held startup; guarded, so it does nothing where the pieces are missing | No-op where `holdStartup()` does not exist | phone-only | `atoll/shell-atoll/extension.js` (`layOutBeforeOverviewGesture`) |
 
-## Shell parts imported from shell@vibeos
+## Shell parts from VibeOS's extension
 
-Not read, except where a row says that this tree carries the module. Each row states what `atoll/shell-atoll/extension.js`
-says they do.
+Carried in this tree (`atoll/shell-atoll/`); nothing is imported from `shell@vibeos`. They run on a computer too.
 
-| Part | What extension.js says it does | Class | File |
+| Part | What it does | Class | File |
 | --- | --- | --- | --- |
-| componentsync | Turns off shell components the session mode does not list; owns the keyring prompter, so a locked start does not get a standalone prompter with no keyboard | unclear | `atoll/shell-atoll/extension.js` |
-| displaychange | GNOME's "Keep these display settings?" answered on the built-in panel, where a finger can reach it | unclear | `atoll/shell-atoll/extension.js` |
-| cutout | The camera hole's geometry, for apps to keep clear of it | unclear (the purpose is phone-only) | `atoll/shell-atoll/extension.js` |
-| language | The shell's password prompt follows a language that VibeOS's Settings sets (`vibeos.Locale.Changed`). Carried in this tree | unclear | `atoll/shell-atoll/language.js` |
-| gc | Moves the JavaScript heap collection to a moment the screen is still. Carried in this tree | unclear | `atoll/shell-atoll/gc.js` |
-| mipmaps | Skips mipmap rebuilds for windows drawn small | unclear | `atoll/shell-atoll/extension.js` |
-| framelog | Writes frame times to the journal while a runtime file exists | unclear | `atoll/shell-atoll/extension.js` |
-| oskfocus | Opens the on-screen keyboard for a tapped text field, also where the app never asks | unclear (the purpose is touch-only) | `atoll/shell-atoll/extension.js` |
-| sounds | The on-screen keyboard's key sounds | unclear | `atoll/shell-atoll/extension.js` |
-| keyhaptics | Starts feedbackd; the keys tick under the finger | unclear | `atoll/shell-atoll/extension.js` |
-| keyboard/motion.js | The keyboard's slide animation, exposed by keyboardshell.js | unclear | `atoll/shell-atoll/extension.js` |
-| turns.js | The phone turn math the rotation suggestion uses. Carried in this tree | unclear | `atoll/shell-atoll/turns.js` |
+| componentsync | Turns off shell components the session mode does not list; owns the keyring prompter, so a locked start does not get a standalone prompter with no keyboard | unclear | `atoll/shell-atoll/componentsync.js` |
+| gc | Moves the JavaScript heap collection to a moment the screen is still | unclear | `atoll/shell-atoll/gc.js` |
+| mipmaps | Skips mipmap rebuilds for windows drawn small | unclear | `atoll/shell-atoll/mipmaps.js` |
+| framelog | Writes frame times to the journal while a runtime file exists | both | `atoll/shell-atoll/framelog.js` |
+| oskfocus | Opens the on-screen keyboard for a tapped text field, also where the app never asks | unclear (the purpose is touch-only) | `atoll/shell-atoll/oskfocus.js` |
+| keyhaptics | Starts feedbackd; the on-screen keyboard's keys tick under the finger | unclear (without a motor nothing ticks) | `atoll/shell-atoll/keyhaptics.js` |
+| keyboardmotion | The keyboard's slide, told to apps by keyboardshell.js | phone-only | `atoll/shell-atoll/keyboardmotion.js` |
+| turns | The phone turn math the rotation suggestion uses | unclear | `atoll/shell-atoll/turns.js` |
 
 ## Packages and services
 
 | Part | What it does | Why phone-only or fine on desktop | Desktop needs | Class | File |
 | --- | --- | --- | --- | --- | --- |
 | atoll-session | The GNOME session, its mode file, the alarm migration unit, the session drop-ins | No phone hardware behind it; the automatic login and the locked start are image settings, not the package | Keep; decide automatic login separately | both | `atoll/debian/control`, `atoll/debian/atoll-session.install` |
-| gnome-shell-extension-atoll | The extension above; imports VibeOS's modules from the installed `shell@vibeos` | Depends on gnome-shell 51.x and gnome-shell-extension-vibeos; the two extensions are never enabled together | Keep | both | `atoll/debian/control` |
+| gnome-shell-extension-atoll | The extension above | Depends on gnome-shell 51.x; never enabled together with VibeOS's `shell@vibeos` | Keep | both | `atoll/debian/control` |
 | atoll-password | `atoll-set-own-password` (a PIN without passwd's length rules), `atoll-keyring-rekey`, `atoll-initial-setup-password`; the polkit grant reaches an active local session only | A PIN through PAM works on a desktop the same way; the grant refuses ssh and background sessions | Keep where desktop users get PINs; otherwise optional | both | `atoll/debian/control`, `atoll/password/` |
 | atoll-speech | A session D-Bus service that turns audio into text on the device (Moonshine, Vosk), one model package per language | Needs a microphone and a model package, no modem | Keep | both | `atoll/debian/control`, `atoll/speech/` |
 | atoll-wakeup | The service behind `vibeos.Wakeup`: wakes the device from suspend for alarms and holds it awake for 30 s; it runs in vibeos-daemons' unit | Needs a real-time clock that can wake the device; without one the timer only fires while it is awake | Keep | both | `atoll/debian/control`, `atoll/wakeup/` |

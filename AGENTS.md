@@ -19,8 +19,9 @@ when this repository is checked out there.
   `Atoll: merge VibeOS <version>` at every VibeOS release, before other work that day.
 - Atoll's packages are their own Debian source package in `atoll/` (`atoll/debian/`), so VibeOS's
   `debian/control` never needs a change. A new Atoll package is a binary package there.
-- `shell@atoll` and VibeOS's `shell@vibeos` are never enabled together: each imports the same
-  modules as its own instance, and both register the same GObject types.
+- `shell@atoll` and VibeOS's `shell@vibeos` are never enabled together: both patch the same
+  places of the shell. `shell@atoll` imports nothing from `shell@vibeos`; a module it needs is
+  copied into `atoll/shell-atoll/`, with a note of its origin.
 
 ## Tests
 

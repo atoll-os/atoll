@@ -37,8 +37,8 @@ GNOME Mobile keeps its own UI: Adwaita, its lock screen, its quick settings and 
 - a button to rotate the screen while auto-rotate is off;
 - Restart to Bootloader and Switch Session in the power menu.
 
-More phone functions come from modules of VibeOS's shell extension, which `shell@atoll` imports unchanged: among
-them the display cutout, haptics on the keyboard's keys and the system sounds. Atoll replaces them one by one.
+Some of its parts come from VibeOS's shell extension, among them the haptics on the keyboard's keys and the word
+suggestions. `shell@atoll` carries them itself and needs nothing of VibeOS's installed.
 
 ## The apps
 

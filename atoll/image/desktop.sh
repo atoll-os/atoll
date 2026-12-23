@@ -9,9 +9,7 @@
 # the extension, the apps, the branding, atoll-mobile-shell with GNOME Shell Mobile and mutter-mobile in
 # /opt/gnome-mobile, as on the phone). VibeOS's own packages are not in it: VibeOS's apt archive is arm64 only
 # (Architectures: arm64 in its Release), so an amd64 image cannot carry libvibeos, VibeOS's mutter 51.0-3+gp1 or
-# WebKitGTK +neo. What VibeOS's shell extension is, is the tree's extension/ directory: the same JS, the same
-# architecture-free, installed here as shell@vibeos (as atoll/sim and the tests do). VibeOS's apps are not in it
-# either; Atoll's own apps (atoll-apps) are the ones the session shows.
+# WebKitGTK +neo. VibeOS's apps are not in it either; Atoll's own apps (atoll-apps) are the ones the session shows.
 #
 # The image is a computer's, not a phone's: systemd-hostnamed reads /etc/machine-info, and the shell asks it for the
 # machine's chassis (shell-atoll/chassis.js). CHASSIS=desktop there is what makes the extension leave the phone's
@@ -46,9 +44,10 @@ chmod 644 "$KT/all.gpg"
 cp "$repo/atoll/archive/atoll-archive-keyring.gpg" "$KT/atoll-archive-keyring.gpg"
 chmod 644 "$KT/atoll-archive-keyring.gpg"
 # 2. VibeOS's shell extension as a package of its own, for amd64: the tree's extension/ is the same JS VibeOS ships
-#    (the extension is architecture-free), but VibeOS's archive has no amd64 build of it, and Atoll's extension
-#    depends on it. The package carries the tree's extension/ and the version VibeOS's own has (1:0.1.8), so the
-#    dependency holds.
+#    (the extension is architecture-free), but VibeOS's archive has no amd64 build of it, and the Atoll
+#    extension in Atoll's archive depends on it up to 0.1.31. Nothing in the image runs it: this section goes once the
+#    archive has a newer one (the tree's, installed in step 4b, does not need it). The package carries the tree's
+#    extension/ and the version VibeOS's own has (1:0.1.8), so the dependency holds.
 VIBEOS_DEB=$OUT/gnome-shell-extension-vibeos_1.0.1.8_all.deb
 build_vibeos_deb() {
 	d=$(mktemp -d)
@@ -109,9 +108,9 @@ Section: admin
 Priority: optional
 Maintainer: Pascal Garber <pascal@artandcode.studio>
 Homepage: https://github.com/atoll-os/atoll
-Depends: gnome-shell (>= 51~), gnome-shell (<< 52~), gnome-shell-extension-vibeos (>= 1:0.1.8), dconf-gsettings-backend | gsettings-backend
+Depends: gnome-shell (>= 51~), gnome-shell (<< 52~), dconf-gsettings-backend | gsettings-backend
 Description: Atoll's shell extension, built from this tree
- The phone's functions for GNOME Shell Mobile, taken from VibeOS's extension without its look.
+ The phone's functions for GNOME Shell Mobile.
  Built from this tree for the amd64 image: the archive's build is older and has no chassis.js.
 EOF
 	dpkg-deb --build -Znone "$d" "$ATOLL_DEB" > /dev/null
@@ -163,11 +162,9 @@ rm -f "$M/tmp/gnome-shell-extension-atoll.deb"
 	exit 1
 }
 
-# 5. the schemas the shell reads: libvibeos's (VibeOS's shell modules read them, the tree's copy, as the tests do)
-#    and Atoll's own. Atoll's comes from the tree, not from the archive: the archive's build is older and its
-#    schema has no 'chassis' key, and the extension asks for that key to tell a phone from a computer.
+# 5. the schema the extension reads. It comes from the tree, not from the archive: the archive's build is older and
+#    its schema has no 'chassis' key, and the extension asks for that key to tell a phone from a computer.
 mkdir -p "$M/usr/share/glib-2.0/schemas"
-cp "$repo"/libvibeos/data/*.gschema.xml "$M/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$repo"/atoll/schemas/*.gschema.xml "$M/usr/share/glib-2.0/schemas/"
 grep -q 'key name="chassis"' "$M/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.atoll.gschema.xml" \
 	|| { echo "the shell's chassis key is missing from the image" >&2; exit 1; }

@@ -76,9 +76,8 @@ This is the usual reading of the licence texts, not legal advice.
 ## One fact that shapes the "how"
 
 Atoll's phone does not run the `extension/` in Atoll's tree. `atoll/image/fetch.sh` takes VibeOS's
-0.1.8 release debs, `shell-atoll` imports modules from that installed package, and
-`atoll/archive/atoll-builds.pref` keeps newer VibeOS packages off the phone. So a fix merged into the
-tree, or made by VibeOS since, does not reach the phone by itself.
+0.1.8 release debs, and `atoll/archive/atoll-builds.pref` keeps newer VibeOS packages off the phone. So a
+fix merged into the tree, or made by VibeOS since, does not reach the phone by itself.
 
 Taking the newer release is not a small step either: `gnome-shell-extension-vibeos` depends on
 `vibeos-launcher` and `vibeos-daemons` of its own version (`debian/control`), and 0.2.x adds apps
@@ -124,29 +123,43 @@ Effort: S up to a day, M a few days, L more. "Phone" means the change needs the 
   back (`c47dc89a`); a second keyring turn-off no longer leaves the other shell components undone
   (`29fd2834`). Atoll's own tree has the second fix (`0152212c`), but the phone does not.
 - **Upstream:** `extension/oskfocus.js`, `componentsync.js`, and the other files in `PARTS`
-  (`displaychange`, `cutout`, `language`, `gc`, `mipmaps`, `framelog`, `sounds`, `keyhaptics`,
+  then (`displaychange`, `cutout`, `language`, `gc`, `mipmaps`, `framelog`, `sounds`, `keyhaptics`,
   `turns`, `keyboard/suggest.js` with its word lists). `cutout.js` changed only for VibeOS's "GNOME
   shade" theme.
 - **Take:** copy the parts Atoll runs into `shell-atoll/`, a few per pull request, each with a test.
   This is ADR 0012 point 6 step 6: at the end `gnome-shell-extension-atoll` no longer depends on
   `gnome-shell-extension-vibeos`, and with it on `vibeos-launcher` and `vibeos-daemons`.
 - **Licence:** GPL-2.0-or-later.
-- **Carried so far:** `componentsync`, `oskfocus`, `keyboard/motion.js`, `keyboard/claims.js`
-  (`c1c71095`), then `language`, `gc` and `turns`, which read no schema and no `keyboard/` file.
-- **Still imported, and what each needs** (read at `772f20d3`):
+- **Carried:** `componentsync`, `oskfocus`, `keyboard/motion.js`, `keyboard/claims.js` (`c1c71095`),
+  `gc` and `turns`, then `keyhaptics`, `mipmaps`, `framelog` and `keyboard/suggest.js` with its word
+  lists. `gnome-shell-extension-atoll` imports nothing from `shell@vibeos` and does not depend on
+  `gnome-shell-extension-vibeos` any more.
+- **Dropped:** `cutout` (nothing of Atoll's read it), `displaychange` (a phone has no second
+  display; on a computer GNOME's own place is right), `sounds` (the key click never sounded: it waits
+  for VibeOS's volume panel), `language` (only VibeOS Settings sends its signal).
 
-  | File | Needs |
-  | --- | --- |
-  | `mipmaps.js` | nothing |
-  | `framelog.js` | `flagfile.js` |
-  | `displaychange.js` | `vibeos.Interface` `display-size` (optional: without the schema it always asks) |
-  | `cutout.js` | `units.js`, gmobile. The part starts only `Cutout`, which nothing in `shell-atoll` reads; `vibeos.Shell` `cutout-extend-apps` is `CutoutBand`'s, which Atoll does not start |
-  | `sounds.js` | `flagfile.js`, `vibeos.Shell` `keyboard-sounds` and `volume-change-sound` |
-  | `keyhaptics.js` | `sounds.js` (together with it) |
-  | `keyboard/suggest.js` | `keyboard/words/` (5.1 MB in the tree) |
+What still ties the image to `gnome-shell-extension-vibeos`, in the order to take it away:
 
-  `vibeos.Shell`'s schema is in `vibeos-launcher`, `vibeos.Interface`'s in `libvibeos`: the keys have to move to a
-  schema of Atoll's before those dependencies can go.
+1. `vibeos-session` depends on it, and `atoll/image/check-image.sh` wants `vibeos-session` in the image: "Switch
+   Session…" offers VibeOS's session. Leaving that session out is a decision, not a code change; what the Atoll
+   session uses of the package's (call routing, the login's drop-ins) has to move to `atoll-session` first.
+2. `vibeos-daemons` stays without it: `atoll-wakeup` is a drop-in on its `vibeos-wakeup.service`. It needs a unit and
+   D-Bus files of its own.
+3. `atoll/image/desktop.sh` builds a stand-in package for amd64, because the Atoll extension in the archive depends on
+   it up to 0.1.31. The section goes with the first archive that has a newer one.
+4. `atoll/sim/Containerfile.debian` installs it; whether the simulator's other packages bring all it needs is not
+   checked.
+
+Names of VibeOS's that `shell@atoll` still speaks, none of which needs the package:
+
+| Name | Where | Until |
+| --- | --- | --- |
+| bus name `vibeos.Shell` (`KeyboardOverlap`, `KeyboardMotion`, `HandleKeyboard`) | `keyboardshell.js` | the apps that follow the keyboard ask another name |
+| desktop file key `X-Vibeos-Keyboard` | `keyboardoverlays.js` | the same apps |
+| permission table `vibeos-privacy` | `privacy.js` | `vibeos-sandbox`'s WirePlumber script, which reads it, is Atoll's |
+| `sounds/vibeos/ui` of `vibeos-sounds` (Recommends) | `locksound.js` | Atoll has lock sounds of its own |
+| session `vibeos` | `sessionswitch.js`, `workspaces.js` | the image has no VibeOS session |
+| flag file `vibeos-frame-log` | `framelog.js`, `tests/shade-frames.sh` | nobody measures a phone with an older version |
 
 ### 3. Alarms: the wake-up hold survives a resume
 
