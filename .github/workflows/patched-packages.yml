@@ -16,6 +16,7 @@ on:
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
       - "patches/vte2.91/**"
+      - "patches/xdg-desktop-portal-gnome/**"
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
   push:
@@ -102,6 +103,17 @@ jobs:
           else
             echo "::warning::sid has VTE $(dpkg-query -W -f '${Version}' libvte-2.91-gtk4-0), not $v: the touch test runs on the build only"
           fi
+      - name: Debian's portal dialogs are too wide for a phone
+        if: matrix.source == 'xdg-desktop-portal-gnome'
+        run: |
+          # as for gjs: a newer version in sid says nothing about the patch
+          apt-get install -y -qq --no-install-recommends gnome-shell gjs dbus dbus-daemon xdg-desktop-portal-gnome
+          v=$(awk '$1 == "xdg-desktop-portal-gnome" { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${source:Version}' xdg-desktop-portal-gnome)" = "$v" ]; then
+            EXPECT=wide sh atoll/patched-packages/tests/portal-width.sh
+          else
+            echo "::warning::sid has xdg-desktop-portal-gnome $(dpkg-query -W -f '${Version}' xdg-desktop-portal-gnome), not $v: the width test runs on the build only"
+          fi
       - name: Build
         run: sh atoll/patched-packages/build.sh ${{ matrix.source }} "$PWD/out"
       - name: Location requests against a stand-in modem
@@ -124,6 +136,12 @@ jobs:
             ./out/libvte-2.91-common_*.deb ./out/libvte-2.91-gtk4-0_*.deb ./out/gir1.2-vte-3.91_*.deb
           dpkg-query -W libvte-2.91-gtk4-0
           sh atoll/patched-packages/tests/vte-touch.sh
+      - name: The portal's dialogs fit a phone
+        if: matrix.source == 'xdg-desktop-portal-gnome'
+        run: |
+          apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/xdg-desktop-portal-gnome_*.deb
+          dpkg-query -W xdg-desktop-portal-gnome
+          sh atoll/patched-packages/tests/portal-width.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS

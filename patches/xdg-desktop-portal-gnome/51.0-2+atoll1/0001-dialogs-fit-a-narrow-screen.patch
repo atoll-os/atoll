@@ -1,0 +1,933 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 17:30:00 +0100
+Subject: [PATCH] dialogs: Fit a narrow screen
+
+On a screen of 360 px seven of the dialogs were wider than the screen, so
+that their right side, with the button that goes on, was cut off.
+
+Let headings and check buttons wrap, header buttons shrink, and drop the
+fixed widths: 30 characters for an app's name, 384 px for the preview of a
+background, 200 px of padding around a single monitor (a clamp keeps it
+small in a wide dialog). Where text is large, hide the title in favour of
+the buttons, and in the screenshot dialog show Options as an icon.
+---
+
+diff --git a/src/appchooserdialog.ui b/src/appchooserdialog.ui
+index b5577d8..fe0672a 100644
+--- a/src/appchooserdialog.ui
++++ b/src/appchooserdialog.ui
+@@ -2,18 +2,31 @@
+ <interface domain="xdg-desktop-portal-gnome">
+   <requires lib="gtk" version="4.0"/>
+   <template class="AppChooserDialog" parent="AdwWindow">
++    <property name="width-request">360</property>
++    <property name="height-request">200</property>
+     <property name="title" translatable="yes">Open With</property>
+     <property name="resizable">0</property>
++    <property name="default-width">406</property>
++    <property name="default-height">500</property>
++
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="header_bar" property="show-title">False</setter>
++      </object>
++    </child>
+ 
+     <property name="content">
+       <object class="AdwToolbarView">
+ 
+         <child type="top">
+-          <object class="AdwHeaderBar">
++          <object class="AdwHeaderBar" id="header_bar">
+             <property name="show-start-title-buttons">False</property>
+             <property name="show-end-title-buttons">False</property>
+             <child>
+               <object class="GtkButton" id="cancel_button">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Cancel</property>
+                 <property name="use-underline">1</property>
+                 <signal name="clicked" handler="cancel_clicked"/>
+@@ -21,6 +34,7 @@
+             </child>
+             <child type="end">
+               <object class="GtkButton" id="open_button">
++                <property name="can-shrink">1</property>
+                 <property name="sensitive">0</property>
+                 <property name="label" translatable="yes">_Open</property>
+                 <property name="use-underline">1</property>
+@@ -70,11 +84,13 @@
+                     <property name="child">
+                       <object class="GtkButton" id="find_software_button">
+                         <property name="halign">center</property>
++                        <property name="can-shrink">1</property>
+                         <property name="child">
+                           <object class="AdwButtonContent">
+                             <property name="icon-name">org.gnome.Software-symbolic</property>
+                             <property name="label" translatable="yes">_Find More in Software</property>
+                             <property name="use-underline">True</property>
++                            <property name="can-shrink">True</property>
+                           </object>
+                         </property>
+                         <style>
+diff --git a/src/appchooserrow.ui b/src/appchooserrow.ui
+index 4f0383b..999a61f 100644
+--- a/src/appchooserrow.ui
++++ b/src/appchooserrow.ui
+@@ -16,7 +16,6 @@
+         <child>
+           <object class="GtkLabel" id="name">
+             <property name="xalign">0</property>
+-            <property name="width-chars">30</property>
+             <property name="max-width-chars">30</property>
+             <property name="hexpand">1</property>
+             <property name="ellipsize">end</property>
+diff --git a/src/inputcapturedialog.c b/src/inputcapturedialog.c
+index bc479d7..2f9affa 100644
+--- a/src/inputcapturedialog.c
++++ b/src/inputcapturedialog.c
+@@ -25,7 +25,7 @@
+ 
+ struct _InputCaptureDialog
+ {
+-  GtkWindow parent;
++  AdwWindow parent;
+ 
+   GtkWidget *accept_button;
+   GtkSwitch *allow_input_capture_switch;
+@@ -33,12 +33,12 @@ struct _InputCaptureDialog
+   GtkSwitch *allow_clipboard_switch;
+   GtkCheckButton *persist_check;
+   GtkLabel *allow_input_capture_heading;
+-  GtkHeaderBar *titlebar;
++  AdwHeaderBar *titlebar;
+ };
+ 
+ struct _InputCaptureDialogClass
+ {
+-  GtkWindowClass *parent_class;
++  AdwWindowClass *parent_class;
+ };
+ 
+ enum
+@@ -50,7 +50,7 @@ enum
+ 
+ static guint signals[N_SIGNAL];
+ 
+-G_DEFINE_FINAL_TYPE (InputCaptureDialog, input_capture_dialog, GTK_TYPE_WINDOW)
++G_DEFINE_FINAL_TYPE (InputCaptureDialog, input_capture_dialog, ADW_TYPE_WINDOW)
+ 
+ static gboolean
+ get_persist (InputCaptureDialog *dialog)
+diff --git a/src/inputcapturedialog.h b/src/inputcapturedialog.h
+index a888ab8..e8cbed1 100644
+--- a/src/inputcapturedialog.h
++++ b/src/inputcapturedialog.h
+@@ -18,13 +18,13 @@
+ 
+ #pragma once
+ 
+-#include <gtk/gtk.h>
++#include <adwaita.h>
+ 
+ #include "inputcapture.h"
+ 
+ #define INPUT_CAPTURE_TYPE_DIALOG (input_capture_dialog_get_type ())
+ G_DECLARE_FINAL_TYPE (InputCaptureDialog, input_capture_dialog,
+-                      INPUT_CAPTURE, DIALOG, GtkWindow)
++                      INPUT_CAPTURE, DIALOG, AdwWindow)
+ 
+ InputCaptureDialog * input_capture_dialog_new (const char              *app_id,
+                                                gboolean                 clipboard_requested,
+diff --git a/src/inputcapturedialog.ui b/src/inputcapturedialog.ui
+index 76078b1..d20c5b6 100644
+--- a/src/inputcapturedialog.ui
++++ b/src/inputcapturedialog.ui
+@@ -1,113 +1,141 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <interface domain="xdg-desktop-portal-gnome">
+   <requires lib="gtk" version="4.0"/>
+-  <template class="InputCaptureDialog" parent="GtkWindow">
++  <template class="InputCaptureDialog" parent="AdwWindow">
+     <property name="default-width">500</property>
+     <property name="default-height">300</property>
+     <property name="title" translatable="yes">Capture Input</property>
+-    <child type="titlebar">
+-      <object class="GtkHeaderBar" id="titlebar">
+-        <property name="show-title-buttons">0</property>
+-        <child type="start">
+-          <object class="GtkButton" id="cancel_button">
+-            <property name="label" translatable="yes">_Cancel</property>
+-            <property name="use_underline">1</property>
+-            <signal name="clicked" handler="button_clicked"/>
+-          </object>
+-        </child>
+-        <child type="end">
+-          <object class="GtkButton" id="accept_button">
+-            <property name="sensitive">0</property>
+-            <property name="label" translatable="yes">_Share</property>
+-            <property name="use_underline">1</property>
+-            <signal name="clicked" handler="button_clicked"/>
+-            <style>
+-              <class name="suggested-action"/>
+-            </style>
+-          </object>
+-        </child>
++    <property name="width-request">360</property>
++    <property name="height-request">294</property>
++
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="titlebar" property="show-title">False</setter>
+       </object>
+     </child>
+-    <child>
+-      <object class="GtkScrolledWindow">
+-        <property name="hscrollbar-policy">never</property>
+-        <property name="propagate-natural-height">1</property>
+-        <property name="max-content-height">500</property>
+-        <property name="child">
+-          <object class="GtkViewport">
+-            <property name="scroll-to-focus">True</property>
+-            <property name="child">
+-              <object class="GtkBox">
+-                <property name="orientation">vertical</property>
+-                <property name="hexpand">1</property>
+-                <property name="vexpand">1</property>
+ 
+-                <child>
+-                  <object class="GtkLabel" id="allow_input_capture_heading">
+-                    <property name="margin-top">16</property>
+-                    <property name="margin-bottom">16</property>
+-                    <property name="margin-start">32</property>
+-                    <property name="margin-end">32</property>
+-                    <attributes>
+-                      <attribute name="weight" value="bold"></attribute>
+-                    </attributes>
+-                  </object>
+-                </child>
++    <property name="content">
++      <object class="AdwToolbarView">
++        <child type="top">
++          <object class="AdwHeaderBar" id="titlebar">
++            <property name="show-start-title-buttons">False</property>
++            <property name="show-end-title-buttons">False</property>
++            <child type="start">
++              <object class="GtkButton" id="cancel_button">
++                <property name="can-shrink">1</property>
++                <property name="label" translatable="yes">_Cancel</property>
++                <property name="use_underline">1</property>
++                <signal name="clicked" handler="button_clicked"/>
++              </object>
++            </child>
++            <child type="end">
++              <object class="GtkButton" id="accept_button">
++                <property name="can-shrink">1</property>
++                <property name="sensitive">0</property>
++                <property name="label" translatable="yes">_Share</property>
++                <property name="use_underline">1</property>
++                <signal name="clicked" handler="button_clicked"/>
++                <style>
++                  <class name="suggested-action"/>
++                </style>
++              </object>
++            </child>
++          </object>
++        </child>
++        <child>
++          <object class="GtkScrolledWindow">
++            <property name="hscrollbar-policy">never</property>
++            <property name="propagate-natural-height">1</property>
++            <property name="max-content-height">500</property>
++            <property name="child">
++              <object class="GtkViewport">
++                <property name="scroll-to-focus">True</property>
++                <property name="child">
++                  <object class="GtkBox">
++                    <property name="orientation">vertical</property>
++                    <property name="hexpand">1</property>
++                    <property name="vexpand">1</property>
+ 
+-                <!-- Persist permission -->
+-                <child>
+-                  <object class="GtkCheckButton" id="persist_check">
+-                    <property name="visible">False</property>
+-                    <property name="active">True</property>
+-                    <property name="halign">center</property>
+-                    <property name="label" translatable="yes">_Remember this selection</property>
+-                    <property name="use-underline">True</property>
+-                  </object>
+-                </child>
++                    <child>
++                      <object class="GtkLabel" id="allow_input_capture_heading">
++                        <property name="wrap">1</property>
++                        <property name="wrap-mode">word-char</property>
++                        <property name="justify">center</property>
++                        <property name="margin-top">16</property>
++                        <property name="margin-bottom">16</property>
++                        <property name="margin-start">32</property>
++                        <property name="margin-end">32</property>
++                        <attributes>
++                          <attribute name="weight" value="bold"></attribute>
++                        </attributes>
++                      </object>
++                    </child>
+ 
+-                <child>
+-                  <object class="GtkListBox">
+-                    <property name="valign">start</property>
+-                    <property name="margin-bottom">32</property>
+-                    <property name="margin-start">32</property>
+-                    <property name="margin-end">32</property>
+-                    <property name="selection-mode">none</property>
+-                    <style>
+-                      <class name="content" />
+-                    </style>
++                    <!-- Persist permission -->
+                     <child>
+-                      <object class="AdwActionRow">
+-                        <property name="title" translatable="yes">Allow Remote _Input Capturing</property>
+-                        <property name="use-underline">True</property>
+-                        <property name="activatable-widget">allow_input_capture_switch</property>
+-                        <child>
+-                          <object class="GtkSwitch" id="allow_input_capture_switch">
+-                            <property name="valign">center</property>
+-                            <signal name="notify::active" handler="on_allow_input_capture_switch_active_changed_cb" object="InputCaptureDialog" swapped="no" />
++                      <object class="GtkCheckButton" id="persist_check">
++                        <property name="visible">False</property>
++                        <property name="active">True</property>
++                        <property name="halign">center</property>
++                        <property name="child">
++                          <object class="GtkLabel">
++                            <property name="wrap">1</property>
++                            <property name="xalign">0</property>
++                            <property name="use-underline">1</property>
++                            <property name="mnemonic-widget">persist_check</property>
++                            <property name="label" translatable="yes">_Remember this selection</property>
+                           </object>
+-                        </child>
++                        </property>
+                       </object>
+                     </child>
++
+                     <child>
+-                      <object class="AdwActionRow" id="allow_clipboard_row">
+-                        <property name="title" translatable="yes">Allow _Clipboard Access</property>
+-                        <property name="use-underline">True</property>
+-                        <property name="activatable-widget">allow_clipboard_switch</property>
++                      <object class="GtkListBox">
++                        <property name="valign">start</property>
++                        <property name="margin-bottom">32</property>
++                        <property name="margin-start">32</property>
++                        <property name="margin-end">32</property>
++                        <property name="selection-mode">none</property>
++                        <style>
++                          <class name="content" />
++                        </style>
+                         <child>
+-                          <object class="GtkSwitch" id="allow_clipboard_switch">
+-                            <property name="valign">center</property>
++                          <object class="AdwActionRow">
++                            <property name="title" translatable="yes">Allow Remote _Input Capturing</property>
++                            <property name="use-underline">True</property>
++                            <property name="activatable-widget">allow_input_capture_switch</property>
++                            <child>
++                              <object class="GtkSwitch" id="allow_input_capture_switch">
++                                <property name="valign">center</property>
++                                <signal name="notify::active" handler="on_allow_input_capture_switch_active_changed_cb" object="InputCaptureDialog" swapped="no" />
++                              </object>
++                            </child>
++                          </object>
++                        </child>
++                        <child>
++                          <object class="AdwActionRow" id="allow_clipboard_row">
++                            <property name="title" translatable="yes">Allow _Clipboard Access</property>
++                            <property name="use-underline">True</property>
++                            <property name="activatable-widget">allow_clipboard_switch</property>
++                            <child>
++                              <object class="GtkSwitch" id="allow_clipboard_switch">
++                                <property name="valign">center</property>
++                              </object>
++                            </child>
+                           </object>
+                         </child>
+                       </object>
+                     </child>
+-                  </object>
+-                </child>
+ 
++                  </object>
++                </property>
+               </object>
+             </property>
+           </object>
+-        </property>
++        </child>
+       </object>
+-    </child>
++    </property>
+   </template>
+ </interface>
+diff --git a/src/remotedesktopdialog.ui b/src/remotedesktopdialog.ui
+index d2051e1..543fbe3 100644
+--- a/src/remotedesktopdialog.ui
++++ b/src/remotedesktopdialog.ui
+@@ -4,8 +4,18 @@
+   <template class="RemoteDesktopDialog" parent="AdwWindow">
+     <property name="default-width">660</property>
+     <property name="default-height">500</property>
++    <property name="width-request">360</property>
++    <property name="height-request">294</property>
+     <property name="title" translatable="yes">Remote Desktop</property>
+ 
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="titlebar" property="show-title">False</setter>
++      </object>
++    </child>
++
+     <child>
+       <object class="GtkShortcutController">
+         <child>
+@@ -25,6 +35,7 @@
+             <property name="show-start-title-buttons">False</property>
+             <child type="start">
+               <object class="GtkButton" id="cancel_button">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Cancel</property>
+                 <property name="use_underline">1</property>
+                 <signal name="clicked" handler="button_clicked"/>
+@@ -32,6 +43,7 @@
+             </child>
+             <child type="end">
+               <object class="GtkButton" id="accept_button">
++                <property name="can-shrink">1</property>
+                 <property name="sensitive">0</property>
+                 <property name="label" translatable="yes">_Share</property>
+                 <property name="use_underline">1</property>
+@@ -67,8 +79,15 @@
+                         <property name="visible">False</property>
+                         <property name="active">False</property>
+                         <property name="halign">center</property>
+-                        <property name="label" translatable="yes">_Remember This Selection</property>
+-                        <property name="use-underline">True</property>
++                        <property name="child">
++                          <object class="GtkLabel">
++                            <property name="wrap">1</property>
++                            <property name="xalign">0</property>
++                            <property name="use-underline">1</property>
++                            <property name="mnemonic-widget">persist_check</property>
++                            <property name="label" translatable="yes">_Remember This Selection</property>
++                          </object>
++                        </property>
+                       </object>
+                     </child>
+ 
+diff --git a/src/screencastdialog.ui b/src/screencastdialog.ui
+index 4f64b71..c0b592c 100644
+--- a/src/screencastdialog.ui
++++ b/src/screencastdialog.ui
+@@ -2,7 +2,17 @@
+ <interface domain="xdg-desktop-portal-gnome">
+   <requires lib="gtk" version="4.0"/>
+   <template class="ScreenCastDialog" parent="AdwWindow">
++    <property name="width-request">360</property>
++    <property name="height-request">294</property>
+     <property name="title" translatable="yes">Share Screen</property>
++
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="titlebar" property="show-title">False</setter>
++      </object>
++    </child>
+     <property name="resizable">0</property>
+     <property name="default-width">660</property>
+     <property name="default-height">500</property>
+@@ -28,6 +38,7 @@
+             <property name="show-end-title-buttons">False</property>
+             <child type="start">
+               <object class="GtkButton" id="cancel_button">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Cancel</property>
+                 <property name="use_underline">1</property>
+                 <signal name="clicked" handler="on_button_clicked_cb"/>
+@@ -35,6 +46,7 @@
+             </child>
+             <child type="end">
+               <object class="GtkButton" id="accept_button">
++                <property name="can-shrink">1</property>
+                 <property name="sensitive">0</property>
+                 <property name="label" translatable="yes">_Share</property>
+                 <property name="use_underline">1</property>
+diff --git a/src/screencastwidget.c b/src/screencastwidget.c
+index f3d18b8..536eda2 100644
+--- a/src/screencastwidget.c
++++ b/src/screencastwidget.c
+@@ -50,6 +50,7 @@ struct _ScreenCastWidget
+   GtkWidget             *window_selection_page;
+   GtkWidget             *monitor_selection_page;
+ 
++  GtkWidget             *monitor_clamp;
+   GtkWidget             *monitor_container;
+   GtkWidget             *window_list;
+ 
+@@ -69,6 +70,9 @@ struct _ScreenCastWidget
+   GtkCssProvider        *colors_provider;
+ };
+ 
++/* What a single monitor and the padding around it get of the dialog's 660 px */
++#define SINGULAR_MONITOR_WIDTH 420
++
+ static GQuark quark_monitor_widget_data;
+ 
+ G_DEFINE_FINAL_TYPE (ScreenCastWidget, screen_cast_widget, GTK_TYPE_BOX)
+@@ -306,9 +310,17 @@ update_monitor_container (ScreenCastWidget *widget)
+     }
+ 
+   if (screen_cast_geometry_container_get_child_count (SCREEN_CAST_GEOMETRY_CONTAINER (monitor_container)) == 1)
+-    gtk_widget_add_css_class (monitor_container, "singular");
++    {
++      gtk_widget_add_css_class (monitor_container, "singular");
++      adw_clamp_set_maximum_size (ADW_CLAMP (widget->monitor_clamp), SINGULAR_MONITOR_WIDTH);
++      adw_clamp_set_tightening_threshold (ADW_CLAMP (widget->monitor_clamp), SINGULAR_MONITOR_WIDTH);
++    }
+   else
+-    gtk_widget_remove_css_class (monitor_container, "singular");
++    {
++      gtk_widget_remove_css_class (monitor_container, "singular");
++      adw_clamp_set_maximum_size (ADW_CLAMP (widget->monitor_clamp), G_MAXINT);
++      adw_clamp_set_tightening_threshold (ADW_CLAMP (widget->monitor_clamp), G_MAXINT);
++    }
+ 
+   auto_select_singular_monitor (widget);
+ }
+@@ -525,6 +537,7 @@ screen_cast_widget_class_init (ScreenCastWidgetClass *klass)
+   gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, window_selection_page);
+   gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, monitor_selection_page);
+   gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, heading);
++  gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, monitor_clamp);
+   gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, monitor_container);
+   gtk_widget_class_bind_template_child (widget_class, ScreenCastWidget, window_list);
+ 
+diff --git a/src/screencastwidget.css b/src/screencastwidget.css
+index 3637967..ed72567 100644
+--- a/src/screencastwidget.css
++++ b/src/screencastwidget.css
+@@ -8,7 +8,7 @@
+ }
+ 
+ geometry-container.singular {
+-  padding: 50px 100px 50px 100px;
++  padding: 50px 24px 50px 24px;
+ }
+ 
+ .monitor {
+diff --git a/src/screencastwidget.ui b/src/screencastwidget.ui
+index 095485b..2b8c71d 100644
+--- a/src/screencastwidget.ui
++++ b/src/screencastwidget.ui
+@@ -5,7 +5,11 @@
+     <property name="orientation">vertical</property>
+     <property name="spacing">17</property>
+     <child>
+-      <object class="GtkLabel" id="heading"></object>
++      <object class="GtkLabel" id="heading">
++        <property name="wrap">1</property>
++        <property name="wrap-mode">word-char</property>
++        <property name="justify">center</property>
++      </object>
+     </child>
+ 
+     <!-- Persist permission -->
+@@ -14,8 +18,15 @@
+         <property name="visible">False</property>
+         <property name="active">True</property>
+         <property name="halign">center</property>
+-        <property name="label" translatable="yes">_Remember this selection</property>
+-        <property name="use-underline">True</property>
++        <property name="child">
++          <object class="GtkLabel">
++            <property name="wrap">1</property>
++            <property name="xalign">0</property>
++            <property name="use-underline">1</property>
++            <property name="mnemonic-widget">persist_check</property>
++            <property name="label" translatable="yes">_Remember this selection</property>
++          </object>
++        </property>
+       </object>
+     </child>
+     <child>
+@@ -68,9 +79,13 @@
+                 <property name="child">
+                   <object class="AdwBin">
+                     <child>
+-                      <object class="ScreenCastGeometryContainer" id="monitor_container">
+-                        <property name="vexpand">True</property>
+-                        <property name="hexpand">True</property>
++                      <object class="AdwClamp" id="monitor_clamp">
++                        <property name="child">
++                          <object class="ScreenCastGeometryContainer" id="monitor_container">
++                            <property name="vexpand">True</property>
++                            <property name="hexpand">True</property>
++                          </object>
++                        </property>
+                       </object>
+                     </child>
+                     <style>
+diff --git a/src/screenshotdialog.c b/src/screenshotdialog.c
+index 6a5758f..15566d7 100644
+--- a/src/screenshotdialog.c
++++ b/src/screenshotdialog.c
+@@ -18,6 +18,7 @@ struct _ScreenshotDialog {
+   GtkWidget *heading;
+   GtkWidget *accept_button;
+   GtkWidget *options_button;
++  GtkWidget *options_icon_button;
+   GtkWidget *cancel_button;
+   GtkWidget *screenshot_button;
+   GtkWidget *stack;
+@@ -101,8 +102,16 @@ static GActionEntry entries[] = {
+ static void
+ screenshot_dialog_init (ScreenshotDialog *dialog)
+ {
++  g_auto(GStrv) label = NULL;
++  g_autofree char *name = NULL;
++
+   gtk_widget_init_template (GTK_WIDGET (dialog));
+ 
++  /* The same words as on the button with text, without the mnemonic */
++  label = g_strsplit (gtk_button_get_label (GTK_BUTTON (dialog->options_button)), "_", 2);
++  name = g_strjoinv ("", label);
++  gtk_widget_set_tooltip_text (dialog->options_icon_button, name);
++
+   dialog->cancellable = g_cancellable_new ();
+ 
+   dialog->actions = G_ACTION_GROUP (g_simple_action_group_new ());
+@@ -397,6 +406,7 @@ screenshot_dialog_class_init (ScreenshotDialogClass *class)
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, accept_button);
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, cancel_button);
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, options_button);
++  gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, options_icon_button);
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, screenshot_button);
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, heading);
+   gtk_widget_class_bind_template_child (widget_class, ScreenshotDialog, picture);
+diff --git a/src/screenshotdialog.ui b/src/screenshotdialog.ui
+index dea8ba2..2991bee 100644
+--- a/src/screenshotdialog.ui
++++ b/src/screenshotdialog.ui
+@@ -8,6 +8,16 @@
+     <property name="height-request">294</property>
+     <property name="title" translatable="yes">Screenshot</property>
+ 
++    <!-- Three buttons with text do not fit next to each other on a phone, and hardly with a title -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 450sp</condition>
++        <setter object="titlebar" property="show-title">False</setter>
++        <setter object="options_button" property="visible">False</setter>
++        <setter object="options_icon_button" property="visible">True</setter>
++      </object>
++    </child>
++
+     <child>
+       <object class="GtkShortcutController">
+         <child>
+@@ -22,10 +32,12 @@
+     <property name="content">
+       <object class="AdwToolbarView">
+         <child type="top">
+-          <object class="GtkHeaderBar" id="titlebar">
+-            <property name="show-title-buttons">false</property>
++          <object class="AdwHeaderBar" id="titlebar">
++            <property name="show-start-title-buttons">False</property>
++            <property name="show-end-title-buttons">False</property>
+             <child>
+               <object class="GtkButton" id="cancel_button">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Cancel</property>
+                 <property name="use-underline">1</property>
+                 <signal name="clicked" handler="button_clicked"/>
+@@ -47,8 +59,16 @@
+                             <signal name="clicked" handler="show_options" swapped="yes"/>
+                           </object>
+                         </child>
++                        <child>
++                          <object class="GtkButton" id="options_icon_button">
++                            <property name="visible">0</property>
++                            <property name="icon-name">emblem-system-symbolic</property>
++                            <signal name="clicked" handler="show_options" swapped="yes"/>
++                          </object>
++                        </child>
+                         <child>
+                           <object class="GtkButton" id="accept_button">
++                            <property name="can-shrink">1</property>
+                             <property name="label" translatable="yes">_Share</property>
+                             <property name="use-underline">1</property>
+                             <signal name="clicked" handler="button_clicked"/>
+@@ -66,6 +86,7 @@
+                     <property name="name">options</property>
+                     <property name="child">
+                       <object class="GtkButton" id="screenshot_button">
++                        <property name="can-shrink">1</property>
+                         <property name="halign">end</property>
+                         <property name="label" translatable="yes">Take _Screenshot</property>
+                         <property name="use-underline">1</property>
+@@ -83,6 +104,7 @@
+         </child>
+         <child>
+           <object class="GtkStack" id="stack">
++            <property name="hhomogeneous">0</property>
+             <child>
+               <object class="GtkStackPage">
+                 <property name="name">screenshot</property>
+@@ -98,7 +120,11 @@
+                         <property name="margin-bottom">20</property>
+                         <property name="spacing">20</property>
+                         <child>
+-                          <object class="GtkLabel" id="heading"/>
++                          <object class="GtkLabel" id="heading">
++                            <property name="wrap">1</property>
++                            <property name="wrap-mode">word-char</property>
++                            <property name="justify">center</property>
++                          </object>
+                         </child>
+                         <child>
+                           <object class="GtkPicture" id="picture">
+@@ -136,40 +162,64 @@
+                         </child>
+                         <child>
+                           <object class="GtkCheckButton" id="grab_screen">
+-                            <property name="use_underline">1</property>
+                             <property name="margin-start">20</property>
+-                            <property name="label" translatable="yes">Grab Whole Sc_reen</property>
+                             <property name="action-name">dialog.grab</property>
+                             <property name="action-target">&apos;screen&apos;</property>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
++                                <property name="use-underline">1</property>
++                                <property name="mnemonic-widget">grab_screen</property>
++                                <property name="label" translatable="yes">Grab Whole Sc_reen</property>
++                              </object>
++                            </property>
+                           </object>
+                         </child>
+                         <child>
+                           <object class="GtkCheckButton" id="grab_window">
+-                            <property name="use_underline">1</property>
+                             <property name="margin-start">20</property>
+                             <property name="group">grab_screen</property>
+-                            <property name="label" translatable="yes">Grab Current _Window</property>
+                             <property name="action-name">dialog.grab</property>
+                             <property name="action-target">&apos;window&apos;</property>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
++                                <property name="use-underline">1</property>
++                                <property name="mnemonic-widget">grab_window</property>
++                                <property name="label" translatable="yes">Grab Current _Window</property>
++                              </object>
++                            </property>
+                           </object>
+                         </child>
+                         <child>
+                           <object class="GtkCheckButton" id="grab_area">
+-                            <property name="use_underline">1</property>
+                             <property name="margin-start">20</property>
+                             <property name="group">grab_screen</property>
+-                            <property name="label" translatable="yes">Select _Area to Grab</property>
+                             <property name="action-name">dialog.grab</property>
+                             <property name="action-target">&apos;area&apos;</property>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
++                                <property name="use-underline">1</property>
++                                <property name="mnemonic-widget">grab_area</property>
++                                <property name="label" translatable="yes">Select _Area to Grab</property>
++                              </object>
++                            </property>
+                           </object>
+                         </child>
+                         <child>
+-                          <object class="GtkBox" id="delay_box">
++                          <object class="AdwWrapBox" id="delay_box">
+                             <property name="margin-start">20</property>
+-                            <property name="spacing">6</property>
++                            <property name="child-spacing">6</property>
++                            <property name="line-spacing">6</property>
+                             <child>
+                               <object class="GtkLabel">
+                                 <property name="use_underline">1</property>
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
+                                 <property name="label" translatable="yes">Grab after a _delay of</property>
+                                 <property name="mnemonic_widget">delay</property>
+                               </object>
+@@ -198,18 +248,32 @@
+                         </child>
+                         <child>
+                           <object class="GtkCheckButton" id="include_pointer">
+-                            <property name="use_underline">1</property>
+                             <property name="margin-start">20</property>
+-                            <property name="label" translatable="yes">Include _Pointer</property>
+                             <property name="action-name">dialog.pointer</property>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
++                                <property name="use-underline">1</property>
++                                <property name="mnemonic-widget">include_pointer</property>
++                                <property name="label" translatable="yes">Include _Pointer</property>
++                              </object>
++                            </property>
+                           </object>
+                         </child>
+                         <child>
+                           <object class="GtkCheckButton" id="include_border">
+-                            <property name="use_underline">1</property>
+                             <property name="margin-start">20</property>
+-                            <property name="label" translatable="yes">Include Window _Border</property>
+                             <property name="action-name">dialog.border</property>
++                            <property name="child">
++                              <object class="GtkLabel">
++                                <property name="wrap">1</property>
++                                <property name="xalign">0</property>
++                                <property name="use-underline">1</property>
++                                <property name="mnemonic-widget">include_border</property>
++                                <property name="label" translatable="yes">Include Window _Border</property>
++                              </object>
++                            </property>
+                           </object>
+                         </child>
+                       </object>
+diff --git a/src/usbdialog.ui b/src/usbdialog.ui
+index ef02d16..8c71878 100644
+--- a/src/usbdialog.ui
++++ b/src/usbdialog.ui
+@@ -5,8 +5,18 @@
+     <property name="default-width">500</property>
+     <property name="default-height">400</property>
+     <property name="modal">True</property>
++    <property name="width-request">360</property>
++    <property name="height-request">294</property>
+     <property name="title" translatable="yes">Device Access</property>
+ 
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="header_bar" property="show-title">False</setter>
++      </object>
++    </child>
++
+     <child>
+       <object class="GtkShortcutController">
+         <child>
+@@ -22,7 +32,7 @@
+       <object class="AdwToolbarView">
+ 
+         <child type="top">
+-          <object class="AdwHeaderBar">
++          <object class="AdwHeaderBar" id="header_bar">
+             <property name="show-start-title-buttons">False</property>
+             <property name="show-end-title-buttons">False</property>
+ 
+@@ -68,7 +78,11 @@
+                     <child>
+                       <object class="AdwPreferencesGroup">
+                         <child>
+-                          <object class="GtkLabel" id="heading" />
++                          <object class="GtkLabel" id="heading">
++                            <property name="wrap">1</property>
++                            <property name="wrap-mode">word-char</property>
++                            <property name="justify">center</property>
++                          </object>
+                         </child>
+                       </object>
+                     </child>
+diff --git a/src/wallpaperdialog.ui b/src/wallpaperdialog.ui
+index 7afa6b1..2cfaff2 100644
+--- a/src/wallpaperdialog.ui
++++ b/src/wallpaperdialog.ui
+@@ -5,8 +5,18 @@
+     <property name="default-width">500</property>
+     <property name="default-height">300</property>
+     <property name="modal">1</property>
++    <property name="width-request">360</property>
++    <property name="height-request">303</property>
+     <property name="title" translatable="yes">Set Background</property>
+ 
++    <!-- Large text on a phone: the buttons need the room -->
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 300sp</condition>
++        <setter object="header_bar" property="show-title">False</setter>
++      </object>
++    </child>
++
+     <child>
+       <object class="GtkShortcutController">
+         <child>
+@@ -21,10 +31,12 @@
+     <child>
+       <object class="AdwToolbarView">
+         <child type="top">
+-          <object class="GtkHeaderBar">
+-            <property name="show-title-buttons">0</property>
++          <object class="AdwHeaderBar" id="header_bar">
++            <property name="show-start-title-buttons">False</property>
++            <property name="show-end-title-buttons">False</property>
+             <child>
+               <object class="GtkButton" id="button_cancel">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Cancel</property>
+                 <property name="use-underline">True</property>
+                 <signal name="clicked" handler="wallpaper_dialog_cancel" object="WallpaperDialog" swapped="yes"/>
+@@ -32,6 +44,7 @@
+             </child>
+             <child type="end">
+               <object class="GtkButton" id="set_wallpaper_button">
++                <property name="can-shrink">1</property>
+                 <property name="label" translatable="yes">_Set</property>
+                 <property name="use-underline">True</property>
+                 <signal name="clicked" handler="wallpaper_dialog_apply" object="WallpaperDialog" swapped="yes"/>
+@@ -50,6 +63,7 @@
+             <property name="margin-end">24</property>
+             <child>
+               <object class="GtkStack" id="stack">
++                <property name="hhomogeneous">0</property>
+                 <property name="hexpand">1</property>
+                 <property name="vexpand">1</property>
+                 <child>
+@@ -64,6 +78,8 @@
+                       <object class="GtkBox">
+                         <child>
+                           <object class="GtkLabel">
++                            <property name="hexpand">1</property>
++                            <property name="wrap">1</property>
+                             <property name="label" translatable="yes">Failed to load image file</property>
+                           </object>
+                         </child>
+diff --git a/src/wallpaperpreview.ui b/src/wallpaperpreview.ui
+index bdd7403..ecb8932 100644
+--- a/src/wallpaperpreview.ui
++++ b/src/wallpaperpreview.ui
+@@ -4,7 +4,7 @@
+   <template class="WallpaperPreview" parent="GtkBox">
+     <property name="hexpand">0</property>
+     <property name="vexpand">0</property>
+-    <property name="width-request">384</property>
++    <property name="width-request">288</property>
+     <property name="height-request">208</property>
+     <child>
+       <object class="GtkOverlay">

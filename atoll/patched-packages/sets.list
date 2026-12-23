@@ -7,3 +7,4 @@ libcamera 0.8.0-4 0.8.0-4+atoll1 libcamera/0.8.0-4+atoll1 76015866440275837aeaba
 modemmanager 1.24.2-2 1.24.2-2+atoll2 modemmanager/1.24.2-2+atoll2 51f3682ceb1f0ba154107d9cf2f75218b332823be19302c875d8d6874f1694a2
 network-manager 1.58.1-1 1.58.1-1+fajita1 network-manager/1.58.1-1+fajita1 4019446cd3e731da0fe8e45aecde9da2113666072d4d6f80f080dd2cb5135ade
 vte2.91 0.84.3-2 0.84.3-2+atoll1 vte2.91/0.84.3-2+atoll1 a8a18a387480c0244992a4d36a9f9832907391178d4c70ebc21f39c0c06107f5
+xdg-desktop-portal-gnome 51.0-2 51.0-2+atoll1 xdg-desktop-portal-gnome/51.0-2+atoll1 a98e8bb53107347c361305a352a86cb7b482a1628a5c71a77d571a6c1aa07834
