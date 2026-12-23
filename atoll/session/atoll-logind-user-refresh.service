@@ -1,0 +1,13 @@
+# Origin: VibeOS's session/vibeos-logind-user-refresh.service at 772f20d3 (https://github.com/pulpoff/vibeos), GPL-3.0-or-later.
+# Changed: the names.
+#
+[Unit]
+Description=Bring logind's user record up to date after the automatic login (polkit reads it)
+After=display-manager.service systemd-logind.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-logind-user-refresh
+
+[Install]
+WantedBy=graphical.target
