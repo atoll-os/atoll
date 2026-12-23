@@ -3,6 +3,9 @@
 // - the caret is the input method's ('cursor-location-changed', as VibeOS's keyboard reads it), for the field that
 //   has the focus. VibeOS reads the keyboard's _focusTracker._rect, which GNOME Shell 51's FocusTracker does not have,
 //   so there a tap anywhere in the window brought the keys up, also on a button that left the field its focus;
+// - the keyboard's own swipe down counts its finger gone here (_watchSwipe): VibeOS's keyboard, which Atoll does not
+//   run, calls gestureTookTouches itself. Without it the keys, swiped away, counted as open for up to 2 s more, and a
+//   tap on the field did not bring them back;
 // - the GLib sources' names say Atoll, and one comment names VibeOS's Settings in words (settings-launch.sh).
 
 // A text field that a tap gives focus opens the keyboard, as a phone's does. GTK asks for the keyboard itself when its
@@ -69,6 +72,7 @@ export class TouchFocusKeyboard {
         this._tap = null;
         this._closeId = 0;
         this._caret = null;
+        this._swipe = null;
         this._holdClose();
         this._noFullScreenPopovers();
         global.stage.connectObject('captured-event', (_stage, event) => this._onEvent(event), this);
@@ -137,6 +141,17 @@ export class TouchFocusKeyboard {
         };
     }
 
+    // The keyboard is made again whenever the OSK setting changes and its gesture's handlers are bound then, so the
+    // gesture of the one there is watched, from the first finger that comes down
+    _watchSwipe() {
+        const swipe = Main.keyboard._keyboard?._panGesture ?? null;
+        if (swipe === this._swipe)
+            return;
+        this._swipe?.disconnectObject(this);
+        this._swipe = swipe;
+        swipe?.connectObject('recognize', () => this._gestureTook(), this);
+    }
+
     _gestureTook() {
         this._touches = 0;
         if (this._closeId)
@@ -173,6 +188,7 @@ export class TouchFocusKeyboard {
             this._tap = this._touches === 0 && !onKeys
                 ? {x, y, time: event.get_time(), focus: Main.inputMethod.currentFocus} : null;
             this._touches++;
+            this._watchSwipe();
             this._stop();
             this._hadFocus = Main.inputMethod.currentFocus !== null;
         } else if (type === Clutter.EventType.TOUCH_UPDATE) {
@@ -269,6 +285,8 @@ export class TouchFocusKeyboard {
             current = null;
         this._stop();
         global.stage.disconnectObject(this);
+        this._swipe?.disconnectObject(this);
+        this._swipe = null;
         Main.inputMethod.disconnectObject(this);
         if (this._closeId)
             GLib.source_remove(this._closeId);

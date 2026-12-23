@@ -4,6 +4,9 @@
 //   B  a tap far below the field's caret, which leaves the field its focus: the keys stay away
 //   C  a tap on the line of the caret: the keys come up
 //   D  put away again and tapped again: up again
+//   E  swiped down: gone once the slide is over, and a tap brings the keys back at once
+//   F  swiped down a little and back up: they stay, and a close after that is not held
+// E and F with GNOME Shell Mobile only, whose keyboard can be swiped away
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -42,6 +45,20 @@ async function tap(x, y) {
     device.notify_touch_up(GLib.get_monotonic_time(), 0);
     // past the extension's wait for a focus (800 ms) and the keys' slide
     await sleep(1500);
+}
+
+// a finger from above the keys down by the ways given (px), one after the other
+async function swipe(x, y, ...ways) {
+    device.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
+    let at = y;
+    for (const way of ways) {
+        for (let i = 0; i < 12; i++) {
+            await sleep(16);
+            at += way / 12;
+            device.notify_touch_motion(GLib.get_monotonic_time(), 0, x, at);
+        }
+    }
+    device.notify_touch_up(GLib.get_monotonic_time(), 0);
 }
 
 const window = () => global.display.list_all_windows().find(w => w.title === 'oskfocus');
@@ -116,6 +133,27 @@ export async function run() {
     await sleep(500);
     await tap(x, line);
     check('D: put away and tapped again: up again', Main.keyboard.visible);
+
+    const keyboard = Main.keyboard._keyboard;
+    if (keyboard?._panGesture) {
+        const monitor = Main.layoutManager.keyboardMonitor;
+        const above = monitor.y + monitor.height - keyboard.height - 60;
+        await swipe(monitor.x + monitor.width / 2, above, keyboard.height);
+        // the slide takes 450 ms at most, the held close 2000
+        await sleep(900);
+        check('E: swiped down, the keys are away', !Main.keyboard.visible);
+        await tap(x, line);
+        check('E: and a tap brings them back', Main.keyboard.visible && keyboard.translation_y === 0,
+            `${keyboard.translation_y} px down`);
+
+        await swipe(monitor.x + monitor.width / 2, above, 200, -250);
+        await sleep(900);
+        check('F: swiped down and back up, the keys stay', Main.keyboard.visible && keyboard.translation_y === 0,
+            `${keyboard.translation_y} px down`);
+        Main.keyboard.close();
+        await sleep(900);
+        check('F: a close after that is not held', !Main.keyboard.visible);
+    }
 
     proc.force_exit();
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
