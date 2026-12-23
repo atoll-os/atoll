@@ -28,7 +28,13 @@ words on and off. It writes `org.gnome.shell.extensions.atoll`'s `word-suggestio
 that key are installed, so a desktop without Atoll's shell is as upstream.
 
 The panels are made to fit a window 360 px wide: rows show their whole value, and the network details and the mobile
-network's dialogs are sheets. The form for 802.1X (libnma's) is still wider and scrolls. Where hostnamed says the chassis is a `handset`, Color Management and Multitasking are only in the search.
+network's dialogs are sheets. The form for 802.1X (libnma's) is still wider and scrolls. Where hostnamed
+says the chassis is a `handset`, Color Management and Multitasking are only in the search, and the screen can also blank after 15 and 30 seconds.
+
+The Screen Lock page has a row "Change PIN or Password", which opens the Users page's dialog for the own account. It shows
+only where `/usr/libexec/atoll-set-own-password` is installed. The Displays panel has a switch "Rotation Button" below "Auto
+Rotate". It writes `org.gnome.shell.extensions.atoll`'s `suggest-rotation`, shows only where that schema and key are
+installed and can be used while Auto Rotate is off.
 
 `build.sh` clones the fork at a pinned commit, adds upstream's `gvc` and `libgxdp` subprojects at the commits 51.1 pins (a git archive of
 the fork has no submodules), takes Debian's own `debian/` directory of the same upstream release (checked against a
