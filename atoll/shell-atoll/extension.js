@@ -1,7 +1,7 @@
 // Atoll's shell extension: GNOME Shell Mobile keeps its own UI, and this extension adds the phone functions of
 // VibeOS's extension. Most are imported from where gnome-shell-extension-vibeos installs it: shell@vibeos next to this
 // extension's own directory (/usr/share/gnome-shell/extensions; a test's copy has its own); nothing there is patched.
-// Some are copies in this folder (componentsync, oskfocus, language, gc, turns, the keyboard's slides and claims, and
+// Some are copies in this folder (componentsync, oskfocus, gc, turns, the keyboard's slides and claims, and
 // others: each file says where it is from). VibeOS's extension itself stays disabled.
 //
 // Measured on a OnePlus 6T under gnome-shell-mobile 51.1.mobile.22 (2026-12-04): an extension can import these
@@ -36,7 +36,6 @@ import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {KeyHaptics} from './keyhaptics.js';
-import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
 import {AccountRecheck} from './onlineaccounts.js';
@@ -79,7 +78,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // - nothing of Atoll's asks for it: cutout (the camera hole's place, which only VibeOS's look reads), displaychange
 //   (GNOME's "Keep these display settings?" moved to the built-in panel: a phone has no other, and on a computer GNOME's
 //   own place, the pointer's monitor, is the right one), sounds (a key click that never sounded here: it waits for a
-//   mixer only VibeOS's volume panel hands it, and vibeos.Shell's keys, which no page of Atoll's sets);
+//   mixer only VibeOS's volume panel hands it, and vibeos.Shell's keys, which no page of Atoll's sets), language (the shell in a new language at once: only VibeOS's
+//   Settings says so on the bus, GNOME's asks for a new login);
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
@@ -91,8 +91,6 @@ const PARTS = [
     ['componentsync', null, () => new ComponentSync(Main.componentManager, Main.sessionMode)],
     // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1)
     ['keyboardshell', null, () => new KeyboardShell(), {phoneOnly: true}],
-    // a new language from VibeOS's Settings: the shell's password prompt in it from the next one on
-    ['language', null, () => new LanguageFollow(Main.componentManager, Main.sessionMode)],
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
     ['gc', null, () => new CollectWhenStill()],
     // windows drawn small (an app growing out of its icon, the overview's cards) with no mipmaps rebuilt at each frame

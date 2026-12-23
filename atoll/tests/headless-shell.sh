@@ -28,7 +28,7 @@ shell_setup() {
 	cp -r "$pkg/shell-atoll" "$t/share/gnome-shell/extensions/shell@atoll"
 	cp -r "$vibeos" "$t/share/gnome-shell/extensions/shell@vibeos"
 	# the modules shell@atoll carries itself are taken out of VibeOS's copy: an import of one from shell@vibeos fails
-	for m in componentsync.js oskfocus.js language.js gc.js turns.js keyhaptics.js mipmaps.js framelog.js flagfile.js keyboard/suggest.js \
+	for m in componentsync.js oskfocus.js gc.js turns.js keyhaptics.js mipmaps.js framelog.js flagfile.js keyboard/suggest.js \
 		keyboard/motion.js keyboard/claims.js; do
 		rm -f "$t/share/gnome-shell/extensions/shell@vibeos/$m"
 	done
