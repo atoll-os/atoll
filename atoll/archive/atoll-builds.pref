@@ -11,11 +11,15 @@
 # gjs, which runs GNOME Shell: +atoll1 fixes a deadlock that froze the shell during a call (patches/gjs/). A newer gjs of
 # Debian's without the fix must not replace it; the names go from here once Debian's has it.
 # GNOME Contacts (51.0-1+atoll1, Atoll's fork) as Calls: Debian has 51.0-1+b1.
+# VTE, the terminal in GNOME Console: +atoll1 lets a finger scroll and open the menu (patches/vte2.91/). As for gjs, a
+# rebuild or a newer version of Debian's without the fix must not replace it.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
          gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls gnome-calendar
          gjs libgjs0 libgjs-dev gjs-tests
          gnome-contacts
+         libvte-2.91-0 libvte-2.91-gtk4-0 libvte-2.91-common gir1.2-vte-2.91 gir1.2-vte-3.91
+         libvte-2.91-dev libvte-2.91-gtk4-dev
 Pin: release o=Atoll
 Pin-Priority: 1002
 

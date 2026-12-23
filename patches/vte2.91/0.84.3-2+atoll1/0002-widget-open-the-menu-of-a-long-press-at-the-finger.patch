@@ -1,0 +1,19 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 16:00:00 +0100
+Subject: [PATCH] widget: Open the menu of a long press at the finger
+
+A long press has no button, as the keyboard's menu key, so the menu pointed
+at the cursor instead of the place that was pressed.
+---
+
+--- a/src/widget.cc
++++ b/src/widget.cc
+@@ -2656,7 +2656,7 @@ Widget::show_context_menu(EventContext const& context)
+         gtk_popover_set_mnemonics_visible(popover, false);
+         gtk_popover_set_position(popover, is_touch ? GTK_POS_TOP : GTK_POS_BOTTOM);
+ 
+-        if (button == -1) {
++        if (button == -1 && !is_touch) {
+                 // Keyboard, point to the cursor rectangle
+                 auto const rect = terminal()->cursor_rect().cairo();
+                 gtk_popover_set_pointing_to(popover, &rect);
