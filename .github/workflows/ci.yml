@@ -27,7 +27,7 @@ jobs:
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
             gnome-settings-daemon-common gir1.2-gnomeqr-4.0 alsa-utils pipewire wireplumber libpipewire-0.3-dev \
-            bluez bluez-obexd umockdev udev locales xdg-user-dirs
+            bluez bluez-obexd umockdev udev locales xdg-user-dirs pipewire-pulse pulseaudio-utils
       - name: Build
         working-directory: atoll
         run: dpkg-buildpackage -us -uc -b
