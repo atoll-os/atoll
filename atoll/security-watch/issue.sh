@@ -1,11 +1,12 @@
 #!/bin/sh
-# issue.sh REPORT: the one issue about security fixes Atoll's builds lack, kept as REPORT (watch's) says: opened, brought
-# up to date with a comment that says so, or closed when REPORT is empty. Nothing changed: nothing is written.
+# issue.sh REPORT [TITLE]: the one issue of that title (by default the one about security fixes Atoll's builds lack), kept
+# as REPORT (watch's) says: opened, brought up to date with a comment that says so, or closed when REPORT is empty.
+# Nothing changed: nothing is written.
 # gh takes the repository and the token from GH_REPO and GH_TOKEN. Only an issue the workflow opened itself counts.
 set -eu
-[ -f "${1:?usage: issue.sh REPORT}" ] || { echo "no report $1" >&2; exit 1; }
+[ -f "${1:?usage: issue.sh REPORT [TITLE]}" ] || { echo "no report $1" >&2; exit 1; }
 report=$1
-title="Security fixes of Debian's that Atoll's builds lack"
+title=${2:-"Security fixes of Debian's that Atoll's builds lack"}
 
 open=$(gh issue list --state open --author app/github-actions --limit 100 --json number,title \
 	--jq "[.[] | select(.title == \"$title\") | .number][0] // empty")

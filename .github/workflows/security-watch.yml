@@ -1,7 +1,8 @@
 name: Security watch
 
 # Once a week: do the builds of Atoll's and VibeOS's that stand in the place of Debian's packages lack a security fix
-# sid has? (atoll/security-watch/watch) One issue says so, and is closed when nothing is missing (issue.sh).
+# sid has? (atoll/security-watch/watch) One issue says so, and is closed when nothing is missing (issue.sh). A second
+# issue names the builds without a pin that a newer version of Debian's has replaced.
 # The job that reads other people's data cannot write anything; the one that writes the issue gets the report alone.
 on:
   schedule:
@@ -40,12 +41,14 @@ jobs:
         run: sh atoll/tests/security-watch.sh
       - name: Compare
         run: |
-          atoll/security-watch/watch > report.md
-          cat report.md
+          atoll/security-watch/watch --behind behind.md > report.md
+          cat report.md behind.md
       - uses: actions/upload-artifact@v4
         with:
           name: report
-          path: report.md
+          path: |
+            report.md
+            behind.md
 
   issue:
     name: Issue
@@ -63,8 +66,10 @@ jobs:
         with:
           name: report
           path: report
-      - name: Open, update or close the issue
+      - name: Open, update or close the issues
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: sh atoll/security-watch/issue.sh report/report.md
+        run: |
+          sh atoll/security-watch/issue.sh report/report.md
+          sh atoll/security-watch/issue.sh report/behind.md "Builds of Atoll's that Debian's newer versions have replaced"
