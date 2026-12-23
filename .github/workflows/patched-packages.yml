@@ -25,7 +25,7 @@ on:
       - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
-      # contacts.yml and priel.yml publish theirs too
+      # contacts.yml, priel.yml and weather.yml publish theirs too
       - "!pkg/atoll-contacts/**"
       - "!pkg/atoll-initial-setup/**"
       - "!pkg/atoll-mobile-shell/**"
@@ -33,6 +33,7 @@ on:
       - "!pkg/atoll-settings/**"
       - "!pkg/atoll-software-next/**"
       - "!pkg/atoll-speech-models/**"
+      - "!pkg/atoll-weather/**"
   workflow_dispatch:
 
 permissions:

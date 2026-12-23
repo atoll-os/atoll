@@ -20,7 +20,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 1 | Calls | very high | medium | Build: row tap, call details, number pad at the bottom |
 | 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
-| 4 | Weather | medium | small | Build the sheet for places; take !217 and !224 |
+| 4 | Weather | medium | small | In work: `atoll/weather` |
 | 5 | Web | high | small, once Priel has the menu | Build: menu as a sheet |
 | 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
 | 7 | Files | medium | large | Build: selection by touch. Not before libadwaita 1.11 is in sid |
@@ -106,7 +106,11 @@ Pictures, not in git: `/var/tmp/atoll-mobile-apps/doc/` has `calls-clocks.png`, 
 - **Phones**: one page to scroll, rain and wind in it, places as pages to swipe, pull to refresh.
 - **Priel**: `RefreshView`, `ViewPager`; the popover that becomes a sheet is missing.
 - **Upstream**: nothing but translations since 50.0. !217 (charts, rain) and !224 (wind, humidity) each merge into
-  50.0 without a conflict.
+  50.0 without a conflict. A look at their code later: !217 makes its amounts of rain from the names of the icons,
+  not from data.
+- **Since then**: the fork [atoll-os/gnome-weather](https://github.com/atoll-os/gnome-weather) has all of this
+  (`atoll/weather` builds it). It takes !224 and reads the rain from met.no's own answer. Its places are its own sheet
+  and its pages an `Adw.Carousel`; from Priel it uses `RefreshView` and `SwipeBin`. Not yet tested on a phone.
 
 ### Web (C)
 
