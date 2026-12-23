@@ -31,6 +31,7 @@ CO=51.0-1+atoll1
 EP=51.3-1+atoll1
 NA=51.0.1-3+atoll1
 VT=0.84.3-2+atoll1
+KG=51.0-2+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -52,6 +53,7 @@ repo debian Debian gnome-contacts=51.0-1+b1
 repo debian Debian epiphany-browser=51.3-1+b1 epiphany-browser-data=51.3-1
 repo debian Debian nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-extension4=51.0.1-3+b1
 repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
+repo debian Debian gnome-console=51.0-2+b1
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -64,6 +66,7 @@ repo atoll Atoll gnome-contacts="$CO"
 repo atoll Atoll epiphany-browser="$EP" epiphany-browser-data="$EP"
 repo atoll Atoll nautilus="$NA" nautilus-data="$NA" libnautilus-extension4="$NA"
 repo atoll Atoll libvte-2.91-gtk4-0="$VT"
+repo atoll Atoll gnome-console="$KG"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -151,6 +154,10 @@ root vt-deb "$PREF"; status vt-deb install libvte-2.91-gtk4-0 0.84.4-1
 want "Debian's newer VTE, deaf to a finger, installed: back to Atoll's" "$(upgrade vt-deb)" "libvte-2.91-gtk4-0 $VT;"
 root vt-nopref; status vt-nopref install libvte-2.91-gtk4-0 "$VT"
 want "VTE without the file: Debian's 0.84.4-1 (why the pin)" "$(upgrade vt-nopref)" "libvte-2.91-gtk4-0 0.84.4-1;"
+root kg-deb "$PREF"; status kg-deb install gnome-console 51.0-2
+want "Debian's gnome-console 51.0-2 installed: Atoll's" "$(upgrade kg-deb)" "gnome-console $KG;"
+root kg-nopref; status kg-nopref install gnome-console "$KG"
+want "gnome-console without the file: a +b1 of Debian's would replace Atoll's (why the pin)" "$(upgrade kg-nopref)" "gnome-console 51.0-2+b1;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
