@@ -1,11 +1,11 @@
 #!/bin/sh
-# The drop-in changes the program of VibeOS's running unit: read it and restart the service. Apps set their wake-ups
+# vibeos-daemons' service may hold the bus name vibeos.Wakeup, with its own program or, up to Atoll 0.1.31, with ours:
+# stop it before atoll-wakeup.service starts below. Our drop-in keeps it from starting again. Apps set their wake-ups
 # again when the bus name comes back.
 set -e
 
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
-    systemctl daemon-reload || true
-    systemctl try-restart vibeos-wakeup.service || true
+    deb-systemd-invoke stop vibeos-wakeup.service > /dev/null 2>&1 || true
 fi
 
 #DEBHELPER#

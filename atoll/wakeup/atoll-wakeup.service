@@ -1,0 +1,20 @@
+# Origin: VibeOS's session/vibeos-wakeup.service at 772f20d3 (https://github.com/pulpoff/vibeos), GPL-3.0-or-later.
+# Changed: runs /usr/libexec/atoll-wakeup.
+[Unit]
+Description=Wakes the phone at the times apps ask for (alarm clocks)
+
+[Service]
+Type=dbus
+BusName=vibeos.Wakeup
+ExecStart=/usr/libexec/atoll-wakeup
+Restart=on-failure
+# root for the system bus name, but with no capability other than the one its timer needs
+CapabilityBoundingSet=CAP_WAKE_ALARM
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

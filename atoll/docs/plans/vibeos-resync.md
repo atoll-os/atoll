@@ -143,8 +143,8 @@ What still ties the image to `gnome-shell-extension-vibeos`, in the order to tak
 1. `vibeos-session` depends on it, and `atoll/image/check-image.sh` wants `vibeos-session` in the image: "Switch
    Session…" offers VibeOS's session. Leaving that session out is a decision, not a code change; what the Atoll
    session uses of the package's (call routing, the login's drop-ins) has to move to `atoll-session` first.
-2. `vibeos-daemons` stays without it: `atoll-wakeup` is a drop-in on its `vibeos-wakeup.service`. It needs a unit and
-   D-Bus files of its own.
+2. `vibeos-daemons` stays without it: `vibeos-settings` depends on it. `atoll-wakeup` does not need it any more: it has
+   a unit and a bus policy of its own, and a drop-in keeps `vibeos-wakeup.service` from running beside it.
 3. `atoll/image/desktop.sh` builds a stand-in package for amd64, because the Atoll extension in the archive depends on
    it up to 0.1.31. The section goes with the first archive that has a newer one.
 4. `atoll/sim/Containerfile.debian` installs it; whether the simulator's other packages bring all it needs is not
