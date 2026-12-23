@@ -1,3 +1,39 @@
+atoll (0.1.36) unstable; urgency=medium
+
+  * GNOME's apps made for a phone, with Priel, Atoll's library for touch:
+    - Calls 51.1-1+atoll6: the history by days, with details and "Show more";
+      swipe a call for a message or to delete it, with undo; a larger number
+      pad and call window.
+    - Clocks 51.0-1+atoll7: swipe an alarm, a location or a timer to delete
+      it, or long press for a menu.
+    - Contacts 51.0-1+atoll1: call and write from the list and the details,
+      swipe for a message, long press for a menu, jump to a letter.
+    - Calendar 51.0-1+atoll1: a month with dots and the day's events below;
+      drag it up to fold it to a week. Dates and times are set in sheets.
+    - Weather 50.0-3+atoll1: one page per place that fits a phone's width,
+      pull to refresh.
+    - Web 51.3-1+atoll1: the bars follow the finger while scrolling, swipe on
+      the address for the next tab, menus and links open as a sheet from the
+      bottom, the search in the page is at the bottom.
+    - Files 51.0.1-3+atoll1: a tap opens, a long press selects, the actions
+      are at the bottom edge.
+    - Console 51.0-2+atoll1, with vte2.91 0.84.3-2+atoll1: a finger scrolls
+      the output, two fingers change the text size, a long press opens the
+      menu and selects text; the bar is at the bottom.
+  * A shell that hangs is ended after 60 seconds, after 15 during a call, and
+    starts again locked (with atoll-mobile-shell 51.2.mobile.8-0+atoll16).
+  * atoll-phone: media have a volume of their own on the phone's loudspeaker,
+    apart from the ringtone's and the alarm's. The slider and the keys set the
+    ringtone's or the alarm's while it sounds.
+  * The list of sound outputs in the quick settings is no longer empty when
+    the sound server starts quickly.
+  * Stay Awake: the phone can stay awake while it is plugged in. The tile, now
+    called "Awake", has a menu with a switch for it, the same setting as
+    Automatic Suspend in Settings. The power key then locks and turns the
+    screen off instead of suspending.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 18:00:00 +0100
+
 atoll (0.1.35) unstable; urgency=medium
 
   * gjs 1.90.1-1+atoll1 (new, from Atoll's archive): the shell no longer freezes
