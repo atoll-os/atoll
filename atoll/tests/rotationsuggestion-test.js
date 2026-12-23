@@ -7,6 +7,7 @@
 //   E  the key off: never shown, whatever the phone does; turned off while shown: gone; no touchscreen schema: never
 //   F  destroy() lets go of the accelerometer and the signals
 //   G  SensorWatch reads a phone lying face up or face down as not held, whatever orientation the sensor kept
+//   H  (with a bus: rotationsuggestion.sh) SensorWatch's own connection has a reference besides its JS wrapper's
 import GLib from 'gi://GLib';
 
 import {RotationSuggestion, SensorWatch, suggestionFor, buttonPosition, SUGGEST_MS, KEY} from '../shell-atoll/rotationsuggestion.js';
@@ -255,6 +256,26 @@ check('F and of the timer', t.timers.size === 0);
     watch._tilt = undefined;
     watch._update(v({AccelerometerOrientation: 'left-up'}));
     seen('G a sensor without a tilt: its orientation', 'undefined,right-up,undefined,left-up');
+}
+
+// ---- H ----
+if (GLib.getenv('DBUS_SYSTEM_BUS_ADDRESS')) {
+    const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
+    const watch = new SensorWatch(() => {});
+    for (let i = 0; i < 100 && !watch._bus; i++)
+        await pause(20);
+    const bus = watch._bus;
+    await pause(300);           // no sensor on this bus: the claim has failed, and no call holds a reference
+    imports.system.gc();
+    await pause(50);
+    check('H the connection is not the wrapper\'s alone', bus?.ref_count >= 2, `${bus?.ref_count} reference(s)`);
+    watch.stop();
+    for (let i = 0; i < 100 && !bus?.is_closed(); i++)
+        await pause(20);
+    check('H stopped: closed, and nothing kept', bus?.is_closed() && !watch._bus && !watch._hold);
 }
 
 console.log(failures === 0 ? 'TEST ALL PASSED' : `TEST ${failures} FAILED`);

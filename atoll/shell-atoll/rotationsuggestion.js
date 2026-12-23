@@ -105,6 +105,7 @@ export class SensorWatch {
         this._onReading = onReading;
         this._cancellable = new Gio.Cancellable();
         this._bus = null;
+        this._hold = null;
         this._open().catch(e => {
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 console.log(`Atoll: rotation suggestion: no accelerometer (${e.message})`);
@@ -124,6 +125,24 @@ export class SensorWatch {
             }));
         if (this._cancellable.is_cancelled()) {
             this._close();
+            return;
+        }
+        // A second reference to the connection, held in C. With the wrapper's alone, GDBus's thread moves the count
+        // from one to two and back with every reading, and gjs 1.90.1 can block that thread and the shell for good if
+        // it frees another connection just then. That is fixed in Atoll's gjs (patches/gjs/); with Debian's this
+        // makes it rare.
+        this._hold = await new Promise((resolve, reject) => Gio.DBusProxy.new(this._bus,
+            Gio.DBusProxyFlags.DO_NOT_LOAD_PROPERTIES | Gio.DBusProxyFlags.DO_NOT_CONNECT_SIGNALS |
+            Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, SENSOR_BUS, SENSOR_PATH, SENSOR_BUS, this._cancellable,
+            (_o, res) => {
+                try {
+                    resolve(Gio.DBusProxy.new_finish(res));
+                } catch (e) {
+                    reject(e);
+                }
+            }));
+        if (this._cancellable.is_cancelled()) {
+            this._hold = null;
             return;
         }
         this._bus.signal_subscribe(SENSOR_BUS, 'org.freedesktop.DBus.Properties', 'PropertiesChanged', SENSOR_PATH,
@@ -165,6 +184,7 @@ export class SensorWatch {
     _close() {
         this._bus?.close(null, null);
         this._bus = null;
+        this._hold = null;
     }
 
     stop() {
