@@ -79,7 +79,7 @@ else
 fi
 dl speech vibeos-dictate-de vibeos-dictate-en vibeos-dictate-es vibeos-dictate-fr vibeos-dictate-it vibeos-dictate-moonshine \
 	vibeos-dictate-ru vibeos-dictate-voice-en vibeos-dictate-vosk
-for p in atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-os-release atoll-password atoll-session \
+for p in atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-location atoll-os-release atoll-password atoll-session \
 	atoll-speech atoll-updates atoll-wakeup gnome-shell-extension-atoll; do
 	if [ -n "${ATOLL_DEBS:-}" ]; then
 		set -- "$ATOLL_DEBS/${p}_"*.deb

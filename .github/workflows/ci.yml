@@ -98,6 +98,8 @@ jobs:
           sh atoll/tests/speech-recognizer.sh "$d/usr/libexec/atoll-speech" "$d/usr/bin/atoll-speech-recognize" "$d/usr/share/dbus-1/services"
       - name: unit-dropins.sh on the packages (the alarm service's program, the portals' restart)
         run: sh atoll/tests/unit-dropins.sh "$(ls atoll-session_*_all.deb)" "$(ls atoll-wakeup_*.deb)"
+      - name: geoclue-conf.sh on the package (where a position may come from, as the real GeoClue reads it)
+        run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/geoclue-conf.sh "$(ls atoll-location_*.deb)"
       - name: journald.sh on the package
         run: sh atoll/tests/journald.sh "$(ls atoll-session_*_all.deb)"
       - name: clock-after-rtc.sh on the package (the clock restored after a late RTC sets it back)
