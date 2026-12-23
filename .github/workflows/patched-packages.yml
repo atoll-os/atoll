@@ -27,11 +27,12 @@ on:
       - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
-      # console.yml, contacts.yml, priel.yml and weather.yml publish theirs too
+      # console.yml, contacts.yml, maps.yml, priel.yml and weather.yml publish theirs too
       - "!pkg/atoll-console/**"
       - "!pkg/atoll-contacts/**"
       - "!pkg/atoll-files/**"
       - "!pkg/atoll-initial-setup/**"
+      - "!pkg/atoll-maps/**"
       - "!pkg/atoll-mobile-shell/**"
       - "!pkg/atoll-priel/**"
       - "!pkg/atoll-settings/**"
