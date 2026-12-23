@@ -178,18 +178,17 @@ function look() {
         });
     }
     const box = extents(menu().box);
-    return {expansion: part().expansion, items, grid: g, box, list: extents(list()), handle: extents(part().handle)};
-}
-const clipOf = frame => {
+    // now, not when a check looks at the frame: the shade has moved on by then
     const [, y, , h] = grid().get_clip();
-    return {top: frame.grid.y + y, bottom: frame.grid.y + y + h, left: frame.grid.x, right: frame.grid.x + frame.grid.w};
-};
+    const clip = {top: g.y + y, bottom: g.y + y + h, left: g.x, right: g.x + g.w};
+    return {expansion: part().expansion, items, grid: g, clip, box, list: extents(list()), handle: extents(part().handle)};
+}
 
 // what is wrong in a frame: items that show and overlap, or are outside the sheet
 function wrong(frame) {
     const bad = [];
     const at = `at ${frame.expansion.toFixed(2)}`;
-    const clip = clipOf(frame);
+    const {clip} = frame;
     const seen = [...frame.items.values()].filter(i => i.alpha > 0.02 && i.w > 0).map(i => {
         const [x1, x2] = [Math.max(i.x, clip.left), Math.min(i.x + i.w, clip.right)];
         const [y1, y2] = [Math.max(i.y, clip.top), Math.min(i.y + i.h, clip.bottom)];
@@ -216,7 +215,13 @@ function differ(a, b, eps = 1.01) {
         if (other && beside(a, item) && beside(b, other))
             return false;
         return !other || !same(item, other, eps) || Math.abs(item.alpha - other.alpha) > 0.05 * eps;
-    }).map(([, item]) => item.name);
+    }).map(([child, item]) => `${item.name} ${measures(item)}, now ${measures(b.items.get(child))}`);
+}
+const measures = i => (i ? `${i.x.toFixed(1)},${i.y.toFixed(1)} ${i.w.toFixed(1)}x${i.h.toFixed(1)} alpha ${i.alpha.toFixed(2)}` : 'gone');
+// '' or how look B is not look A
+function deviation(a, b, eps) {
+    const items = differ(a, b, eps);
+    return items.length ? `expansion ${a.expansion.toFixed(4)}, now ${b.expansion.toFixed(4)}: ${items.join('; ')}` : '';
 }
 
 async function pixels() {
@@ -277,9 +282,21 @@ class Finger {
 
     // until the shade is at EXPANSION, by the finger alone
     async toExpansion(expansion) {
-        for (let i = 0; i < 8 && Math.abs(part().expansion - expansion) > 0.004; i++)
+        for (let i = 0; i < 8 && Math.abs(part().expansion - expansion) > 0.004; i++) {
             await this.to(this.y + (expansion - part().expansion) * part()._range(), 60);
+            await this.arrived();
+        }
         await drawn();
+    }
+
+    // until the menu's pan has the finger where it is, also before it has gone far enough to be a pan. A movement reaches
+    // it through the input thread and a frame, on a busy machine after to() is over: the shade is still on its way then,
+    // and a correction from there goes wrong
+    async arrived() {
+        const pan = menu()._panGesture;
+        const seen = () => (pan.get_points().length ? pan.get_point_event(0).get_coords()[1] : NaN);
+        if (!await until(() => Math.abs(seen() - this.y) < 0.01, 5000))
+            throw new Error(`the finger is at ${this.y}, the menu's pan has it at ${seen()}`);
     }
 
     async up() {
@@ -393,17 +410,19 @@ async function phone() {
         const back = [];
         for (const e of [0.9, 0.75, 0.5, 0.25, 0.1]) {
             await finger.toExpansion(e);
-            back.push([e, differ(down.get(e), look(), 3)]);
+            back.push(deviation(down.get(e), look(), 3));
         }
-        check('C: on the way back everything is where it was on the way down', back.every(([, d]) => d.length === 0),
-            back.map(([e, d]) => d.length ? `${e}: ${d}` : '').join(' '));
+        check('C: on the way back everything is where it was on the way down', back.every(d => !d),
+            back.filter(d => d).join(' | '));
         await finger.toExpansion(0.5);
-        check('C: turned round again half way', differ(down.get(0.5), look(), 3).length === 0);
+        const again = deviation(down.get(0.5), look(), 3);
+        check('C: turned round again half way', !again, again);
         await finger.toExpansion(0);
         await finger.up();
         await settled();
-        check('C: collapsed again, the shade is as before', part().state === 'collapsed' && differ(down.get(0), look()).length === 0,
-            part().state);
+        const collapsed = deviation(down.get(0), look());
+        check('C: collapsed again, the shade is as before', part().state === 'collapsed' && !collapsed,
+            `${part().state} ${collapsed}`);
         const changed = pictureDiff(before, await pixels());
         check('C: pixel for pixel', !changed, changed);
 
@@ -503,17 +522,28 @@ async function phone() {
         check('E: from the moment of the release on, frame by frame', moving.length > 0 && off(release.velocity) <= 1 && off(release.velocity) < off(0),
             `${off(release.velocity).toFixed(1)} ${off(0).toFixed(1)}`);
 
-        // caught on its way
-        part().collapse();
-        await until(() => part().expansion < 0.7, 2000);
-        const [x] = start();
-        await finger.down(x, extents(grid()).y + extents(grid()).h * 0.5);
+        // caught on its way; again if the machine was so busy that the shade was there before the finger
         const seenCaught = [];
-        for (let i = 0; i < 20 && part().settling; i++)
-            await finger.to(finger.y + 3, 10);
-        const caught = part().expansion;
+        let caught = 0;
+        for (let i = 0; i < 5 && caught === 0; i++) {
+            if (i > 0) {
+                await finger.up();
+                await settled();
+                part()._setExpansion(1);
+                await drawn();
+            }
+            part().collapse();
+            await until(() => part().expansion < 0.7, 2000);
+            const [x] = start();
+            await finger.down(x, extents(grid()).y + extents(grid()).h * 0.5);
+            for (let j = 0; j < 20 && part().settling; j++)
+                await finger.to(finger.y + 3, 10);
+            await finger.arrived();
+            caught = part().expansion;
+        }
         for (let i = 0; i < 6; i++) {
             await finger.to(finger.y + 5, 20);
+            await finger.arrived();
             seenCaught.push(part().expansion);
         }
         check('E: a finger catches the shade on its way and takes it along', caught > 0 && caught < 1 && !part().settling &&
@@ -550,8 +580,8 @@ async function phone() {
         check('F: the dots go back to the first with the pages', dots[0] > 0 && dots[0] < 1 && dots.at(-1) === 0 &&
             dots.every((d, i) => i === 0 || d <= dots[i - 1]), dots.map(d => d.toFixed(2)).join(' '));
         check('F: from the second page nothing overlaps on the way', bad.length === 0, bad.slice(0, 5).join('; '));
-        check('F: the row comes from the first page', differ(down.get(0.1), look(), 3).length === 0,
-            differ(down.get(0.1), look(), 3).join(' '));
+        const row = deviation(down.get(0.1), look(), 3);
+        check('F: the row comes from the first page', !row, row);
         await finger.toExpansion(1);
         check('F: back down before the end it is the second page again', part()._pager.pos === 1 && differ(second, look()).length === 0);
         await finger.toExpansion(0);
@@ -681,10 +711,11 @@ async function phone() {
         await turn(0);
         await sleep(800);
         await open();
-        part()._setExpansion(0.5);
+        // where the finger had stopped it
+        part()._setExpansion(down.get(0.5).expansion);
         await sleep(200);
-        check('I: turned back, the same places again', differ(down.get(0.5), look()).length === 0,
-            differ(down.get(0.5), look()).join(' '));
+        const turnedBack = deviation(down.get(0.5), look());
+        check('I: turned back, the same places again', !turnedBack, turnedBack);
     });
 
     await step('J', async () => {
