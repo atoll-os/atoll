@@ -1,0 +1,36 @@
+[Unit]
+Description=Satellite orbits for the modem's GPS
+Documentation=https://github.com/atoll-os/atoll/tree/main/atoll/location
+# geoclue.service pulls it in (geoclue.service.d/50-atoll.conf), and it goes with it
+BindsTo=geoclue.service
+After=geoclue.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/atoll-gnss-assist
+# it ends when the modem has fresh data; GeoClue may run on for days, so it looks again
+Restart=always
+RestartSec=6h
+StateDirectory=atoll-gnss-assist
+Nice=19
+
+# root is for ModemManager, which takes the data from root without asking; nothing else of root's is needed
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

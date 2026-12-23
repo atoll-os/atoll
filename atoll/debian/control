@@ -173,6 +173,7 @@ Depends: gnome-session (>= 51~),
          gir1.2-glib-2.0,
          ${misc:Depends},
 Recommends: atoll-branding,
+            atoll-location,
             atoll-updates,
             atoll-wakeup,
 Description: Atoll as a session the display manager offers
@@ -185,6 +186,27 @@ Description: Atoll as a session the display manager offers
  which the shell's "Switch Session..." in the power menu runs through pkexec
  (polkit action org.atoll.session.switch, answered with the owner's PIN); from
  VibeOS's session an "Atoll" entry in its launcher does the same.
+
+Package: atoll-location
+Architecture: arm64 armhf
+Multi-Arch: foreign
+Depends: ca-certificates,
+         geoclue-2.0,
+         gir1.2-glib-2.0,
+         python3,
+         python3-gi,
+         ${misc:Depends},
+Description: Where a phone's position comes from
+ GeoClue's settings for a phone: the position comes from its own GPS, and
+ nothing about the phone or the networks around it is sent to anybody. Wi-Fi
+ positioning is one line in /etc/geoclue/conf.d/60-atoll-location.conf, off.
+ .
+ atoll-gnss-assist gives a Qualcomm modem's GPS the satellites' orbits (XTRA),
+ so that a first position takes less time: while an app uses the location,
+ at most once a day, on a network that is not metered.
+ .
+ For phones only: on a computer, which has no GPS, these settings would leave
+ GeoClue without any source.
 
 Package: atoll-updates
 Architecture: all

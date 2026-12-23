@@ -1,0 +1,202 @@
+#!/usr/bin/python3 -I
+"""atoll-gnss-assist: gives the modem's GPS the satellites' orbits, so that a first position takes less time.
+
+Without them a GPS that has been off for long reads the orbits from the satellites themselves, which takes minutes under
+open sky. Qualcomm publishes them as a file (XTRA), the same for everybody and good for days; ModemManager hands it to
+the modem, but neither it nor GeoClue fetches it.
+
+geoclue.service starts this. It waits until an app uses the location (GeoClue's InUse: with the Location switch off there
+is none), fetches the file if the one from last time is older than a day and the network is not metered, gives it to
+the modem once, and ends. It never asks the modem or GeoClue for a position. The server sees the phone's IP address and
+the file's name, and nothing about the phone.
+"""
+import json
+import os
+import random
+import re
+import sys
+import time
+import urllib.request
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+LIB = "/var/lib/atoll-gnss-assist"
+BOOT = "/proc/sys/kernel/random/boot_id"
+DAY = 24 * 3600
+GOOD = 7 * DAY              # how long the file is worth giving to the modem
+RETRY = 600                 # seconds after a failure, doubled each time
+SIZE = range(4096, 1 << 20)  # a file is 30 to 60 KB
+XTRA = 1                    # ModemManager's MM_MODEM_LOCATION_ASSISTANCE_DATA_TYPE_XTRA
+ONLINE = 70                 # NetworkManager's NM_STATE_CONNECTED_GLOBAL: not behind a login page
+METERED = (1, 3)            # yes, guessed yes
+
+GEOCLUE = ("org.freedesktop.GeoClue2", "/org/freedesktop/GeoClue2/Manager", "org.freedesktop.GeoClue2.Manager")
+NETWORK = ("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager")
+MODEMS = ("org.freedesktop.ModemManager1", "/org/freedesktop/ModemManager1", "org.freedesktop.DBus.ObjectManager")
+LOCATION = "org.freedesktop.ModemManager1.Modem.Location"
+PROPERTIES = "org.freedesktop.DBus.Properties"
+
+# the modem names http://xtrapathN.xtracloud.net, names that do not exist any more; pathN has the files, with TLS
+SERVER = re.compile(r"https?://(?:xtra)?(path[1-9])\.xtracloud\.net(?::\d+)?/(xtra[0-9a-z]{0,12}\.bin)")
+
+
+def say(text):
+    print(text, flush=True)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None     # which makes it an error
+
+
+def address(server):
+    """Where to fetch the file the modem names, None for a server that is not Qualcomm's"""
+    found = SERVER.fullmatch(server)
+    return found and f"https://{found[1]}.xtracloud.net/{found[2]}"
+
+
+def download(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "xtra-client"})
+    with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as reply:
+        data = reply.read(SIZE.stop)
+    if len(data) not in SIZE or data.lstrip()[:1] == b"<":
+        raise ValueError(f"not an XTRA file ({len(data)} bytes)")
+    return data
+
+
+class Assist:
+    def __init__(self):
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        self.loop = GLib.MainLoop()
+        self.pause, self.next, self.timer = RETRY, 0, 0
+        self.waiting = None
+        changed = lambda *_: self.look()
+        for service, path, interface in (GEOCLUE, NETWORK):
+            self.bus.signal_subscribe(service, PROPERTIES, "PropertiesChanged", path, interface,
+                                      Gio.DBusSignalFlags.NONE, changed)
+        # a modem that comes: ModemManager shows its Location interface when it has read everything in it
+        self.bus.signal_subscribe(MODEMS[0], MODEMS[2], "InterfacesAdded", MODEMS[1], None, Gio.DBusSignalFlags.NONE,
+                                  changed)
+
+    def call(self, service, path, interface, method, arguments=None, timeout=10000):
+        return self.bus.call_sync(service, path, interface, method, arguments, None, Gio.DBusCallFlags.NO_AUTO_START,
+                                  timeout).unpack()
+
+    def property(self, of, name):
+        try:
+            return self.call(of[0], of[1], PROPERTIES, "Get", GLib.Variant("(ss)", (of[2], name)))[0]
+        except GLib.Error:
+            return None
+
+    def modem(self):
+        """(object path, servers) of the first modem that takes XTRA data, () for one that does not, None without any"""
+        try:
+            objects = self.call(*MODEMS, "GetManagedObjects")[0]
+        except GLib.Error:
+            return None
+        there = [(path, i[LOCATION]) for path, i in objects.items() if LOCATION in i]
+        for path, location in there:
+            if location.get("SupportedAssistanceData", 0) & XTRA:
+                return path, location.get("AssistanceDataServers", [])
+        return () if there else None
+
+    def age(self):
+        """The file's age in seconds; without one, or with one from the future (the clock was wrong), too old"""
+        try:
+            age = time.time() - os.stat(f"{LIB}/xtra.bin").st_mtime
+        except OSError:
+            return GOOD
+        return age if age >= 0 else GOOD
+
+    def failed(self, what):
+        say(f"{what}; again in {self.pause // 60} minutes")
+        self.next = time.monotonic() + self.pause
+        if self.timer:
+            GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add_seconds(self.pause + 1, self.again)
+        self.pause *= 2
+
+    def again(self):
+        self.timer = 0
+        self.look()
+        return GLib.SOURCE_REMOVE
+
+    def fetch(self, servers):
+        urls = [url for url in map(address, servers) if url]
+        if not urls:
+            return self.failed("the modem names no server of Qualcomm's")
+        problem = ""
+        for url in random.sample(urls, len(urls)):
+            try:
+                data = download(url)
+            except (OSError, ValueError) as e:
+                problem = str(e)
+                continue
+            with open(f"{LIB}/xtra.new", "wb") as f:
+                f.write(data)
+            os.replace(f"{LIB}/xtra.new", f"{LIB}/xtra.bin")
+            return say(f"fetched the satellites' orbits, {len(data)} bytes")
+        self.failed(f"no orbits from {len(urls)} servers, the last one said: {problem}")
+
+    def give(self, modem):
+        """The file to the modem, unless this modem has had it since it started"""
+        with open(BOOT) as f:
+            boot = f.read().strip()
+        owner = self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+                          GLib.Variant("(s)", (MODEMS[0],)))[0]
+        given = [boot, owner, modem, os.stat(f"{LIB}/xtra.bin").st_mtime_ns]
+        try:
+            with open(f"{LIB}/given.json") as f:
+                if json.load(f) == given:
+                    return
+        except (OSError, ValueError):
+            pass
+        with open(f"{LIB}/xtra.bin", "rb") as f:
+            data = f.read()
+        self.call(MODEMS[0], modem, LOCATION, "InjectAssistanceData", GLib.Variant("(ay)", (data,)), 120000)
+        with open(f"{LIB}/given.json", "w") as f:
+            json.dump(given, f)
+        say("the modem has the satellites' orbits")
+
+    def wait(self, what):
+        if what != self.waiting:
+            say(f"waiting for {what}")
+        self.waiting = what
+
+    def look(self):
+        """What can be done now; ends the program when there is nothing left to do"""
+        if not self.property(GEOCLUE, "InUse"):
+            return self.wait("an app that uses the location")
+        modem = self.modem()
+        if modem is None:
+            return self.wait("a modem")
+        if not modem:
+            say("this modem's GPS takes no orbits")
+            return self.loop.quit()
+        path, servers = modem
+        if time.monotonic() < self.next:
+            return
+        online = self.property(NETWORK, "State") == ONLINE and self.property(NETWORK, "Metered") not in METERED
+        if self.age() >= DAY and online:
+            self.fetch(servers)
+        if self.age() < GOOD:
+            try:
+                self.give(path)
+            except (GLib.Error, OSError) as e:
+                return self.failed(f"the modem did not take the orbits: {getattr(e, 'message', e)}")
+        if self.age() < DAY:
+            self.loop.quit()
+        elif not online:
+            self.wait("a network that is not metered")
+
+
+def main():
+    assist = Assist()
+    GLib.idle_add(lambda: assist.look() and False)
+    assist.loop.run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

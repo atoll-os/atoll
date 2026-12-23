@@ -132,6 +132,8 @@ if [ -z "$v" ] && [ "$(status atoll-speech)" = "ii " ]; then ok "dpkg --verify a
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-wakeup 2>/dev/null || true)
 if [ "$(status atoll-wakeup)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-wakeup $V (the version atoll/debian/changelog names)"; else fail "atoll-wakeup is not installed at $PW (found: ${V:-none})"; fi
 if [ -L "$M/etc/systemd/system/multi-user.target.wants/atoll-wakeup.service" ]; then ok "atoll-wakeup.service is on"; else fail "atoll-wakeup.service is not on: no alarm wakes the phone"; fi
+V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-location 2>/dev/null || true)
+if [ "$(status atoll-location)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-location $V (the version atoll/debian/changelog names)"; else fail "atoll-location is not installed at $PW (found: ${V:-none})"; fi
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-updates 2>/dev/null || true)
 if [ "$(status atoll-updates)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-updates $V (the version atoll/debian/changelog names)"; else fail "atoll-updates is not installed at $PW (found: ${V:-none})"; fi
 if [ -L "$M/etc/systemd/system/timers.target.wants/atoll-updates-check.timer" ]; then ok "atoll-updates-check.timer is on"; else fail "atoll-updates-check.timer is not on: no system updates"; fi
