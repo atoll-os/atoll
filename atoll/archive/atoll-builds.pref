@@ -16,6 +16,7 @@
 # packages need each other at the same version. nautilus-data is Architecture: all.
 # VTE, the terminal in GNOME Console: +atoll1 lets a finger scroll and open the menu (patches/vte2.91/). As for gjs, a
 # rebuild or a newer version of Debian's without the fix must not replace it.
+# GNOME Console (51.0-2+atoll1, Atoll's fork): a binNMU of Debian's (+b1) would sort after it.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
          gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls gnome-calendar
@@ -25,6 +26,7 @@ Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* li
          nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1
          libvte-2.91-0 libvte-2.91-gtk4-0 libvte-2.91-common gir1.2-vte-2.91 gir1.2-vte-3.91
          libvte-2.91-dev libvte-2.91-gtk4-dev
+         gnome-console
 Pin: release o=Atoll
 Pin-Priority: 1002
 
