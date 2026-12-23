@@ -4,6 +4,7 @@ shell-atoll/keyboardshell.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardclaims.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardmotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardoverlays.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/keyhaptics.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/chargesound.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/componentsync.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/oskfocus.js usr/share/gnome-shell/extensions/shell@atoll
