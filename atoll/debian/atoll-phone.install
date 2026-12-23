@@ -1,3 +1,4 @@
+phone/60-atoll-min-quantum.conf usr/share/pipewire/pipewire.conf.d
 phone/60-atoll-bluetooth.conf usr/share/wireplumber/wireplumber.conf.d
 phone/60-atoll-no-v4l2.conf usr/share/wireplumber/wireplumber.conf.d
 phone/60-atoll-web-volume.conf usr/share/wireplumber/wireplumber.conf.d
