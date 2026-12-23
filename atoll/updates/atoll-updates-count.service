@@ -1,0 +1,15 @@
+[Unit]
+Description=Count the waiting system updates again
+Documentation=https://github.com/atoll-os/atoll/tree/main/atoll/updates
+# nothing was looked for yet
+ConditionPathExists=/var/lib/atoll-updates/state.json
+# several dpkg in a row; one run waits for the end of an apt
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-updates count
+StateDirectory=atoll-updates
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

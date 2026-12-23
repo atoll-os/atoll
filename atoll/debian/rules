@@ -70,13 +70,13 @@ execute_after_dh_install:
 		debian/atoll-session/usr/share/alsa/ucm2/OnePlus/fajita/VoiceCall.conf
 
 # an update of atoll-updates runs inside its own atoll-updates-install.service: a stop from the maintainer scripts would
-# wait for the unit, and the unit for dpkg. So only the timer is started and stopped; the repair is for the boot
+# wait for the unit, and the unit for dpkg. So only the timer and the path are started and stopped; the repair is for the boot
 override_dh_installsystemd:
 	dh_installsystemd -Natoll-updates -Natoll-location -Natoll-session
 	dh_installsystemd -patoll-session atoll-clock-after-rtc.service
 	# for the login at boot: started from the postinst it can wait 90 s for a session
 	dh_installsystemd -patoll-session --no-start atoll-logind-user-refresh.service
-	dh_installsystemd -patoll-updates atoll-updates-check.timer
+	dh_installsystemd -patoll-updates atoll-updates-check.timer atoll-updates-count.path
 	dh_installsystemd -patoll-updates --no-start --no-stop-on-upgrade atoll-updates-repair.service
 	# geoclue.service starts it
 	dh_installsystemd -patoll-location --no-start atoll-gnss-assist.service

@@ -2,7 +2,9 @@
 import gettext
 import importlib.machinery
 import importlib.util
+import os
 import sys
+import tempfile
 
 loader = importlib.machinery.SourceFileLoader("notify", sys.argv[1])
 notify = importlib.util.module_from_spec(importlib.util.spec_from_loader("notify", loader))
@@ -39,7 +41,20 @@ equal("nothing is waiting, a message from before goes", choose(state(), {}, NOW,
 seen = {}
 equal("the three groups", choose(state(2, 1, 41), seen, NOW, BOOT),
       (READY, "2 security updates, 1 from Atoll, 41 from Debian.", "install"))
-equal("the time is noted", seen, {"offered": NOW})
+equal("the time and the number are noted", seen, {"offered": NOW, "count": 44})
+equal("the same number: nothing new", choose(state(2, 1, 41), seen, NOW, BOOT), None)
+equal("some installed another way: the message goes", choose(state(debian=3), seen, NOW, BOOT), "withdraw")
+equal("once", choose(state(debian=3), seen, NOW, BOOT), None)
+equal("and the rest when its time comes", choose(state(debian=3), seen, NOW + 7 * DAY, BOOT)[0], READY)
+seen = after(0, {"count": 9, "last": NOW})
+equal("not the one that asks for a restart", choose(ended("done", 9, restart=BOOT, debian=1), seen, NOW, BOOT), None)
+with tempfile.NamedTemporaryFile() as status:
+    notify.PACKAGES = status.name
+    then = os.stat(status.name).st_mtime_ns
+    equal("counted since dpkg's last change", choose(state(1, installed=then), {}, NOW, BOOT)[0], READY)
+    equal("not counted since: nothing is said yet", choose(state(1, installed=then - 1), {}, NOW, BOOT), None)
+    equal("an installation of ours is", choose(state(1, installed=then - 1, installing=True), {}, NOW, BOOT)[0],
+          "Installing system updates")
 equal("a group with nothing in it is not named", choose(state(debian=3), {}, NOW, BOOT)[1], "3 from Debian.")
 equal("what is held back and without its fix is named",
       choose(state(debian=1, held=["a", "b"], unfixed=["b"]), {}, NOW, BOOT)[1],

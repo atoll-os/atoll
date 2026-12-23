@@ -5,7 +5,7 @@
 #
 # An ordinary update; one that would remove a package; a hold, a device package, another origin; a wrong signature and a
 # changed package; the power gone while dpkg works, in both of its halves; low battery before and during; a call
-# before and during; a metered network; somebody else's apt; the setting. Stand-ins: NetworkManager, ModemManager and
+# before and during; a metered network; somebody else's apt, at work and done; the setting. Stand-ins: NetworkManager, ModemManager and
 # logind (updates-bus.py), the battery (files), systemctl. Not here: systemd running the units, polkit, a real suspend.
 set -eu
 [ "${ATOLL_TEST_THROWAWAY:-}" = 1 ] && [ "$(id -u)" = 0 ] || { echo "ATOLL_TEST_THROWAWAY=1 and root: this changes the system it runs on" >&2; exit 2; }
@@ -302,6 +302,26 @@ echo "a hold after the download"
 sed -i 's/^Automatic=yes$/Automatic=no/' /etc/atoll/updates.conf
 apt-mark hold t-cut > /dev/null; updates install
 is "is respected, and not offered" "$(v t-cut | sed 's/^hi *//') $(state waiting.debian)" "1.4 "
+
+echo "installed by somebody else's apt or dpkg"
+apt-mark unhold t-cut > /dev/null
+pkg debian t-lib 1.3; release debian Debian sid; due; updates check
+is "waiting" "$(state waiting.debian)" "t-cut t-lib"
+n=$(grep -c GET "$t/requests")
+python3 -c 'import fcntl, time; f = open("/var/lib/dpkg/lock-frontend", "a"); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(30)' & g=$!
+sleep 0.5; DPKG_FRONTEND_LOCKED=1 dpkg -i "$t/www/debian/t-cut_1.5_all.deb" > /dev/null
+python3 "$here/updates-run.py" /usr/libexec/atoll-updates count >> "$t/log" 2>&1 & c=$!
+sleep 3
+is "not counted while that apt is at work" "$(state waiting.debian)" "t-cut t-lib"
+kill $g; wait $c || fail "atoll-updates count: exit $?"
+is "counted at its end" "$(state waiting.debian)" t-lib
+then=$(stat -c %Y.%i /var/lib/atoll-updates/state.json); updates count
+is "nothing changed: nothing is written" "$(stat -c %Y.%i /var/lib/atoll-updates/state.json)" "$then"
+dpkg -i "$t/www/debian/t-lib_1.3_all.deb" > /dev/null; updates check
+is "the timer sees it, too" "$(state waiting.debian)" ""
+is "without a network" "$(grep -c GET "$t/requests")" "$n"
+rm /var/lib/atoll-updates/state.json; updates count
+[ ! -e /var/lib/atoll-updates/state.json ] && ok "nothing to count before the first look" || fail "a state without a look"
 
 echo "what pkexec runs"
 : > "$t/systemctl"

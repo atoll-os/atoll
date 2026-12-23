@@ -32,12 +32,12 @@ cat > "$t/bus.conf" <<X
 </busconfig>
 X
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$t/socket"
-env PATH="$t/bin:$PATH" HOME="$t/home" XDG_STATE_HOME="$t/home/state" ATOLL_T_STATE="$t/state.json" LC_ALL=C.UTF-8 \
+env PATH="$t/bin:$PATH" HOME="$t/home" XDG_STATE_HOME="$t/home/state" ATOLL_T_STATE="$t/state.json" ATOLL_T_PACKAGES="$t/status" LC_ALL=C.UTF-8 \
 	dbus-daemon --config-file="$t/bus.conf" --nofork 2> "$t/dbus.log" & pids="$pids $!"
 i=0; while [ ! -S "$t/socket" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 python3 "$here/updates-bus.py" session "$t" & pids="$pids $!"
 i=0; while [ ! -e "$t/ready" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
-: > "$t/notifications"
+: > "$t/notifications"; : > "$t/status"
 do_() { gapplication action org.atoll.SystemUpdate "$1" || fail "the action $1 did not arrive"; }
 # said N TEXT: the Nth line within five seconds is TEXT
 said() {
@@ -51,16 +51,22 @@ do_ changed
 said 1 "org.atoll.SystemUpdate|System updates are ready|1 security update, 2 from Debian.|app.install"
 do_ changed; sleep 0.5
 [ "$(wc -l < "$t/notifications")" = 1 ] && ok "not said twice" || fail "said twice"
+# another apt installed all three; until they are counted again nothing is said, then the message goes
+echo '{"waiting": {"security": ["a"], "atoll": [], "debian": ["b", "c"]}, "tracker": true, "installed": 1}' > "$t/state.json"
+gapplication launch org.atoll.SystemUpdate; sleep 0.5
+[ "$(wc -l < "$t/notifications")" = 1 ] && ok "an old count is not said again by a tap" || fail "said: $(sed -n 2p "$t/notifications")"
+echo '{"waiting": {"security": [], "atoll": [], "debian": []}, "tracker": true}' > "$t/state.json"; do_ changed
+said 2 RemoveNotification
 do_ install
 i=0; while [ ! -s "$t/pkexec" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 [ "$(cat "$t/pkexec")" = /usr/libexec/atoll-updates-start ] && ok "Install: pkexec $(cat "$t/pkexec")" || fail "pkexec $(cat "$t/pkexec")"
 echo 126 > "$t/pkexec-exit"; do_ install
-said 2 "org.atoll.SystemUpdate|The system update could not start||app.install"
+said 3 "org.atoll.SystemUpdate|The system update could not start||app.install"
 echo "{\"last\": {\"time\": 1, \"result\": \"done\", \"count\": 3}, \"restart\": \"$boot\"}" > "$t/state.json"
 do_ changed
-said 3 "org.atoll.SystemUpdate|System updated|3 packages were updated. / Restart to use the new versions.|app.restart"
+said 4 "org.atoll.SystemUpdate|System updated|3 packages were updated. / Restart to use the new versions.|app.restart"
 do_ restart
-said 4 Reboot
+said 5 Reboot
 
 echo "the package's fixed parts"
 p=$src/org.atoll.system-update.policy
@@ -75,7 +81,7 @@ mkdir "$t/units"; cp "$src"/*.service "$src"/*.timer "$src"/*.path "$t/units/"
 rm "$t/units/org.atoll.SystemUpdate.service"
 sed -i 's|^ExecStart=/usr/libexec/[a-z-]*|ExecStart=/bin/true|; s|^ExecStart=/usr/bin/gapplication|ExecStart=/bin/true|' "$t/units"/*.service
 w=$(cd "$t/units" && systemd-analyze verify --man=no --recursive-errors=no ./atoll-updates-check.timer ./atoll-updates-check.service \
-	./atoll-updates-install.service ./atoll-updates-repair.service 2>&1 | grep atoll-updates || true)
+	./atoll-updates-count.path ./atoll-updates-count.service ./atoll-updates-install.service ./atoll-updates-repair.service 2>&1 | grep atoll-updates || true)
 w="$w$(cd "$t/units" && systemd-analyze verify --user --man=no --recursive-errors=no ./atoll-updates-notify.path ./atoll-updates-notify.service 2>&1 |
 	grep atoll-updates || true)"
 [ -z "$w" ] && ok "systemd reads the units" || fail "systemd-analyze: $w"

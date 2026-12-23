@@ -1,0 +1,8 @@
+[Unit]
+Description=Notice packages installed without atoll-updates
+
+[Path]
+PathChanged=/var/lib/dpkg/status
+
+[Install]
+WantedBy=paths.target

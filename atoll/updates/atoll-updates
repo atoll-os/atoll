@@ -4,6 +4,7 @@
     check    (atoll-updates-check.timer) the package lists, the download, what is waiting
     install  (atoll-updates-install.service) what is waiting, nothing else
     repair   (atoll-updates-repair.service, before the login screen) an installation that was cut short
+    count    (atoll-updates-count.path) what is still waiting after somebody else's apt or dpkg, without a network
 
 Root runs it from systemd, and it takes nothing else from a caller: no package name, no option. unattended-upgrades
 chooses the packages, downloads and installs them, in the smallest steps that keep every dependency, and leaves out
@@ -216,9 +217,15 @@ def choice(pkg, allowed):
                  and any(o.origin in allowed for o in v.origins)), None)
 
 
+def installed():
+    """Changes with every package dpkg installs, removes or holds: atoll-updates-notify compares it, too"""
+    return os.stat(apt_pkg.config.find_file("Dir::State::status")).st_mtime_ns
+
+
 def look(state, fetch=False):
     """What is waiting, into the state. Waiting is what unattended-upgrades chose and downloaded, so what the person is
     told is what the installation brings, and it needs no network any more."""
+    state["installed"] = installed()    # before it is read: a change meanwhile makes the state an old one
     # not from apt's cache file: apt takes it for current while dpkg's status has the same size and the same second, as
     # it can have after 1.0 became 1.1, and what was just installed would still be waiting
     apt_pkg.config.set("Dir::Cache::pkgcache", "")
@@ -341,7 +348,7 @@ def tidy(state, network, **env):
     save(state)
 
 
-# ---- the three commands
+# ---- the commands
 
 def check():
     state = load()
@@ -353,8 +360,24 @@ def check():
         tidy(state, not metered())
     if not 0 <= now - state.get("checked", 0) < EVERY:
         look_again(state, now)
+    elif outdated(state):
+        look(state)
+        save(state)
     if automatic() and count(state) and power()[1] and power_ok() and not calling():
         run(["systemctl", "start", "--no-block", "atoll-updates-install.service"])
+
+
+def outdated(state):
+    """Packages changed since the look, by apt or dpkg without this program"""
+    return "waiting" in state and state.get("installed") != installed()
+
+
+def count_again():
+    state = load()
+    if not outdated(state):
+        return      # an installation of ours, which looks at its end
+    look(state)
+    save(state)
 
 
 def look_again(state, now):
@@ -447,13 +470,21 @@ def repair():
 
 
 def main(argv):
-    commands = {"check": check, "install": install, "repair": repair}
+    commands = {"check": check, "install": install, "repair": repair, "count": count_again}
     if len(argv) != 1 or argv[0] not in commands:
-        sys.exit("usage: atoll-updates check|install|repair")
+        sys.exit("usage: atoll-updates check|install|repair|count")
     os.makedirs(LIB, 0o755, exist_ok=True)
-    with open(LOCK, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        commands[argv[0]]()
+    # apt runs dpkg many times and keeps the lock until the last one: counted once, after it. Waited for without LOCK,
+    # which an installation of ours needs meanwhile. systemd does not tell of a change while this runs: hence again
+    again = argv[0] == "count"
+    while True:
+        while again and busy():
+            time.sleep(WATCH)
+        with open(LOCK, "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            commands[argv[0]]()
+        if not again or not outdated(load()):
+            break
 
 
 if __name__ == "__main__":
