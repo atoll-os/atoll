@@ -144,7 +144,7 @@ Description: Speech recognition as a session D-Bus service
 
 Package: atoll-wakeup
 Architecture: any
-Depends: vibeos-daemons,
+Depends: default-dbus-system-bus | dbus-system-bus,
          ${shlibs:Depends},
          ${misc:Depends},
 Description: Wakes the phone for alarms and keeps it up until they ring
@@ -154,7 +154,8 @@ Description: Wakes the phone for alarms and keeps it up until they ring
  at first because the phone is still resuming.
  .
  It is VibeOS's vibeos-wakeup in a newer version than the vibeos-daemons
- package has, and runs in that package's systemd unit in place of its binary.
+ package has. Where that package is installed too, its service is skipped and
+ this one does the work.
 
 Package: atoll-session
 Architecture: all

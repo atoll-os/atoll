@@ -31,9 +31,10 @@ Files: wakeup/*
        session/portal-restart.conf
 Copyright: 2026 pulpoff <pashkovsky@gmail.com>
            2026 Pascal Garber <pascal@artandcode.studio>
-Comment: Copied from VibeOS (wakeup/ and session/systemd-user/ at 772f20d3),
- which is GPL-3.0-or-later since 8425676d (2026-12-20); the changes are noted
- in each file.
+Comment: Copied from VibeOS (wakeup/, session/vibeos-wakeup.service,
+ session/vibeos.Wakeup.conf and session/systemd-user/ at 772f20d3), which is
+ GPL-3.0-or-later since 8425676d (2026-12-20); the changes are noted in each
+ file.
 License: GPL-3+
 
 Files: system/fajita-VoiceCall.conf
