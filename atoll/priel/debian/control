@@ -11,6 +11,7 @@ Build-Depends: debhelper-compat (= 13),
                libadwaita-1-dev (>= 1.9),
                libgtk-4-dev (>= 4.22),
                meson (>= 1.0.0),
+               valac,
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/atoll-os/priel
@@ -55,5 +56,5 @@ Description: touch-first Adwaita widgets - development files
  Priel is a set of Adwaita widgets that libadwaita does not ship, for phones
  and touch screens.
  .
- This package contains the headers, the pkg-config file (priel-0) and the
- GIR file (Priel-0.gir).
+ This package contains the headers, the pkg-config file (priel-0), the GIR
+ file (Priel-0.gir) and the Vala bindings (priel-0.vapi).

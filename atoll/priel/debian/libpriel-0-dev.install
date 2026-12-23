@@ -2,3 +2,4 @@ usr/include
 usr/lib/*/libpriel-0.so
 usr/lib/*/pkgconfig
 usr/share/gir-1.0
+usr/share/vala/vapi
