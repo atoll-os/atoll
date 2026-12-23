@@ -2,6 +2,7 @@
 # build.sh SOURCE [OUTDIR]: builds the patched package sets.list names for SOURCE, in a Debian sid container or chroot
 # with build-essential, devscripts, equivs, curl and jq installed (the workflow's job does). OUTDIR (./out by default) gets the
 # binary packages, and the patched source package (.dsc, .orig, .debian.tar.*), which the GPL and LGPL ask for.
+# ARCH_ONLY=1: only the packages of this architecture, for the second one of a set (the first has the rest).
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,7 +12,7 @@ mkdir -p "${2:-out}"
 out=$(cd "${2:-out}" && pwd)
 
 set -- $(awk -v s="$src" '$1 == s' "$here/sets.list")
-[ $# = 5 ] || { echo "build.sh: $src is not in sets.list (or twice)" >&2; exit 1; }
+[ $# = 5 ] || [ $# = 6 ] || { echo "build.sh: $src is not in sets.list (or twice)" >&2; exit 1; }
 dver=$2 bver=$3 pdir=$tree/patches/$4 dsc_sha=$5
 [ -f "$pdir/series" ] || { echo "build.sh: no $pdir/series" >&2; exit 1; }
 
@@ -57,12 +58,13 @@ mk-build-deps -i -r -t 'apt-get -y -qq --no-install-recommends' debian/control >
 	{ tail -30 "$work/deps.log"; exit 1; }
 
 # source and binaries: the patched source package is what the licences ask to be published
-DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" DEB_BUILD_PROFILES=nocheck dpkg-buildpackage -us -uc > "$work/build.log" 2>&1 ||
+DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" DEB_BUILD_PROFILES=nocheck dpkg-buildpackage -us -uc ${ARCH_ONLY:+-B} > "$work/build.log" 2>&1 ||
 	{ tail -40 "$work/build.log"; exit 1; }
 cd ..
-cp ./*.deb ./*.dsc ./*.orig.tar.* ./*.debian.tar.* "$out/" 2> /dev/null || true
+cp ./*.deb "$out/"
+[ -n "${ARCH_ONLY:-}" ] || cp ./*.dsc ./*.orig.tar.* ./*.debian.tar.* "$out/" 2> /dev/null || true
 rm -f "$out"/*-dbgsym_*.deb "$out"/*-dbgsym_*.ddeb
-for f in "${src}_$bver.dsc" "${src}_$bver.debian.tar.xz"; do
+[ -n "${ARCH_ONLY:-}" ] || for f in "${src}_$bver.dsc" "${src}_$bver.debian.tar.xz"; do
 	[ -f "$out/$f" ] || { echo "build.sh: $f is missing from the build" >&2; exit 1; }
 done
 ls "$out"
