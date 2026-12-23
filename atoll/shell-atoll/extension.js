@@ -33,6 +33,7 @@ import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
 import {withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
+import {Outputs} from './outputs.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -310,6 +311,30 @@ const PARTS = [
             },
         };
     }],
+    // Atoll's own: where sound plays, a button for each output under the volume slider while there is a choice (outputs.js,
+    // #55). A computer keeps GNOME's list behind the slider's arrow
+    ['outputs', extension => {
+        const calls = new ModemCalls();
+        let part = null;
+        const noMixer = withMixer(mixer => {
+            part = new Outputs({
+                mixer,
+                quickSettings: Main.panel.statusArea.quickSettings,
+                calls,
+                gettext: s => extension.gettext(s),
+            });
+        });
+        return {
+            get part() {
+                return part;
+            },
+            destroy() {
+                noMixer();
+                part?.destroy();
+                calls.destroy();
+            },
+        };
+    }, {phoneOnly: true}],
 ];
 
 // The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any

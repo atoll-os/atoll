@@ -395,7 +395,9 @@ async function phone() {
     });
 
     await step('J', async () => {
-        const spans = new Map(grid().get_children().filter(c => c !== part()._pager.row).map(c =>
+        // not the rows that end with the extension: the dots' and the outputs' (outputs.js)
+        const outputs = ext().stateObj._parts[ext().stateObj._running.indexOf('outputs')]?.part?.row;
+        const spans = new Map(grid().get_children().filter(c => c !== part()._pager.row && c !== outputs).map(c =>
             [c, grid().layout_manager.get_child_meta(grid(), c).column_span]));
         const listPan = part()._listPan;
         await pullDown();

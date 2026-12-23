@@ -419,3 +419,19 @@ msgstr "%s, %d von %d, ausgeblendet"
 #: shell-atoll/extension.js:138
 msgid "Lock sound"
 msgstr "Sperrgeräusch"
+
+#: shell-atoll/outputs.js
+msgid "Sound Output"
+msgstr "Tonausgabe"
+
+#: shell-atoll/outputs.js
+msgid "Speaker"
+msgstr "Lautsprecher"
+
+#: shell-atoll/outputs.js
+msgid "Headphones"
+msgstr "Kopfhörer"
+
+#: shell-atoll/outputs.js
+msgid "Headset"
+msgstr "Headset"

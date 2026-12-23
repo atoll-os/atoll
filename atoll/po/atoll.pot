@@ -398,3 +398,19 @@ msgstr ""
 #: shell-atoll/extension.js:138
 msgid "Lock sound"
 msgstr ""
+
+#: shell-atoll/outputs.js
+msgid "Sound Output"
+msgstr ""
+
+#: shell-atoll/outputs.js
+msgid "Speaker"
+msgstr ""
+
+#: shell-atoll/outputs.js
+msgid "Headphones"
+msgstr ""
+
+#: shell-atoll/outputs.js
+msgid "Headset"
+msgstr ""
