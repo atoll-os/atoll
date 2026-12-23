@@ -140,12 +140,20 @@ end() {
 	gone speaker; exec 5>&-
 	until_ sh -c "! pw-dump | grep -q '\"device.name\": \"built-in\"'"
 }
-default() { pw-metadata 0 default.audio.sink 2> /dev/null | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p'; }
+# what is said about KEY. The metadata is WirePlumber's, and pw-metadata waits for PipeWire only: while WirePlumber is busy
+# it now and then ends before the answer (42 of 1000 calls under load). So nothing at all is asked for again.
+meta() {
+	for _ in 1 2 3 4 5; do
+		m=$(pw-metadata 0 2> /dev/null | grep '^update:') && break
+	done
+	echo "$m" | grep "key:'$1'"
+}
+default() { meta default.audio.sink | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p'; }
 by_hand() { pw-metadata 0 default.configured.audio.sink "{ \"name\": \"$1\" }" Spa:String:JSON > /dev/null; }
 is_default() { [ "$(default)" = "$1" ]; }
 # whose volume the keys are to change, as the shell reads it
 keys() {
-	k=$(pw-metadata 0 current.role-based.volume.control 2> /dev/null | sed -n "s/.*value:'\(.*\)' type.*/\1/p" |
+	k=$(meta current.role-based.volume.control | sed -n "s/.*value:'\(.*\)' type.*/\1/p" |
 		sed -n 's/.*"name": *"input.loopback.sink.role.\([^"]*\)".*/\1/p')
 	echo "${k:-the output}"
 }
