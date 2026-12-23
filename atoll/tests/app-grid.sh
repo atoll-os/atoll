@@ -1,5 +1,5 @@
 #!/bin/sh
-# app-grid.sh [SHELL [VIBEOS_EXTENSION]]: the app grid of GNOME Shell Mobile's phone layout in the atoll mode holds
+# app-grid.sh [SHELL]: the app grid of GNOME Shell Mobile's phone layout in the atoll mode holds
 # GNOME's favourite apps (app-grid.js checks it). The phone layout has no dash, and the grid leaves out every favourite
 # for the dash to show; VibeOS's gnome-shell 51.1.mobile.22 kept the favourites it had loaded before the size class
 # became the phone's, so Web, Files, Software and Calculator, the apps Atoll switches to, were in neither (atoll/sim,
@@ -11,7 +11,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 case $(readlink -f "$(command -v "$shell")") in
 */gnome-mobile/*) ;;

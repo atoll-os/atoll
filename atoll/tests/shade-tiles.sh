@@ -1,5 +1,5 @@
 #!/bin/sh
-# shade-tiles.sh [SHELL [VIBEOS_EXTENSION]]: the quick settings' tiles by id (shell-atoll/shadetiles.js, plan phase 1 of
+# shade-tiles.sh [SHELL]: the quick settings' tiles by id (shell-atoll/shadetiles.js, plan phase 1 of
 # docs/plans/shade-collapse.md, #115), in the atoll mode with shell@atoll running: the order and hiding the two keys
 # say, and the shell's own order and visibility back when the extension is off (shade-tiles.js says which cases). Run
 # twice: at the phone's panel size (360x780) and on a large monitor, because the keys apply in every size class.
@@ -8,7 +8,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 echo "$("$shell" --version), the quick settings' tiles by id:"
 . "$here/headless-shell.sh"

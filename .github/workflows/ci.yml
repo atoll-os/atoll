@@ -143,7 +143,7 @@ jobs:
         run: sh atoll/tests/apps.sh --apt
       - name: leave-out.sh (VibeOS's packages the image leaves out)
         run: sh atoll/tests/leave-out.sh
-      - name: settings-launch.sh (no VibeOS module of the extension opens VibeOS Settings)
+      - name: settings-launch.sh (the extension's modules are its own and installed; none opens VibeOS Settings)
         run: sh atoll/tests/settings-launch.sh
       - name: repack-settings.sh (vibeos-settings beside the GNOME Settings fork, on VibeOS's released package)
         run: |

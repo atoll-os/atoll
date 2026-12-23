@@ -1,6 +1,6 @@
 // session-mode.sh's automation script, inside GNOME Shell started with --mode=atoll: the session starts locked, the
-// mode turns shell@atoll on, shell@vibeos (installed next to it) stays off, and after an unlock shell@atoll runs
-// VibeOS's modules from it.
+// mode turns shell@atoll on and nothing else, and after an unlock shell@atoll runs every part of this machine, with
+// nothing of VibeOS's installed.
 import Gcr from 'gi://Gcr';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -173,12 +173,8 @@ export async function run() {
     const atoll = ext('shell@atoll');
     check('shell@atoll is active', atoll?.state === ExtensionState.ACTIVE,
         atoll ? `${stateName(atoll.state)} ${atoll.error ?? ''}` : 'not found');
-    const vibeos = ext('shell@vibeos');
-    check('shell@vibeos is installed (the test would prove nothing without it)', Boolean(vibeos));
-    check('shell@vibeos is not active', vibeos?.state !== ExtensionState.ACTIVE,
-        vibeos ? stateName(vibeos.state) : 'not found');
     await until(() => atoll?.stateObj?._started, 30000);
-    // every part of shell@atoll's table, each loaded from shell@vibeos and started (the test copies the whole extension).
+    // every part of shell@atoll's table, started.
     // The phone's parts are left out on a computer, where they mean nothing (shell-atoll/extension.js)
     const chassis = chassisOf();
     const expected = chassis === 'desktop' || chassis === 'laptop' ?
@@ -186,6 +182,8 @@ export async function run() {
     const running = JSON.stringify(atoll?.stateObj?._running ?? []);
     check('shell@atoll runs the parts of this machine', running === JSON.stringify(expected),
         `${running} for ${JSON.stringify(expected)} (chassis ${chassis})`);
+    // the shell makes this service after it enables the extensions: a part that started before it had no power key
+    check('the parts that take the power key have it', Object.hasOwn(Main.shellDBusService, '_emitAcceleratorActivated'));
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
     Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
 }

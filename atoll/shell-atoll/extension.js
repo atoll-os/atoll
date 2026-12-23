@@ -1,13 +1,6 @@
-// Atoll's shell extension: GNOME Shell Mobile keeps its own UI, and this extension adds the phone functions of
-// VibeOS's extension. Most are imported from where gnome-shell-extension-vibeos installs it: shell@vibeos next to this
-// extension's own directory (/usr/share/gnome-shell/extensions; a test's copy has its own); nothing there is patched.
-// Some are copies in this folder (componentsync, oskfocus, gc, turns, the keyboard's slides and claims, and
-// others: each file says where it is from). VibeOS's extension itself stays disabled.
-//
-// Measured on a OnePlus 6T under gnome-shell-mobile 51.1.mobile.22 (2026-12-04): an extension can import these
-// modules by file URL. Each import is a module instance of its own, so with VibeOS's extension running too, a module
-// that registers a GObject class fails ("Type name Gjs_shell_vibeos_cutout_Cutout is already registered"). The two
-// extensions are never enabled together.
+// Atoll's shell extension: GNOME Shell Mobile keeps its own UI, and this extension adds the phone's functions. Many
+// come from VibeOS's extension, without its look: each file says where it is from. VibeOS's own extension
+// (shell@vibeos) is never enabled together with this one: both patch the same things in the shell.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -55,18 +48,16 @@ import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
-// VibeOS's modules that need nothing of its look, in the order they start: [name, file in shell@vibeos, make]. make(m)
-// gets the imported module and returns the running part (anything with destroy()). A module that does not load or
-// start is logged and left out; the others run.
+// The parts, in the order they start: [name, make]. make(extension) returns the running part (anything with destroy()).
+// A part that does not start is logged and left out; the others run.
 //
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
-// is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
-// overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
-// the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the
-// on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but
-// what they do without one is not known here.
+// is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
+// keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN, the torch, the screen at the
+// ear (proximity) and the screenshot chord. The other parts (the on-screen keyboard's focus, the keys' haptics) keep
+// running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
-// Left out, and why:
+// Left out of VibeOS's, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
 //   headsup, taskbar, keyguard, secret, authprompt, startcover, endmark, theme, contrast, gtkcss, keyboard/keyboard;
 // - built on that look: power, powermenu, chord (its screenshot is Atoll's own, screenshotchord.js), keylaunch, keys
@@ -78,8 +69,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // - nothing of Atoll's asks for it: cutout (the camera hole's place, which only VibeOS's look reads), displaychange
 //   (GNOME's "Keep these display settings?" moved to the built-in panel: a phone has no other, and on a computer GNOME's
 //   own place, the pointer's monitor, is the right one), sounds (a key click that never sounded here: it waits for a
-//   mixer only VibeOS's volume panel hands it, and vibeos.Shell's keys, which no page of Atoll's sets), language (the shell in a new language at once: only VibeOS's
-//   Settings says so on the bus, GNOME's asks for a new login);
+//   mixer only VibeOS's volume panel hands it, and vibeos.Shell's keys, which no page of Atoll's sets), language (the
+//   shell in a new language at once: only VibeOS's Settings says so on the bus, GNOME's asks for a new login);
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
@@ -88,25 +79,25 @@ const PARTS = [
     // keyring's password in a window of its own, over the apps, with no keyboard (measured on the 6T, 2026-12-05: two
     // prompts after the automatic login). componentsync.js turns the components the mode does not list off, has the
     // shell's prompter (off: every prompt cancelled) own the name, and ends a standalone prompter.
-    ['componentsync', null, () => new ComponentSync(Main.componentManager, Main.sessionMode)],
+    ['componentsync', () => new ComponentSync(Main.componentManager, Main.sessionMode)],
     // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1)
-    ['keyboardshell', null, () => new KeyboardShell(), {phoneOnly: true}],
+    ['keyboardshell', () => new KeyboardShell(), {phoneOnly: true}],
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
-    ['gc', null, () => new CollectWhenStill()],
+    ['gc', () => new CollectWhenStill()],
     // windows drawn small (an app growing out of its icon, the overview's cards) with no mipmaps rebuilt at each frame
-    ['mipmaps', null, () => new NoWindowMipmaps()],
+    ['mipmaps', () => new NoWindowMipmaps()],
     // frame times in the journal while $XDG_RUNTIME_DIR/vibeos-frame-log exists, to measure the session's animations
-    ['framelog', null, () => new FrameLog()],
+    ['framelog', () => new FrameLog()],
     // a tapped text field opens GNOME's on-screen keyboard also where the app never asks for it (a web page's fields,
     // a browser's address bar), and a button tapped while it is up is not moved away from under the finger
-    ['oskfocus', null, () => new TouchFocusKeyboard()],
+    ['oskfocus', () => new TouchFocusKeyboard()],
     // the charger's plug and unplug sounds, which gsd-power plays, off with Settings' Charging Sounds (chargesound.js)
-    ['chargesound', null, (m, extension) => new ChargingSounds({
+    ['chargesound', extension => new ChargingSounds({
         settings: extension.getSettings(),
         sound: new Gio.Settings({schema_id: 'org.gnome.desktop.sound'}),
     })],
     // Atoll's own: a sound as the screen locks and unlocks, on with Settings' Lock Sounds (locksound.js)
-    ['locksound', null, (m, extension) => new LockSounds({
+    ['locksound', extension => new LockSounds({
         shield: Main.screenShield,
         settings: extension.getSettings(),
         notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
@@ -115,9 +106,9 @@ const PARTS = [
         play: shellPlayer(extension.gettext('Lock sound')),
     })],
     // GNOME's on-screen keyboard's keys tick under the finger, through feedbackd (keyhaptics.js)
-    ['keyhaptics', null, () => new KeyHaptics()],
+    ['keyhaptics', () => new KeyHaptics()],
     // words in GNOME's keyboard strip (no auto-correction yet, see wordsuggestions.js)
-    ['wordsuggestions', null, (m, extension) => new WordSuggestions({
+    ['wordsuggestions', extension => new WordSuggestions({
         wordsDir: extension.dir.get_child('words').get_path(),
         learntDir: GLib.build_filenamev([GLib.get_user_data_dir(), 'atoll', 'keyboard']),
         inputMethod: Main.inputMethod,
@@ -128,23 +119,23 @@ const PARTS = [
         settings: extension.getSettings(),
     }), {phoneOnly: true}],
     // Android's rotation suggestion with auto-rotate off, in GNOME's look (rotationsuggestion.js)
-    ['rotationsuggestion', null, (m, extension) => new RotationSuggestion({
+    ['rotationsuggestion', extension => new RotationSuggestion({
         turns: Turns,
         settings: extension.getSettings(),
         touchscreen: new Gio.Settings({schema_id: 'org.gnome.settings-daemon.peripherals.touchscreen'}),
         conditions: rotationConditions(),
         makeButton: onTap => new RotationButton(onTap, s => extension.gettext(s)),
     })],
-    // Atoll's own, no file of shell@vibeos: "Restart to Bootloader…" in the power menu where the device tree has the mode
-    ['bootloader', null, (m, extension) => new RestartToBootloader({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
+    // Atoll's own: "Restart to Bootloader…" in the power menu where the device tree has the mode
+    ['bootloader', extension => new RestartToBootloader({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: "Switch Session…" in the power menu, between the sessions the phone has (atoll-try-session, by pkexec)
-    ['sessionswitch', null, (m, extension) => new SessionSwitch({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
+    ['sessionswitch', extension => new SessionSwitch({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: a freshly installed phone asks for a PIN of its own before its lock screen takes the password the
     // image carries (firstpin.js; nothing of it runs on a phone that was upgraded)
-    ['firstpin', null, (m, extension) => new FirstPin({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
+    ['firstpin', extension => new FirstPin({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: the quick settings' tiles by id, in the order and with the hiding two keys say (shadetiles.js, #115); before
     // the parts that add tiles, so they are in the order from the first
-    ['shadetiles', null, (m, extension) => new ShadeTiles({
+    ['shadetiles', extension => new ShadeTiles({
         menu: Main.panel.statusArea.quickSettings?.menu,
         settings: extension.getSettings(),
     })],
@@ -152,7 +143,7 @@ const PARTS = [
     // expanded, with the gestures between them (shadecollapse.js, #115). Only in GNOME Shell Mobile's XSMALL size class,
     // and only where the menu's private fields are as it expects; else the shade stays the shell's. After shadetiles,
     // so it is undone before the tiles' order is
-    ['shadecollapse', null, (m, extension) => new ShadeCollapse({
+    ['shadecollapse', extension => new ShadeCollapse({
         menu: Main.panel.statusArea.quickSettings?.menu,
         settings: extension.getSettings(),
         gettext: s => extension.gettext(s),
@@ -161,7 +152,7 @@ const PARTS = [
     })],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)
-    ['flashlight', null, (m, extension) => new Flashlight({
+    ['flashlight', extension => new Flashlight({
         makeToggle: onTap => new FlashlightToggle(onTap, s => extension.gettext(s)),
         onOpen: callback => {
             const menu = Main.panel.statusArea.quickSettings.menu;
@@ -171,7 +162,7 @@ const PARTS = [
     }), {phoneOnly: true}],
     // Atoll's own: a "Hotspot" tile in GNOME's quick settings, as Android has one (hotspot.js, #146): it turns the
     // hotspot made in Settings up and down through NetworkManager, and opens Settings where there is none yet
-    ['hotspot', null, (m, extension) => {
+    ['hotspot', extension => {
         const nm = new NetworkManagerHotspots();
         const part = new Hotspot({
             nm,
@@ -190,7 +181,7 @@ const PARTS = [
     // permission store, which vibeos-sandbox's WirePlumber script watches: while one is blocked, no app gets the
     // microphone (or the camera), and the links one had are taken away (privacy.js). The icon in the top bar while one
     // is blocked (privacyindicator.js): GNOME has one for a camera in use, but none for a blocked microphone
-    ['privacy', null, () => {
+    ['privacy', () => {
         const indicator = new PrivacyIndicator();
         const switches = new PrivacySwitches(() => {
             indicator.setState({micOff: switches.micOff, cameraOff: switches.cameraOff});
@@ -205,10 +196,10 @@ const PARTS = [
     }],
     // GNOME Online Accounts' own notification says when an account needs attention; its check at a locked start finds the
     // keyring closed, so the flagged accounts are checked again after the first unlock (onlineaccounts.js, #108)
-    ['onlineaccounts', null, () => new AccountRecheck({shield: Main.screenShield})],
+    ['onlineaccounts', () => new AccountRecheck({shield: Main.screenShield})],
     // Atoll's own: the power key on a dark screen only wakes the phone (powerkey.js); before stayawake, which has the
     // key only while the panel is on
-    ['powerkey', null, () => new PowerKeyWake({
+    ['powerkey', () => new PowerKeyWake({
         hookPowerKey,
         panel: new DisplayPanel(),
         fading: () => !!Main.screenShield?._longLightbox?.visible,
@@ -217,7 +208,7 @@ const PARTS = [
     // Atoll's own: what keeps the phone awake (stayawake.js): the "Stay Awake" tile in GNOME's quick settings, media
     // that plays, and a hotspot that is on, whose guests would lose the network. The tile's subtitle and a top bar icon
     // say when an app or a service holds it too. After powerkey, which wants the key first, and after hotspot
-    ['stayawake', null, (m, extension) => {
+    ['stayawake', extension => {
         const part = new StayAwake({
             makeToggle: onTap => new StayAwakeToggle(onTap, s => extension.gettext(s), extension.dir),
             hookPowerKey,
@@ -245,7 +236,7 @@ const PARTS = [
     // (proximity.js). The call
     // is ModemManager's, the sensor iio-sensor-proxy's; it works for every app that calls, as GNOME Calls does not
     // look at the sensor itself. Inert where the phone has no usable sensor
-    ['proximity', null, () => {
+    ['proximity', () => {
         const calls = new ModemCalls();
         const sensor = new ProximitySensor();
         const speaker = new Speaker(undefined, undefined, Volume.getMixerControl());
@@ -286,7 +277,7 @@ const PARTS = [
     // Atoll's own: Android's screenshot chord, volume down and power within 150 ms, one screenshot as GNOME's Print key
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them
-    ['screenshotchord', null, () => new ScreenshotChordKeys(), {phoneOnly: true}],
+    ['screenshotchord', () => new ScreenshotChordKeys(), {phoneOnly: true}],
 ];
 
 // The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
@@ -452,40 +443,33 @@ export default class AtollExtension extends Extension {
         }
         this._restoreOverviewGesture = layOutBeforeOverviewGesture();
         this._restoreFavorites = forgetFavoritesOnPhone();
-        // locked first, before anything awaits: a lock that came while the startup animation ran left that animation
+        // locked first, before any part starts: a lock that came while the startup animation ran left that animation
         // unfinished, and the startup never completed (Debian's gnome-shell 51 in CI, 2026-12-06); a shell without
-        // holdStartup() locks once its startup is complete (lockAtStartup). Fails closed: locked even when nothing of
-        // VibeOS's can be imported. Only on a phone: a computer's session starts unlocked, the way its user left it
+        // holdStartup() locks once its startup is complete (lockAtStartup). Fails closed: locked even when no
+        // part starts. Only on a phone: a computer's session starts unlocked, the way its user left it
         if (handset) {
             const release = holdAtStartup();
             if (release)
                 lockAtStartup(release);
         }
-        const VIBEOS = this.dir.get_parent().get_child('shell@vibeos').get_uri();
-        // the parts that need a phone are not even imported on a computer
-        const wanted = [];
-        for (const part of PARTS) {
-            const [name, , , {phoneOnly} = {}] = part;
-            if (phoneOnly && !handset)
-                this._skipped.push(name);
-            else
-                wanted.push(part);
-        }
-        // imported together, each started as soon as it and the ones before it are in: componentsync waits for none
-        const imports = wanted.map(([name, file]) => file === null ? Promise.resolve(null) :
-            import(`${VIBEOS}/${file}`).catch(e => {
-                console.error(`Atoll: ${name}: cannot import ${VIBEOS}/${file}: ${e}`);
-                return undefined;
+        // At the session's start the shell enables its extensions before it makes the service gsd-media-keys' grabs go
+        // through (main.js: start()), and the parts that take the power key need it. It is there a moment later
+        while (!Main.shellDBusService) {
+            await new Promise(resolve => GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                resolve();
+                return GLib.SOURCE_REMOVE;
             }));
-        for (const [i, [name, , make]] of wanted.entries()) {
-            const module = await imports[i];
-            // disable() may have run while the import was pending, and enable() again after it
+            // disable() may have run meanwhile, and enable() again after it
             if (this._run !== run)
                 return;
-            if (module === undefined)
+        }
+        for (const [name, make, {phoneOnly} = {}] of PARTS) {
+            if (phoneOnly && !handset) {
+                this._skipped.push(name);
                 continue;
+            }
             try {
-                this._parts.push(make(module, this));
+                this._parts.push(make(this));
                 this._running.push(name);
             } catch (e) {
                 console.error(`Atoll: ${name} did not start: ${e}`);
