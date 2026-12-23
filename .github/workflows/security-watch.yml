@@ -1,0 +1,70 @@
+name: Security watch
+
+# Once a week: do the builds of Atoll's and VibeOS's that stand in the place of Debian's packages lack a security fix
+# sid has? (atoll/security-watch/watch) One issue says so, and is closed when nothing is missing (issue.sh).
+# The job that reads other people's data cannot write anything; the one that writes the issue gets the report alone.
+on:
+  schedule:
+    - cron: "41 6 * * 3"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "atoll/security-watch/**"
+      - "atoll/tests/security-watch.sh"
+      - "atoll/updates/atoll-updates"
+      - "atoll/archive/**"
+      - "archive/**"
+      - ".github/workflows/security-watch.yml"
+
+permissions: {}
+
+concurrency:
+  group: security-watch-${{ github.ref }}
+
+jobs:
+  compare:
+    name: Compare with Debian
+    runs-on: ubuntu-24.04
+    container: debian:sid
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends apt-utils ca-certificates debian-archive-keyring gir1.2-glib-2.0 python3-apt python3-gi
+      - name: security-watch.sh (made-up archives and a made-up tracker)
+        run: sh atoll/tests/security-watch.sh
+      - name: Compare
+        run: |
+          atoll/security-watch/watch > report.md
+          cat report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: report.md
+
+  issue:
+    name: Issue
+    needs: compare
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: report
+          path: report
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh atoll/security-watch/issue.sh report/report.md
