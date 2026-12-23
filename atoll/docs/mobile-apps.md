@@ -24,7 +24,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 5 | Web | high | small, once Priel has the menu | Build: menu as a sheet |
 | 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
 | 7 | Files | medium | large | Build: selection by touch. Not before libadwaita 1.11 is in sid |
-| 8 | Console | small | small | Build: a row with Esc, Tab, Ctrl and arrows |
+| 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
 | - | Text Editor | - | - | Wait: upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
 | - | Calculator, Papers, Loupe | - | - | Leave alone, they are good |
@@ -139,7 +139,10 @@ Pictures, not in git: `/var/tmp/atoll-mobile-apps/doc/` has `calls-clocks.png`, 
 
 ### Console, Software, Settings
 
-- **Console** (C): no Esc, Tab, Ctrl or arrow keys for touch. A row above the keyboard would do.
+- **Console** (C): corrected on 2026-12-23. The first look had no on-screen keyboard and missed that GNOME Shell's shows a
+  row with Tab, Ctrl, Alt and arrows in every terminal, so Console needs no row of its own. Esc was missing there, and Ctrl
+  with an arrow was sent as the arrow alone; both are fixed in the shell (atoll-os/gnome-shell-mobile#26). What a finger could not do is
+  scroll, open the menu or select: VTE took every touch for itself (`patches/vte2.91`). The rest is in `atoll-os/console`.
 - **Software** (C, Atoll's next build): good. The translation banner is tall, and screenshots do not open large.
   `MediaViewer` fits; !1952 upstream is an old draft.
 - **Settings** (C, Atoll's fork): good. The main list is long, and its search is at the top.
