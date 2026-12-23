@@ -54,6 +54,10 @@ repo debian Debian epiphany-browser=51.3-1+b1 epiphany-browser-data=51.3-1
 repo debian Debian nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-extension4=51.0.1-3+b1
 repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
 repo debian Debian gnome-console=51.0-2+b1
+# the forks whose version has nothing special: Debian's next rebuild (+b1), or its next version for Architecture: all
+FORKS="gnome-clocks=51.0-1+atoll7=51.0-1+b1 gnome-weather=50.0-3+atoll1=50.0-4 gnome-control-center=1:51.1-2+atoll5=1:51.1-2+b1
+	gnome-control-center-data=1:51.1-2+atoll5=1:51.1-3"
+for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -67,6 +71,7 @@ repo atoll Atoll epiphany-browser="$EP" epiphany-browser-data="$EP"
 repo atoll Atoll nautilus="$NA" nautilus-data="$NA" libnautilus-extension4="$NA"
 repo atoll Atoll libvte-2.91-gtk4-0="$VT"
 repo atoll Atoll gnome-console="$KG"
+for f in $FORKS; do repo atoll Atoll "${f%=*}"; done
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -158,6 +163,14 @@ root kg-deb "$PREF"; status kg-deb install gnome-console 51.0-2
 want "Debian's gnome-console 51.0-2 installed: Atoll's" "$(upgrade kg-deb)" "gnome-console $KG;"
 root kg-nopref; status kg-nopref install gnome-console "$KG"
 want "gnome-console without the file: a +b1 of Debian's would replace Atoll's (why the pin)" "$(upgrade kg-nopref)" "gnome-console 51.0-2+b1;"
+
+for f in $FORKS; do
+	p=${f%%=*} deb=${f##*=} our=${f%=*}; our=${our#*=}
+	root "$p-ours" "$PREF"; status "$p-ours" install "$p" "$our"
+	want "Atoll's $p $our installed: it stays, $deb does not come" "$(upgrade "$p-ours")" ""
+	root "$p-nopref"; status "$p-nopref" install "$p" "$our"
+	want "$p without the file: Debian's $deb (why the pin)" "$(upgrade "$p-nopref")" "$p $deb;"
+done
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
