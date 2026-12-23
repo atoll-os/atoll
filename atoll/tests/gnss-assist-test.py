@@ -105,6 +105,7 @@ class Bus:
 class World:
     synchronized = True     # as timedated says
     in_use, state, metered = True, 70, 4        # guessed: no
+    capabilities = 1 | 2 | 4        # the cell, GPS twice
     modem, supported, servers, refuse = "/org/freedesktop/ModemManager1/Modem/0", 1, SERVERS, False
 
     def __init__(self):
@@ -128,7 +129,12 @@ class World:
 
     def interfaces(self):
         return {assist.LOCATION: {"SupportedAssistanceData": GLib.Variant("u", self.supported), "AssistanceDataServers":
-                GLib.Variant("as", self.servers), "Location": GLib.Variant("a{uv}", {4: GLib.Variant("s", HERE)})}}
+                GLib.Variant("as", self.servers), "Location": GLib.Variant("a{uv}", {4: GLib.Variant("s", HERE)}),
+                "Capabilities": GLib.Variant("u", self.capabilities)}}
+
+    def added(self):
+        self.manager.connection.emit_signal(None, assist.MODEMS[1], assist.MODEMS[2], "InterfacesAdded",
+                                            GLib.Variant("(oa{sa{sv}})", (self.modem, self.interfaces())))
 
     def objects(self, _method, _arguments, invocation):
         invocation.return_value(GLib.Variant("(a{oa{sa{sv}}})", ({self.modem: self.interfaces()} if self.modem else {},)))
@@ -290,8 +296,20 @@ r.stop()
 world.metered = 4
 world.supported = 0
 r = Run(directory())
-check("a modem without XTRA: it ends", r.ended() and r.did() == (0, 0), f"{r.did()} {r.text()}")
+waits = r.says("waiting for a modem whose GPS takes orbits")
+until(lambda: False, 0.5)
+check("ModemManager says the modem takes no XTRA: it waits", waits and r.process.poll() is None and r.did() == (0, 0),
+      f"{r.did()} {r.text()}")
+world.supported = 1
+world.start_modems()
+world.added()
+check("ModemManager starts again and says it does: given", r.ended() and r.did() == (1, 1), f"{r.did()} {r.text()}")
 r.stop()
+world.supported, world.capabilities = 0, 1
+r = Run(directory())
+check("a modem without GPS: it ends", r.ended() and r.did() == (0, 0), f"{r.did()} {r.text()}")
+r.stop()
+world.capabilities = 1 | 2 | 4
 world.supported, world.servers = 1, ["http://example.org/xtra3grc.bin"]
 r = Run(directory())
 check("a server that is not Qualcomm's: not asked", r.says("names no server") and r.did() == (0, 0), r.text())
@@ -300,8 +318,7 @@ path, world.modem, world.servers = world.modem, None, SERVERS
 r = Run(directory())
 waits = r.says("waiting for a modem")
 world.modem = path
-world.manager.connection.emit_signal(None, assist.MODEMS[1], assist.MODEMS[2], "InterfacesAdded",
-                                     GLib.Variant("(oa{sa{sv}})", (path, world.interfaces())))
+world.added()
 check("the modem comes later", waits and r.ended() and r.did() == (1, 1), f"{r.did()} {r.text()}")
 r.stop()
 

@@ -27,6 +27,9 @@ then it gives it to the modem once and ends. A file of up to seven days is given
 ModemManager gives the modem the phone's time along with the file, so `atoll-gnss-assist` first waits up to two minutes for
 a synchronized clock. A clock that is before the file's date does not go to the modem.
 
+ModemManager asks the modem only when it starts whether it takes such a file. If it says no for a modem with GPS,
+`atoll-gnss-assist` waits for ModemManager's next start instead of ending.
+
 Qualcomm's server (`path1` to `path3.xtracloud.net`) sees the phone's IP address and the name of the file. The request
 carries nothing about the phone, its position or its SIM.
 
