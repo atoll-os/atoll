@@ -546,7 +546,9 @@ done
 ;;
 esac
 
-if grep -hE '^E |lua.*error|(media|role)-volume.*fail|does not take' "$t"/wireplumber.*.log | grep -v -E 'dbus|portal|bluez|logind|reserve|mod\.rt'; then
+# wp_properties_get: see role-volumes.sh
+if grep -hE '^E |lua.*error|(media|role)-volume.*fail|does not take' "$t"/wireplumber.*.log |
+	grep -v -E "dbus|portal|bluez|logind|reserve|mod\.rt|wp_properties_get: assertion 'self != NULL'"; then
 	bad "WirePlumber complains"
 fi
 exit $fail
