@@ -11,6 +11,7 @@ FAILS=0
 echo "$("$shell" --version), shell@atoll's small parts:"
 . "$here/headless-shell.sh"
 shell_setup
+cp "$here/gestures-client.js" "$t/"
 shell_run "$here/shell-parts.js"
 shell_report
 [ $FAILS -eq 0 ] && echo "all ok" || echo "$FAILS failed"

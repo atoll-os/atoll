@@ -37,6 +37,7 @@ import {KeyboardShell} from './keyboardshell.js';
 import {KeyHaptics} from './keyhaptics.js';
 import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
+import {NoWindowMipmaps} from './mipmaps.js';
 import {AccountRecheck} from './onlineaccounts.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -94,7 +95,7 @@ const PARTS = [
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
     ['gc', null, () => new CollectWhenStill()],
     // windows drawn small (an app growing out of its icon, the overview's cards) with no mipmaps rebuilt at each frame
-    ['mipmaps', 'mipmaps.js', m => new m.NoWindowMipmaps()],
+    ['mipmaps', null, () => new NoWindowMipmaps()],
     // frame times in the journal while $XDG_RUNTIME_DIR/vibeos-frame-log exists, to measure the session's animations
     ['framelog', 'framelog.js', m => new m.FrameLog()],
     // a tapped text field opens GNOME's on-screen keyboard also where the app never asks for it (a web page's fields,
