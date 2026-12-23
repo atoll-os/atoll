@@ -5,12 +5,73 @@
  * stand-in replaces the requests and their answers; the indications are real QMI messages which libqmi parses and
  * emits, as the modem's are. One scenario per run, as a broken one may crash: argv[1] is what is asked for (orbits and
  * xtra: assistance data, the modem knows only this message for it; NAME-set: the scenario starts with the second
- * request, which sets what the first one read), argv[2] what the modem does. The waits are 20 ms for each second in
- * the source.
+ * request, which sets what the first one read), argv[2] what the modem does. Time is the test's own (see the clock),
+ * so what comes first does not depend on how busy the machine is, and no run waits. A second in the source is 20 of
+ * its ms.
  */
 #include <arpa/inet.h>
 #include <libqmi-glib.h>
 #include <string.h>
+
+/* ---- the clock: it goes on to the next thing that is due as soon as nothing is left to do ---- */
+typedef struct { guint64 at; guint id; GSourceFunc f; gpointer data; } Due;
+static GList   *dues;                       /* by time, then in the order they were asked for */
+static guint64  now;
+static guint    running;                    /* the one whose turn it is: it may take itself back, as in GLib */
+
+static gint
+due_order (gconstpointer a, gconstpointer b)
+{
+    const Due *x = a, *y = b;
+
+    return x->at != y->at ? (x->at < y->at ? -1 : 1) : x->id < y->id ? -1 : 1;
+}
+
+static guint
+later (guint ms, GSourceFunc f, gpointer data)
+{
+    static guint ids;
+    Due         *due = g_new (Due, 1);
+
+    *due = (Due) { now + ms, ++ids, f, data };
+    dues = g_list_insert_sorted (dues, due, due_order);
+    return due->id;
+}
+
+static void
+not_later (guint id)
+{
+    if (id == running) {
+        running = 0;
+        return;
+    }
+    for (GList *l = dues; l; l = l->next)
+        if (((Due *) l->data)->id == id) {
+            g_free (l->data);
+            dues = g_list_delete_link (dues, l);
+            return;
+        }
+    g_error ("nothing with the id %u is due", id);
+}
+
+static void
+run_clock (void)
+{
+    for (;;) {
+        Due *due;
+
+        while (g_main_context_iteration (NULL, FALSE));
+        if (!dues)
+            return;
+        due = dues->data;
+        dues = g_list_delete_link (dues, dues);
+        now = due->at;
+        running = due->id;
+        g_assert (due->f (due->data) == G_SOURCE_REMOVE);
+        running = 0;
+        g_free (due);
+    }
+}
 
 /* ---- what the section takes from the rest of ModemManager ---- */
 typedef GObject MMSharedQmi;
@@ -141,7 +202,7 @@ ask (Kind kind, const GArray *data, guint16 part, GAsyncReadyCallback cb, gpoint
     open_answers++;
     if ((kind == ORBITS || kind == XTRA) && kind != knows) {
         a->error = QMI_PROTOCOL_ERROR_NOT_SUPPORTED;
-        g_timeout_add (1, answer, a);
+        later (1, answer, a);
         return;
     }
     parts++;
@@ -180,8 +241,8 @@ ask (Kind kind, const GArray *data, guint16 part, GAsyncReadyCallback cb, gpoint
         g_error ("no scenario %s", does);
 
     if (!silent)
-        g_timeout_add (ind, indicate, GUINT_TO_POINTER (kind | status << 16));
-    g_timeout_add (ans, answer, a);
+        later (ind, indicate, GUINT_TO_POINTER (kind | status << 16));
+    later (ans, answer, a);
 }
 
 /* unused without 0024 */
@@ -212,8 +273,8 @@ inject_time (QmiClientLoc *c, QmiMessageLocInjectUtcTimeInput *in, guint timeout
         ind = 1, ans = 15, a->error = QMI_PROTOCOL_ERROR_INTERNAL;
     has_time = ind && !status;
     if (ind)
-        g_timeout_add (ind, indicate, GUINT_TO_POINTER (UTC_TIME | status << 16));
-    g_timeout_add (ans, answer, a);
+        later (ind, indicate, GUINT_TO_POINTER (UTC_TIME | status << 16));
+    later (ans, answer, a);
 }
 
 static gpointer
@@ -320,7 +381,8 @@ set_mode (QmiClientLoc *c, QmiMessageLocSetOperationModeInput *in, guint timeout
 #define qmi_message_loc_inject_xtra_data_output_get_result get_result
 #define qmi_message_loc_inject_predicted_orbits_data_output_unref(o) ((void) (o))
 #define qmi_message_loc_inject_xtra_data_output_unref(o) ((void) (o))
-#define g_timeout_add_seconds(s, f, d) g_timeout_add ((s) * 20, f, d)
+#define g_timeout_add_seconds(s, f, d) later ((s) * 20, f, d)
+#define g_source_remove(id) not_later (id)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 /* an "output" is no libqmi object here, so nothing frees it */
 #undef g_autoptr
@@ -381,15 +443,12 @@ ready (GObject *self, GAsyncResult *res, gpointer data)
     done++;
 }
 
-static gboolean stop (gpointer loop) { g_main_loop_quit (loop); return G_SOURCE_REMOVE; }
-
 int
 main (int argc, char **argv)
 {
-    GMainLoop *loop = g_main_loop_new (NULL, FALSE);
-    GObject   *self = g_object_new (G_TYPE_OBJECT, NULL);
-    guint8     data[4 * 1024 + 700];
-    gboolean   works;
+    GObject *self = g_object_new (G_TYPE_OBJECT, NULL);
+    guint8   data[4 * 1024 + 700];
+    gboolean works;
 
     g_assert (argc == 3);
     g_log_set_always_fatal (G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING);
@@ -418,8 +477,7 @@ main (int argc, char **argv)
         set_gps_operation_mode (self, GPS_OPERATION_MODE_STANDALONE, ready, NULL);
     else
         g_error ("nothing called %s", asked);
-    g_timeout_add (900, stop, loop);        /* longer than every scenario */
-    g_main_loop_run (loop);
+    run_clock ();
 
     g_print ("%s", message ? message : done ? "taken" : "no end");
     g_assert_cmpuint (done, ==, 1);
@@ -444,7 +502,6 @@ main (int argc, char **argv)
     g_object_unref (self);
     g_byte_array_unref (got);
     g_strfreev (priv.loc_assistance_data_servers);
-    g_main_loop_unref (loop);
     g_free (message);
     return 0;
 }

@@ -57,7 +57,7 @@ all="answer-first indication-first answer-after-next-part taken-then-refuses no-
 times="needs-time time-refused time-refused-late time-fails time-unanswered time-indication-first"
 inject="orbits xtra"
 others="source get-server set-server nmea nmea-set mode mode-set"
-# run BUILD WHAT SCENARIO: its output and exit status into files; the runs mostly wait, so many go at once
+# run BUILD WHAT SCENARIO: its output and exit status into files
 run() { if "$t/$1/run" "$2" "$3" > "$t/$1-$2-$3" 2>&1; then echo 0; else echo 1; fi > "$t/$1-$2-$3.rc"; }
 for m in $inject $others; do
 	run before $m answer-first &
