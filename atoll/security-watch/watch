@@ -1,0 +1,146 @@
+#!/usr/bin/python3 -I
+"""watch: which builds of Atoll's or VibeOS's keep a security fix of Debian's out.
+
+    watch [--sources DIR] [--tracker URL] > REPORT.md
+
+A build that takes the place of Debian's package keeps Debian's next version out, also one that closes a hole. This
+finds them the way a phone does, so there is no list of them to keep: apt, with the sources and the pins Atoll's
+images have (arm64), chooses a version for every package. Where it chooses Atoll's or VibeOS's and sid has the package
+too, the build stands in Debian's place, and Debian's security tracker says whether sid's version closed a hole the
+build's version still has. The tracker is read by atoll-updates, the program that does it on the phone.
+
+REPORT.md is empty when there is nothing to say. What was compared goes to stderr. Anything that could not be fetched
+or read ends it with an error, never with an empty report. DIR has *.sources files in place of the tree's (a test).
+Needs python3-apt, python3-gi, ca-certificates and debian-archive-keyring.
+"""
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+TREE = pathlib.Path(__file__).resolve().parents[2]
+KEYRINGS = "/usr/share/keyrings"
+PINS = ["archive/vibeos-builds.pref", "atoll/archive/atoll-builds.pref"]
+# a package with a copy of other sources in it: Debian has no package of its name, so apt cannot tell
+COPIES = {"atoll-mobile-shell": ["mutter", "gnome-shell"]}
+DEBIAN = f"""Types: deb
+URIs: http://deb.debian.org/debian
+Suites: sid
+Components: main
+Signed-By: {KEYRINGS}/debian-archive-keyring.gpg
+"""
+
+
+def apt_root(root, sources):
+    """An apt of its own in root, with a phone's sources and pins and nothing installed"""
+    for name in ("sources", "pins", "empty", "lists/partial", "cache/archives/partial"):
+        (root / name).mkdir(parents=True)
+    (root / "status").touch()
+    for pin in PINS:
+        shutil.copy(TREE / pin, root / "pins")
+    if sources:
+        for file in pathlib.Path(sources).glob("*.sources"):
+            shutil.copy(file, root / "sources")
+    else:
+        (root / "sources/debian.sources").write_text(DEBIAN)
+        for file in ("archive/vibeos.sources", "atoll/archive/atoll.sources"):
+            text = (TREE / file).read_text().replace(f"{KEYRINGS}/", f"{(TREE / file).parent}/")
+            (root / "sources" / pathlib.Path(file).name).write_text(text)
+    (root / "apt.conf").write_text(f"""
+        Dir::State::lists "{root}/lists/"; Dir::State::status "{root}/status"; Dir::Cache "{root}/cache/";
+        Dir::Etc::sourcelist "{root}/empty/none"; Dir::Etc::sourceparts "{root}/sources";
+        Dir::Etc::preferences "{root}/empty/none"; Dir::Etc::preferencesparts "{root}/pins";
+        APT::Architecture "arm64"; APT::Architectures {{ "arm64"; }}; APT::Sandbox::User ""; Acquire::Languages "none";
+        """)
+    os.environ["APT_CONFIG"] = str(root / "apt.conf")      # before python3-apt is imported
+    subprocess.run(["apt-get", "-q", "update", "--error-on=any"], stdout=sys.stderr, check=True)
+
+
+def phone_program():
+    """atoll-updates as a module"""
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("atoll_updates", str(TREE / "atoll/updates/atoll-updates"))
+    program = importlib.util.module_from_spec(importlib.util.spec_from_loader("atoll_updates", loader))
+    loader.exec_module(program)
+    return program
+
+
+def in_debians_place(cache, newest):
+    """{(source package of Debian's, version of the build, its archive): [its packages]}, and sid's versions"""
+    sid, source_of, builds = {}, {}, []
+    for package in cache:
+        for version in package.versions:
+            if any(o.origin == "Debian" for o in version.origins):
+                source_of[package.name] = version.source_name
+                sid[version.source_name] = newest(sid.get(version.source_name), version.source_version)
+        chosen = package.candidate
+        archive = next((o.origin for o in chosen.origins if o.origin in ("Atoll", "VibeOS")), None) if chosen else None
+        if archive:
+            builds.append((package.name, chosen, archive))
+    found = {}
+    for name, chosen, archive in builds:
+        sources = COPIES.get(name) or [source_of.get(name)]
+        # a library sid has under a new name by now (libcamera0.8, libcamera0.9) is still Atoll's libcamera
+        if sources == [None] and archive == "Atoll" and chosen.source_name in sid:
+            sources = [chosen.source_name]
+        for source in filter(None, sources):
+            found.setdefault((source, chosen.source_version, archive), []).append(name)
+    if not {"Atoll", "VibeOS"} <= {archive for _, _, archive in builds} or not sid:
+        sys.exit("an archive has no packages: nothing can be said")
+    return found, sid
+
+
+def report(rows):
+    lines = ["Debian's sid closed these holes, and the builds that stand in the place of its packages do not have the "
+             "fix. A phone does not get it until the build is made anew from Debian's version, or its pin goes.", "",
+             "| Source package | Build | sid | Closed in sid | Packages |", "| --- | --- | --- | --- | --- |"]
+    for (source, version, archive), packages, there, holes in rows:
+        closed = ", ".join(f"[{name}](https://security-tracker.debian.org/tracker/{name}) ({fixed})"
+                           for fixed, name in holes)
+        lines.append(f"| {source} | {version} ({archive}) | {there} | {closed} | {' '.join(sorted(packages))} |")
+    lines += ["", "Compared by version number: a build with the fix as a patch of its own on the older version is listed "
+              "too. Written by `atoll/security-watch/watch`; its weekly run updates this issue, and closes it when "
+              "nothing is left."]
+    return "\n".join(lines)
+
+
+def main():
+    options = argparse.ArgumentParser()
+    options.add_argument("--sources")
+    options.add_argument("--tracker")
+    options = options.parse_args()
+    with tempfile.TemporaryDirectory(prefix="security-watch.") as root:
+        root = pathlib.Path(root)
+        apt_root(root, options.sources)
+        program = phone_program()
+        import apt
+        import apt_pkg
+        program.LIB = str(root)
+        program.FIXES = options.tracker or program.FIXES
+        program.say = lambda text: print(text, file=sys.stderr)
+        known = program.fixes(True)
+        if not known:
+            sys.exit("no list from Debian's security tracker: nothing can be said")
+        compare = apt_pkg.version_compare
+        found, sid = in_debians_place(apt.Cache(), lambda a, b: b if a is None or compare(a, b) < 0 else a)
+        rows = []
+        for build, packages in sorted(found.items()):
+            source, version, archive = build
+            # closed in sid means that sid has that version, not only that the tracker knows it
+            holes = sorted({(fixed, name) for fixed, name in program.lacking(known, source, version)
+                            if compare(fixed, sid[source]) <= 0}, key=lambda hole: hole[1])
+            print(f"{source}: {version} ({archive}), sid {sid[source]}: "
+                  f"{' '.join(name for _, name in holes) or 'nothing missing'}", file=sys.stderr)
+            if holes:
+                rows.append((build, packages, sid[source], holes))
+    if rows:
+        print(report(rows))
+
+
+if __name__ == "__main__":
+    main()

@@ -168,7 +168,7 @@ def versions():
 
 
 def fixes(fetch):
-    """{source package: [(version that closed a hole, [other versions without it])]}, or None"""
+    """{source package: [(version that closed a hole, [other versions without it], its name)]}, or None"""
     cache = f"{LIB}/fixes"
     try:
         if not fetch or os.path.exists(cache) and time.time() - os.path.getmtime(cache) < EVERY:
@@ -182,15 +182,22 @@ def fixes(fetch):
     try:
         with open(cache, "rb") as f:
             text = zlib.decompressobj().decompress(f.read(), 256 << 20).decode()
+        names, holes = (part.splitlines() for part in text.split("\n\n")[:2])
         found = {}
-        for line in text.split("\n\n")[1].splitlines():
-            source, _, flags, fixed, others = line.split(",", 4)
-            if fixed and flags[0] == "S":
-                found.setdefault(source, []).append((fixed, others.split()))
+        for line in holes:
+            source, name, flags, fixed, others = line.split(",", 4)
+            if fixed and flags[0] == "S":       # the names begin after the line with the format's version
+                found.setdefault(source, []).append((fixed, others.split(), names[int(name) + 1].split(",")[0]))
         return found
     except (OSError, ValueError, IndexError, zlib.error) as e:
         say(f"Debian's security tracker, its list: {e}")
         return None
+
+
+def lacking(known, source, version):
+    """[(version that closed a hole, the hole's name)] of the holes this version of a source package still has"""
+    return [(fixed, name) for fixed, others, name in known.get(source, [])
+            if apt_pkg.version_compare(version, fixed) < 0 and version not in others]
 
 
 def origins():
@@ -226,8 +233,7 @@ def look(state, fetch=False):
         newer = [(v, o.origin) for v in pkg.versions if v > now for o in v.origins if o.origin in allowed]
         if not newer:
             continue
-        closed = [f for f, others in (known or {}).get(now.source_name, [])
-                  if older(now.source_version, f) and now.source_version not in others]
+        closed = [f for f, _ in lacking(known or {}, now.source_name, now.source_version)]
         fixed = lambda version: any(not older(version.source_version, f) for f in closed)
         file = new and f"{pkg.shortname}_{new.version.replace(':', '%3a')}_{new.architecture}.deb"
         if not new:
