@@ -28,6 +28,7 @@ import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {KeyHaptics} from './keyhaptics.js';
+import {KeyPreview} from './keypreview.js';
 import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
@@ -57,8 +58,8 @@ import {resetStackLeftovers} from './workspaces.js';
 //
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
-// keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN, the torch, the screen at the
-// ear (proximity) and the screenshot chord. The other parts (the on-screen keyboard's focus, the keys' haptics) keep
+// keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the bootloader, the session switch,
+// the first PIN, the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the on-screen keyboard's focus, the keys' haptics) keep
 // running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
 // Left out of VibeOS's, and why:
@@ -109,6 +110,9 @@ const PARTS = [
         calls: new ModemCalls(),
         play: shellPlayer(extension.gettext('Lock sound')),
     })],
+    // Atoll's own: the letter pressed on GNOME's on-screen keyboard, on a card above the finger (keypreview.js); before
+    // keyhaptics, which lays over the same function and is taken away first
+    ['keypreview', () => new KeyPreview(), {phoneOnly: true}],
     // GNOME's on-screen keyboard's keys tick under the finger, through feedbackd (keyhaptics.js)
     ['keyhaptics', () => new KeyHaptics()],
     // words in GNOME's keyboard strip, auto-correction and the full stop for two spaces (wordsuggestions.js, and
