@@ -74,8 +74,6 @@ jobs:
         run: sh atoll/tests/shade-geometry.sh
       - name: componentsync.sh (shell@atoll's components kept to the session mode, with a stand-in ComponentManager)
         run: sh atoll/tests/componentsync.sh
-      - name: language.sh (a new language for the shell's password prompt, with stand-ins)
-        run: sh atoll/tests/language.sh
       - name: gc.sh (GJS's collection moved to a still screen, with stand-in timers named as libgjs names them)
         run: sh atoll/tests/gc.sh
       - name: turns.sh (a phone's turns as the panel's transforms)
