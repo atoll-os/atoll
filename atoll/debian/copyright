@@ -28,11 +28,22 @@ Comment: Copied from VibeOS Settings (apps/settings: vibeos-set-own-password.c,
 License: GPL-3+
 
 Files: wakeup/*
+       session/atoll-gdm-timed-login
+       session/atoll-logind-user-refresh
+       session/atoll-logind-user-refresh.service
+       session/atoll-wait-session-end
+       session/gdm.conf
        session/portal-restart.conf
+       session/zz-atoll-power-key.conf
+       tests/gdm-timed-login.sh
+       tests/logind-user-refresh.sh
+       tests/wait-session-end.sh
 Copyright: 2026 pulpoff <pashkovsky@gmail.com>
            2026 Pascal Garber <pascal@artandcode.studio>
 Comment: Copied from VibeOS (wakeup/, session/vibeos-wakeup.service,
- session/vibeos.Wakeup.conf and session/systemd-user/ at 772f20d3), which is
+ session/vibeos.Wakeup.conf, session/systemd-user/, session/systemd-system/,
+ session/logind.conf.d/, vibeos-gdm-timed-login, vibeos-logind-user-refresh,
+ vibeos-wait-session-end and their tests in session/ at 772f20d3), which is
  GPL-3.0-or-later since 8425676d (2026-12-20); the changes are noted in each
  file.
 License: GPL-3+
