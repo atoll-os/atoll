@@ -12,9 +12,9 @@ import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'chargesound', 'locksound', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'proximity',
-    'screenshotchord', 'rolevolumes'];
+    'screenshotchord', 'rolevolumes', 'outputs'];
 const PHONE_ONLY = ['keyboardshell', 'wordsuggestions', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',
-    'proximity', 'screenshotchord'];
+    'proximity', 'screenshotchord', 'outputs'];
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;

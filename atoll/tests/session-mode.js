@@ -14,10 +14,10 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'chargesound', 'locksound', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'proximity',
-    'screenshotchord', 'rolevolumes'];
+    'screenshotchord', 'rolevolumes', 'outputs'];
 // the parts that need a phone ({phoneOnly: true} in shell-atoll/extension.js): they are left out on a computer
 const PHONE_ONLY = ['keyboardshell', 'wordsuggestions', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',
-    'proximity', 'screenshotchord'];
+    'proximity', 'screenshotchord', 'outputs'];
 
 // the chassis of this machine, as the extension read it: hostname1's Chassis property. A machine that cannot be asked
 // is a handset (the 6T), so every part runs.
