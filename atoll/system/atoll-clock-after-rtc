@@ -6,7 +6,8 @@
 # phone whose RTC driver is a module, the RTC registers after that: on the OnePlus 6T timesyncd restored the clock at
 # 8.5 s, rtc-pm8xxx set it to 1970 at 9.3 s, and NTP corrected it only at 40 s. Everything that started in between saw
 # 1970, and TLS failed for it (evolution-source-registry's first look for the online accounts' address books found
-# none). Run by atoll-clock-after-rtc.service, which udev starts when rtc0 appears (61-atoll-clock-after-rtc.rules).
+# none). The time is set here and not by restarting timesyncd: as it stops, timesyncd leaves the clock's time in its
+# file, 1970 by then, and starts again from the time of its own build. Run by atoll-clock-after-rtc.service, which udev starts when rtc0 appears (61-atoll-clock-after-rtc.rules).
 #
 # Settings, for the test: ATOLL_RTC (the RTC's sysfs directory), ATOLL_TIMESYNC_CLOCK (timesyncd's clock file),
 # ATOLL_RTC_WAIT (tenths of a second to wait for the kernel to read the RTC, 50 by default).
@@ -27,5 +28,5 @@ done
 now=$(date +%s)
 saved=$(stat -c %Y "$clock")
 [ "$now" -lt "$saved" ] || exit 0
-echo "the clock ($(date -u -d "@$now" +%FT%TZ)) is behind timesyncd's saved time ($(date -u -d "@$saved" +%FT%TZ)): restarting timesyncd to restore it"
-exec systemctl try-restart systemd-timesyncd.service
+echo "the clock ($(date -u -d "@$now" +%FT%TZ)) is behind timesyncd's saved time ($(date -u -d "@$saved" +%FT%TZ)): restoring it"
+exec date -u -s "@$saved" > /dev/null

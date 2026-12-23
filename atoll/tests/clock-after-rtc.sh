@@ -1,6 +1,6 @@
 #!/bin/sh
-# atoll-clock-after-rtc: timesyncd is restarted (which restores the clock from its clock file) only when the clock is
-# behind that file's time, against a fake RTC sysfs directory and a stub systemctl. Also the udev rule and the unit
+# atoll-clock-after-rtc: the clock is set to the time of timesyncd's clock file only when it is behind that, against a
+# fake RTC sysfs directory and a stand-in for date that records what would be set. timesyncd itself is left alone. Also the udev rule and the unit
 # that start it.
 #
 # clock-after-rtc.sh [DIR|PKG.deb]  the helper in DIR (system/ next to tests/ by default), or as the .deb installs it
@@ -53,36 +53,42 @@ if command -v udevadm > /dev/null && udevadm verify --help > /dev/null 2>&1; the
 	udevadm verify --no-summary "$rules" && ok "udevadm verify" || fail "udevadm verify"
 fi
 
-# a stub systemctl that records its arguments
+# stand-ins that record: date the time it would set (all else is the real one's), systemctl everything
+real=$(command -v date)
+cat > "$t/bin/date" <<S
+#!/bin/sh
+case " \$* " in *" -s "*) echo "\$*" >> "$t/set.log" ;; *) exec "$real" "\$@" ;; esac
+S
 printf '#!/bin/sh\necho "$*" >> "%s/systemctl.log"\n' "$t" > "$t/bin/systemctl"
-chmod +x "$t/bin/systemctl"
+chmod +x "$t/bin/date" "$t/bin/systemctl"
 clock=$t/clock
 touch "$clock"
 run() {
-	rm -f "$t/systemctl.log"
+	rm -f "$t/set.log" "$t/systemctl.log"
 	PATH="$t/bin:$PATH" ATOLL_RTC="$t/rtc0" ATOLL_TIMESYNC_CLOCK="$clock" ATOLL_RTC_WAIT=${WAIT:-0} "$helper" > "$t/out" 2>&1
 }
-restarted() { [ "$(cat "$t/systemctl.log" 2> /dev/null)" = "try-restart systemd-timesyncd.service" ]; }
+restored() { [ "$(cat "$t/set.log" 2> /dev/null)" = "-u -s @$(stat -c %Y "$clock")" ] && [ ! -e "$t/systemctl.log" ]; }
+untouched() { [ ! -e "$t/set.log" ] && [ ! -e "$t/systemctl.log" ]; }
 
 echo 1 > "$t/rtc0/hctosys"
 touch -d '+1 day' "$clock"
-run && restarted && ok "clock behind the saved time: timesyncd restarted" ||
-	{ fail "clock behind the saved time: timesyncd not restarted"; cat "$t/out"; }
-grep -q 'restarting timesyncd' "$t/out" && ok "it says why" || fail "no log line"
+run && restored && ok "clock behind the saved time: set to it, timesyncd left alone" ||
+	{ fail "clock behind the saved time: not restored"; cat "$t/out"; }
+grep -q 'restoring it' "$t/out" && ok "it says why" || fail "no log line"
 
 touch -d '-1 day' "$clock"
-run && ! restarted && ok "clock past the saved time: nothing done" || fail "clock past the saved time: timesyncd restarted"
+run && untouched && ok "clock past the saved time: nothing done" || fail "clock past the saved time: something was done"
 
 # the RTC is there but the kernel has not read it yet: the helper waits, then checks
 echo 0 > "$t/rtc0/hctosys"
 touch -d '+1 day' "$clock"
 s=$(date +%s)
-WAIT=3 run && restarted && ok "RTC not read into the clock: waited, then restarted" ||
-	fail "RTC not read into the clock: timesyncd not restarted"
+WAIT=3 run && restored && ok "RTC not read into the clock: waited, then restored" ||
+	fail "RTC not read into the clock: not restored"
 [ $(($(date +%s) - s)) -lt 5 ] && ok "the wait is bounded" || fail "the wait took $(($(date +%s) - s)) s"
 
 rm -f "$clock"
-run && ! restarted && ok "no clock file: nothing done" || fail "no clock file: timesyncd restarted or failed"
+run && untouched && ok "no clock file: nothing done" || fail "no clock file: something was done, or it failed"
 
 [ $FAILS = 0 ] || { echo "$FAILS failed"; exit 1; }
 echo "all passed"
