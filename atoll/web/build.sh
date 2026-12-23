@@ -9,7 +9,7 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=f115949e1aef090bc2d485b3fd2c75980451b079
+COMMIT=b6066dc29a11b783439e0d725d012c37c7241b25
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
 VERSION=51.3-1+atoll1
@@ -60,6 +60,8 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * In a narrow window the address and the buttons follow the finger while scrolling.\n'
 	printf '  * Swipe on the address for the next tab; undo for a closed tab in the overview.\n'
 	printf '  * Both menus are one sheet, and the history fits in 360 px.\n'
+	printf '  * A long press on a link or a picture opens a sheet.\n'
+	printf '  * The search in the page is at the bottom; suggestions show only the term.\n'
 	printf '  * Back and Forward are right after the bookmarks or the tabs were closed.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog

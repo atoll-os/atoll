@@ -21,7 +21,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
 | 4 | Weather | medium | small | In work: `atoll/weather` |
-| 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, menu as a sheet. Next: long press, suggestions, pull to refresh |
+| 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom. Next: swipe a tab away, pull to refresh |
 | 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
 | 7 | Files | medium | large | Build: selection by touch. Not before libadwaita 1.11 is in sid |
 | 8 | Console | small | small | Build: a row with Esc, Tab, Ctrl and arrows |
