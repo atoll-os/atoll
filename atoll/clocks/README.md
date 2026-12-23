@@ -3,7 +3,8 @@
 GNOME Clocks from the [atoll-os/gnome-clocks](https://github.com/atoll-os/gnome-clocks) fork (GPL-2.0-or-later),
 built for Debian sid on arm64 and amd64. The fork is upstream's `51.0` plus the commits in its
 `PATCHES.md`: every enabled alarm is handed to VibeOS's `vibeos.Wakeup` service, which wakes a sleeping phone for it;
-a logind sleep inhibitor is held while one rings. Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream.
+a logind sleep inhibitor is held while one rings. An alarm rings with the sound chosen for it and says the media role
+`Alarm`, so that it can have a volume of its own. Without `vibeos.Wakeup` on the system bus Clocks behaves as upstream.
 
 `build.sh` clones the fork at a pinned commit, takes Debian's own `debian/` directory of the same upstream release
 (checked against a sha256), adds a changelog entry, builds with `-Dautostart=true` and checks the deb has the XDG
