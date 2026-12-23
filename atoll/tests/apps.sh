@@ -45,7 +45,7 @@ rows switch | awk '$1 == "browser" {print $6}' | tr , '\n' | sort | tr '\n' ' ' 
 
 echo "debian/control:"
 # Atoll's forks: the Depends names a version of Atoll's, which Debian's lacks. It follows Atoll's archive (image CI
-# installs from there), so build.sh's VERSION may be newer, never older; the image installs exactly what the archive has
+# installs from there), so build.sh's VERSION may be newer, never older; the image installs what the archive has
 while read -r p dir; do
 	want=$(sed -nE "s/^(Depends:)? +$p \(>= ([^)]*\+atoll[0-9]+)\),$/\2/p" "$ctl")
 	[ -n "$want" ] && ok "atoll-apps wants Atoll's $p (>= $want)" || { fail "no versioned $p Depends"; continue; }

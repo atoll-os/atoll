@@ -12,7 +12,7 @@
 #     /usr/bin/gnome-control-center and org.gnome.Settings.desktop, clean under dpkg --verify; vibeos-settings at its
 #     +atoll1 repack (no Conflicts with the fork), owner of /usr/bin/vibeos-settings
 #   - the packages of system-packages.atoll at least at the version named there, those of archive-builds.atoll
-#     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at exactly that version and not held
+#     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at that version or a newer build of Atoll's, and not held
 #   - no WebKitGTK or mutter of VibeOS's (+neoN, +gpN): Debian's, which get the security fixes
 #   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
@@ -29,6 +29,7 @@ set -eu
 IMG=${1:?usage: check-image.sh IMAGE [SESSION]}
 SESSION=${2:-${ATOLL_DEFAULT_SESSION:-atoll}}
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/own-build.sh"
 PIN=$(sed -n 's/^VERSION=//p' "$here/../mobile-shell/build.sh")
 [ -n "$PIN" ] || { echo "no VERSION in atoll/mobile-shell/build.sh" >&2; exit 1; }
 SET=$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
@@ -66,7 +67,7 @@ while read -r k p want; do
 	[ "$k" = pkg ] || continue
 	v=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' "$p" 2>/dev/null || true)
 	st=$(status "$p")
-	if [ "$st" = "ii " ] && [ "$v" = "$want" ]; then ok "$p $v (archive-builds.atoll), not held"; else fail "$p is not installed at $want, or held (found: ${v:-none}, status '$st')"; fi
+	if [ "$st" = "ii " ] && own_build "$v" "$want"; then ok "$p $v (archive-builds.atoll: $want or newer), not held"; else fail "$p is not installed as Atoll's build $want or newer, or held (found: ${v:-none}, status '$st')"; fi
 done < "$here/archive-builds.atoll"
 vib=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' '*webkit*' '*javascriptcore*' '*mutter*' 2>/dev/null |
 	awk '$1 ~ /^.i/ && $NF ~ /\+(neo|gp)[0-9]/ { printf "%s %s; ", $(NF - 1), $NF }')
