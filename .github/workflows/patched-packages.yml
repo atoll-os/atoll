@@ -3,7 +3,7 @@ name: Patched packages
 # Debian packages with VibeOS's patches (patches/ in this tree), built from Debian's exact source version in the
 # container the images are based on (Debian sid). atoll/patched-packages/sets.list says which sets and from which
 # source; build.sh does the build.
-#   pull request  builds every set as an artifact
+#   pull request  builds every set as an artifact, for arm64, and for amd64 those sets.list says so of
 #   tag pkg/<source>/<version>   (<version> is the set's build version in sets.list) publishes that set as the tag's
 #                                GitHub release: the binary packages, SHA256SUMS, and the patched source package
 #                                (.dsc, .orig, .debian.tar.*) which the GPL and LGPL ask for. atoll-os/atoll-archive
@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "patches/gjs/**"
+      - "patches/gtk4/**"
       - "patches/libcamera/**"
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
@@ -49,7 +50,7 @@ jobs:
   sets:
     runs-on: ubuntu-24.04-arm
     outputs:
-      sources: ${{ steps.pick.outputs.sources }}
+      builds: ${{ steps.pick.outputs.builds }}
     steps:
       - uses: actions/checkout@v4
       - name: Which sets
@@ -61,21 +62,25 @@ jobs:
             line=$(awk -v s="$s" '$1 == s' atoll/patched-packages/sets.list)
             [ -n "$line" ] || { echo "$s is not in sets.list"; exit 1; }
             [ "$(echo "$line" | cut -d' ' -f3)" = "$v" ] || { echo "tag $v, sets.list $(echo "$line" | cut -d' ' -f3)"; exit 1; }
-            list=$s
           else
-            list=$(awk '!/^#/ && NF { print $1 }' atoll/patched-packages/sets.list)
+            s=
           fi
-          echo "sources=$(echo $list | tr ' ' '\n' | sed 's/.*/"&"/' | paste -sd, | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+          # SOURCE ... [amd64]: one build for arm64, and one for amd64 where the line ends so
+          builds=$(awk -v s="$s" '!/^#/ && NF && (s == "" || $1 == s) {
+            printf "%s{\"source\":\"%s\",\"arch\":\"arm64\",\"runner\":\"ubuntu-24.04-arm\"}", n++ ? "," : "", $1
+            if ($6 == "amd64") printf ",{\"source\":\"%s\",\"arch\":\"amd64\",\"runner\":\"ubuntu-24.04\"}", $1
+          }' atoll/patched-packages/sets.list)
+          echo "builds=[$builds]" >> "$GITHUB_OUTPUT"
 
   build:
     needs: sets
-    name: ${{ matrix.source }}
-    runs-on: ubuntu-24.04-arm
+    name: ${{ matrix.source }}${{ matrix.arch == 'amd64' && ' (amd64)' || '' }}
+    runs-on: ${{ matrix.runner }}
     container: debian:sid
     strategy:
       fail-fast: false
       matrix:
-        source: ${{ fromJSON(needs.sets.outputs.sources) }}
+        include: ${{ fromJSON(needs.sets.outputs.builds) }}
     steps:
       - uses: actions/checkout@v4
       - name: Build tools
@@ -115,7 +120,21 @@ jobs:
           else
             echo "::warning::sid has xdg-desktop-portal-gnome $(dpkg-query -W -f '${Version}' xdg-desktop-portal-gnome), not $v: the width test runs on the build only"
           fi
+      - name: The handle of Debian's GTK jumps
+        if: matrix.source == 'gtk4'
+        run: |
+          # as for gjs: a newer version in sid says nothing about the patch
+          apt-get install -y -qq --no-install-recommends gnome-shell gjs dbus dbus-daemon gir1.2-gtk-4.0
+          v=$(awk '$1 == "gtk4" { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${source:Version}' libgtk-4-1)" = "$v" ]; then
+            EXPECT=jumps sh atoll/patched-packages/tests/texthandle.sh
+          else
+            echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
+          fi
       - name: Build
+        env:
+          # the release has one copy of the source and of the packages for all architectures: arm64's
+          ARCH_ONLY: ${{ matrix.arch == 'amd64' && '1' || '' }}
         run: sh atoll/patched-packages/build.sh ${{ matrix.source }} "$PWD/out"
       - name: Location requests against a stand-in modem
         if: matrix.source == 'modemmanager'
@@ -143,12 +162,19 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/xdg-desktop-portal-gnome_*.deb
           dpkg-query -W xdg-desktop-portal-gnome
           sh atoll/patched-packages/tests/portal-width.sh
+      - name: The handle stays under the finger
+        if: matrix.source == 'gtk4'
+        run: |
+          # libgtk-4-common is of Architecture: all, so the amd64 build has none; Debian's of the same version does
+          apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/libgtk-4-1_*.deb ./out/gir1.2-gtk-4.0_*.deb
+          dpkg-query -W libgtk-4-1
+          sh atoll/patched-packages/tests/texthandle.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.source }}
+          name: ${{ matrix.source }}${{ matrix.arch == 'amd64' && '-amd64' || '' }}
           path: out/*
 
   release:
@@ -167,6 +193,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: out
         run: |
+          # each build has its own list, and the last one downloaded would be left
+          sha256sum *.deb > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
             --notes "Debian's source with VibeOS's patches (patches/ at $GITHUB_SHA), built by the Patched packages workflow. The .dsc, .orig and .debian tarballs are the source of these packages. They reach phones through Atoll's apt archive (atoll-os/atoll-archive)." \
             *

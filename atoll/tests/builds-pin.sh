@@ -200,6 +200,67 @@ root vo-nopref; status vo-nopref install gnome-shell-extension-vibeos 1:0.1.8; s
 want "VibeOS 0.1.8 without the file: 0.2.1 (why the pin)" "$(upgrade vo-nopref)" \
 	"gnome-shell-extension-vibeos 1:0.2.1;vibeos-launcher 1:0.2.1;"
 
+# GTK has no pin on purpose: Atoll's build (+atoll1) comes over Debian's same version by its number, and whatever is newer
+# of Debian's, a rebuild (+b1) too, replaces it. So it never keeps a security fix or an upgrade out. Archives of its own,
+# with the dependencies as Debian's packages have them.
+GT=4.24.1+ds-1+atoll1
+# gtk REPO ORIGIN VERSION [VERSION of the packages for all architectures] [libadwaita's VERSION and the GTK it needs]
+gtk() {
+	r=$t/repo-$1; mkdir -p "$r"; all=${4:-$3}
+	{
+		pkg libgtk-4-common "$all" all ""
+		pkg libgtk-4-1 "$3" arm64 "libgtk-4-common (>= ${3%-*})"
+		pkg libgtk-4-bin "$3" arm64 "libgtk-4-1 (>= $3)"
+		pkg gir1.2-gtk-4.0 "$3" arm64 "libgtk-4-1 (>= 4.23.2)"
+		pkg libgtk-4-dev "$3" arm64 "libgtk-4-1 (= $3), libgtk-4-common, gir1.2-gtk-4.0 (= $3)"
+		[ -z "${5:-}" ] || pkg libadwaita-1-0 "$5" arm64 "libgtk-4-1 (>= $6)"
+	} > "$r/Packages"
+	(cd "$r" && rm -f Release && apt-ftparchive -o APT::FTPArchive::Release::Origin="$2" -o APT::FTPArchive::Release::Suite=unstable release . > "$t/Release" && mv "$t/Release" .)
+}
+pkg() {
+	printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: t <t@example.org>\n%sFilename: ./%s_%s.deb\nSize: 1\nSHA256: %064d\nDescription: t\n\n' \
+		"$1" "$2" "$3" "${4:+Depends: $4
+}" "$1" "$2" 0
+}
+# gtkroot NAME VERSION [VERSION for all]: a phone with these packages, and lists of its own
+gtkroot() {
+	root "$1" "$PREF"
+	sed -i "s|$t/lists/|$t/lists-gtk/|; s|$t/sources.list|$t/sources-gtk.list|" "$t/root-$1/apt.conf"
+	{
+		pkg libgtk-4-common "${3:-$2}" all ""
+		pkg libgtk-4-1 "$2" arm64 "libgtk-4-common (>= ${2%-*})"
+		pkg libgtk-4-bin "$2" arm64 "libgtk-4-1 (>= $2)"
+		pkg gir1.2-gtk-4.0 "$2" arm64 "libgtk-4-1 (>= 4.23.2)"
+		pkg libgtk-4-dev "$2" arm64 "libgtk-4-1 (= $2), libgtk-4-common, gir1.2-gtk-4.0 (= $2)"
+		pkg libadwaita-1-0 1.10.1-1 arm64 "libgtk-4-1 (>= 4.23.1)"
+	} | sed '/^Filename\|^Size\|^SHA256/d; s/^Version:/Status: install ok installed\n&/' > "$t/root-$1/admin/status"
+	mkdir -p "$t/lists-gtk/partial"
+	APT_CONFIG=$t/root-$1/apt.conf apt-get -q update > "$t/update.log" 2>&1 || { cat "$t/update.log"; exit 1; }
+}
+# all of them, at VERSION and VERSION for all
+gtkset() { echo "gir1.2-gtk-4.0 $1;libgtk-4-1 $1;libgtk-4-bin $1;${2:+libgtk-4-common $2;}libgtk-4-dev $1;"; }
+# whole NAME: nothing kept back, nothing removed
+whole() {
+	! grep -qE 'kept back|REMOVED|^Remv' "$t/root-$1/out" && ok "$1: nothing kept back or removed" || { bad "$1: kept back or removed"; cat "$t/root-$1/out"; }
+}
+printf 'deb [trusted=yes] file:%s ./\ndeb [trusted=yes] file:%s ./\n' "$t/repo-gtk-debian" "$t/repo-gtk-atoll" > "$t/sources-gtk.list"
+gtk gtk-atoll Atoll "$GT"
+gtk gtk-debian Debian 4.24.1+ds-1 "" 1.10.1-1 4.23.1
+gtkroot gt-same 4.24.1+ds-1
+want "Debian's GTK 4.24.1+ds-1 installed: Atoll's, all of its packages" "$(upgrade gt-same)" "$(gtkset $GT $GT)"
+whole gt-same
+gtkroot gt-ours "$GT"
+want "Atoll's GTK installed: it stays" "$(upgrade gt-ours)" ""
+gtk gtk-debian Debian 4.24.1+ds-1+b1 4.24.1+ds-1 1.10.1-1 4.23.1
+gtkroot gt-nmu "$GT"
+want "a rebuild of Debian's replaces Atoll's GTK" "$(upgrade gt-nmu)" "$(gtkset 4.24.1+ds-1+b1)"
+whole gt-nmu
+gtk gtk-debian Debian 4.25.1+ds-1 "" 1.11.0-1 4.25.0
+gtkroot gt-new "$GT"
+want "a newer GTK of Debian's, and a libadwaita that needs it, replace Atoll's" "$(upgrade gt-new)" \
+	"$(echo "$(gtkset 4.25.1+ds-1 4.25.1+ds-1)libadwaita-1-0 1.11.0-1;" | tr ';' '\n' | sort | sed '/^$/d' | tr '\n' ';')"
+whole gt-new
+
 if [ -r "$VIBEOS" ]; then
 	root both "$VIBEOS" "$PREF"; status both install libcamera0.7 0.7.2-1; status both install modemmanager 1.24.2-2
 	status both install network-manager 1.58.1-1

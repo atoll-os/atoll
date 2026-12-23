@@ -18,7 +18,7 @@ The first device is the **OnePlus 6T** (`fajita`) on mainline Linux. Atoll is ea
 | Apps | `atoll-apps`, [atoll-os/gnome-clocks](https://github.com/atoll-os/gnome-clocks) | GNOME's apps, and forks of them where a phone needs more |
 | Priel | [atoll-os/priel](https://github.com/atoll-os/priel) | touch-first Adwaita widgets on GTK 4 and libadwaita, for GNOME apps you use with your fingers |
 | Kernel | [atoll-os/linux-fajita](https://github.com/atoll-os/linux-fajita) | mainline Linux for the OnePlus 6T, based on sdm845-mainline |
-| Patched Debian packages | [`atoll/patched-packages`](atoll/patched-packages) | Atoll's builds of gjs, libcamera, ModemManager and NetworkManager, pinned over Debian's |
+| Patched Debian packages | [`atoll/patched-packages`](atoll/patched-packages) | Atoll's builds of gjs, libcamera, ModemManager, NetworkManager and others, pinned over Debian's; GTK without a pin |
 | Archive | [atoll-os/atoll-archive](https://github.com/atoll-os/atoll-archive) | the signed apt archive |
 | Image | [`atoll/image`](atoll/image) | the phone's system image |
 
