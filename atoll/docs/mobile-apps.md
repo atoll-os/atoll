@@ -1,0 +1,191 @@
+# GNOME's apps on a phone: what to fork, and in which order
+
+A decision basis, as of 2026-12-23. It replaces `adaptive-apps.md`. Contacts is the pilot and is worked on
+apart from this, so it is not judged here.
+
+## Recommendation
+
+After Contacts:
+
+1. **Calls**. The fork exists, and calling is what the device is for. Today a tap on a row does nothing.
+2. **Clocks**. The fork exists. With large text the alarm switches leave the window; setting a time is slow.
+3. **Calendar**. A new fork, with the largest visible gain: upstream has the month view and the event page as
+   open merge requests.
+
+Next to these, one cheap fix: Loupe's crop page cuts off its Save button in German. Upstream's commit `77110c5`
+fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe release takes long.
+
+| Rank | App | Benefit | Effort | What to do |
+| --- | --- | --- | --- | --- |
+| 1 | Calls | very high | medium | Build: row tap, call details, number pad at the bottom |
+| 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
+| 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
+| 4 | Weather | medium | small | Build the sheet for places; take !217 and !224 |
+| 5 | Web | high | small, once Priel has the menu | Build: menu as a sheet |
+| 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
+| 7 | Files | medium | large | Build: selection by touch. Not before libadwaita 1.11 is in sid |
+| 8 | Console | small | small | Build: a row with Esc, Tab, Ctrl and arrows |
+| - | Software, Settings | - | - | The forks go on as planned |
+| - | Text Editor | - | - | Wait: upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
+| - | Calculator, Papers, Loupe | - | - | Leave alone, they are good |
+| - | Camera | unknown | unknown | Judge on a phone first |
+
+## How this was looked at
+
+Debian sid container, headless Wayland compositor, one window of 360x780 at scale 2, German, invented data, a mouse
+as the pointer. Every picture was looked at. Sizes come from the accessibility tree. "Large text" is text size
+1.5 with the window kept at 360 px: what does not fit is cut off. How Atoll's shell treats such a window was not
+tested. Merge requests were read and tried with `git merge` against the shipped version; only Calendar's two were
+built and run.
+
+Versions: Calls 51.1-1+atoll5, Clocks 51.0-1+atoll5, Settings 51.1-2+atoll5, Software 51.1-1+next202612130119,
+Files 51.0.1, Calendar 51.0, Weather 50.0, Calculator 51.1, Web 51.3, Maps 51.2, Camera 51.0, Console 51.0,
+Text Editor 51.0, Loupe 51.2, Papers 51.1; GTK 4.24.1, libadwaita 1.10.0.
+
+Pictures, not in git: `/var/tmp/atoll-mobile-apps/doc/` has `calls-clocks.png`, `calendar.png` (today, then !847 and
+!825), `popovers.png`, `large-text.png` and `overview.png`. The single pictures are in
+`/var/tmp/atoll-mobile-apps/shots/`.
+
+## In every app
+
+- **Small keys**: buttons in header bars are 34x34 px. Atoll wants 48.
+- **The top edge**: menu, "+" and search sit there, out of the thumb's reach. Web and Files have their bar at the
+  bottom.
+- **Menus**: popovers with narrow rows and keyboard shortcuts.
+- **Dialog titles**: Cancel and Add take the width, the title becomes "Neuer W…".
+- **Large text**, right edge of the last button in the bar (the window ends at 360):
+
+| | Clocks | Weather | Maps | Text Editor | Calendar |
+| --- | --- | --- | --- | --- | --- |
+| German | 445 | 497 to 510 | 437 | 424 | 360, no margin |
+| English | 445 | 347 | 377 | 352 | 449 |
+
+  In Calls the bar fits, but the number pad is pushed to the right and cut.
+
+## App by app
+
+"Phones" is what iOS and Android do better. Priel's widgets are named where one fits.
+
+### Calls (C, Atoll's fork)
+
+- History and contact rows are not activatable (`src/ui/call-record-row.ui:4`, `src/ui/contacts-row.ui:4`). Only the
+  34x34 icon at the right calls.
+- No call details. Times are tiny, dates are in English order ("Dez 21").
+- The number pad hangs in the upper part with free space below it. Its hint is cut ("Eine Nummer einge…").
+- Contacts: 91 px per row, no letters, no favorites on top, a search entry without a hint.
+- **Phones**: tap calls or opens the contact, details list every call with that number, the pad is at the thumb.
+- **Priel**: `SwipeBin` (call, message), `ContextBin`, `PinnedHeader` for letters, as in the Contacts fork.
+- **Upstream**: !508 (call details) is a draft from 2022; nothing to take. Work on the call window has begun in the
+  fork (branch `call-screen`); the main window is what is left.
+
+### Clocks (Vala, Atoll's fork)
+
+- Deleting an alarm is a 34x34 key beside the switch, and it deletes at once. !346 (undo) is open upstream.
+- The time is set with spin buttons (`data/ui/alarm-setup-dialog.ui:60`, `data/ui/timer-setup.ui:198`).
+- Large text: the switches are cut off, and the Timer tab is outside the window.
+- **Phones**: a wheel or a dial for the time, swipe to delete, large quick timers.
+- **Priel**: `SwipeBin` with undo; the time picker is missing.
+- **Upstream**: !382 (new timer) has 7 conflicts with 51.0. Leave it.
+
+### Calendar (C)
+
+- Below 700 sp the week and month views are hidden; the agenda with a small month is what is left.
+- An event opens as a bubble over the month.
+- The new event is a sheet, good, but its times are small fields in a popover.
+- **Phones**: a month with the events in it, an event as a page, a swipe between months.
+- **Priel**: `ViewPager` for the months; the time picker is missing.
+- **Upstream**: !847 (draft, adaptive month view) merges into 51.0 without a conflict. Built and run: the month fits
+  360 px, but event names are cut to about six letters. !825 (event page) is active and has 9 conflicts with 51.0;
+  its own branch was built and run, and the page is what a phone needs. The two conflict with each other in the
+  month view.
+
+### Weather (GJS, TypeScript)
+
+- 361 px wide already at normal text size. The places popover (`data/places-popover.ui:8`) fills the window.
+- Little data: no rain amount, no wind. Refreshing is a button at the top.
+- **Phones**: one page to scroll, rain and wind in it, places as pages to swipe, pull to refresh.
+- **Priel**: `RefreshView`, `ViewPager`; the popover that becomes a sheet is missing.
+- **Upstream**: nothing but translations since 50.0. !217 (charts, rain) and !224 (wind, humidity) each merge into
+  50.0 without a conflict.
+
+### Web (C)
+
+- Address bar and keys are at the bottom, the tab overview is good.
+- The main menu is wider than the window, its shortcuts are cut. In Bookmarks the title lies over the header.
+- **Phones**: a menu as a sheet with the most used actions as large keys, pull to refresh.
+- **Priel**: `RefreshView`; the menu as a sheet is missing.
+- **Upstream**: !2115 and !2266 (draft) add sidebars and do not solve this.
+
+### Maps (GJS)
+
+- A place opens as a sheet that dims the map and has no half height. Search is at the top.
+- **Phones**: the map stays usable above the sheet, spoken navigation.
+- **Priel**: sheet heights are P105 there, and wait for libadwaita.
+- **Upstream**: !651 (turn by turn, speech) was active in December 2026 and has 1 conflict with 51.2. It is what Maps
+  lacks beside VibeOS's Navi.
+
+### Files (C)
+
+- Grid, bottom bar, sidebar and properties are good.
+- A long press opens a menu of 10 entries; there is no way to start selecting by touch. The path is cut to
+  "Per… ner".
+- **Phones**: long press selects, then a bar with the actions at the bottom.
+- **Priel**: `SelectionGesture`, `SelectionCheck`; the menu as a sheet is missing.
+- **Upstream**: main needs libadwaita 1.11; a narrow view is in the works in a branch.
+
+### Console, Software, Settings
+
+- **Console** (C): no Esc, Tab, Ctrl or arrow keys for touch. A row above the keyboard would do.
+- **Software** (C, Atoll's next build): good. The translation banner is tall, and screenshots do not open large.
+  `MediaViewer` fits; !1952 upstream is an old draft.
+- **Settings** (C, Atoll's fork): good. The main list is long, and its search is at the top.
+
+### Text Editor, Calculator, Papers, Loupe
+
+- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries. Solved upstream, see above.
+- **Calculator** (Vala): very good. With large text one key label is cut.
+- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries.
+- **Loupe** (Rust): good, but for the crop page.
+
+## Building blocks for Priel
+
+| Block | Needed by | State |
+| --- | --- | --- |
+| Swipe a row, with undo | Calls, Clocks | exists: `SwipeBin` |
+| Long-press menu | Calls | exists: `ContextBin` |
+| Selection by touch | Files | exists: `SelectionGesture`, `SelectionCheck` |
+| Pull to refresh | Weather, Web | exists: `RefreshView` |
+| Pages to swipe | Calendar, Weather | exists: `ViewPager` |
+| Large pictures | Software | exists: `MediaViewer` |
+| Letters that stay | Calls | exists: `PinnedHeader` |
+| Menu as a sheet | Web, Files, Papers | missing: [priel#20](https://github.com/atoll-os/priel/issues/20) |
+| Popover that becomes a sheet | Weather, Calendar | missing: [priel#21](https://github.com/atoll-os/priel/issues/21) |
+| Time picker | Clocks, Calendar | planned as P101 and P102: [priel#22](https://github.com/atoll-os/priel/issues/22) |
+| Vala bindings | Clocks, Calculator, Contacts | the option builds nothing: [priel#23](https://github.com/atoll-os/priel/issues/23) |
+
+The time picker comes first: it is in two of the first three apps.
+
+## What the container cannot show
+
+- **Camera**: no camera, so only the waiting page. The viewfinder, the shutter and the settings are not judged.
+- **Fingers**: long press, swipes and flings, and the on-screen keyboard over an app.
+- **Calls**: real calls; the call window was seen with the dummy provider, while dialing.
+- **Settings**: ringtone and alarm volumes (no feedbackd), real networks (a mock NetworkManager). The dialog for a
+  hidden network did not open there; look at it on a phone.
+- **Software**: installed apps and updates, because the container has none.
+- **Web**: pages stayed blank in most pictures, so page content is not judged.
+- **Maps, Weather**: the own location.
+
+## What the apps declare
+
+Read from the AppStream metainfo on 2026-12-15, Loupe, Papers and Text Editor on 2026-12-23. Every app here declares
+360 px as its smallest width, and touch support except Settings, which lists none. That is a claim, not a
+measurement: see large text above.
+
+- **Files** writes `<display_length>360</display_length>` without `compare="ge"`, which AppStream reads as "exactly
+  360". Probably unintended upstream.
+- **Initial Setup** (Atoll's fork) has no metainfo and no breakpoint at 51.1. It was not part of this round; look at
+  each of its pages on a phone.
+- **Messaging** has no GNOME app in `atoll/session/apps`.
+
+Update this file when an app of the ranking is done, or when upstream releases one of the merge requests above.
