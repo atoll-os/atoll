@@ -298,14 +298,11 @@ export class Speaker {
         this._handlers = new Set();
         this._proxy = null;
         this._destroyed = false;
-        this._mixer = mixer;
+        this._mixer = null;
+        this._mixerIds = [];
         this._cards = new Map();        // card => handler id of its notify::profile
-        // the cards come, go (a sound server that restarts too) and are told of again when they change
-        this._mixerIds = ['card-added', 'card-removed', 'state-changed'].map(signal => mixer?.connect(signal, () => {
-            this._watchCards();
-            this._changed();
-        })).filter(Boolean);
-        this._watchCards();
+        if (mixer)
+            this.watch(mixer);
         Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, name, CALLAUDIO_PATH, CALLAUDIO, null,
             (_o, res) => {
                 let proxy;
@@ -320,6 +317,18 @@ export class Speaker {
                 this._id = proxy.connect('g-properties-changed', () => this._changed());
                 this._changed();
             });
+    }
+
+    // the mixer, when it comes after the start
+    watch(mixer) {
+        this._mixer = mixer;
+        // the cards come, go (a sound server that restarts too) and are told of again when they change
+        this._mixerIds = ['card-added', 'card-removed', 'state-changed'].map(signal => mixer.connect(signal, () => {
+            this._watchCards();
+            this._changed();
+        }));
+        this._watchCards();
+        this._changed();
     }
 
     get loud() {

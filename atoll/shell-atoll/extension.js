@@ -6,7 +6,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as InputSources from 'resource:///org/gnome/shell/ui/status/keyboard.js';
-import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
@@ -32,6 +31,7 @@ import {KeyHaptics} from './keyhaptics.js';
 import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
+import {withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
@@ -244,7 +244,8 @@ const PARTS = [
     ['proximity', () => {
         const calls = new ModemCalls();
         const sensor = new ProximitySensor();
-        const speaker = new Speaker(undefined, undefined, Volume.getMixerControl());
+        const speaker = new Speaker();
+        const noMixer = withMixer(mixer => speaker.watch(mixer));
         const panel = new Panel();
         const deaf = deafTouch();
         const part = new Proximity({
@@ -275,6 +276,7 @@ const PARTS = [
                 deaf.off();
                 sensor.destroy();
                 calls.destroy();
+                noMixer();
                 speaker.destroy();
             },
         };
@@ -285,12 +287,23 @@ const PARTS = [
     ['screenshotchord', () => new ScreenshotChordKeys(), {phoneOnly: true}],
     // Atoll's own: the volume slider and keys on media's, the ringtone's or the alarm's volume, where the sound policy has
     // them apart (rolevolumes.js); nothing where it has not. After screenshotchord, whose chord has volume down first
-    ['rolevolumes', extension => new RoleVolumes({
-        mixer: Volume.getMixerControl(),
-        indicator: () => Main.panel.statusArea.quickSettings?._volumeOutput,
-        service: Main.shellDBusService,
-        configDir: extension.path,
-    })],
+    ['rolevolumes', extension => {
+        let part = null;
+        const noMixer = withMixer(mixer => {
+            part = new RoleVolumes({
+                mixer,
+                indicator: () => Main.panel.statusArea.quickSettings?._volumeOutput,
+                service: Main.shellDBusService,
+                configDir: extension.path,
+            });
+        });
+        return {
+            destroy() {
+                noMixer();
+                part?.destroy();
+            },
+        };
+    }],
 ];
 
 // The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
