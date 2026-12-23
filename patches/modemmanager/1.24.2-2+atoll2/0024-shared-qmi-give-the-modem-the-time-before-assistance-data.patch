@@ -2,10 +2,10 @@ From: Pascal Garber <pascal@artandcode.studio>
 Date: Wed, 23 Dec 2026 12:00:00 +0100
 Subject: [PATCH] shared-qmi: give the modem the time before the assistance data
 
-The OnePlus 6T's modem (SDM845) took all parts of xtra3grcej.bin and
-rejected the file after the last one with "invalid parameter", as long as
-nobody had given it the time. After an "Inject UTC Time" request it took the
-same file and reported orbits valid for 168 hours.
+Right after a restart the OnePlus 6T's modem (SDM845) took all parts of
+xtra3grcej.bin and rejected the file after the last one with "invalid
+parameter", twice. After an "Inject UTC Time" request it took the same file
+and reported its orbits valid for 168 hours from the current day.
 
 Send the system's time before the first part. If that fails, go on with the
 data: the modem may have the time from elsewhere, and otherwise it rejects
