@@ -33,6 +33,7 @@ import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
 import {AccountRecheck} from './onlineaccounts.js';
+import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
@@ -282,6 +283,14 @@ const PARTS = [
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them
     ['screenshotchord', () => new ScreenshotChordKeys(), {phoneOnly: true}],
+    // Atoll's own: the volume slider and keys on media's, the ringtone's or the alarm's volume, where the sound policy has
+    // them apart (rolevolumes.js); nothing where it has not. After screenshotchord, whose chord has volume down first
+    ['rolevolumes', extension => new RoleVolumes({
+        mixer: Volume.getMixerControl(),
+        indicator: () => Main.panel.statusArea.quickSettings?._volumeOutput,
+        service: Main.shellDBusService,
+        configDir: extension.path,
+    })],
 ];
 
 // The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
