@@ -11,10 +11,10 @@ set -eu
 # the speaker button needs on the 6T). DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=4456a1b5718170b853e26d79e6f61f9060a11171
+COMMIT=7191bdd9b3bd8214e1df65b9a7da11a8b04ac56c
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll3
+VERSION=51.1-1+atoll4
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -80,7 +80,9 @@ done < debian/patches/series
 	printf '    through WirePlumber (Debian sid has 0.5.21) where it routes calls.\n'
 	printf '  * The call window has an app ID of its own (org.gnome.Calls.CallWindow),\n'
 	printf '    which atoll-mobile-shell +atoll15 shows over the lock screen; every\n'
-	printf '    emergency number that is listed over D-Bus can be dialled.\n\n'
+	printf '    emergency number that is listed over D-Bus can be dialled.\n'
+	printf '  * A headset that connects during a call on the loudspeaker keeps the\n'
+	printf '    output when the call ends.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
