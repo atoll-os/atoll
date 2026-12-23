@@ -8,8 +8,8 @@
  *   profile 1 "Voice Call (Earpiece, Mic)": device 0 with the earpiece (3)
  *   profile 2 "Voice Call (Mic, Speaker)": device 0 with the loudspeaker (0)
  *
- * Lines on stdin: "route N", "profile N". Each volume that is set goes to stdout, with the time in ms. The end of stdin
- * takes the card away. */
+ * Lines on stdin: "route N", "profile N", "available N 0|1" (whether something is plugged into route N; unknown before).
+ * Each volume that is set goes to stdout, with the time in ms. The end of stdin takes the card away. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,6 +58,7 @@ static struct spa_param_info params[N_PARAMS] = {
   { SPA_PARAM_EnumRoute, SPA_PARAM_INFO_READ }, { SPA_PARAM_Route, SPA_PARAM_INFO_READWRITE },
 };
 static int profile;
+static enum spa_param_availability available[N_ROUTES];
 static struct { int route; float volume; bool mute, save; } devices[2] = { { 0, 1.0f }, { 1, 1.0f } };
 static struct { uint32_t id; int device; struct pw_node *proxy; struct spa_hook hook; } nodes[MAX_NODES];
 static uint32_t card_id = SPA_ID_INVALID;
@@ -152,9 +153,9 @@ build_route (struct spa_pod_builder *b, uint32_t id, int r, int device)
   spa_pod_builder_push_object (b, &f[0], SPA_TYPE_OBJECT_ParamRoute, id);
   spa_pod_builder_add (b, SPA_PARAM_ROUTE_index, SPA_POD_Int (r),
       SPA_PARAM_ROUTE_direction, SPA_POD_Id (SPA_DIRECTION_OUTPUT), SPA_PARAM_ROUTE_name, SPA_POD_String (routes[r].name),
-      SPA_PARAM_ROUTE_description, SPA_POD_String (routes[r].name),
+      SPA_PARAM_ROUTE_description, SPA_POD_String (routes[r].name + strlen ("[Out] ")),
       SPA_PARAM_ROUTE_priority, SPA_POD_Int (routes[r].priority),
-      SPA_PARAM_ROUTE_available, SPA_POD_Id (SPA_PARAM_AVAILABILITY_unknown), 0);
+      SPA_PARAM_ROUTE_available, SPA_POD_Id (available[r]), 0);
   spa_pod_builder_prop (b, SPA_PARAM_ROUTE_info, 0);
   spa_pod_builder_push_struct (b, &f[1]);
   spa_pod_builder_int (b, 1);
@@ -347,7 +348,7 @@ static void
 on_stdin (void *data, int fd, uint32_t mask)
 {
   char line[64] = "";
-  int n;
+  int n, on;
 
   if (read (fd, line, sizeof (line) - 1) <= 0) {
     pw_main_loop_quit (loop);
@@ -361,6 +362,11 @@ on_stdin (void *data, int fd, uint32_t mask)
     emit_info ();
   } else if (sscanf (line, "profile %d", &n) == 1 && n >= 0 && n < N_PROFILES) {
     set_profile (n);
+  } else if (sscanf (line, "available %d %d", &n, &on) == 2 && n >= 0 && n < N_ROUTES) {
+    available[n] = on ? SPA_PARAM_AVAILABILITY_yes : SPA_PARAM_AVAILABILITY_no;
+    changed (ENUM_ROUTE);
+    changed (ROUTE);
+    emit_info ();
   }
 }
 
