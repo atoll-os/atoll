@@ -12,7 +12,7 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
 const PARTS = ['componentsync', 'keyboardshell', 'language', 'gc', 'mipmaps',
-    'framelog', 'oskfocus', 'sounds', 'chargesound', 'locksound', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
+    'framelog', 'oskfocus', 'chargesound', 'locksound', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'proximity',
     'screenshotchord'];
 // the parts that need a phone ({phoneOnly: true} in shell-atoll/extension.js): they are left out on a computer

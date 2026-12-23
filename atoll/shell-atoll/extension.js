@@ -34,6 +34,7 @@ import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspot
 import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
+import {KeyHaptics} from './keyhaptics.js';
 import {LanguageFollow} from './language.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {AccountRecheck} from './onlineaccounts.js';
@@ -61,7 +62,7 @@ import {resetStackLeftovers} from './workspaces.js';
 // is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
 // overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
 // the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the
-// on-screen keyboard's focus, the keys' sounds and haptics) keep running everywhere: their purpose is a phone's, but
+// on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but
 // what they do without one is not known here.
 //
 // Left out, and why:
@@ -75,7 +76,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // - not on an Atoll phone yet: osk (Waydroid's keyboard), dock, tvhold, tvhome (a display plugged in);
 // - nothing of Atoll's asks for it: cutout (the camera hole's place, which only VibeOS's look reads), displaychange
 //   (GNOME's "Keep these display settings?" moved to the built-in panel: a phone has no other, and on a computer GNOME's
-//   own place, the pointer's monitor, is the right one);
+//   own place, the pointer's monitor, is the right one), sounds (a key click that never sounded here: it waits for a
+//   mixer only VibeOS's volume panel hands it, and vibeos.Shell's keys, which no page of Atoll's sets);
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
@@ -98,8 +100,6 @@ const PARTS = [
     // a tapped text field opens GNOME's on-screen keyboard also where the app never asks for it (a web page's fields,
     // a browser's address bar), and a button tapped while it is up is not moved away from under the finger
     ['oskfocus', null, () => new TouchFocusKeyboard()],
-    // the keys' click (vibeos.Shell keyboard-sounds: off on a phone with a motor), let go when the extension is disabled
-    ['sounds', 'sounds.js', m => ({destroy: () => m.destroySounds()})],
     // the charger's plug and unplug sounds, which gsd-power plays, off with Settings' Charging Sounds (chargesound.js)
     ['chargesound', null, (m, extension) => new ChargingSounds({
         settings: extension.getSettings(),
@@ -114,12 +114,8 @@ const PARTS = [
         calls: new ModemCalls(),
         play: shellPlayer(extension.gettext('Lock sound')),
     })],
-    // GNOME's on-screen keyboard's keys tick under the finger. Nothing else in the session starts feedbackd (the
-    // shell's haptics only find it running), so it is started here, as VibeOS's extension does
-    ['keyhaptics', 'keyhaptics.js', m => {
-        startFeedbackd();
-        return new m.KeyHaptics();
-    }],
+    // GNOME's on-screen keyboard's keys tick under the finger, through feedbackd (keyhaptics.js)
+    ['keyhaptics', null, () => new KeyHaptics()],
     // words in GNOME's keyboard strip, from VibeOS's keyboard/suggest.js and its word lists (read from shell@vibeos, not
     // copied; no auto-correction yet, see wordsuggestions.js)
     ['wordsuggestions', 'keyboard/suggest.js', (m, extension) => new WordSuggestions({
@@ -349,12 +345,6 @@ function rotationConditions() {
             };
         },
     };
-}
-
-function startFeedbackd() {
-    Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
-        'StartServiceByName', new GLib.Variant('(su)', ['org.sigxcpu.Feedback', 0]), null,
-        Gio.DBusCallFlags.NONE, -1, null, null);
 }
 
 // The session starts on GNOME's lock screen: GDM logs the owner in automatically, and without this the phone came up
