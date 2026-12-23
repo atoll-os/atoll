@@ -278,6 +278,8 @@ jobs:
         run: sh atoll/tests/location-tile.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-shell.sh
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: oskkeys.sh (auto-correction and the full stop for two spaces, on the on-screen keyboard's keys)
+        run: sh atoll/tests/oskkeys.sh /opt/gnome-mobile/bin/gnome-shell
       - name: oskfocus.sh
         run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
