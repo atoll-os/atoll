@@ -23,7 +23,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 4 | Weather | medium | small | In work: `atoll/weather` |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom. Next: swipe a tab away, pull to refresh |
 | 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
-| 7 | Files | medium | large | Build: selection by touch. Not before libadwaita 1.11 is in sid |
+| 7 | Files | medium | large | Built: selection by touch and a bar with the actions (`atoll/files`). Next: the file chooser |
 | 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
 | - | Text Editor | - | - | Wait: upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
