@@ -10,11 +10,11 @@ set -eu
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN. ORIG_SHA is Debian's upstream
 # tarball: it has the subproject libgxdp, which the git tree only names, and a build must not fetch
 URL=https://github.com/atoll-os/nautilus.git
-COMMIT=857e118e5293e2a05836607470661e36b0974904
+COMMIT=4ca2d48c0d2eb4466c5469489115417f560f8a4e
 DEBIAN=51.0.1-3
 DEBIAN_SHA=adaa0bb216a9690a2d5347e5c55a9672002b58902777669a9dec704a97307168
 ORIG_SHA=a00db908fd65026cbd5dc634e12d189de8eba2b03f105d2425341768a5ee92fb
-VERSION=51.0.1-3+atoll1
+VERSION=51.0.1-3+atoll2
 PACKAGES="nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1"
 # Debian's patches we know: this one switches off the file chooser's test, which aborts under Xvfb
 PATCHES=debian/test-Disable-portal-file-chooser-test.patch
@@ -69,7 +69,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Atoll: Files for a phone (atoll-os/nautilus, PATCHES.md).\n'
 	printf '  * A tap opens; a long press selects, and dragging on selects a range.\n'
 	printf '  * A bar at the bottom shares, copies, moves and deletes the selection.\n'
-	printf '  * The list shows names, with size and date below; dialogs fit the screen.\n\n'
+	printf '  * The list shows names, with size and date below; dialogs fit the screen.\n'
+	printf '  * The file chooser fits a screen of 360 px (atoll-os/nautilus#2).\n'
+	printf '  * Swiping from the edge goes back; recent files are in the bottom bar; files\n    are dimmed when choosing a folder (atoll-os/nautilus#4).\n'
+	printf '  * Renaming opens a sheet; messages are short in a narrow window (#4).\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
