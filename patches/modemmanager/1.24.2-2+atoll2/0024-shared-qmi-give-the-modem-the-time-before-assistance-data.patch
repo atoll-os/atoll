@@ -33,7 +33,7 @@ https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/14
  
 --- a/src/mm-shared-qmi.c
 +++ b/src/mm-shared-qmi.c
-@@ -7117,6 +7117,113 @@
+@@ -6965,6 +6965,84 @@
      qmi_message_loc_inject_predicted_orbits_data_input_unref (input);
  }
  
@@ -43,111 +43,82 @@ https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/14
 + * elsewhere, and if not it says so when it gets the data. */
 +
 +static void
-+inject_utc_time_done (GTask  *task,
-+                      GError *error)
++inject_utc_time_failed (GTask  *task,
++                        GError *error)
 +{
-+    if (error) {
-+        mm_obj_dbg (g_task_get_source_object (task), "couldn't inject UTC time: %s", error->message);
-+        g_error_free (error);
-+    }
++    mm_obj_dbg (g_task_get_source_object (task), "couldn't inject UTC time: %s", error->message);
++    g_error_free (error);
 +    inject_assistance_data_next (task);
-+}
-+
-+static gboolean
-+loc_location_inject_utc_time_indication_timed_out (GTask *task)
-+{
-+    inject_assistance_data_stop_waiting (g_task_get_task_data (task));
-+    inject_utc_time_done (task, g_error_new (MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
-+                                             "Failed to receive indication with the UTC time result"));
-+    return G_SOURCE_REMOVE;
 +}
 +
 +static void
 +loc_location_inject_utc_time_indication_cb (QmiClientLoc                        *client,
 +                                            QmiIndicationLocInjectUtcTimeOutput *output,
-+                                            GTask                               *task)
++                                            LocRequest                          *request)
 +{
++    GTask                  *task;
 +    QmiLocIndicationStatus  status;
 +    GError                 *error = NULL;
 +
-+    inject_assistance_data_stop_waiting (g_task_get_task_data (task));
++    task = loc_request_steal_task (request);
 +
-+    if (!qmi_indication_loc_inject_utc_time_output_get_indication_status (output, &status, &error))
-+        g_prefix_error (&error, "QMI operation failed: ");
-+    else
-+        mm_error_from_qmi_loc_indication_status (status, &error);
-+
-+    inject_utc_time_done (task, error);
++    if (!qmi_indication_loc_inject_utc_time_output_get_indication_status (output, &status, &error) ||
++        !mm_error_from_qmi_loc_indication_status (status, &error)) {
++        inject_utc_time_failed (task, error);
++        return;
++    }
++    inject_assistance_data_next (task);
 +}
 +
 +static void
 +inject_utc_time_ready (QmiClientLoc *client,
 +                       GAsyncResult *res,
-+                       GTask        *task)
++                       LocRequest   *request)
 +{
-+    QmiMessageLocInjectUtcTimeOutput *output;
-+    InjectAssistanceDataContext      *ctx;
-+    GError                           *error = NULL;
-+
-+    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocInjectUtcTimeOutput)  output = NULL;
++    GError                                      *error = NULL;
 +
 +    output = qmi_client_loc_inject_utc_time_finish (client, res, &error);
-+    if (!output || !qmi_message_loc_inject_utc_time_output_get_result (output, &error)) {
-+        /* Nothing to do if the first part of the data was already sent */
-+        if (ctx->n_part == 0 && inject_assistance_data_stop_waiting (ctx))
-+            inject_utc_time_done (task, error);
-+        else
-+            g_error_free (error);
-+    }
-+
 +    if (output)
-+        qmi_message_loc_inject_utc_time_output_unref (output);
-+    g_object_unref (task);
++        qmi_message_loc_inject_utc_time_output_get_result (output, &error);
++    loc_request_process_response (request, error);
 +}
 +
 +static void
 +inject_utc_time (GTask *task)
 +{
-+    MMSharedQmi                     *self;
-+    QmiMessageLocInjectUtcTimeInput *input;
-+    InjectAssistanceDataContext     *ctx;
++    MMSharedQmi                                *self;
++    g_autoptr(QmiMessageLocInjectUtcTimeInput)  input = NULL;
++    LocRequest                                 *request;
++    InjectAssistanceDataContext                *ctx;
 +
 +    self = g_task_get_source_object (task);
 +    ctx  = g_task_get_task_data (task);
 +
 +    input = qmi_message_loc_inject_utc_time_input_new ();
-+    qmi_message_loc_inject_utc_time_input_set_utc_time (
-+        input,
-+        (guint64) (g_get_real_time () / 1000),
-+        NULL);
-+    qmi_message_loc_inject_utc_time_input_set_time_uncertainty (
-+        input,
-+        1000, /* ms */
-+        NULL);
-+
-+    ctx->indication_id = g_signal_connect (ctx->client,
-+                                           "inject-utc-time",
-+                                           G_CALLBACK (loc_location_inject_utc_time_indication_cb),
-+                                           task);
-+    ctx->timeout_id = g_timeout_add_seconds (10,
-+                                             (GSourceFunc)loc_location_inject_utc_time_indication_timed_out,
-+                                             task);
++    qmi_message_loc_inject_utc_time_input_set_utc_time (input, (guint64) (g_get_real_time () / 1000), NULL);
++    qmi_message_loc_inject_utc_time_input_set_time_uncertainty (input, 1000 /* ms */, NULL);
 +
 +    mm_obj_dbg (self, "injecting UTC time");
++    request = loc_request_new (task,
++                               QMI_CLIENT (ctx->client),
++                               "inject-utc-time",
++                               G_CALLBACK (loc_location_inject_utc_time_indication_cb),
++                               10,
++                               "Failed to receive indication with the UTC time result",
++                               inject_utc_time_failed);
 +    qmi_client_loc_inject_utc_time (ctx->client,
 +                                    input,
 +                                    10,
 +                                    NULL,
 +                                    (GAsyncReadyCallback) inject_utc_time_ready,
-+                                    g_object_ref (task));
-+
-+    qmi_message_loc_inject_utc_time_input_unref (input);
++                                    request);
 +}
 +
  void
  mm_shared_qmi_location_inject_assistance_data (MMIfaceModemLocation *self,
                                                 const guint8         *data,
-@@ -7159,7 +7266,7 @@
+@@ -7007,7 +7085,7 @@
  
      mm_obj_dbg (self, "injecting gpsOneXTRA data (%" G_GOFFSET_FORMAT " bytes)...", ctx->data_size);
  
