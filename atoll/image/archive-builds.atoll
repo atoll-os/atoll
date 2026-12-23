@@ -1,14 +1,16 @@
 # archive-builds.atoll: Atoll's own builds of Debian packages (atoll/patched-packages/, Atoll's forks of GNOME's
-# apps and Priel, which these use) that the system image carries, each at exactly this version, from Atoll's archive. Same format as
-# system-packages.atoll. system.sh installs them by NAME=VERSION (atoll-builds.pref's pin 1002 then keeps them on an
-# upgrade, with no hold), check-image.sh fails an image where one is held or at another version, and device-zip.sh
-# appends these lines to the converter's list of the system image's packages.
+# apps and Priel, which these use) that the system image carries, from Atoll's archive. Same format as system-packages.atoll. system.sh installs
+# what the archive has (atoll-builds.pref's pin 1002 picks it, and keeps it on an upgrade, with no hold), check-image.sh
+# fails an image where one is held, older than here or not a build of Atoll's (own-build.sh), and device-zip.sh appends
+# these lines to the converter's list of the system image's packages.
+# At least, not exactly: the archive keeps only the newest version, so every new build of an app used to fail the image
+# until the next release of Atoll's packages (2026-12-23).
 # GNOME Software next (Atoll's fork, atoll/software-next/) is here too: without these lines the image came with Debian's
 # GNOME Software 51.0 although the fork was built (found on the 6T, 2026-12-20).
 # Until 0.2.0-preview1-rc3 the 6T's libcamera 0.7, ModemManager and NetworkManager came as +fajita builds in the device
 # zip; its first boot held them, and the hold kept the phone off these builds: Debian's libcamera 0.8 ran without the
 # 6T's IPA modules and tuning files, so GNOME Snapshot found no camera (measured on the 6T, 2026-12-19).
-# A new build in Atoll's archive needs its version here: the archive keeps only the newest.
+# Raise a version here when the image must not come without what the new build brings.
 pkg libcamera0.8 0.8.0-4+atoll1
 pkg libcamera-ipa 0.8.0-4+atoll1
 pkg libcamera-v4l2 0.8.0-4+atoll1

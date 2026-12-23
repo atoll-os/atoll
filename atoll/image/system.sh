@@ -26,6 +26,7 @@
 # The other settings are build-system.sh's (SYSTEM_VERSION 0.1.8, ALLOW_UPGRADES, ...).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/own-build.sh"
 repo=$(cd "$here/../.." && pwd)
 O=${1:?usage: system.sh OUT}
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
@@ -80,14 +81,14 @@ resize2fs "$O/system/rootfs.img" > /dev/null 2>&1
 mount -o loop "$O/system/rootfs.img" "$M"
 
 # atoll-mobile-shell in place of vibeos-mobile-shell (the image's apt has no lists: update first, with the host's resolv.conf),
-# and in the same step the packages of system-packages.atoll at Debian's version and those of archive-builds.atoll at
-# exactly theirs, from Atoll's archive (atoll-archive-keyring, installed by build-system.sh, brings its source and
-# pin). Some of those sort before the build they replace (ModemManager's +atoll1 before VibeOS's +surya3, Calls'
+# and in the same step the packages of system-packages.atoll at Debian's version and those of archive-builds.atoll
+# from Atoll's archive, at the version it has (atoll-archive-keyring, installed by build-system.sh, brings its source and
+# pin 1002); below, each has to be the build named there or a newer one. Some of those sort before the build they replace (ModemManager's +atoll1 before VibeOS's +surya3, Calls'
 # before Debian's +b1): --allow-downgrades
 # (/unstable: Debian's, also where VibeOS's build of the same version sorts after it, as mutter's +gp1; build-system.sh
 # holds that one)
 ADD=$(awk '$1 == "pkg" { printf "%s/unstable ", $2 }' "$here/system-packages.atoll")
-OWN=$(awk '$1 == "pkg" { printf "%s=%s ", $2, $3 }' "$here/archive-builds.atoll")
+OWN=$(awk '$1 == "pkg" { printf "%s ", $2 }' "$here/archive-builds.atoll")
 mkdir -p "$M/tmp/ams" "$M/tmp/late"; cp "$AMS" "$M/tmp/ams/"; cp "$IN"/late/*.deb "$M/tmp/late/"
 [ ! -e "$M/etc/resolv.conf" ] && [ ! -L "$M/etc/resolv.conf" ] || mv "$M/etc/resolv.conf" "$M/etc/resolv.conf.atoll"
 cp -L /etc/resolv.conf "$M/etc/resolv.conf"
@@ -114,7 +115,7 @@ done
 awk '$1 == "pkg" { print $2, $3 }' "$here/archive-builds.atoll" | while read -r p want; do
 	v=$(chroot "$M" dpkg-query -W -f '${Version}' "$p")
 	st=$(chroot "$M" dpkg-query -W -f '${db:Status-Abbrev}' "$p")
-	[ "$v" = "$want" ] && [ "$st" = "ii " ] || { echo "$p $v ($st): archive-builds.atoll wants $want, not held" >&2; exit 1; }
+	own_build "$v" "$want" && [ "$st" = "ii " ] || { echo "$p $v ($st): archive-builds.atoll wants Atoll's $want or newer, not held" >&2; exit 1; }
 	echo "system: $p $v (Atoll's archive)"
 done
 
