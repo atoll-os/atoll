@@ -1,20 +1,22 @@
 // Word suggestions in GNOME's own on-screen keyboard: the strip above the keys (Suggestions in js/ui/keyboard.js, three
-// buttons, the middle one the best) that today only IBus fills. This part fills it from VibeOS's keyboard/suggest.js
+// buttons, the middle one the best) that today only IBus fills. This part fills it with suggest.js
 // (the word being typed completed or corrected by one slip, or between words the next one, from a language's list and
 // the words this user types) and keeps GNOME's strip as it is: no strip of our own, no look of our own.
 //
-// suggest.js and the word lists (keyboard/words/<locale>.txt.gz) are VibeOS's, imported from the installed shell@vibeos
-// and read from there, not copied (extension.js hands both in). Where VibeOS's own keyboard (keyboard/keyboard.js,
-// _kbSuggest and _kbPick) has the logic, this follows it: the same fields get none, the same picking.
+// The word lists are words/<locale>.txt.gz (words/NOTICE says where they are from). Where VibeOS's own keyboard
+// (keyboard/keyboard.js, _kbSuggest and _kbPick) has the logic, this follows it: the same fields get none, the same
+// picking.
 //
 // Not in this part, since both need the keys a finger presses (GNOME's keyboard gives an extension no hook there):
-//   - auto-correction on space (suggest.js's autocorrection()) and taking it back with backspace
+//   - auto-correction on space (VibeOS's suggest.js has autocorrection() for it) and taking it back with backspace
 //   - the correction in the strip's middle, in bold: GNOME's strip has no bold
 // The `word-suggestions` key of org.gnome.shell.extensions.atoll switches them off, live: the strip is cleared and
 // stays empty while it is false (the strip itself is left to GNOME's keyboard).
 export const KEY = 'word-suggestions';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+
+import {Learnt, Lexicon, atSentenceStart, placeInStrip, suggest, wordsBefore} from './suggest.js';
 
 // an input source's XKB layout -> the language whose word list is used (VibeOS's keyboard has the same table)
 export const LOCALES = {us: 'en_US', gb: 'en_GB', de: 'de', fr: 'fr', it: 'it', es: 'es', pl: 'pl', ru: 'ru', ua: 'uk', il: 'iw'};
@@ -71,15 +73,14 @@ export function localeFor(xkbId, languageNames, listed) {
 }
 
 export class WordSuggestions {
-    // suggest: VibeOS's keyboard/suggest.js, imported; wordsDir: its keyboard/words; learntDir: where what this user
+    // wordsDir: the word lists' directory; learntDir: where what this user
     // types is kept; inputMethod, keyboard (GNOME's Main.keyboard), inputSources (the input source manager, or null):
     // the shell's; purposes, hints: Clutter's InputContentPurpose and InputContentHintFlags; languageNames: the
     // session's languages. All of them handed in, so that the glue runs outside the shell (tests/wordsuggestions-test.js).
     // settings: shell@atoll's (get_boolean, connect), or null for always on.
-    constructor({suggest, wordsDir, learntDir, inputMethod, keyboard, inputSources = null, purposes, hints,
+    constructor({wordsDir, learntDir, inputMethod, keyboard, inputSources = null, purposes, hints,
         languageNames = GLib.get_language_names(), settings = null}) {
         this._settings = settings;
-        this._suggest = suggest;
         this._wordsDir = wordsDir;
         this._learntDir = learntDir;
         this._im = inputMethod;
@@ -192,12 +193,11 @@ export class WordSuggestions {
             this._show([]);
             return;
         }
-        const {wordsBefore, atSentenceStart, placeInStrip} = this._suggest;
         const words = this._wordsFor(localeFor(source?.xkbId ?? source?.id, this._languageNames, this._listed));
         const [typed, previous] = wordsBefore(before);
         const start = !previous && atSentenceStart(before.slice(0, before.length - typed.length));
         const capitalise = !typed && start && !!((this._im.content_hints ?? 0) & this._hints.AUTO_CAPITALIZATION);
-        const found = this._suggest.suggest(words.lexicon, words.learnt, typed, previous, 3, capitalise, {start});
+        const found = suggest(words.lexicon, words.learnt, typed, previous, 3, capitalise, {start});
         this._suggestion = {typed, previous, before};
         // [left, middle, right] -> the order GNOME's strip is filled in
         const [left, middle, right] = placeInStrip(found);
@@ -287,11 +287,11 @@ export class WordSuggestions {
         try {
             const [ok, bytes] = GLib.file_get_contents(this._learntPath(locale));
             if (ok)
-                return new this._suggest.Learnt(JSON.parse(new TextDecoder().decode(bytes)));
+                return new Learnt(JSON.parse(new TextDecoder().decode(bytes)));
         } catch {
             // none yet
         }
-        return new this._suggest.Learnt(null);
+        return new Learnt(null);
     }
 
     // The words of @locale's language: {lexicon (null while it loads, or where the language has no list), learnt}, the
@@ -328,7 +328,7 @@ export class WordSuggestions {
                 console.error(`Atoll: no words for ${locale}: ${e}`);
                 return;
             }
-            const lexicon = new this._suggest.Lexicon();
+            const lexicon = new Lexicon();
             let at = 0;
             words.loadId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
                 if (generation !== words.generation)
