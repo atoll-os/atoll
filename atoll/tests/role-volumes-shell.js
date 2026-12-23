@@ -12,6 +12,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Gvc from 'gi://Gvc';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
@@ -66,8 +67,15 @@ function monitors() {
     return found;
 }
 
-const mixer = getMixerControl();
-const indicator = () => Main.panel.statusArea.quickSettings._volumeOutput;
+// who opens the mixer first: a part of the extension that does it before the slider is there can cost it the outputs
+let opened = '';
+const {open} = Gvc.MixerControl.prototype;
+Gvc.MixerControl.prototype.open = function () {
+    opened ||= new Error().stack;
+    return open.call(this);
+};
+let mixer = null;               // not asked for before the slider is there, for the same reason
+const indicator = () => Main.panel.statusArea.quickSettings?._volumeOutput;
 const slider = () => indicator()._output;
 const shown = () => slider().stream?.name;
 const sink = name => mixer.get_sinks().find(s => s.name === name);
@@ -84,6 +92,10 @@ const own = () => ['_addDevice', '_findHeadphones'].some(p => Object.hasOwn(slid
 async function test() {
     // Debian's shell has the extension off while it is locked, Atoll's has it on
     Main.screenShield.deactivate(false);
+    await until(() => indicator());
+    mixer = getMixerControl();
+    check('A the shell opened the mixer, not the extension', opened.includes('OutputIndicator') &&
+        !opened.includes('shell@atoll'), opened.includes('OutputIndicator') ? '' : opened.replaceAll('\n', ' < ').slice(0, 300));
     await until(() => !Main.screenShield.locked && Main.sessionMode.currentMode === 'atoll', 30000);
     // the keys as gnome-settings-daemon grabs them, and what it would hear
     const service = Main.shellDBusService;
@@ -181,7 +193,7 @@ async function test() {
     await until(() => shown() === MEDIA);
     check('F it runs again: media\'s', shown() === MEDIA && monitors().length === 1, `${shown()} ${monitors().length}`);
     await command('sh', '-c', 'kill $(cat $XDG_RUNTIME_DIR/wp.pid)');
-    await until(() => !sink(MEDIA));
+    await until(() => !sink(MEDIA) && !own() && monitors().length === 0);
     check('F WirePlumber ended: the shell\'s own slider', !own() && monitors().length === 0, `processes ${monitors().length}`);
     start(`${bin}/wp`);
     await until(() => shown() === MEDIA && percent('speaker') === '100', 12000);
