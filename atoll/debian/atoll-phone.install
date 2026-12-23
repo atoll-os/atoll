@@ -6,6 +6,8 @@ phone/63-atoll-call-routing.conf usr/share/wireplumber/wireplumber.conf.d
 phone/call-routing.lua usr/share/wireplumber/scripts/atoll
 phone/64-atoll-role-volumes.conf usr/share/wireplumber/wireplumber.conf.d
 phone/role-volumes.lua usr/share/wireplumber/scripts/atoll
+phone/65-atoll-media-volume.conf usr/share/wireplumber/wireplumber.conf.d
+phone/media-volume.lua usr/share/wireplumber/scripts/atoll
 phone/60-atoll-sound-roles.conf usr/share/pipewire/pipewire-pulse.conf.d
 phone/zz-atoll-lid.conf usr/lib/systemd/logind.conf.d
 phone/90-atoll-internal-storage.rules usr/lib/udev/rules.d
