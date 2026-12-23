@@ -259,6 +259,8 @@ mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 start() { # PASSWORD: a keyring daemon that unlocks the login keyring with it, as pam_gnome_keyring does at login
 	printf %s "$1" | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+	# it returns before the daemon has its name, and a client that is faster starts a second, locked one
+	gdbus wait --session --timeout 10 org.freedesktop.secrets
 }
 stop() { pkill -u "$(id -u)" gnome-keyring-d || true; sleep 1; }
 start oldpin
