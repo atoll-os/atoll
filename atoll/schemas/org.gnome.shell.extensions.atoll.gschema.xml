@@ -11,6 +11,16 @@
       <summary>Word suggestions</summary>
       <description>Show word suggestions in the on-screen keyboard's strip.</description>
     </key>
+    <key name="autocorrect" type="b">
+      <default>true</default>
+      <summary>Auto-correction</summary>
+      <description>Correct a slip in the word just typed on the on-screen keyboard when a space or a punctuation mark follows. Backspace takes it back. Needs word suggestions.</description>
+    </key>
+    <key name="double-space-period" type="b">
+      <default>true</default>
+      <summary>Double space for a full stop</summary>
+      <description>Two spaces after a word on the on-screen keyboard become a full stop and a space.</description>
+    </key>
     <key name="charging-sounds" type="b">
       <default>true</default>
       <summary>Charging sounds</summary>

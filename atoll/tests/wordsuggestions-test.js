@@ -9,6 +9,11 @@
 //   G  an IBus engine's input source: the strip is left to the engine
 //   H  destroy() clears the strip and lets go of the signals
 //   I  the word-suggestions key off: an empty strip, live
+//   L  auto-correction: a space or a mark corrects the word just typed, the strip shows it before; backspace takes it back
+//      and the word is left alone from then on, as is the word as typed picked in the strip
+//   M  what is never corrected: words of the lists, in any capitals, of any input source; names; words not typed in one
+//      go, or that the field does not show yet; the fields of E; addresses; with the key off
+//   N  two spaces become a full stop, only soon after each other and after a word; backspace; the key off
 //   K  suggest.js: slips put right, the next word, learnt words; every list in words/ reads
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -298,6 +303,147 @@ check('H and disconnects', t.im.handlers.size === 0 && t.sources.handlers.size =
         check(`K the ${locale} list reads`, words.keys.length > 10000 && words.next.size > 0 && words.letters.length > 20 &&
             words.freqs.every(f => f >= 0), `${words.keys.length} words, ${words.next.size} with next ones`);
     }
+}
+
+// ---- L, M, N ----
+{
+    const PREFS = ['word-suggestions', 'autocorrect', 'double-space-period'];
+    let clock = 0;
+    const session = async (ids, name) => {
+        const settings = new FakeSignals();
+        settings.on = Object.fromEntries(PREFS.map(k => [k, true]));
+        settings.get_boolean = k => settings.on[k];
+        const im = new FakeInputMethod();
+        const keyboard = new FakeKeyboard();
+        const styles = [];
+        keyboard._keyboard = {_suggestions: {_buttons: [0, 1, 2].map(i => ({set_style: s => (styles[i] = s)}))}};
+        const sources = new FakeSignals();
+        sources.inputSources = Object.fromEntries(ids.map((id, i) => [i, {type: 'xkb', id, xkbId: id}]));
+        sources.currentSource = sources.inputSources[0];
+        const part = new WordSuggestions({wordsDir, learntDir: `${dataDir}/${name}`, inputMethod: im, keyboard,
+            inputSources: sources, purposes: PURPOSES, hints: HINTS, languageNames: ['C'], settings, now: () => clock});
+        const s = {im, keyboard, part, settings, styles, sources, late: false};
+        // as oskkeys.js does it
+        const put = r => {
+            if (r) {
+                im.delete_surrounding(-r.remove, r.remove);
+                im.commit(r.text);
+            }
+            return !!r;
+        };
+        s.keys = (text, ms = 200) => {
+            for (const ch of text) {
+                clock += ms;
+                const shown = im.text;
+                if (!put(part.typed(ch)))
+                    im.commit(ch);
+                if (s.late)
+                    Object.assign(im, {text: shown, cursor: shown.length, anchor: shown.length});
+                else
+                    part.update();
+            }
+            return im.text;
+        };
+        s.backspace = () => {
+            if (!put(part.deleted()))
+                im.delete_surrounding(-1, 1);
+            part.update();
+            return im.text;
+        };
+        // an empty field, and nothing learnt but where that is the point: what is typed twice is this user's own word
+        s.fresh = (text = '', learnt = false) => {
+            if (!learnt)
+                part._words.learnt?.words.clear();
+            part.interrupted();
+            im.type(text);
+            part.update();
+            return s;
+        };
+        s.fresh().keys('x');
+        check(`L ${ids.join('+')}: the lists are in`, until(() => (part.update(), part._words.lexicon &&
+            part._others.size === ids.length - 1 && [...part._others.values()].every(v => v))));
+        return s;
+    };
+
+    const de = await session(['de', 'us'], 'l-de'), en = await session(['us', 'de'], 'l-en');
+    for (const [s, typed, want] of [
+        [de, 'das ist nihct ', 'das ist nicht '], [de, 'hier udn, ', 'hier und, '], [de, 'das naturlich ', 'das natürlich '],
+        [de, 'wir konnen ', 'wir können '], [de, 'Nihct ', 'Nicht '], [en, 'see teh ', 'see the '],
+        [en, 'i dont ', "i don't "], [en, 'it is becase.', 'it is because.'], [en, '(teh)', '(the)'],
+    ])
+        check(`L ${typed}`, s.fresh().keys(typed) === want, s.im.text);
+
+    en.fresh('see ').keys('teh');
+    check('L the strip shows the correction first, then the word as typed', en.keyboard.words.slice(0, 2).join('|') === 'the|teh',
+        en.keyboard.words.join('|'));
+    check('L the correction alone is in bold', /bold/.test(en.styles[0]) && !/bold/.test(en.styles[1] + en.styles[2]), en.styles.join(''));
+    en.keys(' ');
+    check('L nothing in bold after it', !/bold/.test(en.styles.join('')), en.styles.join(''));
+    check('L backspace takes it back, with the space', en.backspace() === 'see teh ', en.im.text);
+    check('L and the next one deletes', en.backspace() === 'see teh', en.im.text);
+    check('L the word is left alone then', en.fresh('', true).keys('see teh Teh ') === 'see teh Teh ', en.im.text);
+    check('L backspace after one more letter deletes that', (en.fresh().keys('dont x'), en.backspace() === "don't "), en.im.text);
+    en.fresh('').keys('becase');
+    en.keyboard.buttons[1].callback();
+    check('L the word as typed can be picked', en.im.text === 'becase ', en.im.text);
+    check('L and is left alone then', en.fresh('', true).keys('becase ') === 'becase ', en.im.text);
+    check('L a slip that was typed over is corrected', (en.fresh().keys('tehr'), en.backspace(), en.keys('m'), en.backspace(),
+        en.fresh('a ').keys('thigx'), en.backspace(), en.keys('n ') === 'a thing '), en.im.text);
+
+    check('L a word typed twice as it is becomes this user\'s own', (en.fresh().keys('quxxly quxxly '), en.part._words.learnt.keeps('quxxly')));
+
+    for (const [s, typed] of [
+        [de, 'haus '], [de, 'nö '], [de, 'schon '], [de, 'any '], [de, 'many '], [de, 'its '], [de, 'fur '], [de, 'meeting '], [de, 'das Nihctl '],
+        [en, 'aus '], [en, 'wie '], [en, 'nicht '], [en, 'monday '], [en, 'a@becasue '], [en, '/becasue '], [en, 'see Becasue '],
+        [en, 'beCasue '], [en, 'ab '],
+    ])
+        check(`M ${typed}stays`, s.fresh().keys(typed) === typed, s.im.text);
+    check('M a word that was there before', en.fresh('becasue').keys(' ') === 'becasue ', en.im.text);
+    check('M a word begun before', en.fresh('beca').keys('sue ') === 'becasue ', en.im.text);
+    check('M a word after the cursor went elsewhere', (en.fresh().keys('becasue'), en.part.interrupted(), en.keys(' ') === 'becasue '), en.im.text);
+    en.fresh('a ').late = true;
+    en.im.calls.length = 0;
+    en.keys('becasue ');
+    en.late = false;
+    check('M a field that lags behind', !en.im.calls.some(c => c[0] === 'delete'), JSON.stringify(en.im.calls.slice(-2)));
+    for (const purpose of ['PASSWORD', 'NUMBER', 'PHONE', 'URL', 'EMAIL', 'TERMINAL']) {
+        en.im.content_purpose = PURPOSES[purpose];
+        check(`M a field for ${purpose}`, en.fresh().keys('becasue x  ') === 'becasue x  ', en.im.text);
+    }
+    en.im.content_purpose = PURPOSES.NORMAL;
+    en.im.content_hints = HINTS.HIDDEN_TEXT;
+    check('M hidden text', en.fresh().keys('becasue x  ') === 'becasue x  ', en.im.text);
+    en.im.content_hints = 0;
+    for (const key of ['autocorrect', 'word-suggestions']) {
+        en.settings.on[key] = false;
+        check(`M with ${key} off`, en.fresh().keys('becasue ') === 'becasue ', en.im.text);
+        en.settings.on[key] = true;
+    }
+    check('M on again', en.fresh().keys('becasue ') === 'because ', en.im.text);
+
+    // every word of a list, in lower case, as listed and at a sentence's start
+    for (const [s, locale] of [[de, 'de'], [en, 'en_US']]) {
+        const {lexicon} = s.part._words;
+        const changed = lexicon.words.filter(w => [w, w.toLowerCase(), w.charAt(0).toUpperCase() + w.slice(1)]
+            .some(v => suggest.autocorrection(lexicon, null, v, null, true) !== null));
+        check(`M none of the ${lexicon.words.length} words of ${locale} changes`, changed.length === 0, changed.slice(0, 5).join(' '));
+    }
+
+    check('N two spaces', en.fresh().keys('done  ') === 'done. ', en.im.text);
+    check('N backspace takes it back', en.backspace() === 'done  ', en.im.text);
+    check('N a third space', en.fresh().keys('done   ') === 'done.  ', en.im.text);
+    check('N after a bracket and a number', en.fresh().keys('(12)  ') === '(12). ', en.im.text);
+    check('N after a correction', en.fresh().keys('see thier  ') === 'see their. ', en.im.text);
+    for (const text of ['  ', 'done.  ', 'done -  '])
+        check(`N not after "${text}"`, en.fresh().keys(text) === text, en.im.text);
+    en.fresh().keys('done ');
+    check('N not when slow', en.keys(' ', 2000) === 'done  ', en.im.text);
+    en.settings.on['autocorrect'] = false;
+    check('N without the corrections', en.fresh().keys('done  ') === 'done. ', en.im.text);
+    en.settings.on['double-space-period'] = false;
+    check('N with its key off', en.fresh().keys('done  ') === 'done  ', en.im.text);
+    de.part.destroy();
+    en.part.destroy();
 }
 
 GLib.spawn_command_line_sync(`rm -rf ${dataDir}`);
