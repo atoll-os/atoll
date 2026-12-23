@@ -11,6 +11,7 @@ name: Patched packages
 on:
   pull_request:
     paths:
+      - "patches/gjs/**"
       - "patches/libcamera/**"
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
@@ -70,6 +71,17 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends build-essential devscripts equivs dpkg-dev ca-certificates curl jq
+      - name: Debian's gjs has the deadlock the patch is for
+        if: matrix.source == 'gjs'
+        run: |
+          # the version the patch is for: once sid has a newer gjs, whether that one hangs says nothing about the patch
+          apt-get install -y -qq --no-install-recommends gjs dbus dbus-daemon
+          v=$(awk '$1 == "gjs" { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${Version}' libgjs0)" = "$v" ]; then
+            EXPECT=hang sh atoll/patched-packages/tests/gjs-toggle-deadlock.sh
+          else
+            echo "::warning::sid has libgjs0 $(dpkg-query -W -f '${Version}' libgjs0), not $v: the deadlock test runs on the build only"
+          fi
       - name: Build
         run: sh atoll/patched-packages/build.sh ${{ matrix.source }} "$PWD/out"
       - name: Location requests against a stand-in modem
@@ -79,6 +91,12 @@ jobs:
           set -- $(awk '$1 == "modemmanager" { print $3, $4 }' atoll/patched-packages/sets.list)
           dpkg-source --no-check -x "out/modemmanager_$1.dsc" "$RUNNER_TEMP/modemmanager"
           sh atoll/patched-packages/tests/modemmanager-loc.sh "$RUNNER_TEMP/modemmanager" patches/"$2"
+      - name: No deadlock of garbage collection and D-Bus signals
+        if: matrix.source == 'gjs'
+        run: |
+          apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/gjs_*.deb ./out/libgjs0_*.deb
+          dpkg-query -W gjs libgjs0
+          sh atoll/patched-packages/tests/gjs-toggle-deadlock.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS

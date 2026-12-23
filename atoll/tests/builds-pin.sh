@@ -25,6 +25,7 @@ LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll1
 GC=51.1-1+atoll2
+JS=1.90.1-1+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -40,12 +41,12 @@ repo() {
 }
 SUITE=unstable
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
-	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
+	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 gjs=1.90.2-1 libgjs0=1.90.2-1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
 	libwebkitgtk-6.0-4="$WK" libjavascriptcoregtk-6.0-1="$WK"
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
-repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" gnome-calls="$GC" atoll-session=0.1.3
+repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" gnome-calls="$GC" gjs="$JS" libgjs0="$JS" atoll-session=0.1.3
 repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 libmutter-51-0=51.0-5+gp1 \
 	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1 \
 	libwebkitgtk-6.0-4="$NEO" libjavascriptcoregtk-6.0-1="$NEO" \
@@ -110,6 +111,10 @@ root gc-deb "$PREF"; status gc-deb install gnome-calls 51.1-1+b1
 want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
 root gc-nopref; status gc-nopref install gnome-calls 51.1-1
 want "gnome-calls without the file: Debian's +b1 sorts after +atoll2 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
+root js-new "$PREF"; status js-new install gjs 1.90.2-1; status js-new install libgjs0 1.90.2-1
+want "Debian's newer gjs, without the deadlock's fix, installed: back to Atoll's" "$(upgrade js-new)" "gjs $JS;libgjs0 $JS;"
+root js-nopref; status js-nopref install gjs "$JS"; status js-nopref install libgjs0 "$JS"
+want "gjs without the file: Debian's 1.90.2-1 (why the pin)" "$(upgrade js-nopref)" "gjs 1.90.2-1;libgjs0 1.90.2-1;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""

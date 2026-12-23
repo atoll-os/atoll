@@ -1,0 +1,103 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 13:00:00 +0100
+Subject: [PATCH] object: release swept GObjects without the toggle queue's lock
+
+update_heap_wrapper_weak_pointers() held the lock of the toggle queue while
+it released the GObjects whose wrappers the garbage collector had found
+dead. Releasing one runs its dispose and finalize, which may wait for any
+lock. If another thread holds that lock while it takes a reference to a
+GObject with a toggle reference, it waits for the toggle queue in
+wrapped_gobj_toggle_notify(), and both wait forever, the other thread
+spinning.
+
+GDBus does this: its worker thread takes a reference to the connection of
+each message with message_bus_lock held, and g_dbus_connection_dispose()
+takes message_bus_lock. gnome-shell froze that way on a phone. GSettings
+does it with the lock of its backend, see the issues below.
+
+Disassociate all dead wrappers with the queue locked, as before, so that
+no toggle of another thread can come between the check and the end of the
+association. Then unlock the queue and release the GObjects. A toggle that
+another thread queues until the toggle reference is gone is cancelled.
+
+https://gitlab.gnome.org/GNOME/gjs/-/issues/696
+https://gitlab.gnome.org/GNOME/gjs/-/issues/758
+https://gitlab.gnome.org/GNOME/gjs/-/merge_requests/1134 (closed; does the
+same, together with a change of the notify's data that is not needed here)
+---
+
+--- a/gi/object.cpp
++++ b/gi/object.cpp
+@@ -2454,15 +2454,29 @@ void ObjectInstance::update_heap_wrapper_weak_pointers(JSTracer* trc,
+                         "%zu wrapped GObject(s) to examine",
+                         ObjectInstance::num_wrapped_gobjects());
+ 
+-    // Take a lock on the queue till we're done with it, so that we don't
+-    // risk that another thread will queue something else while sweeping
+-    auto locked_queue = ToggleQueue::get_default();
+-
+-    ObjectInstance::remove_wrapped_gobjects_if(
+-        [&trc](ObjectInstance* instance) -> bool {
+-            return instance->weak_pointer_was_finalized(trc);
+-        },
+-        std::mem_fn(&ObjectInstance::disassociate_js_gobject));
++    std::vector<ObjectInstance*> disassociated;
++    {
++        // Take a lock on the queue till no dead wrapper can be reached through
++        // its GObject anymore, so that we don't risk that another thread will
++        // queue something else in between
++        auto locked_queue = ToggleQueue::get_default();
++
++        ObjectInstance::remove_wrapped_gobjects_if(
++            [&trc](ObjectInstance* instance) -> bool {
++                return instance->weak_pointer_was_finalized(trc);
++            },
++            [&disassociated](ObjectInstance* instance) {
++                instance->disassociate_js_gobject();
++                disassociated.push_back(instance);
++            });
++    }
++
++    // Release the GObjects only after unlocking the queue. Their dispose and
++    // finalize may wait for a lock that another thread holds while it takes a
++    // reference to a GObject, and so waits for the queue in our toggle notify:
++    // GDBus does that with its message_bus_lock, GSettings with its backend's.
++    for (ObjectInstance* instance : disassociated)
++        instance->release_disassociated_gobject();
+ }
+ 
+ bool ObjectInstance::weak_pointer_was_finalized(JSTracer* trc) {
+@@ -2597,11 +2611,23 @@ void ObjectInstance::disassociate_js_gobject() {
+         // First, remove the wrapper pointer from the wrapped GObject
+         unset_object_qdata();
+     }
++}
+ 
++/**
++ * ObjectInstance::release_disassociated_gobject:
++ *
++ * Second half of disassociate_js_gobject(), to be called without holding the
++ * lock of the toggle queue: this may run any dispose and finalize code.
++ */
++void ObjectInstance::release_disassociated_gobject() {
+     // Now release all the resources the current wrapper has
+     invalidate_closures();
+     release_native_object();
+ 
++    // Another thread may have queued a toggle since disassociate_js_gobject().
++    // The toggle reference is gone now, so there is nothing left to toggle.
++    ToggleQueue::get_default()->cancel(this);
++
+     // Mark that a JS object once existed, but it doesn't any more
+     m_wrapper_finalized = true;
+ }
+--- a/gi/object.h
++++ b/gi/object.h
+@@ -369,6 +369,7 @@ class ObjectInstance : public GIWrapperInstance<ObjectBase, ObjectPrototype,
+     void release_native_object();
+     void associate_js_gobject(JSContext*, JS::HandleObject, GObject*);
+     void disassociate_js_gobject();
++    void release_disassociated_gobject();
+     void handle_context_dispose();
+     [[nodiscard]] bool weak_pointer_was_finalized(JSTracer*);
+     static void ensure_weak_pointer_callback(JSContext*);

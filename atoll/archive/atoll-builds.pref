@@ -7,9 +7,12 @@
 # VibeOS's pin on +suryaN versions (1001) does not reach it, and 1002 takes the phone off VibeOS's build.
 # GNOME Calls (51.1-1+atoll2, Atoll's fork) too: Debian's binNMU 51.1-1+b1 sorts after +atoll2, and the rc3 image
 # came with Debian's build although atoll-apps asks for Atoll's.
+# gjs, which runs GNOME Shell: +atoll1 fixes a deadlock that froze the shell during a call (patches/gjs/). A newer gjs of
+# Debian's without the fix must not replace it; the names go from here once Debian's has it.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
          gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls
+         gjs libgjs0 libgjs-dev gjs-tests
 Pin: release o=Atoll
 Pin-Priority: 1002
 
