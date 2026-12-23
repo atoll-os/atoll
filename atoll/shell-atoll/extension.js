@@ -60,7 +60,7 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
 // overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN,
-// the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the camera hole, the
+// the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the
 // on-screen keyboard's focus, the keys' sounds and haptics) keep running everywhere: their purpose is a phone's, but
 // what they do without one is not known here.
 //
@@ -73,6 +73,9 @@ import {resetStackLeftovers} from './workspaces.js';
 // - GNOME Mobile does it itself and two would fight: rotation (a VibeOS policy of its own over mutter's; only its
 //   suggestion button is Atoll's own, rotationsuggestion.js, in GNOME's look), closebutton (the title bars' ×);
 // - not on an Atoll phone yet: osk (Waydroid's keyboard), dock, tvhold, tvhome (a display plugged in);
+// - nothing of Atoll's asks for it: cutout (the camera hole's place, which only VibeOS's look reads), displaychange
+//   (GNOME's "Keep these display settings?" moved to the built-in panel: a phone has no other, and on a computer GNOME's
+//   own place, the pointer's monitor, is the right one);
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
@@ -84,10 +87,6 @@ const PARTS = [
     ['componentsync', null, () => new ComponentSync(Main.componentManager, Main.sessionMode)],
     // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1)
     ['keyboardshell', null, () => new KeyboardShell(), {phoneOnly: true}],
-    // the shell's "Keep these display settings?" on the built-in panel, where a finger can answer it
-    ['displaychange', 'displaychange.js', m => new m.DisplayChangeOnPanel()],
-    // the camera hole, for apps to keep clear of
-    ['cutout', 'cutout.js', m => new m.Cutout()],
     // a new language from VibeOS's Settings: the shell's password prompt in it from the next one on
     ['language', null, () => new LanguageFollow(Main.componentManager, Main.sessionMode)],
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
