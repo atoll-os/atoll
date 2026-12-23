@@ -13,11 +13,13 @@
 //      gives the hold back, also one that answers after it
 //   H  several reasons, one inhibitor: given back with the last of them
 //   I  a reason that lingers: held until its time is over, not longer for being ended again, for good when it is back
+//   K  the charger: a reason only with the key 'nothing' and UPower's OnBattery false; the cable pulled, the key
+//      changed or UPower gone end it at once, and the power key suspends again; the tile says it, and is not on for it
 //   J  media: a player that plays holds; paused or stopped it lingers PAUSE_LINGER_MS, gone GONE_LINGER_MS; two players
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {APP_ID, GONE_LINGER_MS, MediaPlayers, PAUSE_LINGER_MS, REASON, StayAwake, SUSPEND, holders, logind,
+import {APP_ID, Charger, GONE_LINGER_MS, MediaPlayers, PAUSE_LINGER_MS, REASON, StayAwake, SUSPEND, holders, logind,
     sessionManager} from '../shell-atoll/stayawake.js';
 
 let failures = 0;
@@ -455,6 +457,87 @@ class Player {
     idle.quit();
     check('J a pause is over before gsd-power\'s 300 s, and longer than two minutes',
         PAUSE_LINGER_MS < 300000 && PAUSE_LINGER_MS >= 120000 && GONE_LINGER_MS < PAUSE_LINGER_MS);
+}
+
+// ---- K ----
+{
+    // GNOME's key, without its schema
+    const settings = {
+        value: 'nothing', callback: null,
+        get_string(key) {
+            return key === 'sleep-inactive-ac-type' ? this.value : '';
+        },
+        connect(signal, callback) {
+            this.callback = callback;
+            return signal === 'changed::sleep-inactive-ac-type' ? 1 : 0;
+        },
+        disconnect(id) {
+            this.callback = id === 1 ? null : this.callback;
+        },
+        set(value) {
+            this.value = value;
+            this.callback?.();
+        },
+    };
+    const t = rig();
+    const wants = [];
+    const make = () => new Charger(on => {
+        wants.push(on);
+        t.part.want('charger', on);
+    }, settings);
+    const charger = make();
+    await until(() => charger._proxy);
+    check('K no UPower: no reason', charger._proxy && !t.part.awake && wants.length === 0);
+
+    const service = bus();
+    let onBattery = false;
+    const object = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.freedesktop.UPower">
+        <property name="OnBattery" type="b" access="read"/></interface></node>`, {
+        get OnBattery() {
+            return onBattery;
+        },
+    });
+    const cable = plugged => {
+        onBattery = !plugged;
+        object.emit_property_changed('OnBattery', new GLib.Variant('b', onBattery));
+        object.flush();
+    };
+    object.export(service, '/org/freedesktop/UPower');
+    await own(service, 'org.freedesktop.UPower');
+    check('K UPower came later, plugged in: held', await until(() => t.held() === 1) && t.part.awake);
+    check('K the tile says so and is not on', t.last().charger === true && t.last().own === false &&
+        t.last().holders.length === 0, JSON.stringify(t.last()));
+    check('K the power key locks', t.power() === true && t.locks === 1);
+    cable(false);
+    check('K the cable pulled: given back, with no linger', await until(() => t.held() === 0 && !t.part.awake) &&
+        t.clock.timers.size === 0 && t.last().charger === false, JSON.stringify(t.last()));
+    check('K the power key suspends again', t.power() === false && t.locks === 1);
+    cable(true);
+    check('K plugged in again: held', await until(() => t.held() === 1));
+    settings.set('suspend');
+    await flush();
+    await flush();
+    check('K the key at suspend: given back', t.held() === 0 && t.power() === false);
+    settings.set('nothing');
+    await flush();
+    await flush();
+    check('K the key at nothing: held', t.held() === 1 && t.power() === true);
+    t.tap();
+    cable(false);
+    await until(() => t.last().charger === false);
+    check('K the cable pulled, the tile on: still held', t.held() === 1 && t.last().own === true && t.power() === true);
+    t.tap();
+    cable(true);
+    await until(() => t.last().charger);
+    service.close_sync(null);
+    check('K UPower gone: no reason', await until(() => !t.part.awake));
+    const n = wants.length;
+    charger.destroy();
+    check('K destroy: nothing connected', settings.callback === null && charger._proxy === null);
+    make().destroy();
+    await flush();
+    check('K destroyed before UPower answered: nothing', wants.length === n && settings.callback === null);
+    t.part.destroy();
 }
 
 console.log(failures === 0 ? 'TEST ALL PASSED' : `TEST ${failures} FAILED`);

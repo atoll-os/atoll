@@ -1,5 +1,6 @@
-// The reasons to keep the phone awake: the Stay Awake tile, media that plays, a hotspot that is on. This part holds one
-// inhibitor and one hook on the power key for all of them; the tile and the top bar's icon are stayawaketoggle.js.
+// The reasons to keep the phone awake: the Stay Awake tile, media that plays, a hotspot that is on, a charger or a USB
+// cable with Automatic Suspend off for it. This part holds one inhibitor and one hook on the power key for all of them;
+// the tile and the top bar's icon are stayawaketoggle.js.
 //
 // Who suspends an Atoll phone (journal of the 6T, 2026-12-11): gnome-settings-daemon alone. gsd-power after
 // sleep-inactive-battery-timeout (300 s on battery), and gsd-media-keys at once when the power key is pressed
@@ -22,13 +23,14 @@
 // (logind: PropertiesChanged with BlockInhibited, seen with systemd 262). The tile is on only for its own reason; what
 // others hold is its subtitle, and the top bar's icon shows either.
 //
-// Not kept across sessions: a new session starts with the tile off, as a forgotten one costs a night's battery.
+// The tile's own hold is not kept across sessions: a new session starts with it off, as a forgotten one costs a night's
+// battery. The charger's is GNOME's setting, which stays: it ends with the cable.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const SUSPEND = 4;               // GsmInhibitorFlag: GSM_INHIBITOR_FLAG_SUSPEND
 export const APP_ID = 'shell@atoll';
-export const REASON = 'Stay Awake, media or a hotspot';
+export const REASON = 'Stay Awake, media, a hotspot or a charger';
 // the power key's xkb keycode on Wayland: the evdev KEY_POWER (116) + 8
 export const POWER_KEYCODE = 124;
 // After a pause: long enough for a ticket inspector or a few words, and short of gsd-power's 300 s, so that a pause made
@@ -130,7 +132,7 @@ const clock = {
 
 export class StayAwake {
     // Everything the shell gives is handed in, so that the decisions run outside it (tests/stayawake-test.js):
-    //   makeToggle   (onTap) => {setState({own, holders}), destroy()}
+    //   makeToggle   (onTap) => {setState({own, holders, charger}), destroy()}
     //   hookPowerKey (handler) => restore or null: handler() is called on each power key press and returns true when
     //                it took the press (gsd-media-keys then does not hear of it)
     //   isLocked     () => the lock screen is up
@@ -164,6 +166,11 @@ export class StayAwake {
     // the tile's own reason
     get own() {
         return this._reasons.has('switch');
+    }
+
+    // the charger's: the tile's subtitle says so, and the top bar's icon does not (it would be there all the time)
+    get charger() {
+        return this._reasons.has('charger');
     }
 
     get awake() {
@@ -240,7 +247,7 @@ export class StayAwake {
     }
 
     _show() {
-        this._toggle?.setState({own: this.own, holders: this._holders});
+        this._toggle?.setState({own: this.own, holders: this._holders, charger: this.charger});
     }
 
     // true: the press is this part's (the phone stays awake); false: gsd-media-keys suspends as before
@@ -330,5 +337,70 @@ export class MediaPlayers {
         this._bus.signal_unsubscribe(this._ownerId);
         this._ownerId = 0;
         [...this._players.keys()].forEach(name => this._remove(name));
+    }
+}
+
+// GNOME's own setting for the idle suspend while plugged in (Settings, Power, Automatic Suspend), a string; the switch
+// in the tile's menu is the same key. gsd-power follows it, but gsd-media-keys suspends on the power key all the same
+const PLUGGED_SCHEMA = 'org.gnome.settings-daemon.plugins.power';
+export const PLUGGED_KEY = 'sleep-inactive-ac-type';
+
+// null where gnome-settings-daemon's schema is not installed (a Gio.Settings of it would end the shell)
+export function pluggedSettings() {
+    const schema = Gio.SettingsSchemaSource.get_default()?.lookup(PLUGGED_SCHEMA, true);
+    return schema?.has_key(PLUGGED_KEY) ? new Gio.Settings({settings_schema: schema}) : null;
+}
+
+export function awakeWhenPlugged(settings) {
+    return settings.get_string(PLUGGED_KEY) === 'nothing';
+}
+
+export function setAwakeWhenPlugged(settings, on) {
+    settings.set_string(PLUGGED_KEY, on ? 'nothing' : 'suspend');
+}
+
+// The reason "charger": the key says so, and UPower's OnBattery is false, which gsd-power goes by too. Without an
+// answer from UPower there is no reason
+export class Charger {
+    // want(on): plugged in and to stay awake then, or not
+    constructor(want, settings, bus = Gio.DBus.system) {
+        this._want = want;
+        this._settings = settings;
+        this._on = false;
+        this._settingsId = settings.connect(`changed::${PLUGGED_KEY}`, () => this._sync());
+        this._cancellable = new Gio.Cancellable();
+        this._proxy = null;
+        this._ids = [];
+        Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, 'org.freedesktop.UPower',
+            '/org/freedesktop/UPower', 'org.freedesktop.UPower', this._cancellable, (_o, res) => {
+                try {
+                    this._proxy = Gio.DBusProxy.new_finish(res);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(`Atoll: stay awake: no UPower: ${e.message ?? e}`);
+                    return;
+                }
+                // the owner too: UPower may start later, or go
+                this._ids = ['g-properties-changed', 'notify::g-name-owner']
+                    .map(signal => this._proxy.connect(signal, () => this._sync()));
+                this._sync();
+            });
+    }
+
+    _sync() {
+        const plugged = !!this._proxy?.g_name_owner &&
+            this._proxy.get_cached_property('OnBattery')?.unpack() === false;
+        const on = plugged && awakeWhenPlugged(this._settings);
+        if (on !== this._on) {
+            this._on = on;
+            this._want(on);
+        }
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        this._settings.disconnect(this._settingsId);
+        this._ids.splice(0).forEach(id => this._proxy.disconnect(id));
+        this._proxy = null;
     }
 }

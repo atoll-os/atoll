@@ -323,8 +323,24 @@ msgstr ""
 msgid "Setting the PIN…"
 msgstr ""
 
-#: shell-atoll/stayawaketoggle.js:21
+#: shell-atoll/stayawaketoggle.js:32
+msgid "Awake"
+msgstr ""
+
+#: shell-atoll/stayawaketoggle.js:34
 msgid "Stay Awake"
+msgstr ""
+
+#: shell-atoll/stayawaketoggle.js:53
+msgid "When plugged in"
+msgstr ""
+
+#: shell-atoll/stayawaketoggle.js:58
+msgid "Power Settings"
+msgstr ""
+
+#: shell-atoll/stayawaketoggle.js:76
+msgid "Plugged in"
 msgstr ""
 
 #: shell-atoll/shadecollapse.js:503

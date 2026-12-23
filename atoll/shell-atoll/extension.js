@@ -23,7 +23,7 @@ import {ShadeCollapse} from './shadecollapse.js';
 import {ShadeTiles} from './shadetiles.js';
 import {FrameLog} from './framelog.js';
 import {Hotspot} from './hotspot.js';
-import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
+import {HotspotToggle, NetworkManagerHotspots, openSettingsPage} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
@@ -39,7 +39,7 @@ import {RotationSuggestion} from './rotationsuggestion.js';
 import {RestartToBootloader} from './bootloader.js';
 import {ScreenshotChordKeys} from './screenshotchordkeys.js';
 import {SessionSwitch} from './sessionswitch.js';
-import {MediaPlayers, StayAwake} from './stayawake.js';
+import {Charger, MediaPlayers, StayAwake, pluggedSettings} from './stayawake.js';
 import {StayAwakeToggle, blankPanel, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
 import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
@@ -169,7 +169,7 @@ const PARTS = [
         const part = new Hotspot({
             nm,
             makeToggle: (onTap, menu) => new HotspotToggle(onTap, s => extension.gettext(s), menu),
-            openSettings: openWifiSettings,
+            openSettings: () => openSettingsPage('wifi'),
         });
         return {
             nm,                         // stayawake asks it whether the hotspot is on
@@ -211,17 +211,21 @@ const PARTS = [
         wake: () => Main.screenShield?._wakeUpScreen?.(),
     })],
     // Atoll's own: what keeps the phone awake (stayawake.js): the "Stay Awake" tile in GNOME's quick settings, media
-    // that plays, and a hotspot that is on, whose guests would lose the network. The tile's subtitle and a top bar icon
+    // that plays, a hotspot that is on, whose guests would lose the network, and on a phone the charger, where GNOME's
+    // Automatic Suspend is off for it (a computer's power key stays as it is). The tile's subtitle and a top bar icon
     // say when an app or a service holds it too. After powerkey, which wants the key first, and after hotspot
     ['stayawake', extension => {
+        const plugged = extension._handset ? pluggedSettings() : null;
         const part = new StayAwake({
-            makeToggle: onTap => new StayAwakeToggle(onTap, s => extension.gettext(s), extension.dir),
+            makeToggle: onTap => new StayAwakeToggle(onTap, s => extension.gettext(s), extension.dir,
+                plugged && {plugged, openSettings: () => openSettingsPage('power')}),
             hookPowerKey,
             isLocked,
             lock,
             blank: blankPanel,
             appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
         });
+        const charger = plugged && new Charger(on => part.want('charger', on), plugged);
         const media = new MediaPlayers((on, lingerMs) => part.want('media', on, lingerMs));
         const nm = extension._parts[extension._running.indexOf('hotspot')]?.nm;
         const hotspot = () => part.want('hotspot', !!nm.active());
@@ -230,8 +234,10 @@ const PARTS = [
             hotspot();
         return {
             part,
+            charger,
             destroy() {
                 unwatch?.();
+                charger?.destroy();
                 media.destroy();
                 part.destroy();
             },

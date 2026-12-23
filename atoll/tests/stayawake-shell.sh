@@ -10,6 +10,8 @@ shell=${1:-gnome-shell}
 FAILS=0
 echo "$("$shell" --version), the reasons to stay awake and the power key:"
 . "$here/headless-shell.sh"
+# as the phone has it, for the shade's edit mode
+export CHASSIS=handset SHELL_MONITOR=360x780
 shell_setup
 shell_run "$here/stayawake-shell.js"
 shell_report

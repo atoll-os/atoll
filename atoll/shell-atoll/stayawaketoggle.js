@@ -1,6 +1,7 @@
 // The Stay Awake tile (stayawake.js decides what it shows and what a tap does): GNOME's own QuickToggle in the quick
-// settings, and an icon in the top bar while anything holds the phone awake. The icon is Atoll's own (Adwaita has no
-// cup): icons/atoll-stay-awake-symbolic.svg, recoloured as any symbolic icon.
+// settings, on a phone with a menu (the switch for the charger, and Settings' Power page), and an icon in the top bar
+// while anything but the charger holds the phone awake. The icon is Atoll's own (Adwaita has no cup):
+// icons/atoll-stay-awake-symbolic.svg, recoloured as any symbolic icon.
 //
 // Also the shell's side of the power key: GNOME Shell sends a grabbed accelerator to gsd-media-keys through
 // shellDBus.js's _emitAcceleratorActivated(); hookPowerKey() filters that (accelerators.js, shared with the screenshot
@@ -10,21 +11,33 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {QuickMenuToggle, QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {addAcceleratorFilter} from './accelerators.js';
-import {POWER_KEYCODE} from './stayawake.js';
+import {PLUGGED_KEY, POWER_KEYCODE, awakeWhenPlugged, setAwakeWhenPlugged} from './stayawake.js';
 
 export class StayAwakeToggle {
-    // @onTap: called on a tap; @gettext: the extension's; @dir: the extension's directory (a Gio.File)
-    constructor(onTap, gettext, dir) {
+    // @onTap: called on a tap; @gettext: the extension's; @dir: the extension's directory (a Gio.File);
+    // @menu: null for none, or {plugged: pluggedSettings(), openSettings()}
+    constructor(onTap, gettext, dir, menu = null) {
+        this._gettext = gettext;
         const gicon = new Gio.FileIcon({file: dir.get_child('icons').get_child('atoll-stay-awake-symbolic.svg')});
-        this._toggle = new QuickToggle({title: gettext('Stay Awake'), gicon, toggleMode: true});
+        const Toggle = menu ? QuickMenuToggle : QuickToggle;
+        // short, as the menu's arrow leaves little room for it on a phone; the screen reader has the whole name, on the
+        // button that takes the tap (the first of a tile with a menu) and in the edit mode (shadeedit.js)
+        this._toggle = new Toggle({title: gettext('Awake'), gicon, toggleMode: true});
+        const button = menu ? this._toggle._box?.get_first_child() : this._toggle;
+        this._toggle.fullTitle = gettext('Stay Awake');
+        button?.set_accessible_name(this._toggle.fullTitle);
         this._toggle.tileId = 'atoll.stay-awake';
         this._toggle.connect('clicked', () => onTap());
+        this._watched = [];
+        if (menu)
+            this._fillMenu(menu, gicon);
         this._indicator = new SystemIndicator();
         this._icon = this._indicator._addIndicator();
         this._icon.gicon = gicon;
@@ -33,14 +46,39 @@ export class StayAwakeToggle {
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
     }
 
-    // own: the tile's own hold is on; holders: the names of the apps and services that hold the phone awake besides
-    setState({own, holders}) {
+    _fillMenu({plugged, openSettings}, gicon) {
+        const _ = this._gettext;
+        const {menu} = this._toggle;
+        menu.setHeader(gicon, this._toggle.fullTitle);
+        const item = new PopupMenu.PopupSwitchMenuItem(_('When plugged in'), awakeWhenPlugged(plugged));
+        item.connect('toggled', (_item, on) => setAwakeWhenPlugged(plugged, on));
+        menu.addMenuItem(item);
+        const separator = new PopupMenu.PopupSeparatorMenuItem();
+        menu.addMenuItem(separator);
+        const settings = menu.addAction(_('Power Settings'), openSettings);
+        // Settings does not open over the lock screen
+        const syncLock = () => {
+            separator.visible = settings.visible = !(Main.sessionMode.isLocked || Main.screenShield?.locked);
+        };
+        syncLock();
+        this._watched = [
+            [plugged, `changed::${PLUGGED_KEY}`, () => item.setToggleState(awakeWhenPlugged(plugged))],
+            [Main.sessionMode, 'updated', syncLock],
+            [Main.screenShield, 'locked-changed', syncLock],
+        ].filter(([object]) => object).map(([object, signal, callback]) => [object, object.connect(signal, callback)]);
+    }
+
+    // own: the tile's own hold is on; holders: the names of the apps and services that hold the phone awake besides;
+    // charger: the charger does
+    setState({own, holders, charger}) {
         this._toggle.checked = own;
-        this._toggle.subtitle = holders.length > 0 ? holders.join(', ') : null;
+        this._toggle.subtitle = holders.length > 0 ? holders.join(', ')
+            : charger ? this._gettext('Plugged in') : null;
         this._icon.visible = own || holders.length > 0;
     }
 
     destroy() {
+        this._watched.splice(0).forEach(([object, id]) => object.disconnect(id));
         this._indicator.quickSettingsItems.forEach(item => item.destroy());
         this._indicator.destroy();
     }
