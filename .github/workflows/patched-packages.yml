@@ -24,8 +24,11 @@ on:
       - "pkg/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
+      # contacts.yml and priel.yml publish theirs too
+      - "!pkg/atoll-contacts/**"
       - "!pkg/atoll-initial-setup/**"
       - "!pkg/atoll-mobile-shell/**"
+      - "!pkg/atoll-priel/**"
       - "!pkg/atoll-settings/**"
       - "!pkg/atoll-software-next/**"
       - "!pkg/atoll-speech-models/**"
