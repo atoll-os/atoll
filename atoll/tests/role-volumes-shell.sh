@@ -52,7 +52,7 @@ one() {
 	cat > "$t/bin/sound" <<- EOF
 		#!/bin/sh
 		pipewire > $t/pipewire.log 2>&1 &
-		until test -S \$XDG_RUNTIME_DIR/pipewire-0; do sleep 0.1; done
+		until pw-cli info 0 > /dev/null 2>&1; do sleep 0.1; done
 		pipewire-pulse > $t/pulse.log 2>&1 &
 		$t/bin/wp &
 		mkfifo $t/fifo; sleep 600 > $t/fifo &
