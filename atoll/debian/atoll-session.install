@@ -15,6 +15,11 @@ session/apps usr/share/atoll
 session/atoll-hide-replaced-apps usr/libexec
 session/atoll-migrate-alarms usr/libexec
 session/atoll-shell-watch usr/libexec
+session/atoll-wait-session-end usr/libexec
+session/atoll-gdm-timed-login usr/libexec
+session/atoll-logind-user-refresh usr/libexec
+session/atoll-logind-user-refresh.service usr/lib/systemd/system
+session/zz-atoll-power-key.conf usr/lib/systemd/logind.conf.d
 session/atoll-data-dirs.sh etc/profile.d
 session/atoll-try-session usr/sbin
 build/org.atoll.session.switch.policy usr/share/polkit-1/actions
