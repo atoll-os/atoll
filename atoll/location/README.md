@@ -24,6 +24,9 @@ sky. Qualcomm publishes them as a file (XTRA). `atoll-gnss-assist` starts with G
 location. If the file is older than a day and the network is not metered, it fetches it; then it gives it to the modem
 once and ends. A file of up to seven days is given when no newer one can be had.
 
+ModemManager gives the modem the phone's time along with the file, so `atoll-gnss-assist` first waits up to two minutes for
+a synchronized clock. A clock that is before the file's date does not go to the modem.
+
 Qualcomm's server (`path1` to `path3.xtracloud.net`) sees the phone's IP address and the name of the file. The request
 carries nothing about the phone, its position or its SIM.
 
