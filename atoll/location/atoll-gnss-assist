@@ -31,6 +31,7 @@ RETRY = 600                 # seconds after a failure, doubled each time
 CLOCK, TICK = 120, 5       # seconds to wait for a synchronized clock, and between two looks at it
 SIZE = range(4096, 1 << 20)  # a file is 30 to 60 KB
 XTRA = 1                    # ModemManager's MM_MODEM_LOCATION_ASSISTANCE_DATA_TYPE_XTRA
+GPS = 2 | 4                 # ModemManager's MM_MODEM_LOCATION_SOURCE_GPS_RAW and _GPS_NMEA
 ONLINE = 70                 # NetworkManager's NM_STATE_CONNECTED_GLOBAL: not behind a login page
 METERED = (1, 3)            # yes, guessed yes
 
@@ -99,7 +100,8 @@ class Assist:
             return None
 
     def modem(self):
-        """(object path, servers) of the first modem that takes XTRA data, () for one that does not, None without any"""
+        """(object path, servers) of the first modem that takes XTRA data, () for one with GPS that does not, None
+        without a modem, False for one without GPS"""
         try:
             objects = self.call(*MODEMS, "GetManagedObjects")[0]
         except GLib.Error:
@@ -108,7 +110,9 @@ class Assist:
         for path, location in there:
             if location.get("SupportedAssistanceData", 0) & XTRA:
                 return path, location.get("AssistanceDataServers", [])
-        return () if there else None
+        if any(location.get("Capabilities", 0) & GPS for _, location in there):
+            return ()
+        return False if there else None
 
     def age(self):
         """The file's age in seconds; without one, or with one from the future (the clock was wrong), too old"""
@@ -211,9 +215,13 @@ class Assist:
         modem = self.modem()
         if modem is None:
             return self.wait("a modem")
-        if not modem:
-            say("this modem's GPS takes no orbits")
+        if modem is False:
+            say("this modem has no GPS")
             return self.loop.quit()
+        if not modem:
+            # ModemManager asks the modem once, when it starts, and may miss the answer: on the OnePlus 6T it said so
+            # after one start and not after the next. InterfacesAdded tells of the next one.
+            return self.wait("a modem whose GPS takes orbits")
         path, servers = modem
         if time.monotonic() < self.next:
             return
