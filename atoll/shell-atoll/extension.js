@@ -118,11 +118,9 @@ const PARTS = [
     })],
     // GNOME's on-screen keyboard's keys tick under the finger, through feedbackd (keyhaptics.js)
     ['keyhaptics', null, () => new KeyHaptics()],
-    // words in GNOME's keyboard strip, from VibeOS's keyboard/suggest.js and its word lists (read from shell@vibeos, not
-    // copied; no auto-correction yet, see wordsuggestions.js)
-    ['wordsuggestions', 'keyboard/suggest.js', (m, extension) => new WordSuggestions({
-        suggest: m,
-        wordsDir: GLib.build_filenamev([extension.dir.get_parent().get_child('shell@vibeos').get_path(), 'keyboard', 'words']),
+    // words in GNOME's keyboard strip (no auto-correction yet, see wordsuggestions.js)
+    ['wordsuggestions', null, (m, extension) => new WordSuggestions({
+        wordsDir: extension.dir.get_child('words').get_path(),
         learntDir: GLib.build_filenamev([GLib.get_user_data_dir(), 'atoll', 'keyboard']),
         inputMethod: Main.inputMethod,
         keyboard: Main.keyboard,
