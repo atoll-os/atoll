@@ -15,15 +15,16 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=25fb7c108acdb0b64196ab41a2dca27bbb810de9
-SHELL_COMMIT=25fb7c108acdb0b64196ab41a2dca27bbb810de9
+SHELL_REF=c4d483c21bac74e380b6524d0e3f727a5f14ce21
+SHELL_COMMIT=c4d483c21bac74e380b6524d0e3f727a5f14ce21
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
 CHANGES="  * On-screen keyboard: the app and the keyboard move together, also under a finger; no gap between them, and a
     client that is slow, cannot be small enough or goes away is coped with (#28).
   * On-screen keyboard: a fullscreen window goes up as far as its text cursor needs (#27).
   * On-screen keyboard in a terminal: Esc, held Ctrl and Alt for every key, / - | ~ on a long press, and a terminal row
-    as high as the others (#26)."
+    as high as the others (#26).
+  * Lock screen: a sideways swipe that starts on the notification list leads back to the call, too (#29)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
