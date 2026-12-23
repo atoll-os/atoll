@@ -1,6 +1,6 @@
 # The image without VibeOS's session
 
-State (2026-12-23): the moves below are built and wait for review (#212, #213, #214), the image still has VibeOS's session.
+State (2026-12-23): the moves below are built and part of 0.1.33 (#213, #214, #215, #216), the image still has VibeOS's session.
 This is the list from before. It says what the Atoll session still uses from `vibeos-session` and
 `gnome-shell-extension-vibeos`, what would move, what can go, and what a person would notice.
 

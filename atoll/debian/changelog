@@ -1,3 +1,26 @@
+atoll (0.1.33) unstable; urgency=medium
+
+  * atoll-phone (new): Atoll's own settings for a phone's sound, Bluetooth,
+    cover, storage and folders, which came from vibeos-session until now.
+    Pairing always asks, a paired car cannot read contacts or messages by
+    itself, calls go to the car or the headset, the phone's own partitions
+    are no drives in Files, the user's folders have English names, and the
+    style is dark by default. For phones; computers do not need it.
+  * atoll-session: own copies of the parts that return to the session after a
+    restart of GDM or a crash of the shell, that keep logind's record of the
+    user right, and that leave the held power key to the shell. Desktops and
+    laptops get no timed login.
+  * With these the Atoll session needs nothing of vibeos-session any more.
+    On a phone with both only Atoll's act.
+  * Apps that keep the screen on through org.freedesktop.ScreenSaver, as some
+    players and browsers do, can do so in the Atoll session.
+  * tests: screensaver-proxy.sh, login-files.sh, bluetooth-dropins.sh,
+    call-routing.sh and phone-files.sh, and VibeOS's three for the login's
+    helpers.
+  * Not yet tested on a phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 10:10:00 +0100
+
 atoll (0.1.32) unstable; urgency=medium
 
   * The shell extension stands on its own: it imports nothing from VibeOS's
