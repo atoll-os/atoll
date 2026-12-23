@@ -9,27 +9,20 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll17
+VERSION=51.2.mobile.8-0+atoll18
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=aa12a2c36ba0aa29473ae4307f5101f82a5e6c56
-SHELL_COMMIT=aa12a2c36ba0aa29473ae4307f5101f82a5e6c56
+SHELL_REF=0fc2cd4b8aba2b9ea665899cc194a085616ae94a
+SHELL_COMMIT=0fc2cd4b8aba2b9ea665899cc194a085616ae94a
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * On-screen keyboard: the app and the keyboard move together, also under a finger; no gap between them, and a
-    client that is slow, cannot be small enough or goes away is coped with (#28).
-  * On-screen keyboard: a fullscreen window goes up as far as its text cursor needs (#27).
-  * On-screen keyboard in a terminal: Esc, held Ctrl and Alt for every key, / - | ~ on a long press, and a terminal row
-    as high as the others (#26).
-  * Lock screen: a sideways swipe that starts on the notification list leads back to the call, too (#29).
-  * The dots of the PIN entry no longer animate while they are destroyed (#30).
-  * Overview: opened with the keyboard up, the keyboard goes and the app's card is whole; after a swipe that was given
-    up the keyboard comes back, and the text field still takes text (#31).
-  * The handle of the text cursor stays at its cursor right above the keyboard, and a menu ends above the keys (#32).
-  * A swipe that comes back ends where it began, also past the first or the last app (#33)."
+CHANGES="  * On-screen keyboard on a phone: a wider space bar, the period and Enter where other phones have them. A long press on
+    the space bar changes the language, and it shows which one is on (#34).
+  * On-screen keyboard: dictation is offered, at the end of the suggestions (#35). It never was, by a mistake.
+  * On-screen keyboard: a finger that slides sideways on the space bar moves the text cursor (#37)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
