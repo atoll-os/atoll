@@ -6,7 +6,7 @@
 #     GNOME Software and its Flatpak plugin, GNOME Web and Firefox ESR installed; gnome-software-plugin-deb not
 #   - atoll-mobile-shell at the VERSION atoll/mobile-shell/build.sh pins, owner of /opt/gnome-mobile and clean under
 #     dpkg --verify; vibeos-mobile-shell gone (system.sh swaps them)
-#   - gnome-clocks at the VERSION atoll/clocks/build.sh builds (Atoll's fork), clean under dpkg --verify, with its
+#   - gnome-clocks (Atoll's fork) clean under dpkg --verify, with its
 #     autostart entry /etc/xdg/autostart/org.gnome.clocks.autostart.desktop
 #   - gnome-control-center at the VERSION atoll/settings/build.sh builds (Atoll's fork of GNOME Settings), owner of
 #     /usr/bin/gnome-control-center and org.gnome.Settings.desktop, clean under dpkg --verify; vibeos-settings at its
@@ -31,10 +31,8 @@ SESSION=${2:-${ATOLL_DEFAULT_SESSION:-atoll}}
 here=$(cd "$(dirname "$0")" && pwd)
 PIN=$(sed -n 's/^VERSION=//p' "$here/../mobile-shell/build.sh")
 [ -n "$PIN" ] || { echo "no VERSION in atoll/mobile-shell/build.sh" >&2; exit 1; }
-CLK=$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")
 SET=$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
 [ -n "$SET" ] || { echo "no VERSION in atoll/settings/build.sh" >&2; exit 1; }
-[ -n "$CLK" ] || { echo "no VERSION in atoll/clocks/build.sh" >&2; exit 1; }
 # every image this script checks is built from the tree it runs in (image.yml, the release flow), so the changelog's
 # top version is what is on it
 PW=$(sed -n '1s/^atoll (\([^)]*\)) .*/\1/p' "$here/../debian/changelog")
@@ -82,8 +80,6 @@ o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /opt/gnome-mobile 2>/dev/null || 
 if [ "$o" = "atoll-mobile-shell: /opt/gnome-mobile" ]; then ok "/opt/gnome-mobile is atoll-mobile-shell's"; else fail "/opt/gnome-mobile is owned by \"$o\""; fi
 v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify atoll-mobile-shell 2>&1 || true)
 if [ -z "$v" ] && [ "$(status atoll-mobile-shell)" = "ii " ]; then ok "dpkg --verify atoll-mobile-shell is clean"; else fail "dpkg --verify atoll-mobile-shell: ${v:-package missing}"; fi
-V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' gnome-clocks 2>/dev/null || true)
-if [ "$(status gnome-clocks)" = "ii " ] && [ "$V" = "$CLK" ]; then ok "gnome-clocks $V (the version clocks/build.sh builds)"; else fail "gnome-clocks is not installed at $CLK (found: ${V:-none})"; fi
 v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify gnome-clocks 2>&1 || true)
 if [ -z "$v" ] && [ "$(status gnome-clocks)" = "ii " ]; then ok "dpkg --verify gnome-clocks is clean"; else fail "dpkg --verify gnome-clocks: ${v:-package missing}"; fi
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' gnome-control-center 2>/dev/null || true)
