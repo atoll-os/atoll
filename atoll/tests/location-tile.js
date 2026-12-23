@@ -1,6 +1,7 @@
 // location-tile.sh's automation script, inside a headless GNOME Shell in the atoll mode, with a stand-in GeoClue or none.
 //   A  locked: the tile shows what the setting says, and a tap changes nothing; destroyed, also before GeoClue is found,
 //      nothing of it is left
+//      in A and D: the tile's opacity is the shade's, and stays what the shade made it
 //   B  the extension's tile, its id and its place in the default order
 //   C  a tap turns the setting off and on; the setting changed elsewhere turns the tile
 //   D  "In use" while GeoClue says so and the setting is on, and at no other time
@@ -12,6 +13,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {getGeoclueAgent} from 'resource:///org/gnome/shell/ui/status/location.js';
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;
@@ -56,6 +58,23 @@ const ask = (method, args = null) => new Promise((resolve, reject) => Gio.DBus.s
 const inUse = on => ask('Set', new GLib.Variant('(b)', [on]));
 const looks = (t = tile()) => `checked ${t?.checked}, subtitle ${t?.subtitle}, icon ${t?.icon_name}, ` +
     `reactive ${t?.reactive}, setting ${enabled()}`;
+// how strong the tile's icon is drawn, by the style alone (an insensitive one is paler)
+const strength = t => (t.ensure_style(), t._icon.get_theme_node().get_foreground_color().alpha);
+// the shade hides a tile outside its row with the tile's opacity: no signal the tile hears may touch it. At once, so
+// that no layout comes between
+function leavesOpacity(t) {
+    const before = t.opacity;
+    const kept = [0, 200].map(value => {
+        t.opacity = value;
+        getGeoclueAgent().notify('enabled');
+        getGeoclueAgent().notify('in-use');
+        Main.sessionMode.emit('updated');
+        Main.screenShield.emit('locked-changed');
+        return t.opacity;
+    });
+    t.opacity = before;
+    return JSON.stringify(kept) === '[0,200]';
+}
 const ACTIVE = 'location-services-active-symbolic', DISABLED = 'location-services-disabled-symbolic';
 
 async function main() {
@@ -81,17 +100,19 @@ async function main() {
     const part = new LocationTile(s => s);
     await until(() => part._toggle);
     const own = part._toggle;
-    check('A unlocked: it takes a tap', own.reactive && own.opacity === 255, looks(own));
+    check('A unlocked: it takes a tap', own.reactive && strength(own) === 255, `${looks(own)}, icon ${strength(own)}`);
+    check("A unlocked: the shade's opacity stays", leavesOpacity(own));
     Main.screenShield.lock(false);
     await until(() => Main.screenShield.locked && Main.sessionMode.isLocked, 10000);
     check('A locked: the tile shows the setting', Main.sessionMode.isLocked && own.visible && own.checked &&
         own.icon_name === ACTIVE, looks(own));
-    check('A locked: it takes no tap', !own.reactive && own.opacity < 255, looks(own));
+    check('A locked: it takes no tap and looks it', !own.reactive && strength(own) < 255, `${looks(own)}, icon ${strength(own)}`);
+    check("A locked: the shade's opacity stays", leavesOpacity(own));
     tap(own);
     check('A locked: a tap that came anyway changes nothing', enabled() && own.checked, looks(own));
     Main.screenShield.deactivate(false);
     await until(() => !Main.screenShield.locked && Main.sessionMode.currentMode === 'atoll', 30000);
-    check('A unlocked again: it takes a tap', own.reactive && own.opacity === 255, looks(own));
+    check('A unlocked again: it takes a tap', own.reactive && strength(own) === 255, `${looks(own)}, icon ${strength(own)}`);
     let late = 0;
     part._sync = () => late++;
     part.destroy();
@@ -128,6 +149,7 @@ async function main() {
     await inUse(true);
     await until(() => tile().subtitle);
     check('D an app asks: "In use"', tile().subtitle === 'In use', looks());
+    check("D in use: the shade's opacity stays", leavesOpacity(tile()));
     tap(tile());
     check('D turned off: no "In use", whatever GeoClue still says', tile().subtitle === null, looks());
     tap(tile());
