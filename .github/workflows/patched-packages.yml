@@ -15,6 +15,7 @@ on:
       - "patches/libcamera/**"
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
+      - "patches/vte2.91/**"
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
   push:
@@ -89,6 +90,17 @@ jobs:
           else
             echo "::warning::sid has libgjs0 $(dpkg-query -W -f '${Version}' libgjs0), not $v: the deadlock test runs on the build only"
           fi
+      - name: Debian's VTE is deaf to a finger
+        if: matrix.source == 'vte2.91'
+        run: |
+          # as for gjs: a newer VTE in sid says nothing about the patches
+          apt-get install -y -qq --no-install-recommends gnome-shell gjs dbus dbus-daemon gir1.2-vte-3.91
+          v=$(awk '$1 == "vte2.91" { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${source:Version}' libvte-2.91-gtk4-0)" = "$v" ]; then
+            EXPECT=deaf sh atoll/patched-packages/tests/vte-touch.sh
+          else
+            echo "::warning::sid has VTE $(dpkg-query -W -f '${Version}' libvte-2.91-gtk4-0), not $v: the touch test runs on the build only"
+          fi
       - name: Build
         run: sh atoll/patched-packages/build.sh ${{ matrix.source }} "$PWD/out"
       - name: Location requests against a stand-in modem
@@ -104,6 +116,13 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/gjs_*.deb ./out/libgjs0_*.deb
           dpkg-query -W gjs libgjs0
           sh atoll/patched-packages/tests/gjs-toggle-deadlock.sh
+      - name: A finger scrolls VTE and opens its menu
+        if: matrix.source == 'vte2.91'
+        run: |
+          apt-get install -y -qq --allow-downgrades --no-install-recommends \
+            ./out/libvte-2.91-common_*.deb ./out/libvte-2.91-gtk4-0_*.deb ./out/gir1.2-vte-3.91_*.deb
+          dpkg-query -W libvte-2.91-gtk4-0
+          sh atoll/patched-packages/tests/vte-touch.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS

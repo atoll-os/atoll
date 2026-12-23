@@ -1,0 +1,28 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 16:00:00 +0100
+Subject: [PATCH] widget: Leave a touch to the other gestures
+
+The click gesture claimed every touch as soon as it landed. That cancels the
+other gestures on it: the widget's own long press, so that no context menu
+opened, the scrolling of a GtkScrolledWindow around the terminal, and a
+pinch of the application.
+
+Claim presses of a mouse only. The program in the terminal still gets a tap
+as a click.
+---
+
+--- a/src/widget.cc
++++ b/src/widget.cc
+@@ -1364,7 +1364,11 @@ Widget::gesture_click_pressed(GtkGestureClick* gesture,
+                                                           gesture,
+                                                           press_count,
+                                                           x, y);
+-        if (terminal()->widget_mouse_press(event))
++        // Don't claim a touch here: that would cancel the long press gesture, and
++        // the kinetic scrolling of a containing GtkScrolledWindow, before either
++        // of them can know what the finger is up to.
++        auto const is_touch = gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture)) != nullptr;
++        if (terminal()->widget_mouse_press(event) && !is_touch)
+                 gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+ 	// Note that we don't deny the sequence here in the |else| case, see issue #2630
+ 

@@ -30,6 +30,7 @@ JS=1.90.1-1+atoll1
 CO=51.0-1+atoll1
 EP=51.3-1+atoll1
 NA=51.0.1-3+atoll1
+VT=0.84.3-2+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -50,6 +51,7 @@ repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.5
 repo debian Debian gnome-contacts=51.0-1+b1
 repo debian Debian epiphany-browser=51.3-1+b1 epiphany-browser-data=51.3-1
 repo debian Debian nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-extension4=51.0.1-3+b1
+repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -61,6 +63,7 @@ repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmu
 repo atoll Atoll gnome-contacts="$CO"
 repo atoll Atoll epiphany-browser="$EP" epiphany-browser-data="$EP"
 repo atoll Atoll nautilus="$NA" nautilus-data="$NA" libnautilus-extension4="$NA"
+repo atoll Atoll libvte-2.91-gtk4-0="$VT"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -144,6 +147,10 @@ root na-ours "$PREF"; na na-ours "$NA"
 want "Atoll's nautilus installed: it stays" "$(upgrade na-ours)" ""
 root na-nopref; na na-nopref "$NA"
 want "nautilus without the file: Debian's (why the pin)" "$(upgrade na-nopref)" "libnautilus-extension4 51.0.1-3+b1;nautilus 51.0.1-3+b1;nautilus-data 51.0.1-4;"
+root vt-deb "$PREF"; status vt-deb install libvte-2.91-gtk4-0 0.84.4-1
+want "Debian's newer VTE, deaf to a finger, installed: back to Atoll's" "$(upgrade vt-deb)" "libvte-2.91-gtk4-0 $VT;"
+root vt-nopref; status vt-nopref install libvte-2.91-gtk4-0 "$VT"
+want "VTE without the file: Debian's 0.84.4-1 (why the pin)" "$(upgrade vt-nopref)" "libvte-2.91-gtk4-0 0.84.4-1;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
