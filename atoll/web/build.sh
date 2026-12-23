@@ -82,6 +82,11 @@ printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n'
 grep -q '^ libpriel-0-dev,$' debian/control && [ "$(grep -c '^override_dh_auto_configure:' debian/rules)" = 1 ] ||
 	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
+# WebKit puts its processes in a sandbox that needs user namespaces, which a container on GitHub's runners may not make:
+# off, but only for the tests of this build. A variable of that one target in debian/rules gets into no package
+grep -q '^override_dh_auto_test:$' debian/rules || { echo "Debian's rules changed: no target for the tests" >&2; exit 1; }
+printf '\noverride_dh_auto_test: export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1\n' >> debian/rules
+
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
@@ -90,7 +95,7 @@ s=$(date +%s)
 chmod 755 "$W"; mkdir "$W/home"; chown -R nobody:nogroup "$W"
 setpriv --reuid nobody --regid nogroup --clear-groups env HOME="$W/home" \
 	dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
-log "built in $(( ($(date +%s) - s) / 60 )) min; tests: $(grep -E "^(Ok|Fail):" "$W/build.txt" | tr -s " \n" " ")"
+log "built in $(( ($(date +%s) - s) / 60 )) min; tests: $(grep -E "^(Ok|Fail|Skipped):" "$W/build.txt" | tr -s " \n" " ")"
 
 for p in "epiphany-browser_${VERSION}_$arch" "epiphany-browser-data_${VERSION}_all"; do
 	[ -f "$W/$p.deb" ] || { echo "no $p.deb" >&2; exit 1; }
