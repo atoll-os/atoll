@@ -1,3 +1,45 @@
+atoll (0.1.32) unstable; urgency=medium
+
+  * The shell extension stands on its own: it imports nothing from VibeOS's
+    extension and no longer depends on its package. Taken over: the keys'
+    ticks, no mipmaps for small windows, the frame log and the word
+    suggestions with their lists. Dropped, as nothing in Atoll used them:
+    cutout, displaychange, sounds and language.
+  * The on-screen keyboard's keys also tick when the keyboard was made after
+    the extension started.
+  * The frame log counts missed frames by the panel's own refresh rate.
+  * Quick settings: a Location tile turns the location services on and off,
+    and says when an app uses them. On the lock screen it shows the setting
+    and takes no tap.
+  * atoll-location (new): the location settings for phones. The position comes
+    from the phone's own GPS; Wi-Fi positioning is one line, off. The GPS gets
+    the satellites' orbits from Qualcomm's server, at most once a day and
+    while an app uses the location, so a first position should take less time.
+  * atoll-session: a Bluetooth or USB headset that connects takes the sound
+    output, also when the speaker was chosen by hand before; so do headphones
+    in a jack. When they leave, the output from before is back (#56).
+  * calls: gnome-calls 51.1-1+atoll4. A headset that connects during a call
+    on the loudspeaker keeps the output when the call ends. Not in
+    atoll-apps' Depends yet: that names it once Atoll's archive has it.
+  * Alarms: atoll-wakeup runs in a service of its own and no longer needs
+    vibeos-daemons. Where that is installed too, its service stays off.
+  * atoll-session: the 6T's clock is right from the start again. Restarting
+    timesyncd to restore the time made it save 1970 first, and the phone was
+    at timesyncd's build date until NTP answered.
+  * VibeOS's Software is no longer in the Atoll session's app grid, and
+    atoll-updates has VibeOS's own system update refused: it would move the
+    phone to VibeOS's versions and remove GNOME Software.
+  * mutter is Debian's again, VibeOS's build was not used any more. A weekly
+    CI job says when a package Atoll builds lacks a security fix sid has
+    (#194).
+  * tests: headset-output.sh, location-tile.sh, gnss-assist.sh,
+    geoclue-conf.sh, security-watch.sh, shell-parts.sh and
+    vibeos-update-refused.sh are new; shade-morph.sh waits for the finger.
+  * Not yet tested on a phone, but for the clock's helper and the refused
+    update of VibeOS's.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 09:40:00 +0100
+
 atoll (0.1.31) unstable; urgency=medium
 
   * shell@atoll: the pull-down shade changes its shape under the finger instead

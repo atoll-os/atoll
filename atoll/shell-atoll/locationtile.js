@@ -1,6 +1,6 @@
 // The Location tile: Settings' Location Services switch (org.gnome.system.location enabled) in GNOME's quick settings,
 // on every machine that has GeoClue. It goes through the shell's own GeoClue agent (status/location.js), the one that
-// answers GeoClue with that switch, asks the person once per app and shows the arrow in the top bar while an app has
+// answers GeoClue with that switch, asks the person once per Flatpak app and shows the arrow in the top bar while an app has
 // the location: the tile adds no second agent, dialog or indicator.
 //
 // "In use" under the title is GeoClue's own InUse: an app has asked for the location and has not stopped, whether there
