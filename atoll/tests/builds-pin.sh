@@ -32,6 +32,7 @@ EP=51.3-1+atoll2
 NA=51.0.1-3+atoll1
 VT=0.84.3-2+atoll1
 KG=51.0-2+atoll1
+PG=51.0-2+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -58,6 +59,7 @@ repo debian Debian gnome-console=51.0-2+b1
 FORKS="gnome-clocks=51.0-1+atoll7=51.0-1+b1 gnome-weather=50.0-3+atoll1=50.0-4 gnome-control-center=1:51.1-2+atoll5=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll5=1:51.1-3"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
+repo debian Debian xdg-desktop-portal-gnome=51.0-2+b1 xdg-desktop-portal-gnome=51.1-1
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -72,6 +74,7 @@ repo atoll Atoll nautilus="$NA" nautilus-data="$NA" libnautilus-extension4="$NA"
 repo atoll Atoll libvte-2.91-gtk4-0="$VT"
 repo atoll Atoll gnome-console="$KG"
 for f in $FORKS; do repo atoll Atoll "${f%=*}"; done
+repo atoll Atoll xdg-desktop-portal-gnome="$PG"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -163,6 +166,10 @@ root kg-deb "$PREF"; status kg-deb install gnome-console 51.0-2
 want "Debian's gnome-console 51.0-2 installed: Atoll's" "$(upgrade kg-deb)" "gnome-console $KG;"
 root kg-nopref; status kg-nopref install gnome-console "$KG"
 want "gnome-console without the file: a +b1 of Debian's would replace Atoll's (why the pin)" "$(upgrade kg-nopref)" "gnome-console 51.0-2+b1;"
+root pg-deb "$PREF"; status pg-deb install xdg-desktop-portal-gnome 51.1-1
+want "Debian's newer xdg-desktop-portal-gnome, too wide for a phone, installed: back to Atoll's" "$(upgrade pg-deb)" "xdg-desktop-portal-gnome $PG;"
+root pg-nopref; status pg-nopref install xdg-desktop-portal-gnome "$PG"
+want "xdg-desktop-portal-gnome without the file: Debian's 51.1-1 (why the pin)" "$(upgrade pg-nopref)" "xdg-desktop-portal-gnome 51.1-1;"
 
 for f in $FORKS; do
 	p=${f%%=*} deb=${f##*=} our=${f%=*}; our=${our#*=}
