@@ -3,7 +3,7 @@
 [Priel](https://github.com/atoll-os/priel), touch-first Adwaita widgets on GTK 4 and libadwaita, as Debian sid packages
 on arm64 and amd64: `libpriel-0-0` (the library), `gir1.2-priel-0` (the typelib, for GJS and Python) and
 `libpriel-0-dev` (headers, `priel-0.pc`, `Priel-0.gir`). The library is LGPL-2.1-or-later; what else is in it is in
-`debian/copyright`. No Atoll package depends on them yet.
+`debian/copyright`. `gnome-contacts` (`atoll/contacts`) is the first package that depends on them.
 
 `build.sh` downloads the tarball of a Priel release tag, checks its sha256, builds it with `debian/` here (GTK 4.22 and
 libadwaita 1.9 or newer, Priel's own floor) and runs lintian. There is no Vala binding in the packages, and Priel's own
