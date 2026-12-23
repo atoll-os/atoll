@@ -41,7 +41,7 @@ tracker() {
 }
 # watch: the report, "SOURCE HOLES;" for each row; what it says on stderr in $t/log
 watch() {
-	python3 -I "$dir/watch" --sources "$t/sources" --tracker "file://$t/tracker" > "$t/report" 2> "$t/log" || { echo "exit $?"; return; }
+	python3 -I "$dir/watch" --sources "$t/sources" --tracker "file://$t/tracker" --behind "$t/behind" > "$t/report" 2> "$t/log" || { echo "exit $?"; return; }
 	awk -F' [|] ' '/^\| / && !/^\| (Source|---)/ { sub(/^\| /, "", $1); gsub(/\[|\]\([^)]*\)/, "", $4); printf "%s: %s; ", $1, $4 }' "$t/report"
 }
 
@@ -67,6 +67,27 @@ is "the mobile shell's copies, newer than the fix" "$(watch)" ""
 debian libmutter-52-0=52.0-1=mutter libfprint-2-2=1:1.94.10-2=libfprint
 tracker 'mutter,0,S  F,51.3-1,' 'libfprint,1,S  F,1:1.94.10-2,'
 is "the mobile shell's mutter, older than the fix; VibeOS's build with the higher number" "$(watch)" "mutter: CVE-1 (51.3-1); "
+
+# GTK has no pin: Atoll's build comes over Debian's same version, and any newer one of Debian's replaces it
+# behind: the second report, "SOURCE BUILD SID PACKAGES;" for each row
+behind() { awk -F' [|] ' '/^\| / && !/^\| (Source|---)/ { sub(/^\| /, "", $1); sub(/ \|$/, "", $4); printf "%s %s %s %s; ", $1, $2, $3, $4 }' "$t/behind"; }
+GTK="libgtk-4-1=4.24.1+ds-1+atoll1=gtk4 libgtk-4-common=4.24.1+ds-1+atoll1=gtk4"
+repo gtk Atoll $GTK
+debian libgtk-4-1=4.24.1+ds-1=gtk4 libgtk-4-common=4.24.1+ds-1=gtk4
+tracker 'x,1,S  F,1.0,'
+is "GTK: Atoll's build over Debian's same version" "$(watch)$(behind)" ""
+[ ! -s "$t/behind" ] && ok "nothing replaced: an empty report" || fail "the second report: $(cat "$t/behind")"
+debian libgtk-4-1=4.24.1+ds-1+b1=gtk4 libgtk-4-common=4.24.1+ds-1=gtk4
+is "GTK: a rebuild of Debian's" "$(watch)$(behind)" "gtk4 4.24.1+ds-1+atoll1 4.24.1+ds-1+b1 libgtk-4-1; "
+debian libgtk-4-1=4.24.2+ds-1=gtk4 libgtk-4-common=4.24.2+ds-1=gtk4
+tracker 'gtk4,0,S  F,4.24.2+ds-1,'
+is "GTK: a newer version of Debian's, with a security fix a phone then has" "$(watch)$(behind)" \
+	"gtk4 4.24.1+ds-1+atoll1 4.24.2+ds-1 libgtk-4-1 libgtk-4-common; "
+repo gtk Atoll $GTK modemmanager-dev=1.24.2-2+atoll1=modemmanager
+debian modemmanager-dev=1.24.2-3=modemmanager
+is "a package the pin of its source does not name" "$(watch)$(behind)" ""
+rm -r "$t/gtk" "$t/sources/gtk.sources"
+debian
 printf 'not a list' > "$t/tracker"
 is "no list from the tracker" "$(watch)" "exit 1"
 tracker 'mutter,0,S  F,51.3-1,'
@@ -100,6 +121,7 @@ is "another list" "$(issue 7 "a list" "a longer list")" "edit 7;comment 7;"
 is "nothing missing any more" "$(issue 7 "a list" "")" "close 7;"
 is "no report" "$(PATH="$t/bin:$PATH" GH_T=$t sh "$dir/issue.sh" "$t/none" 2> /dev/null || echo "exit $?"; cat "$t/calls")" "exit 1
 close 7"
+is "another title" "$(printf 'a list' > "$t/r"; : > "$t/open"; : > "$t/calls"; GH_T=$t PATH="$t/bin:$PATH" sh "$dir/issue.sh" "$t/r" "A title" > /dev/null; tr '\n' ';' < "$t/calls")" "create --title;"
 
 [ $FAILS = 0 ] || { echo "$FAILS failed"; exit 1; }
 echo "all passed"

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """watch: which builds of Atoll's or VibeOS's keep a security fix of Debian's out.
 
-    watch [--sources DIR] [--tracker URL] > REPORT.md
+    watch [--sources DIR] [--tracker URL] [--behind BEHIND.md] > REPORT.md
 
 A build that takes the place of Debian's package keeps Debian's next version out, also one that closes a hole. This
 finds them the way a phone does, so there is no list of them to keep: apt, with the sources and the pins Atoll's
@@ -9,7 +9,10 @@ images have (arm64), chooses a version for every package. Where it chooses Atoll
 too, the build stands in Debian's place, and Debian's security tracker says whether sid's version closed a hole the
 build's version still has. The tracker is read by atoll-updates, the program that does it on the phone.
 
-REPORT.md is empty when there is nothing to say. What was compared goes to stderr. Anything that could not be fetched
+BEHIND.md is about the other builds of Atoll's, those no pin holds (GTK): Debian's next version replaces them, and what
+their patch does is gone from the phone until the build is made anew. It names those that lost their place so.
+
+REPORT.md and BEHIND.md are empty when there is nothing to say. What was compared goes to stderr. Anything that could not be fetched
 or read ends it with an error, never with an empty report. DIR has *.sources files in place of the tree's (a test).
 Needs python3-apt, python3-gi, ca-certificates and debian-archive-keyring.
 """
@@ -95,6 +98,34 @@ def in_debians_place(cache, newest):
     return found, sid
 
 
+def replaced(cache):
+    """{(source package, version of Atoll's build, Debian's version): [its packages]}: Debian's is chosen over Atoll's.
+    Not of a source a pin holds: what the pin leaves to Debian there (modemmanager-dev) is no phone's"""
+    found, pinned = {}, set()
+    for package in cache:
+        chosen = package.candidate
+        if chosen and chosen.policy_priority > 500 and any(o.origin == "Atoll" for o in chosen.origins):
+            pinned.add(chosen.source_name)
+        if not chosen or not any(o.origin == "Debian" for o in chosen.origins):
+            continue
+        ours = [v for v in package.versions if any(o.origin == "Atoll" for o in v.origins)]
+        if ours:
+            build = max(ours)
+            found.setdefault((build.source_name, build.version, chosen.version), []).append(package.name)
+    return {build: packages for build, packages in found.items() if build[0] not in pinned}
+
+
+def report_replaced(found):
+    lines = ["Debian's version is newer than these builds of Atoll's, which no pin holds, so phones get Debian's. What "
+             "the patches do is missing there until the build is made anew from Debian's version.", "",
+             "| Source package | Build | sid | Packages |", "| --- | --- | --- | --- |"]
+    for (source, version, there), packages in sorted(found.items()):
+        lines.append(f"| {source} | {version} | {there} | {' '.join(sorted(packages))} |")
+    lines += ["", "Written by `atoll/security-watch/watch`; its weekly run updates this issue, and closes it when nothing "
+              "is left."]
+    return "\n".join(lines) + "\n"
+
+
 def report(rows):
     lines = ["Debian's sid closed these holes, and the builds that stand in the place of its packages do not have the "
              "fix. A phone does not get it until the build is made anew from Debian's version, or its pin goes.", "",
@@ -113,6 +144,7 @@ def main():
     options = argparse.ArgumentParser()
     options.add_argument("--sources")
     options.add_argument("--tracker")
+    options.add_argument("--behind")
     options = options.parse_args()
     with tempfile.TemporaryDirectory(prefix="security-watch.") as root:
         root = pathlib.Path(root)
@@ -127,7 +159,14 @@ def main():
         if not known:
             sys.exit("no list from Debian's security tracker: nothing can be said")
         compare = apt_pkg.version_compare
-        found, sid = in_debians_place(apt.Cache(), lambda a, b: b if a is None or compare(a, b) < 0 else a)
+        cache = apt.Cache()
+        found, sid = in_debians_place(cache, lambda a, b: b if a is None or compare(a, b) < 0 else a)
+        behind = replaced(cache)
+        for (source, version, there), packages in sorted(behind.items()):
+            print(f"{source}: {version} (Atoll), replaced by Debian's {there}: {' '.join(sorted(packages))}",
+                  file=sys.stderr)
+        if options.behind:
+            pathlib.Path(options.behind).write_text(report_replaced(behind) if behind else "")
         rows = []
         for build, packages in sorted(found.items()):
             source, version, archive = build
