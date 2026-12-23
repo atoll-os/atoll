@@ -127,6 +127,8 @@ jobs:
         run: sh atoll/tests/alarms.sh "$(ls atoll-session_*_all.deb)"
       - name: shell-watch.sh on the package (a shell without its main thread killed, so the session restarts)
         run: sh atoll/tests/shell-watch.sh "$(ls atoll-session_*_all.deb)"
+      - name: shell-watchdog.sh on the package (a shell that hangs is ended, at most twice in ten minutes)
+        run: sh atoll/tests/shell-watchdog.sh "$(ls atoll-session_*_all.deb)"
       - name: vibe-login.sh on the package (Vibe skipped at the atoll session's start)
         run: sh atoll/tests/vibe-login.sh "$(ls atoll-session_*_all.deb)"
       - name: calls-switch.sh on the package (one call service per session)

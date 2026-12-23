@@ -3,6 +3,7 @@ session/atoll.session usr/share/gnome-session/sessions
 session/atoll.session.conf usr/lib/systemd/user/gnome-session@atoll.target.d
 session/atoll.desktop usr/share/wayland-sessions
 session/50-mobile.conf usr/lib/systemd/user/org.gnome.Shell@atoll.service.d
+session/55-watchdog.conf usr/lib/systemd/user/org.gnome.Shell@atoll.service.d
 session/50-atoll.conf usr/lib/systemd/user/vibeos-clock-alarms.service.d
 session/atoll-migrate-alarms.service usr/lib/systemd/user
 session/atoll-shell-watch.service usr/lib/systemd/user
@@ -15,6 +16,7 @@ session/apps usr/share/atoll
 session/atoll-hide-replaced-apps usr/libexec
 session/atoll-migrate-alarms usr/libexec
 session/atoll-shell-watch usr/libexec
+session/atoll-shell-watchdog usr/libexec
 session/atoll-wait-session-end usr/libexec
 session/atoll-gdm-timed-login usr/libexec
 session/atoll-logind-user-refresh usr/libexec
