@@ -12,6 +12,10 @@ off the test of the file chooser; another patch stops the build, to be looked at
 Debian's upstream tarball (sha256 too). The packages have Debian's names and dependencies, at Debian's version plus
 `+atollN`. They do not use Priel.
 
+No other test is switched off. Two that failed now and then with the unpatched 51.0.1 too are fixed in the fork: a crash
+when a view closes early (`test-files-view`) and a race in `test-bookmarks`. If a test fails, the build prints what it
+wrote (`atoll/tools/failed-tests.py`).
+
 | Package | |
 | --- | --- |
 | `nautilus`, `nautilus-data`, `libnautilus-extension4` | the app; they need each other at the same version |
