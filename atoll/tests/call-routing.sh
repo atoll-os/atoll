@@ -269,7 +269,11 @@ record t-keep-rec "$P"
 settle
 expect t-keep-play test-speaker "a call kept on the phone: its playback on the loudspeaker"
 expect t-keep-rec test-mic "a call kept on the phone: its capture on the phone's microphone"
-stop t-keep-play; stop t-keep-rec
+# another call rings in that app: its role's sink plays on the default output, which is the car
+play t-keep-ring "$P" 'media.role = Ringtone'
+settle
+expect t-keep-ring test-speaker "the same app's ringtone stays on the phone, past the ringtone's sink"
+stop t-keep-ring; stop t-keep-play; stop t-keep-rec
 journal "a call on" 4 "the journal: Waydroid's call on the car, the kept one not"
 
 # 60-atoll-web-volume.conf: a level set on a stream is there again on the app's next one, and not on a web page's

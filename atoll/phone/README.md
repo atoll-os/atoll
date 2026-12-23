@@ -10,6 +10,8 @@
 | `obex.conf` | A paired car can read contacts and messages |
 | `60-atoll-bluetooth.conf` | A car kit or headset does not show, answer or end the phone's calls; its microphone can become the default one |
 | `63-atoll-call-routing.conf`, `call-routing.lua` | An app's call does not go to the car or the headset |
+| `64-atoll-role-volumes.conf`, `role-volumes.lua` | The ringtone and the alarm have no volume of their own |
+| `60-atoll-sound-roles.conf` | WirePlumber takes the ringtone of GNOME Calls for a notification |
 | `60-atoll-no-v4l2.conf` | One video node that does not open can leave the phone without sound |
 | `60-atoll-web-volume.conf` | A web page starts at the volume an earlier page left |
 | `zz-atoll-lid.conf` | Closing a cover suspends a tablet |
@@ -17,7 +19,26 @@
 | `user-dirs.conf`, `user-dirs-gtk.conf` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
 | `96_atoll-dark-style.gschema.override` | The style is light until somebody changes it |
 
-The files come from VibeOS's session package; each says what was changed. Beside that package the settings say the same
+## The ringtone's and the alarm's volume
+
+WirePlumber's own role-based policy gives a stream with the role `Ringtone` or `Alarm` a loopback sink of its role
+(`input.loopback.sink.role.ringtone`, `input.loopback.sink.role.alarm`). The sink has a volume, which WirePlumber keeps,
+and plays on the output in use. To set one by hand: `pactl set-sink-volume input.loopback.sink.role.alarm 50%`.
+
+- The volume of the output is still the upper limit of both. They are independent of the media volume only when the
+  shell's media slider moves off the output (atoll-os/atoll#79).
+- A call has no such sink: `call-routing.lua` alone says where an app's call plays, and WirePlumber's voice call profile
+  where the modem's does.
+- A list of outputs shows the two sinks. Choosing one there changes nothing.
+- Debian builds feedbackd without its media roles, so `60-atoll-sound-roles.conf` gives the ringtone its role by the
+  sound's name. A feedbackd theme that names a file has no such name, and its sound stays a notification.
+- GNOME Clocks gives its sounds no role; that is for Atoll's fork (`atoll/clocks`).
+
+`atoll/tests/role-volumes.sh` checks all of it against the real PipeWire, WirePlumber and feedbackd.
+
+## Origin
+
+The files for the calls, the cameras, web pages, Bluetooth, storage and folders come from VibeOS's session package; each says what was changed. Beside that package the settings say the same
 twice, and `63-atoll-call-routing.conf` turns VibeOS's copy of the call routing off, so that one script acts on a call.
 
 BlueZ, PipeWire and WirePlumber read them when they start: a change takes a restart of the phone.

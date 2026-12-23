@@ -1,6 +1,6 @@
 -- Origin: VibeOS's session/wireplumber/scripts/vibeos/call-routing.lua at 772f20d3 (https://github.com/pulpoff/vibeos), GPL-3.0-or-later.
 -- Changed: the names. Kept are those that apps and other packages use: vibeos.call.route, vibeos.voice.hold and
--- vibeos-sandbox-target.
+-- vibeos-sandbox-target. A call kept on the phone does not play through a role's sink (64-atoll-role-volumes.conf).
 --
 -- Atoll: an app's call on the car or the headset, as on Android (63-atoll-call-routing.conf).
 --
@@ -289,6 +289,11 @@ local function bluetooth (props)
   return props ["device.api"] == "bluez5" or props ["bluez5.loopback"] == "true"
 end
 
+-- a role's loopback sink: it plays on the default output, which can be the car
+local function for_roles (props)
+  return cutils.parseBool (props ["policy.role-based.target"])
+end
+
 -- the device's own node for this stream: its loopback source for a capture, its sink for a playback
 local function car_target (om, si_props)
   local dev = car ()
@@ -390,7 +395,7 @@ SimpleEventHook {
   execute = function (event)
     local _, om, si, si_props, _, target = lutils:unwrap_select_target_event (event)
     local route, kind = route_of (si)
-    if route ~= "phone" or (target and not bluetooth (target.properties)) then
+    if route ~= "phone" or (target and not bluetooth (target.properties) and not for_roles (target.properties)) then
       return
     end
     event:set_data ("target", nil)
