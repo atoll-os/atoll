@@ -118,6 +118,8 @@ jobs:
         run: sh atoll/tests/vibe-login.sh "$(ls atoll-session_*_all.deb)"
       - name: calls-switch.sh on the package (one call service per session)
         run: sh atoll/tests/calls-switch.sh "$(ls atoll-session_*_all.deb)"
+      - name: screensaver-proxy.sh on the package (apps keep the screen on in the atoll session)
+        run: sh atoll/tests/screensaver-proxy.sh "$(ls atoll-session_*_all.deb)"
       - name: software-updates.sh on the package (VibeOS Software's package list stays on the phone)
         run: sh atoll/tests/software-updates.sh "$(ls atoll-session_*_all.deb)"
       - name: vibeos-update-refused.sh on the package (VibeOS's own system update stays off)
