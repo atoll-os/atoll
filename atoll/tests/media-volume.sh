@@ -225,7 +225,8 @@ shell_off() { kill "$shell"; wait "$shell" 2> /dev/null; exec 6>&-; }
 at_100() { gets "$1" 100% "the loudspeaker is at 100 %"; until_ keys_are multimedia; }
 
 pipewire > "$t/pipewire.log" 2>&1 & pids="$pids $!"
-until_ test -S "$t/run/pipewire-0"
+# an answer, not only the socket: pipewire-pulse ends when nobody listens yet
+until_ pw-cli info 0
 pipewire-pulse > "$t/pulse.log" 2>&1 & pids="$pids $!"
 until_ test -S "$t/run/pulse/native"
 start_wireplumber
