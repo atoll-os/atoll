@@ -63,6 +63,7 @@ gnome-clocks clocks
 gnome-console console
 gnome-contacts contacts
 gnome-control-center settings
+gnome-maps maps
 gnome-weather weather
 nautilus files
 EOF

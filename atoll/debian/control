@@ -273,7 +273,7 @@ Description: Atoll's shell extension
 Package: atoll-apps
 Architecture: all
 Multi-Arch: foreign
-Depends: epiphany-browser (>= 51.3-1+atoll1),
+Depends: epiphany-browser (>= 51.3-1+atoll3),
          firefox-esr,
          firefox-esr-mobile-config,
          gnome-calculator,
@@ -282,12 +282,12 @@ Depends: epiphany-browser (>= 51.3-1+atoll1),
          gnome-clocks (>= 51.0-1+atoll7),
          gnome-console (>= 51.0-2+atoll1),
          gnome-contacts (>= 51.0-1+atoll1),
-         gnome-control-center (>= 1:51.1-2+atoll5),
-         gnome-maps,
+         gnome-control-center (>= 1:51.1-2+atoll7),
+         gnome-maps (>= 51.2-1+atoll1),
          gnome-snapshot,
          gnome-software,
          gnome-weather (>= 50.0-3+atoll1),
-         nautilus (>= 51.0.1-3+atoll1),
+         nautilus (>= 51.0.1-3+atoll2),
          ${misc:Depends},
 Description: GNOME's apps and two browsers, in place of VibeOS's apps
  GNOME Web (Epiphany) and Firefox ESR with postmarketOS's mobile
