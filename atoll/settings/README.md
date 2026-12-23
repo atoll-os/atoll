@@ -15,6 +15,10 @@ The Sound panel's "Sounds" group has two switches, "Charging Sounds" and "Lock S
 `org.gnome.shell.extensions.atoll`'s `charging-sounds` and `lock-sounds` (`shell-atoll/chargesound.js`, `locksound.js`),
 and each shows only where that schema and its key are installed.
 
+The Sound panel's "Ringtone and Alarm" group has a slider for each volume and plays the sound as the slider moves. They set
+WirePlumber's sinks for the two roles (`input.loopback.sink.role.*`). While the media volume is apart from the output's, the
+output slider is for the media volume. Without those sinks the panel is as upstream.
+
 The Wi-Fi hotspot dialog has a "Band" row that picks between Automatic, 2.4 GHz and 5 GHz. It writes NetworkManager's
 `802-11-wireless` `band` property on the hotspot connection, so the band is saved with the hotspot and read back when the
 dialog opens.
