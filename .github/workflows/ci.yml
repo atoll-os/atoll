@@ -118,6 +118,8 @@ jobs:
         run: sh atoll/tests/calls-switch.sh "$(ls atoll-session_*_all.deb)"
       - name: software-updates.sh on the package (VibeOS Software's package list stays on the phone)
         run: sh atoll/tests/software-updates.sh "$(ls atoll-session_*_all.deb)"
+      - name: vibeos-update-refused.sh on the package (VibeOS's own system update stays off)
+        run: sh atoll/tests/vibeos-update-refused.sh "$(ls atoll-updates_*_all.deb)"
       - name: extension-locale.sh on the package (the extension's words where a shell in /opt looks for them)
         run: sh atoll/tests/extension-locale.sh "$(ls gnome-shell-extension-atoll_*_all.deb)"
       - name: branding.sh on the packages

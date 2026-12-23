@@ -1,0 +1,8 @@
+// VibeOS's own system update (App Installer's helper, started from VibeOS's Software) is refused where Atoll does the
+// system updates. It moves the phone's packages to VibeOS's next release, over Atoll's, and removes GNOME Software at
+// its end. A refusal here comes before the PIN prompt, in whatever session and for whoever asks.
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.vibeos.system-update")
+        return polkit.Result.NO;
+    return polkit.Result.NOT_HANDLED;
+});
