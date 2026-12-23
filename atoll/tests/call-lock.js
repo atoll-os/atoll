@@ -1,5 +1,5 @@
 // call-lock.sh's automation script, inside GNOME Shell Mobile started with --mode=atoll as on the 6T. The phone app and
-// the app that poses as it are clients of their own (call-lock-client.js), and what reaches their windows is counted by
+// the app that poses as it are clients of their own (lock-window-client.js), and what reaches their windows is counted by
 // them, from taps all over a virtual touchscreen and keys of a virtual keyboard.
 //   A  locked, no call: a window with the call window's app id stays behind the lock screen
 //   B  an incoming call: its window is over the lock screen, gets the taps, the screen is on and still locked
@@ -14,119 +14,17 @@
 //   J  the emergency button: Calls' numbers, not its main window; the call to one of them shows
 //   K  unlocked with a call on: the window is back among the others, and the next lock starts clean
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-const DIR = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
-const say = (...a) => console.log(['TEST', ...a].join(' '));
-let failures = 0;
-function check(name, ok, detail = '') {
-    say(ok ? 'PASS' : 'FAIL', name, detail);
-    if (!ok)
-        failures++;
-}
-const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-    resolve();
-    return GLib.SOURCE_REMOVE;
-}));
-async function until(test, ms = 5000) {
-    for (let waited = 0; !test() && waited < ms; waited += 50)
-        await sleep(50);
-    return !!test();
-}
-
-const [INCOMING, ACTIVE, DISCONNECTED, NONE] = [5, 1, 7, 0];
-const shield = () => Main.screenShield;
-const overlays = () => global.compositor.get_overlay_window_group();
-const NAMES = {calls: 'org.gnome.Calls', poser: 'org.atollos.Test.Poser'};
-function ask(client, method, signature = null, ...args) {
-    return new Promise((resolve, reject) => Gio.DBus.session.call(NAMES[client], '/test', 'org.atollos.Test.Client',
-        method, signature ? new GLib.Variant(signature, args) : null, null, Gio.DBusCallFlags.NONE, -1, null, (c, res) => {
-            try {
-                resolve(c.call_finish(res).deepUnpack()[0]);
-            } catch (e) {
-                reject(e);
-            }
-        }));
-}
-function start(client) {
-    Gio.Subprocess.new(['gjs', '-m', `${DIR}/call-lock-client.js`, client], Gio.SubprocessFlags.NONE);
-}
-const setCall = state => ask('calls', 'SetCall', '(u)', state);
-const find = (client, name) => global.get_window_actors().map(a => a.meta_window)
-    .find(w => w.title === `${client} ${name}`);
-const over = window => window?.get_compositor_private()?.get_parent() === overlays() &&
-    window.get_compositor_private().mapped;
-const behind = window => window?.get_compositor_private()?.get_parent() === global.window_group;
-async function open(client, name) {
-    await ask(client, 'Show', '(s)', name);
-    await until(() => find(client, name));
-    await sleep(600);
-    return find(client, name);
-}
-async function close(client, name) {
-    await ask(client, 'Hide', '(s)', name);
-    await until(() => !find(client, name));
-    await sleep(600);
-}
-
-const seat = () => global.stage.context.get_backend().get_default_seat();
-let touch = null, keys = null;
-const now = () => GLib.get_monotonic_time();
-// a tap in every 60x60 square of the screen below the top bar (whose menu would take the rest), and a few keys
-async function pokeEverywhere() {
-    touch ??= seat().create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
-    keys ??= seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-    const {width, height} = Main.layoutManager.primaryMonitor;
-    for (let y = Main.layoutManager.panelBox.height + 20; y < height; y += 60) {
-        for (let x = 30; x < width; x += 60) {
-            touch.notify_touch_down(now(), 0, x, y);
-            await sleep(10);
-            touch.notify_touch_up(now(), 0);
-            await sleep(5);
-        }
-    }
-    await type();
-}
-async function type() {
-    for (const key of [Clutter.KEY_1, Clutter.KEY_Tab, Clutter.KEY_a]) {
-        keys.notify_keyval(now(), key, Clutter.KeyState.PRESSED);
-        keys.notify_keyval(now(), key, Clutter.KeyState.RELEASED);
-        await sleep(30);
-    }
-    await sleep(200);
-}
-const locked = () => shield().locked && Main.sessionMode.currentMode === 'unlock-dialog' &&
-    shield().actor.visible && shield()._dialog !== null;
-const describe = () => `locked ${shield().locked}, ${Main.sessionMode.currentMode}, overlays ${overlays().get_n_children()}`;
-// the lock screen itself is in front, and typing goes to it
-const lockScreenBack = () => locked() && overlays().get_n_children() === 0 &&
-    shield()._lockDialogGroup.translation_x === 0 && !!global.stage.key_focus &&
-    shield().actor.contains(global.stage.key_focus);
-
-async function lock() {
-    shield().lock(false);
-    await until(locked);
-    shield()._wakeUpScreen();
-    await sleep(500);
-}
-async function unlock() {
-    shield().deactivate(false);
-    await until(() => !shield().locked && !shield().active);
-    await sleep(500);
-}
+import {
+    ACTIVE, DISCONNECTED, INCOMING, NONE, ask, automation, behind, check, close, describe, find, keys, lock, lockScreenBack, locked, now,
+    open, over, overlays, pokeEverywhere, setCall, shield, sleep, start, touch, type, unlock, until,
+} from './lock-window.js';
 
 async function cases() {
-    start('calls');
-    start('poser');
-    for (const client of ['calls', 'poser'])
-        await until(() => Gio.DBus.session.call_sync('org.freedesktop.DBus', '/', 'org.freedesktop.DBus',
-            'NameHasOwner', new GLib.Variant('(s)', [NAMES[client]]), null, 0, -1, null).deepUnpack()[0], 20000);
-    await sleep(500);
+    await start('calls', 'poser');
 
     // A
     let call = await open('calls', 'call');
@@ -269,42 +167,4 @@ async function cases() {
     check('J: the dialog is gone', !shield()._dialog._emergencyCallDialog);
 }
 
-let started = false;
-export function init() {
-    if (!Main.layoutManager._startingUp) {
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            run().catch(e => {
-                logError(e);
-                Meta.exit(Meta.ExitCode.ERROR);
-            });
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 120, () => {
-        if (!started) {
-            say('FAIL', 'the startup never completed');
-            Meta.exit(Meta.ExitCode.ERROR);
-        }
-        return GLib.SOURCE_REMOVE;
-    });
-}
-
-export async function run() {
-    if (started)
-        return;
-    started = true;
-    await until(() => shield()?.locked && shield().lockScreenShown, 30000);
-    if (!shield()?._overlayWindowGroup) {
-        say('SKIP');
-        Meta.exit(Meta.ExitCode.SUCCESS);
-        return;
-    }
-    shield()._wakeUpScreen();
-    await sleep(1000);
-    await cases().catch(e => {
-        failures++;
-        say('FAIL', `${e}`, e.stack);
-    });
-    say(failures ? `${failures} FAILED` : 'ALL PASSED');
-    Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
-}
+export const {init, run} = automation(cases);
