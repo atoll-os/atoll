@@ -2,13 +2,14 @@ name: Web
 
 # GNOME Web (the atoll-os/epiphany fork) built from a pinned commit in a Debian sid container, for arm64
 # and amd64 (atoll/web/build.sh does the build).
-#   pull request  builds both and installs the debs in a fresh container
+#   pull request  builds both and installs the debs in a fresh container, with the libpriel-0-0 they were built with
 #   tag pkg/atoll-web/<version>   (<version> is VERSION in build.sh) publishes the debs, SHA256SUMS and the
 #                                           source tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/web/**"
+      - "atoll/priel/**"
       - ".github/workflows/web.yml"
   push:
     tags: ["pkg/atoll-web/**"]
@@ -69,8 +70,9 @@ jobs:
       - name: Install epiphany-browser
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates ./out/epiphany-browser_*.deb ./out/epiphany-browser-data_*.deb
-          dpkg -l epiphany-browser | grep -q '^ii'
+          apt-get install -y -qq --no-install-recommends ca-certificates \
+            ./out/priel/libpriel-0-0_*.deb ./out/epiphany-browser_*.deb ./out/epiphany-browser-data_*.deb
+          dpkg -l epiphany-browser libpriel-0-0 | grep -c '^ii' | grep -qx 2
       - name: epiphany --version
         # upstream's version, not the commit of the fork
         run: epiphany --version | grep -x "Web $(dpkg-query -W -f '${source:Upstream-Version}' epiphany-browser)"
@@ -89,7 +91,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # both architectures build the data package and the source tarball: the release has one copy, from arm64
+          # both architectures build the data package and the source tarball: the release has one copy, from arm64.
+          # Priel's packages have a release of their own (pkg/atoll-priel)
+          rm -rf in/*/priel
           mkdir out && mv in/web-arm64/* in/web-amd64/*_amd64.deb out/ && cd out
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
