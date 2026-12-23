@@ -1,7 +1,7 @@
 // Word suggestions in GNOME's own on-screen keyboard: the strip above the keys (Suggestions in js/ui/keyboard.js, three
-// buttons, the middle one the best) that today only IBus fills. This part fills it with suggest.js
-// (the word being typed completed or corrected by one slip, or between words the next one, from a language's list and
-// the words this user types) and keeps GNOME's strip as it is: no strip of our own, no look of our own.
+// buttons, the middle one the best) that today only IBus fills. This part fills it with suggest.js (the
+// word being typed completed or corrected by one slip, or between words the next one, from a language's list and the
+// words this user types) and keeps GNOME's strip as it is: no strip of our own, no look of our own.
 //
 // The word lists are words/<locale>.txt.gz (words/NOTICE says where they are from). Where VibeOS's own keyboard
 // (keyboard/keyboard.js, _kbSuggest and _kbPick) has the logic, this follows it: the same fields get none, the same

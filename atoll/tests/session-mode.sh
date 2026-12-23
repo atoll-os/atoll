@@ -1,25 +1,23 @@
 #!/bin/sh
-# session-mode.sh [SHELL [VIBEOS_EXTENSION]]: atoll-session's files, and GNOME Shell in their atoll mode.
-# On a phone: session-mode.sh /opt/gnome-mobile/bin/gnome-shell /usr/share/gnome-shell/extensions/shell@vibeos, with
+# session-mode.sh [SHELL]: atoll-session's files, and GNOME Shell in their atoll mode.
+# On a phone: session-mode.sh /opt/gnome-mobile/bin/gnome-shell, with
 # GSETTINGS_SCHEMA_DIR=/opt/gnome-mobile/share/glib-2.0/schemas as the drop-in gives it.
 #
 # The files: the session the display manager offers starts gnome-session's atoll session, whose target needs the shell
 # in the atoll mode, and the shell's drop-in runs GNOME Shell Mobile for that mode only.
 # The shell: a headless GNOME Shell of the test's own (SHELL, gnome-shell by default) with --mode=atoll, the mode file
-# and shell@atoll as atoll-session and gnome-shell-extension-atoll install them, and VibeOS's extension
-# (VIBEOS_EXTENSION, the tree's extension/ by default) installed next to it as shell@vibeos, as on the phone.
+# and shell@atoll as atoll-session and gnome-shell-extension-atoll install them. Nothing of
+# VibeOS's is installed for it: shell@atoll carries what it needs.
 # GNOME's standalone keyring prompter (a stand-in) owns its name on the session bus before the shell starts, as on the
 # 6T after the automatic login. session-mode.js, its automation script, checks that the session starts on the lock
 # screen, that the shell's own prompter, off, has the name then, that the mode enables
-# shell@atoll, that shell@vibeos stays off (both register the same GObject types), and that after an unlock shell@atoll
-# runs VibeOS's modules.
+# shell@atoll, and that after an unlock every part of shell@atoll runs.
 #
 # Everything the shell uses is the test's own (headless-shell.sh): it never touches a session that is running.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 ok() { echo "  ok: $*"; }
 fail() { echo "  FAIL: $*"; FAILS=$((FAILS + 1)); }

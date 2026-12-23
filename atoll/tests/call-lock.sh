@@ -1,5 +1,5 @@
 #!/bin/sh
-# call-lock.sh [SHELL [VIBEOS_EXTENSION]]: a call's window shows over GNOME Shell Mobile's lock screen, and nothing else
+# call-lock.sh [SHELL]: a call's window shows over GNOME Shell Mobile's lock screen, and nothing else
 # is reachable there: the screen stays locked, no other window of the phone app, no other app that takes the phone app's
 # id, no overview, no notification's action, and the lock screen is back when the call ends. call-lock.js says which
 # cases; call-lock-client.js is the stand-in for GNOME Calls (a real Wayland client that counts what reaches its windows)
@@ -8,7 +8,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 echo "$("$shell" --version 2>/dev/null || echo "no $shell"), a call over the lock screen:"
 . "$here/headless-shell.sh"

@@ -1,12 +1,12 @@
 # headless-shell.sh, sourced by the tests that run a headless GNOME Shell of their own in the atoll mode
-# (session-mode.sh, gestures.sh). The caller sets shell (the gnome-shell to run), vibeos (VibeOS's extension) and pkg
-# (atoll/), then calls shell_setup and shell_run SCRIPT. Everything the shell uses is the test's own: a session bus and
+# (session-mode.sh, gestures.sh). The caller sets shell (the gnome-shell to run) and pkg (atoll/),
+# then calls shell_setup and shell_run SCRIPT. Everything the shell uses is the test's own: a session bus and
 # a system bus with a stand-in for GDM (session-mode-gdm.js), the runtime directory, HOME and XDG directories in $t,
 # settings in memory. It never touches a session that is running. SHELL_MONITOR is the virtual monitor (1080x2340, the
 # 6T's panel, by default); CHASSIS, if set, the chassis a stand-in for systemd-hostnamed reports.
 #
-#   shell_setup             $t with the mode file, shell@atoll and shell@vibeos (installed next to each other, as on
-#                           the phone), VibeOS's settings schemas, the system bus and the GDM stand-in
+#   shell_setup             $t with the mode file, shell@atoll and its settings schema, the system bus and the GDM
+#                           stand-in. Nothing of VibeOS's: shell@atoll has to run without it
 #   shell_run SCRIPT [CMD]  the shell with SCRIPT (copied to $t) as its automation script; CMD, if given, runs on the
 #                           shell's session bus before the shell starts (a shell snippet, may start background jobs)
 #   shell_report            the automation script's TEST lines; fails unless it said ALL PASSED
@@ -26,14 +26,6 @@ shell_setup() {
 	mkdir -m 700 "$t/run"
 	cp "$pkg/session/atoll.json" "$t/share/gnome-shell/modes/"
 	cp -r "$pkg/shell-atoll" "$t/share/gnome-shell/extensions/shell@atoll"
-	cp -r "$vibeos" "$t/share/gnome-shell/extensions/shell@vibeos"
-	# the modules shell@atoll carries itself are taken out of VibeOS's copy: an import of one from shell@vibeos fails
-	for m in componentsync.js oskfocus.js gc.js turns.js keyhaptics.js mipmaps.js framelog.js flagfile.js keyboard/suggest.js \
-		keyboard/motion.js keyboard/claims.js; do
-		rm -f "$t/share/gnome-shell/extensions/shell@vibeos/$m"
-	done
-	# VibeOS's modules read libvibeos's settings (vibeos.Interface, vibeos.Shell)
-	[ -d "$vibeos/../libvibeos/data" ] && cp "$vibeos"/../libvibeos/data/*.gschema.xml "$t/schemas/" 2>/dev/null || true
 	cp "$pkg/schemas/"*.gschema.xml "$t/schemas/"
 	glib-compile-schemas "$t/schemas"
 	cp "$pkg/tests/session-mode-gdm.js" "$t/"

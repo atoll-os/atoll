@@ -1,15 +1,14 @@
 #!/bin/sh
-# overview-probe.sh [SHELL [VIBEOS_EXTENSION]]: run overview-probe.js in a headless GNOME Shell Mobile of its own
+# overview-probe.sh [SHELL]: run overview-probe.js in a headless GNOME Shell Mobile of its own
 # (headless-shell.sh) and keep its screenshots in PROBE_OUT (default: a new directory under /var/tmp). On the 6T the
 # headless shell renders on the phone's GPU, so a window card the phone's session draws empty shows up in the
 # screenshots too, per GTK renderer (PROBE_RENDERERS, default "gl vulkan"). On the phone:
 #   GSETTINGS_SCHEMA_DIR=/opt/gnome-mobile/share/glib-2.0/schemas SHELL_MONITOR=360x780 \
-#     sh atoll/tests/overview-probe.sh /opt/gnome-mobile/bin/gnome-shell /usr/share/gnome-shell/extensions/shell@vibeos
+#     sh atoll/tests/overview-probe.sh /opt/gnome-mobile/bin/gnome-shell
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 . "$here/headless-shell.sh"
 export CHASSIS=handset

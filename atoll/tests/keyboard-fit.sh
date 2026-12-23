@@ -1,5 +1,5 @@
 #!/bin/sh
-# keyboard-fit.sh [SHELL [VIBEOS_EXTENSION]]: a maximized app's window over the on-screen keyboard keeps its tiled look
+# keyboard-fit.sh [SHELL]: a maximized app's window over the on-screen keyboard keeps its tiled look
 # and gets back exactly the state it had (keyboard-fit.js says which cases). SHELL must be GNOME Shell Mobile, the only
 # one that fits a window above the keyboard; the test is skipped (77) with another. The shell runs as on the 6T: a
 # handset (a hostnamed stand-in) at the panel's logical size, 360x780.
@@ -7,7 +7,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 case $(readlink -f "$(command -v "$shell")") in
 */gnome-mobile/*) ;;

@@ -30,7 +30,6 @@ mkdir -m 700 "$r/run"
 rm -f "$sim/bus"
 cp "$pkg/session/atoll.json" "$r/share/gnome-shell/modes/"
 cp -r "$pkg/shell-atoll" "$r/share/gnome-shell/extensions/shell@atoll"
-cp -r "$src/extension" "$r/share/gnome-shell/extensions/shell@vibeos"
 cp "$src"/libvibeos/data/*.gschema.xml "$r/schemas/" 2>/dev/null || true
 glib-compile-schemas "$r/schemas"
 ATOLL_APPS_TABLE=$pkg/session/apps ATOLL_DATA_DIR=$r/atoll sh "$pkg/session/atoll-hide-replaced-apps"
