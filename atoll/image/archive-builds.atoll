@@ -13,9 +13,9 @@ pkg libcamera0.8 0.8.0-4+atoll1
 pkg libcamera-ipa 0.8.0-4+atoll1
 pkg libcamera-v4l2 0.8.0-4+atoll1
 pkg gstreamer1.0-libcamera 0.8.0-4+atoll1
-pkg modemmanager 1.24.2-2+atoll1
-pkg libmm-glib0 1.24.2-2+atoll1
-pkg gir1.2-modemmanager-1.0 1.24.2-2+atoll1
+pkg modemmanager 1.24.2-2+atoll2
+pkg libmm-glib0 1.24.2-2+atoll2
+pkg gir1.2-modemmanager-1.0 1.24.2-2+atoll2
 pkg network-manager 1.58.1-1+fajita1
 pkg libnm0 1.58.1-1+fajita1
 pkg gir1.2-nm-1.0 1.58.1-1+fajita1

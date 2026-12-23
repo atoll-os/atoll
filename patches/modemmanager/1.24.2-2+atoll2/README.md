@@ -26,15 +26,20 @@ Predicted Orbits Data" too, which ModemManager tries first.
 
 Every other request of 1.24.2 to the location service that waits for an indication has the same order: which assistance
 data the modem takes (asked once, when ModemManager starts), the SUPL server, the NMEA types and the operation mode,
-each read and set. 0023 gives them all one helper that listens first. On the 6T ModemManager sometimes said after a start
-that the modem takes no assistance data, with +atoll1 and an earlier +atoll2, and refused the file until its next start.
-That this is the same fault is likely from the source, and not measured yet.
+each read and set. 0023 gives them all one helper that listens first. Twice on 2026-12-23 ModemManager on the 6T logged
+"couldn't load supported assistance data types: Failed to receive indication with the predicted orbits data source" at its
+start, with +atoll1 and with an earlier +atoll2 that did not cover this request. After the second time it refused every file until its next start.
 
 Measured on the 6T (2026-12-23): the modem does not know "Inject Predicted Orbits Data" (error 94), so ModemManager
 uses "Inject Xtra Data". For the first part the modem's response reached ModemManager's socket, 0.06 ms later the
 indication, and 1.1 ms after that ModemManager handled the response. It never handled the indication and gave up after
 10 seconds, at every try. The same code as a program of its own, with the same libqmi, got its data through; why the
 main loop's order differs there was not found out.
+
+Measured on the 6T with ModemManager itself (2026-12-23), in one run: +atoll2 took a fresh file 4 of 4 times, in 140 to
+311 ms, also while GPS started and with GPS on; +atoll1 ended after 10 seconds with the message above. After three starts
+each, both said that the modem takes the data. So it is not shown yet that 0023 cures the wrong answer at the start:
+ModemManager waits only one second for it there (0008), and a modem that answers later gives the same message.
 
 ## Why 0024
 
