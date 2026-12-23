@@ -1,3 +1,22 @@
+atoll (0.1.35) unstable; urgency=medium
+
+  * gjs 1.90.1-1+atoll1 (new, from Atoll's archive): the shell no longer freezes
+    for good when it cleans up a D-Bus connection while a message arrives, as
+    happened during a call.
+  * shell-atoll: the rotation suggestion's sensor connection no longer takes
+    part in that freeze.
+  * atoll-phone: PipeWire runs in blocks of 512 samples or more. On the
+    OnePlus 6T one app that asked for shorter ones left the phone without
+    sound until PipeWire was killed.
+  * modemmanager 1.24.2-2+atoll2 (from Atoll's archive): hears the modem's
+    answers about the satellites' orbits, which it missed before; the modem
+    now takes them.
+  * atoll-location: the satellites' orbits go to the modem once the phone's
+    clock is synchronized, after two minutes at the latest, and also when
+    ModemManager first says that the modem does not take them.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 13:20:00 +0100
+
 atoll (0.1.34) unstable; urgency=medium
 
   * calls: gnome-calls 51.1-1+atoll5: a contact whose number was copied with
