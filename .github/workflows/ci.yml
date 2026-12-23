@@ -284,6 +284,8 @@ jobs:
         run: sh atoll/tests/oskkeys.sh /opt/gnome-mobile/bin/gnome-shell
       - name: oskfocus.sh
         run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: keypreview.sh (the letter above the finger, and shift tapped twice)
+        run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: outputs-shell.sh (where sound plays, chosen under the volume slider)
