@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "atoll/files/**"
+      - "atoll/tools/failed-tests.py"
       - ".github/workflows/files.yml"
   push:
     tags: ["pkg/atoll-files/**"]
