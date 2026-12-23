@@ -26,7 +26,8 @@ on:
       - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
-      # contacts.yml, priel.yml and weather.yml publish theirs too
+      # console.yml, contacts.yml, priel.yml and weather.yml publish theirs too
+      - "!pkg/atoll-console/**"
       - "!pkg/atoll-contacts/**"
       - "!pkg/atoll-files/**"
       - "!pkg/atoll-initial-setup/**"
