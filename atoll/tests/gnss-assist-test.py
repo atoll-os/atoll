@@ -4,6 +4,7 @@ GeoClue, NetworkManager and ModemManager in this process, and an HTTP server in 
 gnss-assist-test.py PROGRAM         the cases
 gnss-assist-test.py PROGRAM run DIR PORT    the program, its files in DIR and its downloads from PORT
 """
+import email.utils
 import http.server
 import importlib.machinery
 import importlib.util
@@ -24,6 +25,7 @@ loader.exec_module(assist)
 
 if sys.argv[2:3] == ["run"]:
     assist.LIB, port, assist.RETRY = sys.argv[3], sys.argv[4], 1
+    assist.TIMESYNC, assist.CLOCK, assist.TICK = f"{assist.LIB}/synchronized", 3, 1
     real = assist.address
     assist.address = lambda server: (url := real(server)) and url.replace("https://", f"http://127.0.0.1:{port}/")
     sys.exit(assist.main())
@@ -35,6 +37,7 @@ XML = """<node>
 <interface name="org.freedesktop.GeoClue2.Manager"><property name="InUse" type="b" access="read"/></interface>
 <interface name="org.freedesktop.NetworkManager"><property name="State" type="u" access="read"/>
   <property name="Metered" type="u" access="read"/></interface>
+<interface name="org.freedesktop.timedate1"><property name="NTPSynchronized" type="b" access="read"/></interface>
 <interface name="org.freedesktop.DBus.ObjectManager"><method name="GetManagedObjects">
   <arg type="a{oa{sa{sv}}}" direction="out"/></method>
   <signal name="InterfacesAdded"><arg type="o"/><arg type="a{sa{sv}}"/></signal></interface>
@@ -60,6 +63,7 @@ def until(condition, seconds=8):
 
 class Web(http.server.BaseHTTPRequestHandler):
     asked, agents, answer = [], [], (200, FILE)
+    date = None             # the file's, in seconds
 
     def do_GET(self):
         Web.asked.append(self.path)
@@ -68,6 +72,8 @@ class Web(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         if code == 302:
             self.send_header("Location", f"http://127.0.0.1:{web.server_port}/elsewhere")
+        if Web.date is not None:
+            self.send_header("Last-Modified", email.utils.formatdate(Web.date, usegmt=True))
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -97,6 +103,7 @@ class Bus:
 
 
 class World:
+    synchronized = True     # as timedated says
     in_use, state, metered = True, 70, 4        # guessed: no
     modem, supported, servers, refuse = "/org/freedesktop/ModemManager1/Modem/0", 1, SERVERS, False
 
@@ -107,6 +114,8 @@ class World:
         self.network = Bus("org.freedesktop.NetworkManager")
         self.network.serve(assist.NETWORK[1], assist.NETWORK[2], None,
                            lambda name: GLib.Variant("u", self.state if name == "State" else self.metered))
+        self.timedate = Bus("org.freedesktop.timedate1")
+        self.timedate.serve(assist.TIMEDATE[1], assist.TIMEDATE[2], None, lambda _: GLib.Variant("b", self.synchronized))
         self.manager = None
         self.start_modems()
 
@@ -295,6 +304,38 @@ world.manager.connection.emit_signal(None, assist.MODEMS[1], assist.MODEMS[2], "
                                      GLib.Variant("(oa{sa{sv}})", (path, world.interfaces())))
 check("the modem comes later", waits and r.ended() and r.did() == (1, 1), f"{r.did()} {r.text()}")
 r.stop()
+
+# the clock
+world.synchronized = False
+r = Run(directory())
+waits = r.says("waiting for a synchronized clock")
+until(lambda: False, 1.5)
+held = r.did() == (1, 0)
+world.synchronized = True
+check("the clock is not synchronized: fetched, not given; then it is: given", waits and held and r.ended() and
+      r.did() == (1, 1), f"{r.did()} {r.text()}")
+r.stop()
+world.synchronized = False
+d = directory()
+open(f"{d}/synchronized", "w").close()
+r = Run(d)
+check("systemd-timesyncd's file says so too", r.ended() and r.did() == (1, 1) and "clock" not in r.text(), r.text())
+r.stop()
+Web.date = time.time() - 3600
+r, begin = Run(directory()), time.monotonic()
+check("nobody synchronizes it: given after the wait", r.ended() and r.did() == (1, 1) and time.monotonic() - begin >= 3,
+      f"{r.did()} {time.monotonic() - begin:.1f} s {r.text()}")
+r.stop()
+Web.date = time.time() + 5 * 86400
+r = Run(directory())
+refused = r.says("the clock is before the orbits' date; again in")
+until(lambda: False, 0.5)
+check("a clock before the file's date: not given", refused and r.did() == (1, 0), f"{r.did()} {r.text()}")
+Web.date = time.time() - 3600
+world.synchronized = True
+check("then it is right: fetched anew and given", r.ended() and r.did() == (2, 1), f"{r.did()} {r.text()}")
+r.stop()
+Web.date = None
 
 check("it never asks for the position, and no position comes out", world.read == 0 and HERE not in Run.all and
       "Traceback" not in Run.all, Run.all)
