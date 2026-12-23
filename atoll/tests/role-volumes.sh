@@ -91,7 +91,15 @@ name = {x["id"]: x["info"]["props"].get("node.name") for x in o if x["type"] == 
 print(" ".join(sorted({name.get(x["info"]["input-node-id"], "?") for x in o if x["type"] == "PipeWire:Interface:Link"
                        and name.get(x["info"]["output-node-id"]) == sys.argv[1]})) or "nothing")' "$1"
 }
-default() { pw-metadata 0 default.audio.sink 2> /dev/null | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p'; }
+# what is said about KEY. The metadata is WirePlumber's, and pw-metadata waits for PipeWire only: while WirePlumber is busy
+# it now and then ends before the answer (42 of 1000 calls under load). So nothing at all is asked for again.
+meta() {
+	for _ in 1 2 3 4 5; do
+		m=$(pw-metadata 0 2> /dev/null | grep '^update:') && break
+	done
+	echo "$m" | grep "key:'$1'"
+}
+default() { meta default.audio.sink | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p'; }
 linked() { [ "$(peer "$1")" = "$2" ]; }
 plays_on() { # STREAM SINK WHAT
 	until_ linked "$1" "$2"
