@@ -28,6 +28,7 @@ GC=51.1-1+atoll2
 CA=51.0-1+atoll1
 JS=1.90.1-1+atoll1
 CO=51.0-1+atoll1
+NA=51.0.1-3+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -45,7 +46,7 @@ SUITE=unstable
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
 	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 gnome-calendar=51.0-1+b1 gjs=1.90.2-1 libgjs0=1.90.2-1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
 	libwebkitgtk-6.0-4="$WK" libjavascriptcoregtk-6.0-1="$WK"
-repo debian Debian gnome-contacts=51.0-1+b1
+repo debian Debian gnome-contacts=51.0-1+b1 nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-extension4=51.0.1-3+b1
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -54,7 +55,7 @@ repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmu
 	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1 \
 	libwebkitgtk-6.0-4="$NEO" libjavascriptcoregtk-6.0-1="$NEO" \
 	libwebkitgtk-6.0-4=2.54.9-1+neo7 libjavascriptcoregtk-6.0-1=2.54.9-1+neo7
-repo atoll Atoll gnome-contacts="$CO"
+repo atoll Atoll gnome-contacts="$CO" nautilus="$NA" nautilus-data="$NA" libnautilus-extension4="$NA"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -127,6 +128,13 @@ root co-deb "$PREF"; status co-deb install gnome-contacts 51.0-1+b1
 want "Debian's binNMU gnome-contacts 51.0-1+b1 installed: Atoll's" "$(upgrade co-deb)" "gnome-contacts $CO;"
 root co-nopref; status co-nopref install gnome-contacts "$CO"
 want "gnome-contacts without the file: Debian's +b1 replaces Atoll's (why the pin)" "$(upgrade co-nopref)" "gnome-contacts 51.0-1+b1;"
+na() { for p in nautilus nautilus-data libnautilus-extension4; do status "$1" install $p "$2"; done; }
+root na-deb "$PREF"; na na-deb 51.0.1-3
+want "Debian's nautilus 51.0.1-3 installed: Atoll's, with its data and library" "$(upgrade na-deb)" "libnautilus-extension4 $NA;nautilus $NA;nautilus-data $NA;"
+root na-ours "$PREF"; na na-ours "$NA"
+want "Atoll's nautilus installed: it stays" "$(upgrade na-ours)" ""
+root na-nopref; na na-nopref "$NA"
+want "nautilus without the file: Debian's (why the pin)" "$(upgrade na-nopref)" "libnautilus-extension4 51.0.1-3+b1;nautilus 51.0.1-3+b1;nautilus-data 51.0.1-4;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""

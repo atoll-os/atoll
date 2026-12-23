@@ -11,11 +11,14 @@
 # gjs, which runs GNOME Shell: +atoll1 fixes a deadlock that froze the shell during a call (patches/gjs/). A newer gjs of
 # Debian's without the fix must not replace it; the names go from here once Debian's has it.
 # GNOME Contacts (51.0-1+atoll1, Atoll's fork) as Calls: Debian has 51.0-1+b1.
+# GNOME Files (51.0.1-3+atoll1, Atoll's fork): a rebuild of Debian's (+b1) or its next version would replace it, and its
+# packages need each other at the same version. nautilus-data is Architecture: all.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
          gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls gnome-calendar
          gjs libgjs0 libgjs-dev gjs-tests
          gnome-contacts
+         nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1
 Pin: release o=Atoll
 Pin-Priority: 1002
 
