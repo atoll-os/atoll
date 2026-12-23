@@ -1,7 +1,8 @@
-// call-lock.sh's Wayland client, a GTK app with its own process: `calls` stands in for GNOME Calls (owns
-// org.gnome.Calls, has the call objects and the emergency numbers, a call window with the app id of the fork's and a
-// main window with the app's), `poser` is another app whose window takes the call window's app id. Both open and close
-// their windows as call-lock.js asks on the session bus, and count the presses and keys each window gets.
+// call-lock.sh's and ringing-lock.sh's Wayland client, a GTK app with its own process: `calls` stands in for GNOME Calls
+// (owns org.gnome.Calls, has the call objects and the emergency numbers, a call window with the app id of the fork's and a
+// main window with the app's), `clocks` for GNOME Clocks (owns org.gnome.clocks, a window for what rings and a main
+// window), `poser` is another app whose windows take the call window's and the ringing window's app id. All open and close
+// their windows as the test asks on the session bus, and count the presses and keys each window gets.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gdk from 'gi://Gdk?version=4.0';
@@ -10,7 +11,12 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 const role = ARGV[0];
 const CALL_ID = 'org.gnome.Calls.CallWindow';
-const IDS = {call: CALL_ID, main: 'org.gnome.Calls'};
+const RINGING_ID = 'org.gnome.clocks.Ringing';
+const [NAME, IDS] = {
+    calls: ['org.gnome.Calls', {call: CALL_ID, main: 'org.gnome.Calls'}],
+    clocks: ['org.gnome.clocks', {ringing: RINGING_ID, main: 'org.gnome.clocks'}],
+    poser: ['org.atollos.Test.Poser', {call: CALL_ID, ringing: RINGING_ID}],
+}[role];
 // what is exported, kept from GJS's garbage collection
 const exported = [];
 function put(xml, object, path) {
@@ -19,12 +25,12 @@ function put(xml, object, path) {
     exported.push(wrapped);
     return wrapped;
 }
-GLib.set_prgname('org.gnome.Calls');
+GLib.set_prgname(NAME);
 Gtk.init();
 const bus = Gio.DBus.session;
 
 const windows = {};
-const counts = {call: 0, main: 0};
+const counts = Object.fromEntries(Object.keys(IDS).map(name => [name, 0]));
 function show(name) {
     if (windows[name])
         return;
@@ -68,6 +74,7 @@ const TEST = `<node><interface name="org.atollos.Test.Client">
   <method name="Show"><arg type="s" direction="in"/></method>
   <method name="Hide"><arg type="s" direction="in"/></method>
   <method name="SetCall"><arg type="u" direction="in"/></method>
+  <method name="Quit"/>
   <method name="Counts"><arg type="a{si}" direction="out"/></method>
   <method name="Dialed"><arg type="as" direction="out"/></method>
 </interface></node>`;
@@ -111,13 +118,13 @@ put(TEST, {
     Show: show,
     Hide: hide,
     SetCall: setCall,
+    Quit: () => loop.quit(),
     Counts: () => counts,
     Dialed: () => dialed,
 }, '/test');
 const loop = new GLib.MainLoop(null, false);
-const name = role === 'calls' ? 'org.gnome.Calls' : 'org.atollos.Test.Poser';
-Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, null, () => {
-    printerr(`call-lock-client: cannot own ${name}`);
+Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.NONE, null, () => {
+    printerr(`lock-window-client: cannot own ${NAME}`);
     loop.quit();
 });
 loop.run();

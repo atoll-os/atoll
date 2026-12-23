@@ -9,14 +9,14 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll15
+VERSION=51.2.mobile.8-0+atoll16
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=b8976ecc0512a7d720a4c47e1a27cfc7928ddee5
-SHELL_COMMIT=b8976ecc0512a7d720a4c47e1a27cfc7928ddee5
+SHELL_REF=d9e047cebad1c84b359bf45ff5d096469b8d7de9
+SHELL_COMMIT=d9e047cebad1c84b359bf45ff5d096469b8d7de9
 PKG=atoll-mobile-shell
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
