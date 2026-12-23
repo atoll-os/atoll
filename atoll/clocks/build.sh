@@ -9,10 +9,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-clocks.git
-COMMIT=72dabcc861260a7bfb856f2bfa1f4ebe3c57cdbb
+COMMIT=4e6b07382d2a7b45e0baee297594332f18a2947a
 DEBIAN=51.0-1
 DEBIAN_SHA=f4a97ee74faef93013a41ba4a65dd47e304a348b9cee7af28efb2604804ae245
-VERSION=51.0-1+atoll5
+VERSION=51.0-1+atoll6
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -60,7 +60,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Alarms set from outside while Clocks runs are kept.\n'
 	printf '  * A running timer keeps counting across suspend and wakes the phone.\n'
 	printf '  * An alarm rings with the sound chosen for it, not with the default one.\n'
-	printf '  * Alarms and timers say the media role Alarm.\n\n'
+	printf '  * Alarms and timers say the media role Alarm.\n'
+	printf '  * What rings has a window of its own with large buttons; a timer rings until stopped.\n'
+	printf '  * Clocks fits a phone, also with large text; deleting can be undone.\n'
+	printf '  * An alarm whose time passed before Undo does not ring late.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
