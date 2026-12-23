@@ -1,3 +1,16 @@
+atoll (0.1.38) unstable; urgency=medium
+
+  * Keyboard: a typing slip is corrected by the space bar or a punctuation
+    mark. The correction stands in bold in the suggestions before. Backspace
+    right after takes it back, and that word is left alone from then on.
+  * Keyboard: two spaces after a word become a full stop and a space.
+  * Keyboard: the letter you press shows on a card above your finger, but not
+    in a field that hides its text.
+  * Keyboard: slide on the space bar to move the text cursor, with a tick for
+    each step (with atoll-mobile-shell 51.2.mobile.8-0+atoll18).
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 23:41:45 +0100
+
 atoll (0.1.37) unstable; urgency=medium
 
   * The app and the on-screen keyboard move together, without a gap or a
