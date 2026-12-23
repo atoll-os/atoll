@@ -89,7 +89,7 @@ does not exist on Atoll, `unknown` when this document did not decide it.
 | Brightness | Backlight scale | Mutter `org.gnome.Mutter.DisplayConfig` backlight property | has | yes | MIT | skip | – |
 | Adaptive brightness | Auto brightness from the light sensor | gsettings `org.gnome.settings-daemon.plugins.power` `ambient-enabled` | has | yes | MIT | skip | – |
 | Dark theme | Light or dark style | gsettings `org.gnome.desktop.interface` `color-scheme` | has | yes | MIT | skip | – |
-| Screen timeout | 15 s … 30 min, never | gsettings `org.gnome.desktop.session` `idle-delay` | has (1 to 15 min, never; no 15 or 30 s) | yes | MIT | medium (15 and 30 s) | – |
+| Screen timeout | 15 s … 30 min, never | gsettings `org.gnome.desktop.session` `idle-delay` | has (1 to 15 min, never; no 15 or 30 s) | yes | MIT | done (`short-blank`, on a handset) | – |
 | Always On Display | Time, battery and notification icons on a black screen while off; update interval 5/15 min | gsettings `vibeos.Shell` `aod`, `aod-interval`; drawn by the extension's `aod.js` | no | no — aod.js is not imported by shell@atoll; OLED-only (`ns_panel_is_oled()`) | MIT | high | L |
 | Auto-rotate screen | Turns the screen with the device | gsettings `org.gnome.settings-daemon.plugins.touch` `orientation-lock` (inverted) | has (Displays, where the device has the sensor) | yes | MIT | skip | S |
 | Tap to wake | Wakes the screen with a double tap | `vibeos.Shell` `double-tap-wake`; read by the extension's power/wakeup module | no | no: nothing in shell@atoll reads the key | MIT | waits for a reader (fork PR #2) | S |
@@ -173,7 +173,7 @@ these are ideas only on Atoll. The gsettings keys are listed anyway so the owner
 One patch branch per pull request, branch from the fork's `atoll-51`, named after the fork's
 `PATCHES.md` style. Ordered by value per effort; the owner decides.
 
-As of `+atoll6`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
+As of `+atoll7`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
 sinks) and the word suggestions of 7 are in. 3 and 5 are open pull requests that wait for something
 that reads their keys. 8 is not started.
 

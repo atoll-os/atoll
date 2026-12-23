@@ -13,14 +13,14 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus
 # +atollN without Debian's epoch (a git tag cannot hold a colon), CHANGELOG_VERSION is the same with the epoch
 URL=https://github.com/atoll-os/gnome-control-center.git
-COMMIT=98d93d887c0961e91a720a12d9c60b9e6fdbeb50
+COMMIT=6e222b3835ea829ce5650790ccc1773f2484733e
 GVC_URL=https://gitlab.gnome.org/GNOME/libgnome-volume-control.git
 GVC=d2442f455844e5292cb4a74ffc66ecc8d7595a9f
 GXDP_URL=https://gitlab.gnome.org/GNOME/libgxdp.git
 GXDP=df896e3412b749947bc6f62a91a1aac8e6b6d19b
 DEBIAN=51.1-2
 DEBIAN_SHA=733998db45ac52dbf1cac82fc45349148847a6a9d072e4e38fca7e8ab3a838da
-VERSION=51.1-2+atoll6
+VERSION=51.1-2+atoll7
 CHANGELOG_VERSION=1:$VERSION
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -104,6 +104,10 @@ fi
 	printf '  * Atoll: the sound mode and the strength of the vibration come first in the\n'
 	printf '    Sound panel. On a phone, Color Management and Multitasking are only in the\n'
 	printf '    search.\n'
+	printf '  * Atoll: on a phone the screen can blank after 15 and 30 seconds. The Screen\n'
+	printf '    Lock page has a row to change the PIN or password, where\n'
+	printf '    atoll-set-own-password is installed. The Displays panel has a switch for the\n'
+	printf '    rotation button, which writes Atoll'"'"'s shell extension schema.\n'
 	printf '  * Debian'"'"'s patches are applied to the fork'"'"'s tree, with upstream'"'"'s gvc and libgxdp subprojects.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
