@@ -14,6 +14,7 @@ atoll (0.1.33) unstable; urgency=medium
     On a phone with both only Atoll's act.
   * Apps that keep the screen on through org.freedesktop.ScreenSaver, as some
     players and browsers do, can do so in the Atoll session.
+  * atoll-apps: depends on gnome-calls >= 51.1-1+atoll4.
   * tests: screensaver-proxy.sh, login-files.sh, bluetooth-dropins.sh,
     call-routing.sh and phone-files.sh, and VibeOS's three for the login's
     helpers.
