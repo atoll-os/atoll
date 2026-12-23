@@ -11,6 +11,8 @@ FAILS=0
 echo "$("$shell" --version), shell@atoll's small parts:"
 . "$here/headless-shell.sh"
 shell_setup
+# a rate of its own, which framelog must report
+SHELL_MONITOR=1080x2340@90
 cp "$here/gestures-client.js" "$t/"
 shell_run "$here/shell-parts.js"
 shell_report
