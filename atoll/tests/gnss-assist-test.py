@@ -268,9 +268,17 @@ world.refuse = True
 r = Run(directory())
 refused = r.says("did not take")
 world.refuse = False
-check("the modem refuses: tried again later, without a second download", refused and r.ended() and r.did() == (1, 1),
+check("the modem refuses: tried again later, with a new download", refused and r.ended() and r.did() == (2, 1),
       f"{r.did()} {r.text()}")
 r.stop()
+world.refuse = True
+r = Run(directory(0.5))
+refused = r.says("did not take")
+world.refuse, world.metered = False, 1
+check("the modem refuses and the network is metered: the same file again", refused and r.ended() and r.did() == (0, 1) and
+      world.given[-1][:3] == b"old", f"{r.did()} {r.text()}")
+r.stop()
+world.metered = 4
 world.supported = 0
 r = Run(directory())
 check("a modem without XTRA: it ends", r.ended() and r.did() == (0, 0), f"{r.did()} {r.text()}")
