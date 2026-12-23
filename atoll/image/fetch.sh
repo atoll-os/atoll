@@ -23,8 +23,8 @@
 # (archive/vibeos-archive-keyring.gpg, atoll/archive/atoll-archive-keyring.gpg) and the archive's address from the
 # .sources file next to it. Needs apt-get, gh (a token in GH_TOKEN) and the network; no root.
 #
-# Settings: SYSTEM_VERSION (0.1.8: the VibeOS release the image carries), MUTTER_VERSION, WEBKIT_VERSION,
-# MOBILE_VERSION (VibeOS's build the 0.1.8 image takes), ATOLL_MOBILE_VERSION (atoll-mobile-shell; build.sh's VERSION when unset), ATOLL_SETTINGS_VERSION (gnome-control-center, likewise), ATOLL_VERSION (Atoll's packages; the archive's newest
+# Settings: SYSTEM_VERSION (0.1.8: the VibeOS release the image carries), MUTTER_VERSION, WEBKIT_VERSION and
+# MOBILE_VERSION (VibeOS's builds; the archive's newest when unset), ATOLL_MOBILE_VERSION (atoll-mobile-shell; build.sh's VERSION when unset), ATOLL_SETTINGS_VERSION (gnome-control-center, likewise), ATOLL_VERSION (Atoll's packages; the archive's newest
 # when unset), ATOLL_DEBS (a directory with Atoll's packages built from this tree, taken instead of the archive's: a
 # pull request's image carries its own packages, also ones no release has yet).
 set -eu
@@ -33,8 +33,6 @@ repo=$(cd "$here/../.." && pwd)
 OUT=${1:?usage: fetch.sh DIR}
 SV=${SYSTEM_VERSION:-0.1.8}
 MUTTER_VERSION=${MUTTER_VERSION:-51.0-3+gp1}
-WEBKIT_VERSION=${WEBKIT_VERSION:-2.54.3-1+neo6}
-MOBILE_VERSION=${MOBILE_VERSION:-51.1.mobile.22-1+vibeos1}
 AMS_VERSION=${ATOLL_MOBILE_VERSION:-$(sed -n 's/^VERSION=//p' "$here/../mobile-shell/build.sh")}
 SET_VERSION=${ATOLL_SETTINGS_VERSION:-$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")}
 [ -n "$SET_VERSION" ] || { echo "no VERSION in atoll/settings/build.sh" >&2; exit 1; }
@@ -60,8 +58,11 @@ apt-get $A update
 dl() { d=$1; shift; (cd "$OUT/$d" && apt-get $A download "$@"); }
 
 dl mutter "libmutter-51-0=$MUTTER_VERSION" "gir1.2-mutter-51=$MUTTER_VERSION" "mutter-common=$MUTTER_VERSION" "mutter-common-bin=$MUTTER_VERSION"
-dl webkit "libwebkitgtk-6.0-4=$WEBKIT_VERSION" "libjavascriptcoregtk-6.0-1=$WEBKIT_VERSION"
-dl mobile "vibeos-mobile-shell=$MOBILE_VERSION"
+# these two at the version the archive has, which keeps only the newest: the image ends up without them, and a version
+# named here failed every image when VibeOS replaced 2.54.3-1+neo6 with 2.54.5-1+neo6 (2026-12-23). build-system.sh checks
+# that they are VibeOS's builds. mutter's version it wants exactly.
+dl webkit "libwebkitgtk-6.0-4${WEBKIT_VERSION:+=$WEBKIT_VERSION}" "libjavascriptcoregtk-6.0-1${WEBKIT_VERSION:+=$WEBKIT_VERSION}"
+dl mobile "vibeos-mobile-shell${MOBILE_VERSION:+=$MOBILE_VERSION}"
 if (cd "$OUT/atoll-shell" && apt-get $A download "atoll-mobile-shell=$AMS_VERSION") > "$S/ams.log" 2>&1; then
 	echo "fetch: atoll-mobile-shell $AMS_VERSION from Atoll's apt archive"
 else
