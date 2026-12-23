@@ -104,6 +104,7 @@ Files: shell-atoll/componentsync.js
        shell-atoll/keyboardoverlays.js
        shell-atoll/keyhaptics.js
        shell-atoll/language.js
+       shell-atoll/mipmaps.js
        shell-atoll/oskfocus.js
        shell-atoll/turns.js
        tests/componentsync-test.js
@@ -115,7 +116,7 @@ Comment: Copied from VibeOS's shell extension at 772f20d3
  (extension/componentsync.js, extension/gc.js, extension/language.js,
  extension/oskfocus.js, extension/turns.js, extension/keyboard/claims.js,
  extension/keyboard/motion.js, parts of extension/keyboard/keyboard.js,
- extension/keyhaptics.js, and componentsync.js, language-follow.js and rotation-turns.js of
+ extension/keyhaptics.js, extension/mipmaps.js, and componentsync.js, language-follow.js and rotation-turns.js of
  extension/tests), which is GPL-2.0-or-later, as the GNOME Shell extension
  is; the changes are noted in each file.
 License: GPL-2+
