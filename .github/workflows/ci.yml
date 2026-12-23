@@ -170,6 +170,10 @@ jobs:
         run: |
           mkdir -p /run/systemd/seats
           sh atoll/tests/hotspot-menu.sh
+      - name: location-tile.sh (the Location tile in a headless GNOME Shell, with a stand-in GeoClue)
+        run: |
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/location-tile.sh
       - name: oskfocus.sh (a tap on the focused field brings the keyboard back, in a headless GNOME Shell)
         run: |
           mkdir -p /run/systemd/seats
@@ -233,6 +237,8 @@ jobs:
         run: sh atoll/tests/lock-keeps-extension.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shell-parts.sh (the small parts on GNOME Shell's own objects)
         run: sh atoll/tests/shell-parts.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: location-tile.sh
+        run: sh atoll/tests/location-tile.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-shell.sh
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: oskfocus.sh

@@ -291,6 +291,14 @@ msgstr "Passwort"
 msgid "Hotspot Settings"
 msgstr "Hotspot-Einstellungen"
 
+#: shell-atoll/locationtile.js
+msgid "Location"
+msgstr "Standort"
+
+#: shell-atoll/locationtile.js
+msgid "In use"
+msgstr "Wird verwendet"
+
 #: shell-atoll/firstpin.js:190 shell-atoll/firstpin.js:213
 msgid "Next"
 msgstr "Weiter"
