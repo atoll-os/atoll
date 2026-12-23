@@ -2,6 +2,7 @@
 // Pascal Garber. Changes for Atoll: no key click (VibeOS's sounds.js) and no pause for VibeOS's own keyboard; it starts
 // feedbackd itself; the feedback is GNOME Shell's, not vibeos.Shell's; and a new layout's key is found among the rows it
 // collects, as its keys become its children only later (finishLayout()): a keyboard made after this part had no ticks.
+// And the steps of the text cursor tick, too, when a finger slides on the space bar (Atoll's shell, _moveCursor()).
 //
 // The on-screen keyboard's keys tick under the finger as it lands, as Gboard's do: feedbackd's shortest effect.
 //
@@ -54,6 +55,16 @@ export class KeyHaptics {
             return result;
         };
         this._patch(findKey(Main.keyboard._keyboard));
+
+        // Only Atoll's shell has it
+        const moveCursor = proto._moveCursor;
+        this._moveCursor = moveCursor;
+        if (moveCursor) {
+            proto._moveCursor = function (...args) {
+                tick();
+                return moveCursor.apply(this, args);
+            };
+        }
     }
 
     _patch(key) {
@@ -70,6 +81,8 @@ export class KeyHaptics {
 
     destroy() {
         Keyboard.Keyboard.prototype._addRowKeys = this._addRowKeys;
+        if (this._moveCursor)
+            Keyboard.Keyboard.prototype._moveCursor = this._moveCursor;
         if (this._keyProto)
             this._keyProto.press = this._press;
         this._keyProto = null;
