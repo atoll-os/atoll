@@ -23,7 +23,7 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
-MM=1.24.2-2+atoll1
+MM=1.24.2-2+atoll2
 GC=51.1-1+atoll2
 CA=51.0-1+atoll1
 JS=1.90.1-1+atoll1
