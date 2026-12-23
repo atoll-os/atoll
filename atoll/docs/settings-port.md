@@ -45,7 +45,7 @@ does not exist on Atoll, `unknown` when this document did not decide it.
 | Saved networks, forget, auto reconnect | Manages saved networks per connection | NM connection settings (autoconnect) | has | yes | MIT | skip | – |
 | Add network | Hidden networks, WPA3 Personal, WPA/WPA2 Enterprise (EAP, CA certificates) | NM connection | has | yes | MIT | skip | – |
 | Per-network details | Shows IP, router, IPv6, signal, frequency, security, MAC | NM device/AP properties (info only) | has | yes | MIT | skip | – |
-| Hotspot SSID, password, band | Shares mobile data over Wi-Fi; band picker: automatic, 2.4 GHz, 5 GHz; lists connected clients | NM connection (wireless band property); clients from NM AP list | hotspot without band or clients | yes | MIT | high (band, clients) | S |
+| Hotspot SSID, password, band | Shares mobile data over Wi-Fi; band picker: automatic, 2.4 GHz, 5 GHz; lists connected clients | NM connection (wireless band property); clients from NM AP list | hotspot without band or clients | yes | MIT | band done (`hotspot-band`); clients high | S |
 | Mobile data | Turns the modem's data on and off | NM wwan enabled | has | yes | MIT | skip | – |
 | Ask for the SIM PIN | Asks for the SIM PIN at startup | gsettings `org.gnome.settings-daemon.plugins.wwan` `unlock-sim` | has (wwan SIM lock) | yes | MIT | skip | – |
 | Access point names (APN) | Lists carrier and user APNs, activates one | NM gsm connections | has (wwan APN dialog) | yes | MIT | skip | – |
@@ -72,10 +72,10 @@ does not exist on Atoll, `unknown` when this document did not decide it.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Media volume, output device, microphone | Sets stream and device volumes | libpulse (PipeWire's pulse server) | has | yes | MIT | skip | – |
 | Louder than 100 % | Extends the media slider to 150 % | gsettings `org.gnome.desktop.sound` `allow-volume-above-100-percent` | has | yes | MIT | skip | – |
-| Sound mode | Sound / Vibrate / Mute, globally | gsettings `org.sigxcpu.feedbackd` `profile` (`full`/`quiet`/`silent`) | no | yes (feedbackd is in the base image list) | MIT | high | M |
-| Vibration intensity | Sets how hard the motor drives ticks and calls | feedbackd `max-haptic-strength`; motor detected via input device force feedback (`ns-motor.c`) | no | yes | MIT | high | S |
+| Sound mode | Sound / Vibrate / Mute, globally | gsettings `org.sigxcpu.feedbackd` `profile` (`full`/`quiet`/`silent`) | no | yes (feedbackd is in the base image list) | MIT | done (`sound-mode`) | M |
+| Vibration intensity | Sets how hard the motor drives ticks and calls | feedbackd `max-haptic-strength`; motor detected via input device force feedback (`ns-motor.c`) | no | yes | MIT | done (`haptic-strength`) | S |
 | Vibrate while ringing | Calls vibrate as well as ring in Sound mode | gsettings `vibeos.Dialer` `vibrate-when-ringing` | no | unknown — consumer is VibeOS's dialer | MIT | medium | S |
-| Ring volume, alarm volume | Separate volume scales for calls and alarms | gsettings `vibeos.Dialer` `ring-volume`, `vibeos.Clock` `alarm-volume` | no | unknown — consumers are VibeOS's dialer and clock; Atoll's clocks fork exists (gnome-clocks 51.0-1+atoll4) | MIT | high | M |
+| Ring volume, alarm volume | Separate volume scales for calls and alarms | gsettings `vibeos.Dialer` `ring-volume`, `vibeos.Clock` `alarm-volume` | no | yes: WirePlumber's sinks for the two roles (`input.loopback.sink.role.*`), not the VibeOS keys | MIT | done (`role-volumes`) | M |
 | Ringtones and alarm sound | Picks ringtone, notification sound, alarm sound with previews | `vibeos.Dialer` `ringtone`, `vibeos.Shell` `notification-sound`, `vibeos.Clock` `default-alarm-ringtone`; files from `sounds/` (Apache-2.0) | alert sound only | unknown — same consumers | MIT (lists Apache-2.0 audio) | medium | M |
 | Dial pad tones | Touch tones while dialing | `vibeos.Dialer` `dtmf-tone-when-dialing` | no | unknown | MIT | medium | S |
 | Screen locking sound | Sound at lock and unlock | `vibeos.Shell` `lockscreen-sounds`; played by VibeOS's extension (`locksound.js`) | no | yes: `org.gnome.shell.extensions.atoll` `lock-sounds`, `shell-atoll/locksound.js` | MIT | done (`system-sounds`) | S |
@@ -89,10 +89,10 @@ does not exist on Atoll, `unknown` when this document did not decide it.
 | Brightness | Backlight scale | Mutter `org.gnome.Mutter.DisplayConfig` backlight property | has | yes | MIT | skip | – |
 | Adaptive brightness | Auto brightness from the light sensor | gsettings `org.gnome.settings-daemon.plugins.power` `ambient-enabled` | has | yes | MIT | skip | – |
 | Dark theme | Light or dark style | gsettings `org.gnome.desktop.interface` `color-scheme` | has | yes | MIT | skip | – |
-| Screen timeout | 15 s … 30 min, never | gsettings `org.gnome.desktop.session` `idle-delay` | has | yes | MIT | skip | – |
+| Screen timeout | 15 s … 30 min, never | gsettings `org.gnome.desktop.session` `idle-delay` | has (1 to 15 min, never; no 15 or 30 s) | yes | MIT | medium (15 and 30 s) | – |
 | Always On Display | Time, battery and notification icons on a black screen while off; update interval 5/15 min | gsettings `vibeos.Shell` `aod`, `aod-interval`; drawn by the extension's `aod.js` | no | no — aod.js is not imported by shell@atoll; OLED-only (`ns_panel_is_oled()`) | MIT | high | L |
-| Auto-rotate screen | Turns the screen with the device | gsettings `org.gnome.settings-daemon.plugins.touch` `orientation-lock` (inverted) | no (only a shell quick toggle) | yes | MIT | medium | S |
-| Tap to wake | Wakes the screen with a double tap | `vibeos.Shell` `double-tap-wake`; read by the extension's power/wakeup module | no | unknown — powerkey.js is imported by shell@atoll; confirm which module reads the key | MIT | high | S |
+| Auto-rotate screen | Turns the screen with the device | gsettings `org.gnome.settings-daemon.plugins.touch` `orientation-lock` (inverted) | has (Displays, where the device has the sensor) | yes | MIT | skip | S |
+| Tap to wake | Wakes the screen with a double tap | `vibeos.Shell` `double-tap-wake`; read by the extension's power/wakeup module | no | no: nothing in shell@atoll reads the key | MIT | waits for a reader (fork PR #2) | S |
 | Night light | Amber tint; schedule none/sunset/custom; start, end, intensity | gsettings `org.gnome.settings-daemon.plugins.color` `night-light-*` | has | yes | MIT | skip | – |
 | Display size | Android-style size steps over the panel's scale | gsettings `vibeos.Interface` `display-size` (native mm + step), applied as a mutter scale change (VibeOS's `displaychange.js` asks mutter; Atoll dropped it) | partly (fractional scale rows) | no — `vibeos.Interface` is a VibeOS schema; the consumer is the extension module | MIT | medium | M |
 | Font size | Steps 0.85–2.0 | gsettings `org.gnome.desktop.interface` `text-scaling-factor` | has (universal-access text size) | yes | MIT | skip | – |
@@ -133,7 +133,7 @@ these are ideas only on Atoll. The gsettings keys are listed anyway so the owner
 | Restart after a language change | Restarts the session so open apps change language | `org.freedesktop.login1` `Reboot`/`PowerOff` row | no | yes | MIT | medium | S |
 | Keyboard layouts | Adds and removes XKB layouts | gsettings `org.gnome.desktop.input-sources` `sources` | has | yes | MIT | skip | – |
 | On-screen keyboard choice | VibeOS keyboard or GNOME keyboard | `vibeos.Shell` `keyboard` | no | unknown — keyboard shell module is imported by shell@atoll | MIT | medium | M |
-| Text correction | Auto-correction, correction suggestions, next-word suggestions | `vibeos.Shell` `keyboard-autocorrect`, `keyboard-suggestions`, `keyboard-next-word` | no | unknown — wordsuggestions.js and keyboardshell.js are imported by shell@atoll; the keys are in the `vibeos.Shell` schema | MIT | medium | S |
+| Text correction | Auto-correction, correction suggestions, next-word suggestions | `vibeos.Shell` `keyboard-autocorrect`, `keyboard-suggestions`, `keyboard-next-word` | no | partly: `org.gnome.shell.extensions.atoll` `word-suggestions`; the rest unknown | MIT | suggestions done (`keyboard-settings`); rest medium | S |
 | Terminal keys | Esc, Tab, Ctrl, Alt, arrows above the OSK | `vibeos.Shell` `keyboard-extra-keys` | no | unknown — same modules | MIT | medium | S |
 | Show on-screen keyboard | OSK also with a hardware keyboard | `org.gnome.desktop.a11y.applications` `screen-keyboard-enabled` | has | yes | MIT | skip | – |
 | Gestures (power key actions) | Double-press power opens an app; side button opens an app; press & hold opens the power menu, a digital assistant or stay-awake | `vibeos.Shell` `power-double-press-app`, `side-key-app`, `power-key-hold`; read by the extension's `keylaunch.js` | no | unknown — shell@atoll imports powerkey.js (wake) but not keylaunch.js; side key needs `NS_CAP_SIDE_KEY` | MIT | high | M |
@@ -165,13 +165,17 @@ these are ideas only on Atoll. The gsettings keys are listed anyway so the owner
 | App storage and cache | App size, user data, cache, total; clear cache | computed sizes (info); clear runs per app | partly | yes | MIT | low | M |
 | Android apps | Start Android to manage permissions, storage, uninstall; version, memory | managed by the Android side (info) | no | no | MIT | skip | – |
 | Default apps | Browser, email, calendar, music, video, photos | freedesktop mimeapps via `g_app_info_set_as_default_for_type` | has | yes | MIT | skip | – |
-| Emergency alerts | Extreme, severe, public safety, Amber, test alerts on/off | gsettings `org.freedesktop.cbd` `levels` (a string-array flag); row shown only when ModemManager has `Modem.CellBroadcast` | no | unknown — the consumer is the cbd daemon in `vibeos-daemons`, not in Atoll's package list | MIT | high | M |
+| Emergency alerts | Extreme, severe, public safety, Amber, test alerts on/off | gsettings `org.freedesktop.cbd` `levels` (a string-array flag); row shown only when ModemManager has `Modem.CellBroadcast` | no | no: `cellbroadcastd` is not in the image | MIT | waits for the daemon (fork PR #6) | M |
 | Online accounts | Google, Microsoft 365 (OAuth in browser), Nextcloud, WebDAV, IMAP/SMTP mail with server lookups, Kerberos; add, sign in, remove | GNOME Online Accounts `goa-daemon` (`AddAccount`, `EnsureCredentials`); server checks reworked from GOA (`ns-accounts-net.c`) | has | yes | MIT (ns-accounts-net: from GOA, check) | skip | – |
 
 ## The first eight ports
 
 One patch branch per pull request, branch from the fork's `atoll-51`, named after the fork's
 `PATCHES.md` style. Ordered by value per effort; the owner decides.
+
+As of `+atoll6`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
+sinks) and the word suggestions of 7 are in. 3 and 5 are open pull requests that wait for something
+that reads their keys. 8 is not started.
 
 | # | Port | Branch | Why first | Effort |
 | --- | --- | --- | --- | --- |

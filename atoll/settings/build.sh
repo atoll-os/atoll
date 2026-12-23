@@ -13,14 +13,14 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus
 # +atollN without Debian's epoch (a git tag cannot hold a colon), CHANGELOG_VERSION is the same with the epoch
 URL=https://github.com/atoll-os/gnome-control-center.git
-COMMIT=53a9cac39c78a8448fc2d96570a7ad721541052e
+COMMIT=98d93d887c0961e91a720a12d9c60b9e6fdbeb50
 GVC_URL=https://gitlab.gnome.org/GNOME/libgnome-volume-control.git
 GVC=d2442f455844e5292cb4a74ffc66ecc8d7595a9f
 GXDP_URL=https://gitlab.gnome.org/GNOME/libgxdp.git
 GXDP=df896e3412b749947bc6f62a91a1aac8e6b6d19b
 DEBIAN=51.1-2
 DEBIAN_SHA=733998db45ac52dbf1cac82fc45349148847a6a9d072e4e38fca7e8ab3a838da
-VERSION=51.1-2+atoll5
+VERSION=51.1-2+atoll6
 CHANGELOG_VERSION=1:$VERSION
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -99,6 +99,11 @@ fi
 	printf '  * Atoll: the Sound panel has sliders for the volume of the ringtone and of the\n'
 	printf '    alarm, and its output slider is for the media volume, where WirePlumber has\n'
 	printf '    a sink for each.\n'
+	printf '  * Atoll: more panels fit a phone'"'"'s width: rows show their whole value, and the\n'
+	printf '    dialogs of the network and mobile network panels are sheets.\n'
+	printf '  * Atoll: the sound mode and the strength of the vibration come first in the\n'
+	printf '    Sound panel. On a phone, Color Management and Multitasking are only in the\n'
+	printf '    search.\n'
 	printf '  * Debian'"'"'s patches are applied to the fork'"'"'s tree, with upstream'"'"'s gvc and libgxdp subprojects.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
