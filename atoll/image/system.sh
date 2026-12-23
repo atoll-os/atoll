@@ -18,8 +18,8 @@
 #     that script removes gnome-control-center, aborts if it is installed, and has vibeos-settings Conflict with it.
 #     vibeos-settings goes first, repacked as +atoll1 without the Conflicts and the files the fork owns
 #     (settings/repack-vibeos-settings.sh), then the fork and atoll-apps in one apt run
-#   - the packages of system-packages.atoll at Debian's version, at least the one named there (WebKitGTK, in place of
-#     VibeOS's +neoN)
+#   - the packages of system-packages.atoll at Debian's version, at least the one named there (WebKitGTK and mutter,
+#     in place of VibeOS's +neoN and +gpN)
 #   - Plymouth's theme is atoll (atoll-branding's, /etc/plymouth/plymouthd.conf), os-release says ID=atoll
 #     (atoll-os-release's diversion, from the package itself)
 #   - the user's session is ATOLL_DEFAULT_SESSION (atoll when unset); VibeOS's session stays installed and offered
@@ -84,14 +84,16 @@ mount -o loop "$O/system/rootfs.img" "$M"
 # exactly theirs, from Atoll's archive (atoll-archive-keyring, installed by build-system.sh, brings its source and
 # pin). Some of those sort before the build they replace (ModemManager's +atoll1 before VibeOS's +surya3, Calls'
 # before Debian's +b1): --allow-downgrades
-ADD=$(awk '$1 == "pkg" { printf "%s ", $2 }' "$here/system-packages.atoll")
+# (/unstable: Debian's, also where VibeOS's build of the same version sorts after it, as mutter's +gp1; build-system.sh
+# holds that one)
+ADD=$(awk '$1 == "pkg" { printf "%s/unstable ", $2 }' "$here/system-packages.atoll")
 OWN=$(awk '$1 == "pkg" { printf "%s=%s ", $2, $3 }' "$here/archive-builds.atoll")
 mkdir -p "$M/tmp/ams" "$M/tmp/late"; cp "$AMS" "$M/tmp/ams/"; cp "$IN"/late/*.deb "$M/tmp/late/"
 [ ! -e "$M/etc/resolv.conf" ] && [ ! -L "$M/etc/resolv.conf" ] || mv "$M/etc/resolv.conf" "$M/etc/resolv.conf.atoll"
 cp -L /etc/resolv.conf "$M/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"
 chroot "$M" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive \
-	ADD="$ADD" OWN="$OWN" sh -c 'apt-get -q update &&
+	ADD="$ADD" OWN="$OWN" sh -c 'apt-get -q update && { [ -z "$ADD" ] || apt-mark unhold $(printf "%s\n" $ADD | sed "s|/.*||"); } &&
 		apt-get -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef install /tmp/late/vibeos-settings_*.deb &&
 		apt-get -y -q --no-install-recommends --allow-remove-essential --allow-downgrades -o Dpkg::Options::=--force-confdef install /tmp/ams/*.deb /tmp/late/gnome-control-center*.deb /tmp/late/atoll-apps_*.deb vibeos-mobile-shell- $ADD $OWN'
 rm -rf "$M/tmp/ams" "$M/tmp/late" "$M/usr/sbin/policy-rc.d" "$M"/var/lib/apt/lists/*_*

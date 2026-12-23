@@ -46,7 +46,7 @@ SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
 repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" gnome-calls="$GC" atoll-session=0.1.3
-repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 \
+repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 libmutter-51-0=51.0-5+gp1 \
 	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1 \
 	libwebkitgtk-6.0-4="$NEO" libjavascriptcoregtk-6.0-1="$NEO" \
 	libwebkitgtk-6.0-4=2.54.9-1+neo7 libjavascriptcoregtk-6.0-1=2.54.9-1+neo7
@@ -111,14 +111,16 @@ want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to A
 root gc-nopref; status gc-nopref install gnome-calls 51.1-1
 want "gnome-calls without the file: Debian's +b1 sorts after +atoll2 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
 
-root mu "$PREF"; status mu hold libmutter-51-0 51.0-3+gp1
-want "mutter +gp1 held (the phones today): the hold stays until it is lifted, the pin does not override it" "$(upgrade mu)" ""
-root mu-free "$PREF"; status mu-free install libmutter-51-0 51.0-3+gp1
-want "mutter +gp1 not held: the pin replaces the hold, only a newer +gpN comes" "$(upgrade mu-free)" "libmutter-51-0 51.0-3+gp2;"
+root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
+want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
+root mu "$PREF"; status mu install libmutter-51-0 51.0-3+gp1
+want "mutter +gp1 not held: Debian's 51.0-4, not VibeOS's +gp2" "$(upgrade mu)" "libmutter-51-0 51.0-4;"
+root mu-new "$PREF"; status mu-new install libmutter-51-0 51.0-5+gp1
+want "mutter +gp1 newer than Debian's: no downgrade" "$(upgrade mu-new)" ""
 root mu-deb "$PREF"; status mu-deb install libmutter-51-0 51.0-4
-want "Debian's newer mutter installed: back to VibeOS's build" "$(upgrade mu-deb)" "libmutter-51-0 51.0-3+gp2;"
-root mu-nopref; status mu-nopref install libmutter-51-0 51.0-3+gp2
-want "mutter without the file: Debian's 51.0-4 (why the pin)" "$(upgrade mu-nopref)" "libmutter-51-0 51.0-4;"
+want "Debian's mutter installed: it stays, VibeOS's 51.0-5+gp1 does not come" "$(upgrade mu-deb)" ""
+root mu-nopref; status mu-nopref install libmutter-51-0 51.0-4
+want "mutter without the file: VibeOS's 51.0-5+gp1 (why the pin)" "$(upgrade mu-nopref)" "libmutter-51-0 51.0-5+gp1;"
 
 # VibeOS's own packages: what the phone has stays, nothing newer and nothing new comes from VibeOS's archive
 root vo "$PREF"; status vo install gnome-shell-extension-vibeos 1:0.1.8; status vo install vibeos-launcher 1:0.1.8
@@ -153,6 +155,7 @@ if [ -r "$VIBEOS" ]; then
 	# a phone with +neo6 held: atoll-archive-keyring's postinst starts VibeOS's vibeos-unhold-builds, then the upgrade.
 	# systemd-run is a stand-in that runs the command, apt-mark one that edits the made-up status
 	root wk-held "$VIBEOS" "$PREF"; wk wk-held hold "$NEO"; status wk-held hold libmutter-51-0 51.0-3+gp1
+	status wk-held hold gnome-calls 51.1-1
 	want "+neo6 held: nothing comes before the hold is lifted" "$(upgrade wk-held)" ""
 	mkdir -p "$t/bin"
 	printf '#!/bin/sh\nexec /usr/bin/dpkg-query --admindir="%s" "$@"\n' "$t/root-wk-held/admin" > "$t/bin/dpkg-query"
@@ -163,15 +166,20 @@ if [ -r "$VIBEOS" ]; then
 	S
 	cat > "$t/bin/systemd-run" <<-'S'
 	#!/bin/sh
-	while case ${1:-} in --*) true ;; *) false ;; esac; do shift; done
+	while case ${1:-} in --*) true ;; *) false ;; esac; do
+		case $1 in --setenv=*) export "${1#--setenv=}" ;; esac
+		shift
+	done
 	exec "$@"
 	S
 	cp "$here/../../archive/vibeos-unhold-builds" "$t/bin/unhold"; chmod 755 "$t/bin"/*
 	sed -e "s|/usr/libexec/vibeos-archive-keyring/vibeos-unhold-builds|$t/bin/unhold|" -e "s|/run/systemd/system|$t/bin|" \
+		-e "s|/etc/apt/preferences.d|$t/root-wk-held/prefs|" \
 		"$here/../debian/atoll-archive-keyring.postinst" > "$t/postinst"
-	PATH="$t/bin:$PATH" VIBEOS_BUILDS_PREF="$VIBEOS" VIBEOS_UNHOLD_TRIES=1 sh "$t/postinst" configure 0.1.30 ||
+	PATH="$t/bin:$PATH" VIBEOS_UNHOLD_TRIES=1 sh "$t/postinst" configure 0.1.30 ||
 		bad "atoll-archive-keyring's postinst: exit $?"
-	want "+neo6 held, after the postinst: sid's; mutter's hold stays" "$(upgrade wk-held)" "$WKUP"
+	want "+neo6 and mutter +gp1 held, after the postinst: sid's; a hold on Debian's version stays" "$(upgrade wk-held)" \
+		"libjavascriptcoregtk-6.0-1 $WK;libmutter-51-0 51.0-4;libwebkitgtk-6.0-4 $WK;"
 	rm "$t/bin/unhold"
 	PATH="$t/bin:$PATH" sh "$t/postinst" configure "" && ok "the postinst without VibeOS's helper (a computer)" ||
 		bad "the postinst fails without VibeOS's helper"

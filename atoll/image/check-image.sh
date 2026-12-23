@@ -13,7 +13,7 @@
 #     +atoll1 repack (no Conflicts with the fork), owner of /usr/bin/vibeos-settings
 #   - the packages of system-packages.atoll at least at the version named there, those of archive-builds.atoll
 #     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at exactly that version and not held
-#   - no WebKitGTK of VibeOS's (+neoN): Debian's, which has the security fixes
+#   - no WebKitGTK or mutter of VibeOS's (+neoN, +gpN): Debian's, which get the security fixes
 #   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
@@ -70,9 +70,9 @@ while read -r k p want; do
 	st=$(status "$p")
 	if [ "$st" = "ii " ] && [ "$v" = "$want" ]; then ok "$p $v (archive-builds.atoll), not held"; else fail "$p is not installed at $want, or held (found: ${v:-none}, status '$st')"; fi
 done < "$here/archive-builds.atoll"
-neo=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' '*webkit*' '*javascriptcore*' 2>/dev/null |
-	awk '$1 ~ /^.i/ && $NF ~ /\+neo/ { printf "%s %s; ", $(NF - 1), $NF }')
-if [ -z "$neo" ]; then ok "WebKitGTK is Debian's, no +neo build of VibeOS's"; else fail "VibeOS's WebKitGTK is installed: $neo"; fi
+vib=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' '*webkit*' '*javascriptcore*' '*mutter*' 2>/dev/null |
+	awk '$1 ~ /^.i/ && $NF ~ /\+(neo|gp)[0-9]/ { printf "%s %s; ", $(NF - 1), $NF }')
+if [ -z "$vib" ]; then ok "WebKitGTK and mutter are Debian's, no +neo or +gp build of VibeOS's"; else fail "VibeOS's builds are installed: $vib"; fi
 for p in $(sed 's/#.*//' "$here/left-out.atoll"); do
 	case "$(status "$p")" in ""|un*) ok "$p is not in the image" ;; *) fail "$p is in the image (left-out.atoll)" ;; esac
 done

@@ -8,8 +8,8 @@ APT::Periodic::Download-Upgradeable-Packages "0";
 APT::Periodic::Unattended-Upgrade "0";
 
 // Debian's default names the codename of os-release, and Atoll's has none, so nothing of Debian's would match.
-// VibeOS's archive is not a source of updates, whatever package it offers; a build of its that atoll-builds.pref pins
-// over Debian's (mutter) stays as it is
+// VibeOS's archive is not a source of updates, whatever package it offers; one of its builds that is
+// installed stays until Debian or Atoll has a newer version that no pin is against
 #clear Unattended-Upgrade::Origins-Pattern;
 #clear Unattended-Upgrade::Allowed-Origins;
 Unattended-Upgrade::Origins-Pattern {

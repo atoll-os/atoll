@@ -13,12 +13,14 @@ Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* li
 Pin: release o=Atoll
 Pin-Priority: 1002
 
-# VibeOS's mutter 51.0-3+gp1 (its apt archive, component mutter) against Debian's newer mutter, which has the same
-# priority 500 and wins by its version: the hold on these four packages kept it out. As VibeOS's pin does for its
-# other builds, 1001 holds the phone on the +gpN build (a newer +gpN replaces an older one) with no hold.
+# mutter is Debian's: VibeOS's 51.0-3+gp1 has changes for a phone's session, and Atoll's session runs the mutter in
+# /opt/gnome-mobile. What uses this one is Debian's GNOME Shell, for the login screen and the plain GNOME session.
+# 100 is below Debian's 500, so no +gpN replaces Debian's, and one that is installed goes with Debian's next version;
+# apt does not go down to 51.0-3 for it, which has the same security fixes. The hold VibeOS's image put on these four
+# is lifted by atoll-archive-keyring's postinst, which finds them by this stanza (names on one line).
 Package: libmutter-51-0 gir1.2-mutter-51 mutter-common mutter-common-bin
 Pin: version /\+gp[0-9]+$/
-Pin-Priority: 1001
+Pin-Priority: 100
 
 # WebKitGTK 6.0 (GNOME Web, VibeOS's Browser) is Debian's: VibeOS's 2.54.3-1+neo6 lacks the security fixes of 2.54.4,
 # and vibeos-builds.pref pins it at 1001, over every newer version of Debian's. 1002 for sid's build is over that. A
@@ -31,8 +33,7 @@ Pin-Priority: 1002
 # VibeOS's own packages stay at the release the phone has (Atoll's images carry 0.1.8): Atoll is a distribution of its
 # own, no longer built on VibeOS. A newer VibeOS would also change the extension Atoll's session runs and add
 # packages Atoll does not ship. -1 keeps every version from VibeOS's archive out, so apt neither upgrades what is
-# installed nor installs anything new from there; what is installed stays until Atoll replaces it. VibeOS's build of
-# Debian's mutter is not named here: its pin above decides it until Atoll builds its own.
+# installed nor installs anything new from there; what is installed stays until Atoll replaces it.
 Package: vibeos* libvibeos* gnome-shell-extension-vibeos sim-apn libspongy* gir1.2-spongy-1 libtonal* fonts-vibeos-*
 Pin: release o=VibeOS
 Pin-Priority: -1

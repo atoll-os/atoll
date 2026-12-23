@@ -2,7 +2,7 @@
 # fetch.sh DIR: the inputs of image/build-system.sh, as DIR (new) holds them:
 #   vdebs/   VibeOS's packages of the release SYSTEM_VERSION (VDEBS), from its GitHub release, checked against its SHA256SUMS,
 #            without those of left-out.atoll
-#   mutter/  mutter 51.0-3+gp1 (MUTTER), from VibeOS's apt archive
+#   mutter/  mutter 51.0-3+gp1 (MUTTER), from VibeOS's apt archive: as webkit/ below, system.sh puts Debian's in its place
 #   webkit/  WebKitGTK 6.0 +neoN (WEBKIT), from the same archive: build-system.sh insists on it, system.sh puts
 #            Debian's in its place afterwards (system-packages.atoll)
 #   mobile/  vibeos-mobile-shell (MOBILE_DEB), from the same archive: VibeOS's build-system.sh takes no other name
