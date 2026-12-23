@@ -41,7 +41,7 @@ Carried in this tree (`atoll/shell-atoll/`); nothing is imported from `shell@vib
 | mipmaps | Skips mipmap rebuilds for windows drawn small | unclear | `atoll/shell-atoll/mipmaps.js` |
 | framelog | Writes frame times to the journal while a runtime file exists | both | `atoll/shell-atoll/framelog.js` |
 | oskfocus | Opens the on-screen keyboard for a tapped text field, also where the app never asks | unclear (the purpose is touch-only) | `atoll/shell-atoll/oskfocus.js` |
-| keyhaptics | Starts feedbackd; the on-screen keyboard's keys tick under the finger | unclear (without a motor nothing ticks) | `atoll/shell-atoll/keyhaptics.js` |
+| keyhaptics | Starts feedbackd; the on-screen keyboard's keys tick under the finger, and so do the steps of the text cursor when a finger slides on the space bar | unclear (without a motor nothing ticks) | `atoll/shell-atoll/keyhaptics.js` |
 | keyboardmotion | The keyboard's slide, told to apps by keyboardshell.js | phone-only | `atoll/shell-atoll/keyboardmotion.js` |
 | turns | The phone turn math the rotation suggestion uses | unclear | `atoll/shell-atoll/turns.js` |
 
