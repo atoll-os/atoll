@@ -1,0 +1,6 @@
+phone/60-atoll-bluetooth.conf usr/share/wireplumber/wireplumber.conf.d
+phone/60-atoll-no-v4l2.conf usr/share/wireplumber/wireplumber.conf.d
+phone/60-atoll-web-volume.conf usr/share/wireplumber/wireplumber.conf.d
+phone/63-atoll-call-routing.conf usr/share/wireplumber/wireplumber.conf.d
+phone/call-routing.lua usr/share/wireplumber/scripts/atoll
+phone/zz-atoll-lid.conf usr/lib/systemd/logind.conf.d
