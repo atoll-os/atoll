@@ -10,7 +10,7 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-contacts.git
-COMMIT=403d6504d2a1a93b3e3411d6fc506b4f6eb30beb
+COMMIT=06bee07b8873d7e20eb76d7744d4f58d585a2b62
 DEBIAN=51.0-1
 DEBIAN_SHA=0d4d9daabe13363bde750410ca1d8b267f79739ab9977564a6c86bae2162de33
 VERSION=51.0-1+atoll1
@@ -62,7 +62,7 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 {
 	printf 'gnome-contacts (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Contacts for a phone (atoll-os/gnome-contacts, PATCHES.md).\n'
-	printf '  * Call, write and send mail from a contact; swipe a row, or long press for a menu.\n'
+	printf '  * Call, write and send mail from a contact; swipe a row to write, long press for a menu.\n'
 	printf '  * Sections by letter, search and add at the bottom edge of a narrow window.\n'
 	printf '  * Pull the list down to sync online address books.\n'
 	printf '  * Labels of numbers and addresses show in every language.\n'
