@@ -219,6 +219,9 @@ def choice(pkg, allowed):
 def look(state, fetch=False):
     """What is waiting, into the state. Waiting is what unattended-upgrades chose and downloaded, so what the person is
     told is what the installation brings, and it needs no network any more."""
+    # not from apt's cache file: apt takes it for current while dpkg's status has the same size and the same second, as
+    # it can have after 1.0 became 1.1, and what was just installed would still be waiting
+    apt_pkg.config.set("Dir::Cache::pkgcache", "")
     cache = apt.Cache()
     allowed = origins()
     archives = apt_pkg.config.find_dir("Dir::Cache::archives")
