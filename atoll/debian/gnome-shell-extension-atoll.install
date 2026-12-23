@@ -5,6 +5,7 @@ shell-atoll/keyboardclaims.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardmotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardoverlays.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyhaptics.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/keypreview.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/framelog.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mipmaps.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mixer.js usr/share/gnome-shell/extensions/shell@atoll
