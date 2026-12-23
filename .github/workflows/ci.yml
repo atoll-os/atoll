@@ -27,7 +27,8 @@ jobs:
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
             gnome-settings-daemon-common gir1.2-gnomeqr-4.0 alsa-utils pipewire wireplumber libpipewire-0.3-dev \
-            bluez bluez-obexd umockdev udev locales xdg-user-dirs pipewire-pulse pulseaudio-utils
+            pipewire-pulse pulseaudio-utils feedbackd libcanberra-pulse sound-theme-freedesktop \
+            bluez bluez-obexd umockdev udev locales xdg-user-dirs
       - name: Build
         working-directory: atoll
         run: dpkg-buildpackage -us -uc -b
@@ -113,6 +114,10 @@ jobs:
         run: sh atoll/tests/call-routing.sh "$(ls atoll-phone_*.deb)" "$(ls atoll-session_*_all.deb)"
       - name: call-routing.sh beside VibeOS's call routing (exactly one acts)
         run: sh atoll/tests/call-routing.sh "$(ls atoll-phone_*.deb)" "$(ls atoll-session_*_all.deb)" beside
+      - name: role-volumes.sh on the package (the ringtone's and the alarm's own volume, real WirePlumber and feedbackd)
+        run: sh atoll/tests/role-volumes.sh "$(ls atoll-phone_*.deb)"
+      - name: role-volumes.sh beside VibeOS's scripts
+        run: sh atoll/tests/role-volumes.sh "$(ls atoll-phone_*.deb)" beside
       - name: geoclue-conf.sh on the package (where a position may come from, as the real GeoClue reads it)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/geoclue-conf.sh "$(ls atoll-location_*.deb)"
       - name: journald.sh on the package
