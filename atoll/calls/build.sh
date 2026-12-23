@@ -2,33 +2,39 @@
 # build.sh [OUTDIR]: GNOME Calls (the atoll-os/calls fork) as a Debian package,
 # built from a pinned commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root
 # INSIDE a debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by
-# default) gets the .deb and the source tarball (the GPL asks for the corresponding source).
+# default) gets the .deb and the source tarball (the GPL asks for the corresponding source), and in OUTDIR/priel the
+# packages of Priel it was built with: Priel is not in Debian, ../priel/build.sh builds them first.
 # Settings: JOBS (the container's cores).
 set -eu
 
 # the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits (the call window's own app ID, the
-# emergency numbers, and a libcall-ui wrap that points to atoll-os/libcall-ui, whose WirePlumber audio handler is what
-# the speaker button needs on the 6T). DEBIAN is the Debian version of that
-# upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
+# emergency numbers, a call window and a history made for a phone, and a libcall-ui wrap that points to
+# atoll-os/libcall-ui, whose WirePlumber audio handler is what the speaker button needs on the 6T). DEBIAN is the
+# Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=05f43a88970ccb6a39f91582c1429180b0462edf
+COMMIT=816c1e432ea4e62acc89154fc51b824e0913c88e
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll5
+VERSION=51.1-1+atoll6
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
 out=$(cd "${1:-out}" && pwd)
 arch=$(dpkg --print-architecture)
-# nocheck: the tests need a session bus, which the container has not; the workflow only runs gnome-calls --version
-export DEB_BUILD_OPTIONS="parallel=${JOBS:-$(nproc)} nocheck"
+# the fork's tests run in the build (dh_auto_test, which brings its own display), but for the two Debian leaves out
+export DEB_BUILD_OPTIONS="parallel=${JOBS:-$(nproc)}"
 log() { echo "build.sh: $*"; }
 t0=$(date +%s)
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper
+
+# Priel, in a shell of its own: its build has other settings
+sh "$here/../priel/build.sh" "$out/priel"
+apt-get install -y -qq --no-install-recommends "$out"/priel/libpriel-0-0_*.deb "$out"/priel/gir1.2-priel-0_*.deb \
+	"$out"/priel/libpriel-0-dev_*.deb
 
 W=$(mktemp -d /var/tmp/atoll-calls.XXXXXX)
 src=$W/src
@@ -72,7 +78,8 @@ while read -r p; do
 	patch -p1 --dry-run -s < "debian/patches/$p" || { echo "Debian patch $p does not apply on $COMMIT" >&2; exit 1; }
 done < debian/patches/series
 
-# Atoll's changelog entry
+# Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the swipes out.
+# Before 0.0.3 a swipe could act on another row than the one that was swiped
 {
 	printf 'gnome-calls (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Built from the atoll-os/calls fork (PATCHES.md), with libcall-ui from\n'
@@ -84,11 +91,23 @@ done < debian/patches/series
 	printf '  * A headset that connects during a call on the loudspeaker keeps the\n'
 	printf '    output when the call ends.\n'
 	printf '  * A number that was copied with invisible text direction marks is shown\n'
-	printf '    and dialled with its "+"; what cannot be dialled gets a message.\n\n'
+	printf '    and dialled with its "+"; what cannot be dialled gets a message.\n'
+	printf '  * The call window fits a phone, also with large text: slide to answer,\n'
+	printf '    and the button to hang up is always there.\n'
+	printf '  * A second call can be answered. It vibrates during a call and rings\n'
+	printf '    when the first one is over.\n'
+	printf '  * The history has one row for the calls of a number and shows missed\n'
+	printf '    calls on their own. Swipe a row to write a message or to delete, or\n'
+	printf '    long press for a menu; deleting can be undone. No swipe calls.\n'
+	printf '  * The dial pad is at the thumb and suggests contacts.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
+sed -i 's/^ libpeas-2-dev,$/&\n libpriel-0-dev (>= 0.0.3),/' debian/control
+sed -i 's/dh_auto_configure -- /&-Dpriel=enabled /' debian/rules
+grep -q '^ libpriel-0-dev' debian/control && grep -q -e '-Dpriel=enabled' debian/rules ||
+	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
@@ -97,7 +116,17 @@ apt-get build-dep -y -qq --no-install-recommends ./
 apt-get install -y -qq --no-install-recommends libwireplumber-0.5-dev
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
-dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
+# cairo: a builder has no GPU, and GL would compile its shaders on the processor in every test
+GSK_RENDERER=cairo GDK_BACKEND=x11 GTK_A11Y=none dbus-run-session -- dpkg-buildpackage -b -uc -us \
+	> "$W/build.txt" 2>&1 || {
+	tail -60 "$W/build.txt"
+	# meson prints the tests as they end, so a failed one is far up: its own output once more, from meson's log
+	for t in "$src"/obj-*/meson-logs/testlog.json; do
+		[ ! -f "$t" ] || python3 -I "$here/../tools/failed-tests.py" "$t"
+	done
+	exit 1
+} >&2
+grep -E '^(Ok|Fail):' "$W/build.txt" || { echo "the fork's tests did not run" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
 ls "$W"/gnome-calls_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-calls_$VERSION deb" >&2; exit 1; }
@@ -108,6 +137,11 @@ dpkg-deb --fsys-tarfile "$deb" | tar -x -C "$W" ./usr/bin/gnome-calls
 readelf -d "$W/usr/bin/gnome-calls" | grep -q 'libwireplumber-0.5.so' || { echo "gnome-calls is not linked to libwireplumber: libcall-ui was built without the WirePlumber handler" >&2; exit 1; }
 dpkg-deb -f "$deb" Depends | grep -q 'libwireplumber-0.5-0' || { echo "gnome-calls does not depend on libwireplumber-0.5-0" >&2; exit 1; }
 log "gnome-calls links libwireplumber and depends on it"
+# the same for Priel, in the version with the fix for the swipes
+readelf -d "$W/usr/bin/gnome-calls" | grep -q 'libpriel-0.so' || { echo "gnome-calls is not linked to libpriel-0" >&2; exit 1; }
+v=$(dpkg-deb -f "$deb" Depends | sed -n 's/.*libpriel-0-0 (>= \([^)]*\)).*/\1/p')
+[ -n "$v" ] && dpkg --compare-versions "$v" ge 0.0.3 || { echo "gnome-calls does not depend on libpriel-0-0 (>= 0.0.3): '$v'" >&2; exit 1; }
+log "gnome-calls links libpriel-0 and depends on libpriel-0-0 (>= $v)"
 cp "$deb" "$out/"
 log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"

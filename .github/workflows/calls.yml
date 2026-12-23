@@ -2,13 +2,16 @@ name: Calls
 
 # GNOME Calls (the atoll-os/calls fork) built from a pinned commit in a Debian sid container, for arm64
 # and amd64 (atoll/calls/build.sh does the build).
-#   pull request  builds both and installs the deb a phone takes in a fresh container
+#   pull request  builds both and installs the deb a phone takes in a fresh container, with the libpriel-0-0 it was
+#                 built with
 #   tag pkg/atoll-calls/<version>   (<version> is VERSION in build.sh) publishes the deb, SHA256SUMS and the
 #                                           source tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/calls/**"
+      - "atoll/priel/**"
+      - "atoll/tools/failed-tests.py"
       - ".github/workflows/calls.yml"
   push:
     tags: ["pkg/atoll-calls/**"]
@@ -73,8 +76,9 @@ jobs:
       - name: Install gnome-calls
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates ./out/gnome-calls_*.deb
-          dpkg -l gnome-calls | grep '^ii'
+          apt-get install -y -qq --no-install-recommends ca-certificates \
+            ./out/priel/libpriel-0-0_*.deb ./out/gnome-calls_*.deb
+          dpkg -l gnome-calls libpriel-0-0 | grep -c '^ii' | grep -qx 2
       - name: gnome-calls --version
         run: gnome-calls --version
 
@@ -93,7 +97,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: out
+        # Priel's packages have a release of their own (pkg/atoll-priel)
         run: |
+          rm -rf priel
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
             --notes "GNOME Calls (the calls fork) built from the pinned commit of atoll/calls/build.sh at $GITHUB_SHA, by the Calls workflow. The tarball is the source of this package (the GPL asks for it)." \
