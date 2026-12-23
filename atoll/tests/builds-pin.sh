@@ -28,6 +28,7 @@ GC=51.1-1+atoll2
 CA=51.0-1+atoll1
 JS=1.90.1-1+atoll1
 CO=51.0-1+atoll1
+EP=51.3-1+atoll1
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
@@ -46,6 +47,7 @@ repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.5
 	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 gnome-calendar=51.0-1+b1 gjs=1.90.2-1 libgjs0=1.90.2-1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
 	libwebkitgtk-6.0-4="$WK" libjavascriptcoregtk-6.0-1="$WK"
 repo debian Debian gnome-contacts=51.0-1+b1
+repo debian Debian epiphany-browser=51.3-1+b1 epiphany-browser-data=51.3-1
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -55,6 +57,7 @@ repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmu
 	libwebkitgtk-6.0-4="$NEO" libjavascriptcoregtk-6.0-1="$NEO" \
 	libwebkitgtk-6.0-4=2.54.9-1+neo7 libjavascriptcoregtk-6.0-1=2.54.9-1+neo7
 repo atoll Atoll gnome-contacts="$CO"
+repo atoll Atoll epiphany-browser="$EP" epiphany-browser-data="$EP"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -127,6 +130,10 @@ root co-deb "$PREF"; status co-deb install gnome-contacts 51.0-1+b1
 want "Debian's binNMU gnome-contacts 51.0-1+b1 installed: Atoll's" "$(upgrade co-deb)" "gnome-contacts $CO;"
 root co-nopref; status co-nopref install gnome-contacts "$CO"
 want "gnome-contacts without the file: Debian's +b1 replaces Atoll's (why the pin)" "$(upgrade co-nopref)" "gnome-contacts 51.0-1+b1;"
+root ep-deb "$PREF"; status ep-deb install epiphany-browser 51.3-1; status ep-deb install epiphany-browser-data 51.3-1
+want "Debian's epiphany-browser 51.3-1 installed: Atoll's, with its data" "$(upgrade ep-deb)" "epiphany-browser $EP;epiphany-browser-data $EP;"
+root ep-nopref; status ep-nopref install epiphany-browser "$EP"; status ep-nopref install epiphany-browser-data "$EP"
+want "epiphany-browser without the file: a +b1 of Debian's would replace Atoll's (why the pin)" "$(upgrade ep-nopref)" "epiphany-browser 51.3-1+b1;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
