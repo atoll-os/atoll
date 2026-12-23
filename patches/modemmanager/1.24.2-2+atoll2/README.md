@@ -32,10 +32,10 @@ main loop's order differs there was not found out.
 
 ## Why 0024
 
-The 6T's modem took every part of `xtra3grcej.bin`, the file it names itself, and answered the last one with "invalid
-parameter"; the orbits stayed valid for 0 hours. After "Inject UTC Time" with the system's time it took the same file,
-and the orbits were valid for 168 hours. In between it had also been given `xtra2.bin`, which it rejected but which
-set the 168 hours, so the order "file alone, then time and file" has to be repeated after a restart of the phone.
+Measured on the 6T right after a restart (2026-12-23), at the modem's location service: it took every part of a fresh
+`xtra3grcej.bin`, the file it names itself, and answered the last one with "invalid parameter", twice. After "Inject UTC
+Time" with the system's time it took the same file, and the orbits were valid for 168 hours from that day; before, the
+modem had reported orbits of July 2024.
 
 Upstream's [!1418](https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/1418) gives the time
 when the modem asks for it at the start of a GPS session. It also stores the last position on disk, which 0024 does
