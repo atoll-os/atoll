@@ -49,7 +49,9 @@ grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll4\),$' "$ctl" && ok "atol
 # as for Calls below: the Depends follows Atoll's archive, build.sh's VERSION may be newer, never older
 settings_v=1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
 dpkg --compare-versions "$settings_v" ge 1:51.1-2+atoll4 && ok "settings/build.sh builds $settings_v, not older than the Depends" || fail "settings/build.sh's VERSION $settings_v is older than the Depends 1:51.1-2+atoll4"
-[ "$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")" = 51.0-1+atoll4 ] && ok "that is the VERSION atoll/clocks/build.sh builds" || fail "the Depends and clocks/build.sh's VERSION differ"
+# as for Settings and Calls: the Depends follows Atoll's archive, build.sh's VERSION may be newer, never older
+clocks_v=$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")
+dpkg --compare-versions "$clocks_v" ge 51.0-1+atoll4 && ok "clocks/build.sh builds $clocks_v, not older than the Depends" || fail "clocks/build.sh's VERSION $clocks_v is older than the Depends 51.0-1+atoll4"
 grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll4\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll4), not Debian's" || fail "no versioned gnome-calls Depends"
 # Calls' Depends follows the archive (image CI installs from there), so build.sh's VERSION may be newer, never older
 calls_v=$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")
