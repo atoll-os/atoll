@@ -180,16 +180,16 @@ export class NetworkManagerHotspots {
     }
 }
 
-// Settings' Wi-Fi page, as network.js's launchSettingsPanel opens it; our fork keeps the page's name
-export function openWifiSettings() {
+// a page of Settings, as network.js's launchSettingsPanel opens it; our fork keeps the pages' names
+export function openSettingsPage(page) {
     const app = Shell.AppSystem.get_default().lookup_app('org.gnome.Settings.desktop');
     if (!app) {
-        console.error('Atoll: hotspot: no GNOME Settings');
+        console.error('Atoll: no GNOME Settings');
         return;
     }
-    const param = new GLib.Variant('av', [new GLib.Variant('(sav)', ['wifi', []])]);
+    const param = new GLib.Variant('av', [new GLib.Variant('(sav)', [page, []])]);
     app.activate_action('launch-panel', param, 0, -1, null).catch(e =>
-        console.error(`Atoll: hotspot: Settings not opened: ${e.message ?? e}`));
+        console.error(`Atoll: Settings not opened: ${e.message ?? e}`));
     Main.panel.closeQuickSettings?.();
 }
 

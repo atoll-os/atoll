@@ -4,6 +4,10 @@
 //      at once, whatever lock-delay says, and gsd-media-keys does not hear of it
 //   C  a volume key or a notification after it finds the phone locked
 //   D  on the lit lock screen a press turns the panel off
+//   F  plugged in (a stand-in UPower) with Automatic Suspend off for it: a press locks at once, the tile's
+//      subtitle says so, no icon in the top bar; the switch in the tile's menu is GNOME's key; the cable pulled: the
+//      press goes on
+//   G  the tile's menu on the lock screen: the switch, no Power Settings
 //   E  the lock turned off in Settings: the panel goes off, nothing locks
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -12,6 +16,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const POWER = 116, VOLUME_UP = 115;     // evdev
 const say = (...a) => console.log(['TEST', ...a].join(' '));
@@ -119,6 +124,68 @@ async function main() {
         end();
         check(`B ${reason}: over`, !awake.awake);
     }
+
+    const plugged = new Gio.Settings({schema_id: 'org.gnome.settings-daemon.plugins.power'});
+    const KEY = 'sleep-inactive-ac-type';
+    plugged.set_string(KEY, 'suspend');
+    let onBattery = false;
+    const system = Gio.DBusConnection.new_for_address_sync(GLib.getenv('DBUS_SYSTEM_BUS_ADDRESS'),
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+    const upower = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.freedesktop.UPower">
+        <property name="OnBattery" type="b" access="read"/></interface></node>`, {
+        get OnBattery() {
+            return onBattery;
+        },
+    });
+    upower.export(system, '/org/freedesktop/UPower');
+    Gio.bus_own_name_on_connection(system, 'org.freedesktop.UPower', 0, null, null);
+    const toggle = awake._toggle;
+    const tile = toggle._toggle;
+    const items = tile.menu?._getMenuItems() ?? [];
+    const item = items.find(i => i instanceof PopupMenu.PopupSwitchMenuItem);
+    const settingsItem = items.find(i => i.label?.text === 'Power Settings');
+    await until(() => part('stayawake').charger?._proxy?.g_name_owner);
+    await sleep(300);
+    check('F plugged in, the key at suspend: no reason, the switch off', !awake.awake && item?.state === false);
+    item?.toggle();
+    check('F the switch writes the key and holds', plugged.get_string(KEY) === 'nothing' &&
+        await until(() => awake.awake));
+    check('F the tile: off, with its subtitle, no icon in the top bar', !tile.checked && tile.subtitle === 'Plugged in' &&
+        !toggle._icon.visible, `${tile.checked} ${tile.subtitle} ${toggle._icon.visible}`);
+    const button = tile._box.get_first_child();
+    check('F the title is short, the menu and the screen reader have the whole name', tile.title === 'Awake' &&
+        button.get_accessible().get_name() === 'Stay Awake' && tile.menu._headerTitle.text === 'Stay Awake',
+        `${tile.title} ${button.get_accessible().get_name()} ${tile.menu._headerTitle.text}`);
+    const shade = Main.panel.statusArea.quickSettings.menu;
+    const collapse = part('shadecollapse');
+    shade.open(false);
+    collapse.expand();
+    await sleep(600);
+    collapse._edit.enter();
+    await sleep(300);
+    const name = collapse._edit._widgets.get('atoll.stay-awake')?.accessible_name;
+    check('F the edit mode says the whole name', name?.startsWith('Stay Awake,'), name);
+    shade.close(false);
+    await sleep(300);
+    heard.length = 0;
+    await press(POWER);
+    check('F plugged in: a press locks at once', await until(() => shield().locked, 500) && heard.length === 0,
+        `${state()} ${heard}`);
+    check('G locked: the switch, no Power Settings', item?.visible && settingsItem?.visible === false);
+    await until(() => panelMode() === 3);       // else it goes off after the unlock, and the next press only wakes
+    await unlock();
+    check('G unlocked: Power Settings', await until(() => settingsItem?.visible, 2000));
+    onBattery = true;
+    upower.emit_property_changed('OnBattery', new GLib.Variant('b', true));
+    check('F the cable pulled: over', await until(() => !awake.awake && tile.subtitle === null), `${tile.subtitle}`);
+    heard.length = 0;
+    await press(POWER);
+    await until(() => heard.length > 0);
+    await sleep(500);
+    check('F the cable pulled: the press goes on, nothing locks', heard.join() === 'XF86PowerOff' && back(),
+        `${heard} ${state()}`);
+    plugged.set_string(KEY, 'suspend');
+    check('F the switch follows the key', await until(() => item?.state === false, 2000));
 
     awake.want('test', true);
     shield().lock(false);

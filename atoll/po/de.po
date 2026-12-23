@@ -344,9 +344,25 @@ msgstr "Die PIN konnte nicht gesetzt werden. Wählen Sie erneut eine."
 msgid "Setting the PIN…"
 msgstr "PIN wird gesetzt …"
 
-#: shell-atoll/stayawaketoggle.js:21
+#: shell-atoll/stayawaketoggle.js:32
+msgid "Awake"
+msgstr "Wach"
+
+#: shell-atoll/stayawaketoggle.js:34
 msgid "Stay Awake"
 msgstr "Wach bleiben"
+
+#: shell-atoll/stayawaketoggle.js:53
+msgid "When plugged in"
+msgstr "Am Strom"
+
+#: shell-atoll/stayawaketoggle.js:58
+msgid "Power Settings"
+msgstr "Energieeinstellungen"
+
+#: shell-atoll/stayawaketoggle.js:76
+msgid "Plugged in"
+msgstr "Am Strom"
 
 #: shell-atoll/shadecollapse.js:503
 msgid "Collapse Quick Settings"

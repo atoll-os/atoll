@@ -438,10 +438,12 @@ export class ShadeEdit {
             wanted.forEach((child, i) => {
                 const tile = byId.get(child.tileId);
                 const lifted = model.lifted === child.tileId;
+                // a tile whose title is cut short for the room it has says its whole name
+                const name = tile?.fullTitle ?? tile?.title ?? child.tileId;
                 child.accessible_name = lifted
-                    ? fmt(this._('%s, picked up'), tile?.title ?? child.tileId)
+                    ? fmt(this._('%s, picked up'), name)
                     : fmt(area === 'shown' ? this._('%s, %d of %d, shown') : this._('%s, %d of %d, hidden'),
-                        tile?.title ?? child.tileId, i + 1, wanted.length);
+                        name, i + 1, wanted.length);
                 child.opacity = this._drag?.widget === child ? 0 : 255;
                 child.style = `min-width: 0;${lifted ? ' box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);' : ''}`;
             });
