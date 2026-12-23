@@ -50,10 +50,10 @@ grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll4\),$' "$ctl" && ok "atol
 settings_v=1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
 dpkg --compare-versions "$settings_v" ge 1:51.1-2+atoll4 && ok "settings/build.sh builds $settings_v, not older than the Depends" || fail "settings/build.sh's VERSION $settings_v is older than the Depends 1:51.1-2+atoll4"
 [ "$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")" = 51.0-1+atoll4 ] && ok "that is the VERSION atoll/clocks/build.sh builds" || fail "the Depends and clocks/build.sh's VERSION differ"
-grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll3\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll3), not Debian's" || fail "no versioned gnome-calls Depends"
+grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll4\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll4), not Debian's" || fail "no versioned gnome-calls Depends"
 # Calls' Depends follows the archive (image CI installs from there), so build.sh's VERSION may be newer, never older
 calls_v=$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")
-dpkg --compare-versions "$calls_v" ge 51.1-1+atoll3 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll3"
+dpkg --compare-versions "$calls_v" ge 51.1-1+atoll4 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll4"
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(rows switch | awk '$1 == "maps" {print $4, $6}')" = "org.gnome.Maps.desktop x-scheme-handler/geo" ] && ok "GNOME Maps is the map, and opens geo: links" || fail "no maps row for GNOME Maps with geo:"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
