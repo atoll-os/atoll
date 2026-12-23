@@ -72,13 +72,13 @@ jobs:
           apt-get install -y -qq --no-install-recommends build-essential devscripts equivs dpkg-dev ca-certificates curl jq
       - name: Build
         run: sh atoll/patched-packages/build.sh ${{ matrix.source }} "$PWD/out"
-      - name: Assistance data against a stand-in modem
+      - name: Location requests against a stand-in modem
         if: matrix.source == 'modemmanager'
         run: |
           # out/ has Debian's .dsc next to ours
           set -- $(awk '$1 == "modemmanager" { print $3, $4 }' atoll/patched-packages/sets.list)
           dpkg-source --no-check -x "out/modemmanager_$1.dsc" "$RUNNER_TEMP/modemmanager"
-          sh atoll/patched-packages/tests/modemmanager-inject.sh "$RUNNER_TEMP/modemmanager" patches/"$2"
+          sh atoll/patched-packages/tests/modemmanager-loc.sh "$RUNNER_TEMP/modemmanager" patches/"$2"
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
