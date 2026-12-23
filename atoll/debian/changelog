@@ -1,3 +1,19 @@
+atoll (0.1.34) unstable; urgency=medium
+
+  * calls: gnome-calls 51.1-1+atoll5: a contact whose number was copied with
+    invisible characters is shown and dialled with its "+", and Calls says so
+    when a number cannot be dialled.
+  * clock: gnome-clocks 51.0-1+atoll5: an alarm rings with the sound chosen
+    for it, and says the media role Alarm.
+  * settings: gnome-control-center 1:51.1-2+atoll5: ready for a volume of its
+    own for the ringtone and the alarm; nothing to see of it yet.
+  * atoll-updates: an update that was just installed is not announced again.
+  * atoll-location: after the modem refused the satellites' orbits, the next try
+    uses a freshly downloaded file.
+  * atoll-apps: depends on these versions of the three apps.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 23 Dec 2026 12:11:26 +0100
+
 atoll (0.1.33) unstable; urgency=medium
 
   * atoll-phone (new): Atoll's own settings for a phone's sound, Bluetooth,
