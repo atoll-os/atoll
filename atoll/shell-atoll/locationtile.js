@@ -82,8 +82,9 @@ export class LocationTile {
             checked: on,
             iconName: on ? 'location-services-active-symbolic' : 'location-services-disabled-symbolic',
             subtitle: on && this._agent.inUse ? this._gettext('In use') : null,
+            // an insensitive tile's text and icon are at half strength in GNOME's style. Not the tile's opacity: that is the
+            // shade's, which hides a tile outside the collapsed row with it (shadelayout.js, shadeedit.js)
             reactive: !this._locked,
-            opacity: this._locked ? 128 : 255,
         });
     }
 
