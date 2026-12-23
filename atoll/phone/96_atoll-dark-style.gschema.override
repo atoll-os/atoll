@@ -1,0 +1,6 @@
+# Origin: VibeOS's session/90_vibeos.gschema.override at 772f20d3 (https://github.com/pulpoff/vibeos), GPL-3.0-or-later.
+# Changed: this one key alone.
+#
+# Dark by default: the shell and the apps follow it. Settings can switch it back, and what a person chose (dconf) stays.
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'

@@ -192,14 +192,15 @@ Package: atoll-phone
 Architecture: arm64 armhf
 Multi-Arch: foreign
 Depends: ${misc:Depends},
-Description: Settings for a phone's sound, Bluetooth and cover
- Settings for BlueZ, WirePlumber and logind that a phone needs:
+Description: Settings for a phone's sound, Bluetooth, storage and folders
+ Settings for BlueZ, WirePlumber, logind and udisks that a phone needs:
  .
  Bluetooth pairs nothing without a question, and a paired car cannot read
  contacts or messages by itself. A car kit or a headset shows and takes the
  phone's calls, and an app's call goes to it. One camera node that does not
  open no longer leaves the phone without sound. Closing a cover does not
- suspend.
+ suspend. The phone's own partitions do not show as drives. The user's
+ folders have their English names in every language, and the style is dark.
  .
  For phones and tablets only: a computer would lose its webcam in some
  cases, internet over Bluetooth, and the suspend when its lid is closed.
