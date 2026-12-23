@@ -2,8 +2,8 @@
 
 GNOME Calls from the [atoll-os/calls](https://github.com/atoll-os/calls) fork (GPL-3.0-or-later), built for Debian sid
 on arm64 and amd64. The fork is upstream's `v51.1` plus the commits in its `PATCHES.md`; today those are the
-libcall-ui wrap below, an app ID of its own for the call window (`org.gnome.Calls.CallWindow`) and the emergency
-numbers over D-Bus. Atoll's lock screen shows only a window with that ID, and only during a call, so the dial pad,
+libcall-ui wrap below, an app ID of its own for the call window (`org.gnome.Calls.CallWindow`), the emergency
+numbers over D-Bus, and numbers that were copied with invisible characters (they lost their "+"). Atoll's lock screen shows only a window with that ID, and only during a call, so the dial pad,
 history and contacts stay behind the lock (`atoll/tests/call-lock.sh`). Release it together with atoll-mobile-shell
 `+atoll15`: with an older shell this Calls does not show over the lock screen, and the newer shell `Breaks` an older
 Calls.
