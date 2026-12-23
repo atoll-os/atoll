@@ -18,10 +18,11 @@ on:
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
   push:
-    # the pkg/ tags of the packages with a workflow of their own (calls.yml, clocks.yml, initial-setup.yml,
-    # mobile-shell.yml, settings.yml, software-next.yml, speech-models.yml) are theirs
+    # the pkg/ tags of the packages with a workflow of their own (calendar.yml, calls.yml, clocks.yml,
+    # initial-setup.yml, mobile-shell.yml, settings.yml, software-next.yml, speech-models.yml) are theirs
     tags:
       - "pkg/**"
+      - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
       - "!pkg/atoll-initial-setup/**"
