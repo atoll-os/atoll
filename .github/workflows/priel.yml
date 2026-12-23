@@ -71,7 +71,7 @@ jobs:
         with:
           name: priel-${{ matrix.arch }}
           path: out
-      - name: GJS and a C program on the installed packages
+      - name: GJS, a C and a Vala program on the installed packages
         run: sh atoll/priel/test.sh out
 
   release:

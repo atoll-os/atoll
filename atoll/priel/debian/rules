@@ -7,4 +7,4 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 # release: any other build type, dh's default "plain" too, keeps Priel's measurement knob PRIEL_DEVICE_SCALE in
 override_dh_auto_configure:
 	dh_auto_configure -- --buildtype=release -Dtests=false -Dexamples=false -Ddocumentation=false \
-		-Dintrospection=enabled -Dvapi=disabled
+		-Dintrospection=enabled -Dvapi=enabled

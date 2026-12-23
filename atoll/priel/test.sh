@@ -3,7 +3,8 @@
 # debian:sid container, which it changes (it installs packages). Checks, in this order:
 #   1. libpriel-0-0 and gir1.2-priel-0 alone are enough for GJS to load Priel and show a widget (on Xvfb)
 #   2. libpriel-0-dev alone brings what a C program needs to build against priel-0 with pkg-config, and it runs
-#   3. every package has the copyright file
+#   3. with valac added, `valac --pkg priel-0` alone builds a Vala program, and it runs
+#   4. every package has the copyright file
 set -eu
 
 [ "$(id -u)" = 0 ] || { echo "test.sh: run as root, in a fresh debian:sid container" >&2; exit 1; }
@@ -68,6 +69,24 @@ C
 # shellcheck disable=SC2046 # the flags are words
 gcc -Wall -Werror -o "$T/widget" "$T/widget.c" $(pkgconf --cflags --libs priel-0)
 G_DEBUG=fatal-warnings xvfb-run -a "$T/widget"
+
+apt-get install -y -qq --no-install-recommends valac > /dev/null
+cat > "$T/widget.vala" <<'VALA'
+int main () {
+  Gtk.init ();
+  var chip = new Priel.FilterChip ("Unread");
+  assert (chip.label == "Unread");
+  // Gtk and Adw without a --pkg of their own: priel-0.deps names them
+  var bin = new Priel.SwipeBin ();
+  bin.child = chip;
+  bin.end_action = new Priel.SwipeAction ();
+  assert (bin.child == chip && Adw.get_major_version () == 1);
+  print ("test.sh: Vala: built with valac --pkg priel-0, SwipeBin holds a FilterChip\n");
+  return 0;
+}
+VALA
+valac -o "$T/widget-vala" --pkg priel-0 "$T/widget.vala"
+G_DEBUG=fatal-warnings xvfb-run -a "$T/widget-vala"
 
 for p in libpriel-0-0 gir1.2-priel-0 libpriel-0-dev; do
 	grep -q 'LGPL-2.1' "/usr/share/doc/$p/copyright" || { echo "test.sh: $p: no copyright file" >&2; exit 1; }
