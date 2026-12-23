@@ -51,8 +51,8 @@ scripts would both act on one call, so on a phone with both packages one has to 
 - `90_vibeos.gschema.override`, `lock-enabled=false`: `96_atoll-screen-lock` overrides it. Its other key is a decision, below.
 - The `ScreensaverProxy` drop-in. It skips GNOME's service whenever `shell@vibeos` is installed, because that extension
   answers `org.freedesktop.ScreenSaver` itself. The Atoll session does not run the extension and nothing in
-  `shell-atoll` takes the name. So today, by the files, an app that keeps the screen on this way cannot. **To be checked
-  on a phone**; it can be fixed ahead of the rest.
+  `shell-atoll` takes the name. So today, by the files, an app that keeps the screen on this way cannot. Fixed ahead
+  of the rest in the PR of `screensaver-proxy`.
 - In Atoll: `org.atoll.SwitchToAtoll.desktop`, for new images. Phones that still have VibeOS's session need it.
 
 ## What a person notices
@@ -61,7 +61,6 @@ scripts would both act on one call, so on a phone with both packages one has to 
   (`sessionswitch.js` l. 116). On phones with `atoll-session`, VibeOS is missing from that list already: `atoll-session.preinst`
   diverts its entry. What ends is `atoll-try-session vibeos` over SSH, on new images.
 - Apps that keep the screen on through `org.freedesktop.ScreenSaver` can do so, if the point above holds.
-- If the two decisions below go against today's state: a light start, and another app for `.deb` files.
 - Nothing else, provided that everything in the table has moved.
 
 ## Changes to the scripts
@@ -81,8 +80,10 @@ An update removes nothing. By hand it is `sudo apt remove vibeos vibeos-session 
 
 ## Decisions
 
-1. VibeOS's session leaves the image. That ends the way back to it on a new installation.
-2. Dark style: `color-scheme='prefer-dark'` comes from `90_vibeos.gschema.override` alone. Suggestion: keep it, in an override
-   of Atoll's.
-3. `.deb` files open in VibeOS's App Installer through `/etc/xdg/gnome-mimeapps.list`; without it Debian's list gives them to
-   GNOME Software. Suggestion: GNOME Software.
+1. Open: VibeOS's session leaves the image. That ends the way back to it on a new installation.
+2. Decided: the dark style stays. `color-scheme='prefer-dark'` comes from `90_vibeos.gschema.override` alone and moves to an
+   override of Atoll's.
+3. `.deb` files stay with VibeOS's App Installer. GNOME Software cannot take them: it is there for Flatpaks only, and
+   `atoll-flatpak-defaults` conflicts with `gnome-software-plugin-deb`. `vibeos-installer` stays in the image and names both
+   file types in its desktop file, so it may be found without `/etc/xdg/gnome-mimeapps.list`; that is not checked. If it is
+   not, the two lines go into Atoll's list.
