@@ -219,6 +219,15 @@ for p in t-cut t-half; do
 	is "no service was started from the repair" "$(tail -n 1 /run/t-ran)" "$p 1"
 	[ ! -e /var/lib/atoll-updates/running ] && ok "the mark is gone" || fail "the mark is still there"
 done
+# apt's cache file is current for apt while dpkg's status has its size and its second: 1.0 and 1.1 within one second
+pkg old3 t-same 1.0; dpkg -i "$t/www/old3/t-same_1.0_all.deb" > /dev/null
+pkg debian t-same 1.1; release debian Debian sid; due; updates check
+is "t-same is waiting" "$(state waiting.debian)" t-same
+then=$(stat -c '%Y %s' /var/lib/dpkg/status)
+dpkg -i "$t/www/debian/t-same_1.1_all.deb" > /dev/null; touch -d "@${then% *}" /var/lib/dpkg/status
+is "dpkg's status looks the same" "$(stat -c '%Y %s' /var/lib/dpkg/status)" "$then"
+echo '{}' > /var/lib/atoll-updates/running; updates repair	# looks without "apt-get update", which makes the file new
+is "t-same is not offered again" "$(state waiting.debian)" ""
 # a cut between two packages: dpkg's journal is left, everything is installed
 dpkg-query -s t-lib > /var/lib/dpkg/updates/0000; echo '{}' > /var/lib/atoll-updates/running
 apt-get -qq check 2> /dev/null && fail "apt does not mind a journal: nothing to repair" || ok "apt refuses to work with the journal"
