@@ -109,6 +109,7 @@ Files: shell-atoll/componentsync.js
        shell-atoll/suggest.js
        shell-atoll/turns.js
        tests/componentsync-test.js
+       tests/keyboard-overlay-client.js
        tests/turns-test.js
 Copyright: 2026 pulpoff <pashkovsky@gmail.com>
            2026 Pascal Garber <pascal@artandcode.studio>
@@ -117,8 +118,8 @@ Comment: Copied from VibeOS's shell extension at 772f20d3
  extension/gc.js, extension/keyhaptics.js, extension/mipmaps.js,
  extension/oskfocus.js, extension/turns.js, extension/keyboard/claims.js,
  extension/keyboard/motion.js, extension/keyboard/suggest.js, parts of
- extension/keyboard/keyboard.js, and componentsync.js and rotation-turns.js of
- extension/tests), which is GPL-2.0-or-later, as the GNOME Shell extension
+ extension/keyboard/keyboard.js, and componentsync.js,
+ keyboard-overlay-client.js and rotation-turns.js of extension/tests), which is GPL-2.0-or-later, as the GNOME Shell extension
  is; the changes are noted in each file.
 License: GPL-2+
 

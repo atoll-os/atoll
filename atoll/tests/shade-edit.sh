@@ -1,5 +1,5 @@
 #!/bin/sh
-# shade-edit.sh [SHELL [VIBEOS_EXTENSION]]: the quick settings' edit mode
+# shade-edit.sh [SHELL]: the quick settings' edit mode
 # (shell-atoll/shadeedit.js, #115), in the atoll mode with shell@atoll running and a virtual touchscreen
 # (shade-edit.js says which cases). SHELL must be GNOME Shell Mobile; one without size classes and the panel's pan
 # gesture is skipped (77).
@@ -10,7 +10,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 echo "$("$shell" --version), the shade's edit mode in the atoll mode:"
 . "$here/headless-shell.sh"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# desktop-mode.sh [CHASSIS [SHELL [VIBEOS_EXTENSION]]]: GNOME Shell in the atoll mode on a machine whose chassis says a
+# desktop-mode.sh [CHASSIS [SHELL]]: GNOME Shell in the atoll mode on a machine whose chassis says a
 # computer (desktop by default, laptop with CHASSIS=laptop).
 # The phone's parts (shell@atoll's PARTS that carry {phoneOnly: true}) are left out there, the rest runs, and the
 # session starts unlocked: a computer's user logs in themselves.
@@ -14,7 +14,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 chassis=${1:-desktop}
 shell=${2:-gnome-shell}
-vibeos=$(cd "${3:-$pkg/../extension}" && pwd)
 FAILS=0
 ok() { echo "  ok: $*"; }
 fail() { echo "  FAIL: $*"; FAILS=$((FAILS + 1)); }

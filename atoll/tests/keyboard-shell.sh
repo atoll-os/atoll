@@ -1,11 +1,10 @@
-# keyboard-shell.sh [SHELL [VIBEOS_EXTENSION]]: shell@atoll announces the keyboard on vibeos.Shell as VibeOS's own extension
+# keyboard-shell.sh [SHELL]: shell@atoll announces the keyboard on vibeos.Shell as VibeOS's own extension
 # does (atoll-os/atoll#1), for Priel's PrielKeyboardInset, and takes an app's claim of the keys. keyboard-shell.js says
-# what is checked. The slides and claims are shell-atoll's own copies (headless-shell.sh takes VibeOS's out).
+# what is checked. The slides and claims are shell-atoll's own copies.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 echo "$("$shell" --version), shell@atoll's vibeos.Shell (keyboard):"
 . "$here/headless-shell.sh"
@@ -22,7 +21,7 @@ DESKTOP
 # and one whose file says nothing about the keys: it claims them, and gets the key later
 sed 's/^Name=.*/Name=KeyboardPlain/; /^X-Vibeos-Keyboard=/d' "$t/share/applications/test.atoll.KeyboardOverlay.desktop" \
 	> "$t/share/applications/test.atoll.KeyboardPlain.desktop"
-cp "$vibeos/tests/keyboard-overlay-client.js" "$t/"
+cp "$here/keyboard-overlay-client.js" "$t/"
 shell_run "$here/keyboard-shell.js"
 shell_report
 [ $FAILS -eq 0 ] && echo "all ok" || echo "$FAILS failed"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# quicksettings-pull.sh [SHELL [VIBEOS_EXTENSION]]: the quick settings open with a finger pulled down from the top bar
+# quicksettings-pull.sh [SHELL]: the quick settings open with a finger pulled down from the top bar
 # (GNOME Shell Mobile's quicksettings-pull-down), in the atoll mode with shell@atoll running (quicksettings-pull.js says
 # which cases). SHELL must be GNOME Shell Mobile; one without the panel's pan gesture is skipped (77).
 #
@@ -11,7 +11,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 echo "$("$shell" --version), the quick settings pulled down in the atoll mode:"
 . "$here/headless-shell.sh"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# gestures.sh [SHELL [VIBEOS_EXTENSION]]: GNOME Mobile's own touch gestures in the atoll mode, with shell@atoll
+# gestures.sh [SHELL]: GNOME Mobile's own touch gestures in the atoll mode, with shell@atoll
 # running (gestures.js says which). SHELL must be GNOME Shell Mobile (/opt/gnome-mobile/bin/gnome-shell, from
 # atoll-mobile-shell, with GSETTINGS_SCHEMA_DIR=/opt/gnome-mobile/share/glib-2.0/schemas); Debian's gnome-shell has
 # none of these gestures, and the test is skipped (77) with it.
@@ -16,7 +16,6 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 pkg=$here/..
 shell=${1:-gnome-shell}
-vibeos=$(cd "${2:-$pkg/../extension}" && pwd)
 FAILS=0
 case $(readlink -f "$(command -v "$shell")") in
 */gnome-mobile/*) ;;

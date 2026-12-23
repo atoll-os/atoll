@@ -90,8 +90,7 @@ export async function run() {
     await until(() => !Main.screenShield.locked && Main.sessionMode.currentMode === 'atoll', 30000);
     const atoll = () => Main.extensionManager.lookup('shell@atoll')?.stateObj;
     await until(() => atoll()?._started, 30000);
-    check('shell@atoll running, shell@vibeos off', atoll()?._running?.includes('keyboardshell') &&
-        Main.extensionManager.lookup('shell@vibeos')?.state !== 1);
+    check('shell@atoll runs keyboardshell', atoll()?._running?.includes('keyboardshell'));
 
     new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.applications'}).set_boolean('screen-keyboard-enabled', true);
     // a headless shell with no GPU has animations off, and the keys would jump instead of sliding
