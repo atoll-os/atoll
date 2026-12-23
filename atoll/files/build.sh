@@ -10,7 +10,7 @@ set -eu
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN. ORIG_SHA is Debian's upstream
 # tarball: it has the subproject libgxdp, which the git tree only names, and a build must not fetch
 URL=https://github.com/atoll-os/nautilus.git
-COMMIT=c75e8c7ea1b1171fdef3e98a478dd6cc1108895a
+COMMIT=857e118e5293e2a05836607470661e36b0974904
 DEBIAN=51.0.1-3
 DEBIAN_SHA=adaa0bb216a9690a2d5347e5c55a9672002b58902777669a9dec704a97307168
 ORIG_SHA=a00db908fd65026cbd5dc634e12d189de8eba2b03f105d2425341768a5ee92fb
@@ -20,6 +20,7 @@ PACKAGES="nautilus nautilus-data libnautilus-extension4 libnautilus-extension-de
 PATCHES=debian/test-Disable-portal-file-chooser-test.patch
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
+here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "${1:-out}"
 out=$(cd "${1:-out}" && pwd)
 arch=$(dpkg --print-architecture)
@@ -78,7 +79,14 @@ mv debian/changelog.new debian/changelog
 apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
-dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
+dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || {
+	tail -60 "$W/build.txt"
+	# meson prints the tests as they end, so a failed one is far up: its own output once more, from meson's log
+	for t in "$src"/obj-*/meson-logs/testlog*.json; do
+		[ ! -f "$t" ] || python3 -I "$here/../tools/failed-tests.py" "$t"
+	done
+	exit 1
+} >&2
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
 for p in $PACKAGES; do
