@@ -1,13 +1,12 @@
 #!/bin/sh
-# The drop-in changes the program of VibeOS's running unit: read it and restart the service. Apps set their wake-ups
-# again when the bus name comes back.
+# Without atoll-wakeup the alarms are vibeos-daemons' again, if that is installed: start its service, which our drop-in
+# kept out. After the reload that debhelper adds.
 set -e
 
-if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-    systemctl daemon-reload || true
-    systemctl try-restart vibeos-wakeup.service || true
-fi
-
 #DEBHELPER#
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke start vibeos-wakeup.service > /dev/null 2>&1 || true
+fi
 
 exit 0
