@@ -1,4 +1,4 @@
-// wordsuggestions.sh's test: shell-atoll/wordsuggestions.js on gjs alone, with VibeOS's real keyboard/suggest.js and word
+// wordsuggestions.sh's test: shell-atoll/wordsuggestions.js on gjs alone, with the real suggest.js and word
 // lists, and stand-ins for the shell's input method, keyboard (the strip) and input source manager.
 //   A  language: the XKB layout's, if it is a known one; else the session's language, else English
 //   B  typing "hel" fills the strip (middle button first, as GNOME's strip is filled), the best word in the middle
@@ -8,14 +8,16 @@
 //   F  between words the strip offers the next word; text selected or the cursor inside a word: nothing offered
 //   G  an IBus engine's input source: the strip is left to the engine
 //   H  destroy() clears the strip and lets go of the signals
+//   I  the word-suggestions key off: an empty strip, live
+//   K  suggest.js: slips put right, the next word, learnt words; every list in words/ reads
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import * as suggest from '../shell-atoll/suggest.js';
 import {WordSuggestions, localeFor, listedLocales} from '../shell-atoll/wordsuggestions.js';
 
 const DIR = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
-const VIBEOS = GLib.build_filenamev([DIR, '..', '..', 'extension']);
-const suggest = await import(`file://${VIBEOS}/keyboard/suggest.js`);
-const wordsDir = `${VIBEOS}/keyboard/words`;
+const wordsDir = GLib.build_filenamev([DIR, '..', 'shell-atoll', 'words']);
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -133,7 +135,7 @@ function make(sourceId = 'us', type = 'xkb') {
     const keyboard = new FakeKeyboard();
     const sources = new FakeSignals();
     sources.currentSource = {type, id: sourceId, xkbId: type === 'xkb' ? sourceId : undefined};
-    const part = new WordSuggestions({suggest, wordsDir, learntDir: `${dataDir}/learnt`, inputMethod: im, keyboard,
+    const part = new WordSuggestions({wordsDir, learntDir: `${dataDir}/learnt`, inputMethod: im, keyboard,
         inputSources: sources, purposes: PURPOSES, hints: HINTS, languageNames: ['de_DE.UTF-8', 'de_DE', 'de', 'C']});
     return {part, im, keyboard, sources};
 }
@@ -250,7 +252,7 @@ check('H and disconnects', t.im.handlers.size === 0 && t.sources.handlers.size =
     settings.get_boolean = () => settings.value;
     const im = new FakeInputMethod();
     const keyboard = new FakeKeyboard();
-    const part = new WordSuggestions({suggest, wordsDir, learntDir: `${dataDir}/learnt`, inputMethod: im, keyboard,
+    const part = new WordSuggestions({wordsDir, learntDir: `${dataDir}/learnt`, inputMethod: im, keyboard,
         purposes: PURPOSES, hints: HINTS, languageNames: ['en_US'], settings});
     im.type('hel');
     check('I key on: words', await settle({part, im, keyboard}, () => keyboard.buttons.length > 0), keyboard.words.join('|'));
@@ -262,6 +264,40 @@ check('H and disconnects', t.im.handlers.size === 0 && t.sources.handlers.size =
     check('I key off: nothing for new text', keyboard.buttons.length === 0 && !keyboard.visible);
     part.destroy();
     check('I destroy disconnects the key', settings.handlers.size === 0);
+}
+
+// ---- K ----
+{
+    const read = locale => {
+        const [, gz] = GLib.file_get_contents(`${wordsDir}/${locale}.txt.gz`);
+        const stream = Gio.ConverterInputStream.new(Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(gz)),
+            Gio.ZlibDecompressor.new(Gio.ZlibCompressorFormat.GZIP));
+        const out = Gio.MemoryOutputStream.new_resizable();
+        out.splice(stream, Gio.OutputStreamSpliceFlags.CLOSE_TARGET, null);
+        return suggest.Lexicon.fromText(new TextDecoder().decode(out.steal_as_bytes().toArray()));
+    };
+    const best = (lexicon, typed, previous = null, learnt = null) =>
+        suggest.suggest(lexicon, learnt, typed, previous, 3, false, {start: false})[0];
+    const en = read('en_US'), de = read('de');
+    for (const [slip, typed, word] of [['swapped', 'teh', 'the'], ['a double letter typed once', 'helo', 'hello'],
+        ['one missing', 'becase', 'because'], ['one too many', 'thise', 'this'], ['an apostrophe', 'dont', "don't"],
+        ["the list's own correction", 'acomodate', 'accommodate'], ["the list's own correction", 'andteh', 'and the']])
+        check(`K a slip put right: ${slip}`, best(en, typed) === word, `${typed}: ${best(en, typed)}`);
+    check('K an umlaut left out', best(de, 'schon') === 'schon' && best(de, 'naturlich') === 'natürlich', best(de, 'naturlich'));
+    check('K the next word', en.followers('thank')[0] === 'you' && best(en, '', 'thank') === 'you', best(en, '', 'thank'));
+    const learnt = new suggest.Learnt(null);
+    const before = best(en, 'at');
+    for (let i = 0; i < 3; i++)
+        learnt.add('the', 'Atoll');
+    check('K a word this user types comes first after its word', before !== 'Atoll' && best(en, 'ato', 'the', learnt) === 'Atoll' &&
+        best(en, '', 'the', learnt) === 'Atoll', `${best(en, 'ato', 'the', learnt)}`);
+    check('K and survives the file', best(en, '', 'the', new suggest.Learnt(JSON.parse(JSON.stringify(learnt)))) === 'Atoll');
+    check('K learns no marks', (learnt.add('the', '!!'), !learnt.words.has('!!')));
+    for (const locale of listed) {
+        const words = read(locale);
+        check(`K the ${locale} list reads`, words.keys.length > 10000 && words.next.size > 0 && words.letters.length > 20 &&
+            words.freqs.every(f => f >= 0), `${words.keys.length} words, ${words.next.size} with next ones`);
+    }
 }
 
 GLib.spawn_command_line_sync(`rm -rf ${dataDir}`);

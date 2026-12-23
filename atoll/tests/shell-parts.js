@@ -6,6 +6,7 @@
 //               (mutter has no getter, so the calls are listened to)
 //   framelog    a line in the journal for a burst of frames while $XDG_RUNTIME_DIR/vibeos-frame-log exists, with the
 //               panel's refresh period, in the words shade-frames.sh reads; none without the file or once destroyed
+//   wordsuggestions  the word lists are where the extension looks for them (the rest: wordsuggestions-test.js)
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -199,6 +200,10 @@ export async function run() {
         await keyhaptics(take('keyhaptics'));
         await mipmaps(take('mipmaps'));
         await framelog(take('framelog'));
+        const words = take('wordsuggestions');
+        check('wordsuggestions: finds its word lists', words._listed.includes('de') && words._listed.includes('en_US'),
+            words._listed.join(' '));
+        words.destroy();
         say(failures ? `${failures} FAILED` : 'ALL PASSED');
         Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
     } catch (e) {
