@@ -1,0 +1,49 @@
+#!/bin/sh
+# atoll-shell-watchdog before|after: no endless restarts by the shell's watchdog (55-watchdog.conf, which runs this around
+# each GNOME Shell of the atoll session).
+#
+#   after   notes the time if the watchdog ended this shell (systemd's SERVICE_RESULT)
+#   before  if it did so MAX times within the last WINDOW seconds, the next shell is watched only once the first of
+#           those is WINDOW seconds ago: GNOME_SHELL_WATCHDOG_DELAY_SEC in the unit's EnvironmentFile
+#
+# The times are the kernel's uptime with the boot's id, not the clock's: a phone's clock can jump after the start.
+#
+# For its test: ATOLL_WATCHDOG_STATE, ATOLL_WATCHDOG_ENV, ATOLL_UPTIME, ATOLL_BOOT_ID.
+set -eu
+WINDOW=600
+MAX=2
+state=${ATOLL_WATCHDOG_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/atoll/shell-watchdog}
+env=${ATOLL_WATCHDOG_ENV:-$XDG_RUNTIME_DIR/atoll-shell-watchdog.env}
+read -r now _ < "${ATOLL_UPTIME:-/proc/uptime}"
+now=${now%%.*}
+read -r boot < "${ATOLL_BOOT_ID:-/proc/sys/kernel/random/boot_id}"
+
+# the last MAX times of this boot within WINDOW, oldest first
+recent() {
+	[ -r "$state" ] || return 0
+	awk -v boot="$boot" -v now="$now" -v window=$WINDOW \
+		'$1 == boot && $2 ~ /^[0-9]+$/ && $2 <= now && now - $2 < window { print $2 }' "$state" | tail -n $MAX
+}
+
+case ${1:-} in
+before)
+	rm -f "$env"
+	set -- $(recent)
+	[ $# -ge $MAX ] || exit 0
+	delay=$((WINDOW - (now - $1)))
+	echo "GNOME_SHELL_WATCHDOG_DELAY_SEC=$delay" > "$env"
+	echo "atoll-shell-watchdog: ended $# hanging shells in $((WINDOW / 60)) minutes; this one is not watched for $delay s" >&2
+	;;
+after)
+	[ "${SERVICE_RESULT:-}" = watchdog ] || exit 0
+	times=$(recent)
+	mkdir -p "$(dirname "$state")"
+	for s in $times $now; do echo "$boot $s"; done > "$state.new"
+	mv "$state.new" "$state"
+	echo "atoll-shell-watchdog: GNOME Shell hung and was ended; the session starts anew" >&2
+	;;
+*)
+	echo "usage: atoll-shell-watchdog before|after" >&2
+	exit 2
+	;;
+esac
