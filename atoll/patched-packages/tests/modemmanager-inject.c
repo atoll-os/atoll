@@ -38,13 +38,14 @@ mm_error_from_qmi_loc_indication_status (QmiLocIndicationStatus status, GError *
 }
 
 /* ---- the stand-in modem ---- */
-typedef enum { ORBITS = 0x0035, XTRA = 0x00A7 } Kind;
+typedef enum { ORBITS = 0x0035, XTRA = 0x00A7, UTC_TIME = 0x0038 } Kind;
 typedef struct { Kind kind; GAsyncReadyCallback cb; gpointer data; gint error; } Answer;
 
 static const gchar *does;                  /* argv[2] */
 static Kind         knows;                 /* argv[1] */
 static GByteArray  *got;                   /* the data as it came, part by part */
-static guint        parts, open_answers;
+static guint        parts, open_answers, times;
+static gboolean     has_time;
 
 static gboolean
 indicate (gpointer p)
@@ -94,6 +95,10 @@ request (Kind kind, const GArray *data, guint16 part, GAsyncReadyCallback cb, gp
 
     if (!strcmp (does, "answer-first"))
         ind = 10;
+    else if (!strcmp (does, "needs-time"))  /* rejects the data after the last part without the time */
+        ind = 10, status = has_time || data->len == 1024 ? status : QMI_LOC_INDICATION_STATUS_INVALID_PARAMETER;
+    else if (g_str_has_prefix (does, "time-"))
+        ind = 10;
     else if (!strcmp (does, "indication-first"))
         ans = 10;
     else if (!strcmp (does, "answer-after-next-part"))
@@ -117,6 +122,38 @@ request (Kind kind, const GArray *data, guint16 part, GAsyncReadyCallback cb, gp
 
     if (!silent)
         g_timeout_add (ind, indicate, GUINT_TO_POINTER (kind | status << 16));
+    g_timeout_add (ans, answer, a);
+}
+
+/* unused without 0024 */
+static G_GNUC_UNUSED void
+inject_time (QmiClientLoc *c, QmiMessageLocInjectUtcTimeInput *in, guint timeout, GCancellable *x,
+             GAsyncReadyCallback cb, gpointer data)
+{
+    Answer *a = g_new0 (Answer, 1);
+    guint   ind = 10, ans = 0;
+    guint64 utc = 0;
+    guint32 status = QMI_LOC_INDICATION_STATUS_SUCCESS;
+
+    g_assert (qmi_message_loc_inject_utc_time_input_get_utc_time (in, &utc, NULL));
+    g_assert_cmpint (ABS ((gint64) utc - g_get_real_time () / 1000), <, 5000);
+    g_assert_cmpuint (parts, ==, 0);
+    times++;
+    a->kind = UTC_TIME, a->cb = cb, a->data = data;
+    open_answers++;
+    if (!strcmp (does, "time-refused"))
+        ind = 0, a->error = QMI_PROTOCOL_ERROR_NOT_SUPPORTED;
+    else if (!strcmp (does, "time-fails"))
+        status = QMI_LOC_INDICATION_STATUS_GENERAL_FAILURE;
+    else if (!strcmp (does, "time-unanswered"))
+        ind = 0;
+    else if (!strcmp (does, "time-indication-first"))
+        ind = 1, ans = 10;
+    else if (!strcmp (does, "time-refused-late"))   /* when the data is already on its way */
+        ind = 1, ans = 15, a->error = QMI_PROTOCOL_ERROR_INTERNAL;
+    has_time = ind && !status;
+    if (ind)
+        g_timeout_add (ind, indicate, GUINT_TO_POINTER (UTC_TIME | status << 16));
     g_timeout_add (ans, answer, a);
 }
 
@@ -163,6 +200,10 @@ inject_xtra (QmiClientLoc *c, QmiMessageLocInjectXtraDataInput *in, guint timeou
 
 #define qmi_client_loc_inject_predicted_orbits_data inject_orbits
 #define qmi_client_loc_inject_xtra_data inject_xtra
+#define qmi_client_loc_inject_utc_time inject_time
+#define qmi_client_loc_inject_utc_time_finish(c, res, error) request_finish (res, error)
+#define qmi_message_loc_inject_utc_time_output_get_result get_result
+#define qmi_message_loc_inject_utc_time_output_unref(o) ((void) (o))
 #define qmi_client_loc_inject_predicted_orbits_data_finish(c, res, error) request_finish (res, error)
 #define qmi_client_loc_inject_xtra_data_finish(c, res, error) request_finish (res, error)
 #define qmi_message_loc_inject_predicted_orbits_data_output_get_result get_result
@@ -203,19 +244,20 @@ main (int argc, char **argv)
     g_log_set_always_fatal (G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING);
     knows = strcmp (argv[1], "xtra") ? ORBITS : XTRA;
     does = argv[2];
-    works = g_str_has_prefix (does, "answer") || !strcmp (does, "indication-first");
+    works = g_str_has_prefix (does, "answer") || strstr (does, "time") || !strcmp (does, "indication-first");
     for (guint i = 0; i < sizeof data; i++)
         data[i] = (guint8) (i * 7 + i / 256);
     got = g_byte_array_new ();
     modem = g_object_new (QMI_TYPE_CLIENT_LOC, NULL);
 
     mm_shared_qmi_location_inject_assistance_data (self, data, sizeof data, ready, NULL);
-    g_timeout_add (700, stop, loop);        /* longer than every scenario */
+    g_timeout_add (900, stop, loop);        /* longer than every scenario */
     g_main_loop_run (loop);
 
     g_print ("%s", message ? message : done ? "taken" : "no end");
     g_assert_cmpuint (done, ==, 1);
     g_assert_cmpuint (open_answers, ==, 0);
+    g_assert_cmpuint (times, <=, 1);
     if (works) {
         g_assert_cmpstr (message, ==, NULL);
         g_assert_cmpuint (parts, ==, 5);

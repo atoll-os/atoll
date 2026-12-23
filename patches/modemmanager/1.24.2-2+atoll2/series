@@ -21,3 +21,4 @@
 0021-broadband-modem-disable-profile-manager-events-in-terse.patch
 0022-bearer-qmi-limit-the-reported-mtu-to-the-link.patch
 0023-shared-qmi-dont-lose-early-injection-indications.patch
+0024-shared-qmi-give-the-modem-the-time-before-assistance-data.patch

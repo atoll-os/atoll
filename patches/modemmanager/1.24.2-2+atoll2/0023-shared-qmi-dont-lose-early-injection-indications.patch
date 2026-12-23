@@ -5,11 +5,15 @@ Subject: [PATCH] shared-qmi: don't lose early indications when injecting
 
 Each part of the assistance data is acknowledged twice: by the response to
 the request and by an indication with the result. The handler of the
-indication was only connected once the response had been processed. A modem
-that sends the indication first, seen by others on Qualcomm SoCs reached
-over QRTR, then had its indication dropped, and 10 seconds later the
-injection failed with "Failed to receive indication with the server update
-result", on the first part.
+indication was only connected once the response had been processed. An
+indication delivered before that is dropped, and 10 seconds later the
+injection fails with "Failed to receive indication with the server update
+result".
+
+The indication need not come before the response for that. On a OnePlus 6T
+(SDM845, QRTR) it reached ModemManager's socket 0.06 ms after the response,
+and ModemManager processed the response 1.1 ms later. Every injection ended
+with the message above, after the first part.
 
 Connect the handler and start the timeout before sending the request, for
 both the predicted orbits and the XTRA data messages. The request's own
