@@ -12,4 +12,5 @@ updates/atoll-updates-notify.path usr/lib/systemd/user
 updates/atoll-updates-notify.service usr/lib/systemd/user
 updates/org.atoll.SystemUpdate.service usr/share/dbus-1/services
 build/org.atoll.system-update.policy usr/share/polkit-1/actions
+updates/40-atoll-no-vibeos-update.rules usr/share/polkit-1/rules.d
 build/org.atoll.SystemUpdate.desktop usr/share/applications

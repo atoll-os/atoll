@@ -31,8 +31,10 @@ bad=$(sed 's/#.*//' "$table" | awk '$1 == "hide" && NF != 2')
 for r in $(sed 's/#.*//' "$table" | awk '$1 == "hide" { print $2 }'); do
 	[ "$(rows switch | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r (hidden) is a switched role" || fail "$r is hidden but not a switch row"
 done
-[ "$(sed 's/#.*//' "$table" | awk '$1 == "hide" && $2 == "settings"' | wc -l)" = 1 ] && ok "VibeOS Settings is hidden in the Atoll session" || fail "no hide line for settings"
-dup=$(sed 's/#.*//' "$table" | awk 'NF {print $1}' | sort | uniq -d)
+for r in settings software; do
+	[ "$(sed 's/#.*//' "$table" | awk -v r=$r '$1 == "hide" && $2 == r' | wc -l)" = 1 ] && ok "VibeOS's $r app is hidden in the Atoll session" || fail "no hide line for $r"
+done
+dup=$(sed 's/#.*//' "$table" | awk '$1 != "hide" && NF {print $1}' | sort | uniq -d)
 [ -z "$dup" ] && ok "every role once" || fail "twice: $dup"
 for r in messaging; do
 	[ "$(rows later | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r stays VibeOS's (later)" || fail "$r is not a later row"
@@ -109,15 +111,18 @@ entry Weather gnome-weather > "$A/org.gnome.Weather.desktop"
 # Weather: GNOME's app without VibeOS's own installed
 entry Settings gnome-control-center > "$A/org.gnome.Settings.desktop"
 entry Settings vibeos-settings 'x-scheme-handler/foo;' > "$A/vibeos.Settings.desktop"
+entry Software gnome-software > "$A/org.gnome.Software.desktop"
+entry Software vibeos-software > "$A/vibeos.Software.desktop"
 run() { ATOLL_APPS_TABLE=${TBL:-$table} ATOLL_APPS_DIR=$A ATOLL_DATA_DIR=$D sh "$here/../session/atoll-hide-replaced-apps" "$@" 2> "$t/err"; }
 # a hidden copy of VibeOS's Browser, as the script wrote it before VibeOS's apps stayed shown
 printf '# Written by atoll-session (atoll-hide-replaced-apps), hidden copy of x\n[Desktop Entry]\nNoDisplay=true\n' \
 	> "$t/old-hidden"
 mkdir -p "$D/applications" && cp "$t/old-hidden" "$D/applications/vibeos.Browser.desktop"
 run
-check "VibeOS's apps shown: no copy of them, the old hidden one removed (Settings apart)" "[ -z \"\$(find '$D' -name 'vibeos.*' ! -name vibeos.Settings.desktop)\" ]"
+check "VibeOS's apps shown: no copy of them, the old hidden one removed (Settings and Software apart)" "[ -z \"\$(find '$D' -name 'vibeos.*' ! -name vibeos.Settings.desktop ! -name vibeos.Software.desktop)\" ]"
 H=$D/applications/vibeos.Settings.desktop
 check "Settings: VibeOS's app hidden (NoDisplay=true, once, in the entry's group only)" "[ \"\$(grep -c '^NoDisplay=true' '$H')\" = 1 ] && sed -n '/^\\[Desktop Entry\\]/,/^\\[Desktop Action/p' '$H' | grep -qx 'NoDisplay=true' && grep -qx 'Exec=vibeos-settings' '$H'"
+check "Software: VibeOS's app hidden, GNOME Software shown" "grep -qx 'NoDisplay=true' '$D/applications/vibeos.Software.desktop' && [ -f '$D/applications/org.gnome.Software.desktop' ] && ! grep -q '^NoDisplay=true' '$D/applications/org.gnome.Software.desktop'"
 check "Settings: the original is not touched, GNOME Settings shown" "grep -qx 'NoDisplay=false' '$A/vibeos.Settings.desktop' && [ -f '$D/applications/org.gnome.Settings.desktop' ] && ! grep -q 'NoDisplay=true' '$D/applications/org.gnome.Settings.desktop'"
 check "Settings: the hidden copy adds no file type to the cache" "! grep -q 'foo' '$D/applications/mimeinfo.cache'"
 check "GNOME Web a plain copy, not hidden" "grep -qx 'NoDisplay=false' '$D/applications/org.gnome.Epiphany.desktop' && ! grep -q '^NoDisplay=true' '$D/applications/org.gnome.Epiphany.desktop'"

@@ -3,7 +3,7 @@
 # app is installed, GNOME's app is shown and opens the role's file types. VibeOS's app stays in the app grid next to
 # it, so that what is still VibeOS's can be seen until it is replaced or removed (the name is from when it was
 # hidden). The exception is a role the table lists as "hide ROLE": its VibeOS app gets a NoDisplay copy of its own entry
-# here (Settings: the GNOME Settings fork replaces it). All of it lives in /usr/share/atoll, which /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS
+# here (Settings: the GNOME Settings fork replaces it; Software: it offers VibeOS's next release). All of it lives in /usr/share/atoll, which /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS
 # (and its xdg/ in XDG_CONFIG_DIRS) in the Atoll session only; the VibeOS session never sees it.
 #
 #   applications/org.gnome.X.desktop  a plain copy of GNOME's entry: VibeOS hides it with a NoDisplay copy of its own
