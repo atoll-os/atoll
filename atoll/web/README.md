@@ -4,9 +4,9 @@ GNOME Web (Epiphany) from the [atoll-os/epiphany](https://github.com/atoll-os/ep
 for Debian sid on arm64 and amd64. The fork is upstream's `51.3` plus the commits in its `PATCHES.md`: in a narrow
 window the address and the buttons follow the finger while scrolling, a swipe on the address changes the tab, both menus
 are one sheet, a long press on a link or a picture opens a sheet, the search in the page is at the bottom, a tab in the
-overview is closed with a swipe and can be had back, pulling a page down reloads it, and with an on-screen keyboard open
-the field stays in view and the bars make room. A wide window keeps its layout. What changes and why is in the fork's
-`docs/atoll-mobile.md`.
+overview is closed with a swipe and can be had back, pulling a page down reloads it, with an on-screen keyboard open the
+field stays in view and the bars make room, the downloads are a sheet, and the start page has two columns. A wide window
+keeps its layout. What changes and why is in the fork's `docs/atoll-mobile.md`.
 
 `build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), adds a changelog entry and builds with the fork's tests, under Xvfb as Debian does and not as root.

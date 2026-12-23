@@ -21,7 +21,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
 | 4 | Weather | medium | small | In work: `atoll/weather` |
-| 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom. Next: swipe a tab away, pull to refresh |
+| 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns |
 | 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
 | 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
