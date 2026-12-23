@@ -29,6 +29,7 @@ import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
 import {ShadeCollapse} from './shadecollapse.js';
 import {ShadeTiles} from './shadetiles.js';
+import {FrameLog} from './framelog.js';
 import {Hotspot} from './hotspot.js';
 import {HotspotToggle, NetworkManagerHotspots, openWifiSettings} from './hotspottoggle.js';
 import {isHandset} from './chassis.js';
@@ -97,7 +98,7 @@ const PARTS = [
     // windows drawn small (an app growing out of its icon, the overview's cards) with no mipmaps rebuilt at each frame
     ['mipmaps', null, () => new NoWindowMipmaps()],
     // frame times in the journal while $XDG_RUNTIME_DIR/vibeos-frame-log exists, to measure the session's animations
-    ['framelog', 'framelog.js', m => new m.FrameLog()],
+    ['framelog', null, () => new FrameLog()],
     // a tapped text field opens GNOME's on-screen keyboard also where the app never asks for it (a web page's fields,
     // a browser's address bar), and a button tapped while it is up is not moved away from under the finger
     ['oskfocus', null, () => new TouchFocusKeyboard()],
