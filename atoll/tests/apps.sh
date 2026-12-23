@@ -44,18 +44,28 @@ rows switch | awk '$1 == "browser" {print $6}' | tr , '\n' | sort | tr '\n' ' ' 
 	ok "the browser is the default for text/html, http and https" || fail "the browser's default types"
 
 echo "debian/control:"
-grep -qE '^ +gnome-clocks \(>= 51\.0-1\+atoll5\),$' "$ctl" && ok "atoll-apps wants Atoll's Clocks (>= 51.0-1+atoll5), not Debian's 51.0-1" || fail "no versioned gnome-clocks Depends"
-grep -qE '^ +gnome-control-center \(>= 1:51\.1-2\+atoll5\),$' "$ctl" && ok "atoll-apps wants Atoll's GNOME Settings (>= 1:51.1-2+atoll5), not Debian's 1:51.1-2" || fail "no versioned gnome-control-center Depends"
-# as for Calls below: the Depends follows Atoll's archive, build.sh's VERSION may be newer, never older
-settings_v=1:$(sed -n 's/^VERSION=//p' "$here/../settings/build.sh")
-dpkg --compare-versions "$settings_v" ge 1:51.1-2+atoll5 && ok "settings/build.sh builds $settings_v, not older than the Depends" || fail "settings/build.sh's VERSION $settings_v is older than the Depends 1:51.1-2+atoll5"
-# as for Settings and Calls: the Depends follows Atoll's archive, build.sh's VERSION may be newer, never older
-clocks_v=$(sed -n 's/^VERSION=//p' "$here/../clocks/build.sh")
-dpkg --compare-versions "$clocks_v" ge 51.0-1+atoll5 && ok "clocks/build.sh builds $clocks_v, not older than the Depends" || fail "clocks/build.sh's VERSION $clocks_v is older than the Depends 51.0-1+atoll5"
-grep -qE '^ +gnome-calls \(>= 51\.1-1\+atoll5\),$' "$ctl" && ok "atoll-apps wants Atoll's Calls (>= 51.1-1+atoll5), not Debian's" || fail "no versioned gnome-calls Depends"
-# Calls' Depends follows the archive (image CI installs from there), so build.sh's VERSION may be newer, never older
-calls_v=$(sed -n 's/^VERSION=//p' "$here/../calls/build.sh")
-dpkg --compare-versions "$calls_v" ge 51.1-1+atoll5 && ok "calls/build.sh builds $calls_v, not older than the Depends" || fail "calls/build.sh's VERSION $calls_v is older than the Depends 51.1-1+atoll5"
+# Atoll's forks: the Depends names a version of Atoll's, which Debian's lacks. It follows Atoll's archive (image CI
+# installs from there), so build.sh's VERSION may be newer, never older; the image installs exactly what the archive has
+while read -r p dir; do
+	want=$(sed -nE "s/^(Depends:)? +$p \(>= ([^)]*\+atoll[0-9]+)\),$/\2/p" "$ctl")
+	[ -n "$want" ] && ok "atoll-apps wants Atoll's $p (>= $want)" || { fail "no versioned $p Depends"; continue; }
+	v=$(sed -n 's/^VERSION=//p' "$here/../$dir/build.sh")
+	case $want in *:*) v=${want%%:*}:$v ;; esac
+	dpkg --compare-versions "$v" ge "$want" && ok "$dir/build.sh builds $v, not older" || fail "$dir/build.sh's VERSION $v is older than the Depends $want"
+	[ "$dir" = settings ] && continue # fetch.sh gets it, not archive-builds.atoll
+	img=$(awk -v p="$p" '$1 == "pkg" && $2 == p { print $3 }' "$here/../image/archive-builds.atoll")
+	dpkg --compare-versions "${img:-0}" ge "$want" && ok "the image has $p $img" || fail "archive-builds.atoll has $p at ${img:-no version}, atoll-apps wants $want"
+done <<EOF
+epiphany-browser web
+gnome-calendar calendar
+gnome-calls calls
+gnome-clocks clocks
+gnome-console console
+gnome-contacts contacts
+gnome-control-center settings
+gnome-weather weather
+nautilus files
+EOF
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(rows switch | awk '$1 == "maps" {print $4, $6}')" = "org.gnome.Maps.desktop x-scheme-handler/geo" ] && ok "GNOME Maps is the map, and opens geo: links" || fail "no maps row for GNOME Maps with geo:"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"

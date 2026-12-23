@@ -36,19 +36,18 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 # skipped in this session (software-updates.conf). It is hidden: the "System update" it shows first is VibeOS's next
 # release, which would go over Atoll's packages and take GNOME Software off the phone (atoll-updates refuses it too).
 # Snapshot streams the 6T's three cameras through libcamera and PipeWire as VibeOS's Camera does (tried 2026-12-11).
-# The clock is Atoll's fork of GNOME Clocks (atoll/clocks, gnome-clocks 51.0-1+atoll5; atoll-apps depends on that
-# version): its alarms go to vibeos.Wakeup, which wakes a sleeping phone, and its autostart entry keeps it running in
+# The clock is Atoll's fork of GNOME Clocks (atoll/clocks; atoll-apps depends on
+# it): its alarms go to vibeos.Wakeup, which wakes a sleeping phone, and its autostart entry keeps it running in
 # the background. Debian's GNOME Clocks does neither. Not yet measured on the 6T: an alarm across a suspend.
 # VibeOS's alarms come along: atoll-migrate-alarms (atoll-session, wanted by the session target) appends alarms.ini's
 # alarms to the fork's org.gnome.clocks key once, then stamps ~/.local/state/atoll. vibeos-clock-alarms, VibeOS's own
 # background alarmer, is skipped in this session (50-atoll.conf), so the fork rings alone; VibeOS's session keeps it.
-# The settings app is Atoll's fork of GNOME Settings (atoll/settings, gnome-control-center 1:51.1-2+atoll5; atoll-apps
-# depends on that version). It owns org.gnome.Settings and the command gnome-control-center: atoll/settings/
+# The settings app is Atoll's fork of GNOME Settings (atoll/settings; atoll-apps depends
+# on it). It owns org.gnome.Settings and the command gnome-control-center: atoll/settings/
 # repack-vibeos-settings.sh makes vibeos-settings 1:0.1.8+atoll1 without them, so the two install together, and the
 # VibeOS app (vibeos-settings, vibeos.Settings.desktop) is hidden in the Atoll session. The fork lacks what VibeOS
 # Settings has beyond GNOME's (the network mode, wallpaper and parallax sets, icon packs): those are ported later.
-# The phone is Atoll's fork of GNOME Calls (atoll/calls; atoll-apps depends on gnome-calls 51.1-1+atoll5 or
-# newer). In this session its daemon (calls-daemon.service) answers the calls and VibeOS's call service
+# The phone is Atoll's fork of GNOME Calls (atoll/calls; atoll-apps depends on it). In this session its daemon (calls-daemon.service) answers the calls and VibeOS's call service
 # (vibeos-dialer-calls) is skipped once gnome-calls is installed (dialer-calls.conf); VibeOS's session keeps its own
 # and skips Calls' daemon (calls-daemon.conf). The shell shows a call over the lock screen only in the call window of
 # whoever owns the bus name org.gnome.Calls (screenShield.js, app ID org.gnome.Calls.CallWindow). Not yet tried with
