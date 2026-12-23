@@ -5,10 +5,10 @@ Without them a GPS that has been off for long reads the orbits from the satellit
 open sky. Qualcomm publishes them as a file (XTRA), the same for everybody and good for days; ModemManager hands it to
 the modem, but neither it nor GeoClue fetches it.
 
-geoclue.service starts this. It waits until an app uses the location (GeoClue's InUse: with the Location switch off there
-is none), fetches the file if the one from last time is older than a day and the network is not metered, gives it to
-the modem once, and ends. It never asks the modem or GeoClue for a position. The server sees the phone's IP address and
-the file's name, and nothing about the phone.
+geoclue.service starts this. It waits until an app uses the location (GeoClue's InUse: with the Location switch off
+there is none), fetches the file if the one from last time is older than a day or the modem did not take it, and the
+network is not metered, gives it to the modem once, and ends. It never asks the modem or GeoClue for a position. The
+server sees the phone's IP address and the file's name, and nothing about the phone.
 """
 import json
 import os
@@ -72,6 +72,7 @@ class Assist:
         self.loop = GLib.MainLoop()
         self.pause, self.next, self.timer = RETRY, 0, 0
         self.waiting = None
+        self.refused = False    # the modem did not take the file that is there
         changed = lambda *_: self.look()
         for service, path, interface in (GEOCLUE, NETWORK):
             self.bus.signal_subscribe(service, PROPERTIES, "PropertiesChanged", path, interface,
@@ -179,12 +180,14 @@ class Assist:
         if time.monotonic() < self.next:
             return
         online = self.property(NETWORK, "State") == ONLINE and self.property(NETWORK, "Metered") not in METERED
-        if self.age() >= DAY and online:
+        # a modem that has newer orbits refuses the file (seen on the OnePlus 6T)
+        if (self.age() >= DAY or self.refused) and online:
             self.fetch(servers)
         if self.age() < GOOD:
             try:
                 self.give(path)
             except (GLib.Error, OSError) as e:
+                self.refused = True
                 return self.failed(f"the modem did not take the orbits: {getattr(e, 'message', e)}")
         if self.age() < DAY:
             self.loop.quit()

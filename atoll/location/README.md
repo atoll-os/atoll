@@ -21,8 +21,8 @@ GeoClue reads it at its next start.
 
 A GPS that has been off for long has to read the satellites' orbits from their own signal, which needs minutes under open
 sky. Qualcomm publishes them as a file (XTRA). `atoll-gnss-assist` starts with GeoClue and waits until an app uses the
-location. If the file is older than a day and the network is not metered, it fetches it; then it gives it to the modem
-once and ends. A file of up to seven days is given when no newer one can be had.
+location. If the file is older than a day, or the modem did not take it, and the network is not metered, it fetches it;
+then it gives it to the modem once and ends. A file of up to seven days is given when no newer one can be had.
 
 Qualcomm's server (`path1` to `path3.xtracloud.net`) sees the phone's IP address and the name of the file. The request
 carries nothing about the phone, its position or its SIM.
