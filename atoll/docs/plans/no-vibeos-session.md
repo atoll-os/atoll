@@ -1,6 +1,7 @@
 # The image without VibeOS's session
 
-State: a list, nothing is built (2026-12-23). It says what the Atoll session still uses from `vibeos-session` and
+State (2026-12-23): the moves below are built and wait for review (#212, #213, #214), the image still has VibeOS's session.
+This is the list from before. It says what the Atoll session still uses from `vibeos-session` and
 `gnome-shell-extension-vibeos`, what would move, what can go, and what a person would notice.
 
 Read from this tree and from the released 0.1.8 packages. Nothing was tried on an image or a phone. It counts on #200
@@ -17,6 +18,10 @@ Read from this tree and from the released 0.1.8 packages. Nothing was tried on a
 | `vibeos-sandbox`, `vibeos-sounds` | stay | nothing in them needs the two that go |
 
 ## Moves to `atoll-session`
+
+Built otherwise in one point: only the parts for GDM, logind's record and the power key went to `atoll-session`. The
+others would harm a computer, which has that package too, and are in a new one for phones alone, `atoll-phone`. The
+location settings were in `atoll-location` already.
 
 Sources are under `session/`. Each file gets a name of Atoll's, since phones have both packages.
 
@@ -36,9 +41,9 @@ Sources are under `session/`. Each file gets a name of Atoll's, since phones hav
 | `systemd-user/xdg-user-dirs.service.d`, `user-dirs-update-gtk.service.d` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
 
 Two copies side by side: drop-ins that reset `ExecStart=` and settings that say the same are harmless. Two call routing
-scripts would both act on one call, so on a phone with both packages one has to be off. How is to be settled in the build.
+scripts would both act on one call, so on a phone with both packages `atoll-phone` turns VibeOS's off.
 
-`atoll/session/62-atoll-headset-output.conf` is Atoll's own already. How it and the call routing get on is not checked.
+`atoll/session/62-atoll-headset-output.conf` is Atoll's own already. `atoll/tests/call-routing.sh` runs both together.
 
 ## Can go
 
