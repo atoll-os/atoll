@@ -7,7 +7,7 @@ apart from this, so it is not judged here.
 
 After Contacts:
 
-1. **Calls**. The fork exists, and calling is what the device is for. Today a tap on a row does nothing.
+1. **Calls**. The fork exists, and calling is what the device is for. In +atoll5 a tap on a row did nothing.
 2. **Clocks**. The fork exists. With large text the alarm switches leave the window; setting a time is slow.
 3. **Calendar**. A new fork, with the largest visible gain: upstream has the month view and the event page as
    open merge requests.
@@ -17,7 +17,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
-| 1 | Calls | very high | medium | Build: row tap, call details, number pad at the bottom |
+| 1 | Calls | very high | medium | Built in 51.1-1+atoll6 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom; not yet tested on a phone |
 | 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
 | 4 | Weather | medium | small | In work: `atoll/weather` |
@@ -68,15 +68,18 @@ Pictures, not in git: `/var/tmp/atoll-mobile-apps/doc/` has `calls-clocks.png`, 
 
 ### Calls (C, Atoll's fork)
 
+As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the call window. Contact rows are as before.
+
 - History and contact rows are not activatable (`src/ui/call-record-row.ui:4`, `src/ui/contacts-row.ui:4`). Only the
   34x34 icon at the right calls.
 - No call details. Times are tiny, dates are in English order ("Dez 21").
 - The number pad hangs in the upper part with free space below it. Its hint is cut ("Eine Nummer einge…").
 - Contacts: 91 px per row, no letters, no favorites on top, a search entry without a hint.
 - **Phones**: tap calls or opens the contact, details list every call with that number, the pad is at the thumb.
-- **Priel**: `SwipeBin` (call, message), `ContextBin`, `PinnedHeader` for letters, as in the Contacts fork.
-- **Upstream**: !508 (call details) is a draft from 2022; nothing to take. Work on the call window has begun in the
-  fork (branch `call-screen`); the main window is what is left.
+- **Priel**: `SwipeBin` (message, delete; no call before atoll-os/priel#27), `ContextBin`, `PinnedHeader` for letters,
+  as in the Contacts fork.
+- **Upstream**: !508 (call details) is a draft from 2022; nothing to take. The call window and the
+  main window are done in the fork (atoll-os/calls#6, #7 and #9); the contacts page is what is left.
 
 ### Clocks (Vala, Atoll's fork)
 
