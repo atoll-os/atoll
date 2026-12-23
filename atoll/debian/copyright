@@ -98,6 +98,7 @@ Comment: Copied from VibeOS's shell extension (extension/privacy.js at
 License: GPL-2+
 
 Files: shell-atoll/componentsync.js
+       shell-atoll/framelog.js
        shell-atoll/gc.js
        shell-atoll/keyboardclaims.js
        shell-atoll/keyboardmotion.js
@@ -116,7 +117,8 @@ Comment: Copied from VibeOS's shell extension at 772f20d3
  (extension/componentsync.js, extension/gc.js, extension/language.js,
  extension/oskfocus.js, extension/turns.js, extension/keyboard/claims.js,
  extension/keyboard/motion.js, parts of extension/keyboard/keyboard.js,
- extension/keyhaptics.js, extension/mipmaps.js, and componentsync.js, language-follow.js and rotation-turns.js of
+ extension/keyhaptics.js, extension/mipmaps.js, extension/framelog.js,
+ extension/flagfile.js, and componentsync.js, language-follow.js and rotation-turns.js of
  extension/tests), which is GPL-2.0-or-later, as the GNOME Shell extension
  is; the changes are noted in each file.
 License: GPL-2+
