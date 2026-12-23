@@ -2,18 +2,20 @@
 # build.sh [OUTDIR]: GNOME Web for a phone (the atoll-os/epiphany fork) as Debian packages, built from a
 # pinned commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root INSIDE a
 # debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by default)
-# gets the .debs and the source tarball (the GPL asks for the corresponding source).
+# gets the .debs and the source tarball (the GPL asks for the corresponding source), and in OUTDIR/priel the packages of
+# Priel it was built with: Priel is not in Debian, ../priel/build.sh builds them first.
 # Settings: JOBS (the container's cores).
 set -eu
 
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=b6066dc29a11b783439e0d725d012c37c7241b25
+COMMIT=20bdd7250dca143e2b4e0f1228a541c9e38e74a2
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
-VERSION=51.3-1+atoll1
+VERSION=51.3-1+atoll2
 
+here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
 out=$(cd "${1:-out}" && pwd)
@@ -26,6 +28,11 @@ t0=$(date +%s)
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper
+
+# Priel, in a shell of its own: its build has other settings
+sh "$here/../priel/build.sh" "$out/priel"
+apt-get install -y -qq --no-install-recommends "$out"/priel/libpriel-0-0_*.deb "$out"/priel/gir1.2-priel-0_*.deb \
+	"$out"/priel/libpriel-0-dev_*.deb
 
 W=$(mktemp -d /var/tmp/atoll-web.XXXXXX)
 src=$W/src
@@ -53,10 +60,13 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 # Debian's three patches (the app's name, its bookmarks, a test that needs a display) go on top of ours in
 # dpkg-buildpackage; it stops when one does not apply
 
-# Atoll's changelog entry
+# Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the gesture out
 {
 	printf 'epiphany-browser (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Web for a phone (atoll-os/epiphany, PATCHES.md).\n'
+	printf '  * Pull a page down at its top to reload it.\n'
+	printf '  * With an on-screen keyboard open the field stays in view and the bars make room.\n'
+	printf '  * Swipe a tab in the overview to the side to close it.\n'
 	printf '  * In a narrow window the address and the buttons follow the finger while scrolling.\n'
 	printf '  * Swipe on the address for the next tab; undo for a closed tab in the overview.\n'
 	printf '  * Both menus are one sheet, and the history fits in 360 px.\n'
@@ -67,6 +77,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
+sed -i 's/^ libportal-gtk4-dev.*/&\n libpriel-0-dev,/' debian/control
+printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n' >> debian/rules
+grep -q '^ libpriel-0-dev,$' debian/control && [ "$(grep -c '^override_dh_auto_configure:' debian/rules)" = 1 ] ||
+	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
@@ -82,6 +96,8 @@ for p in "epiphany-browser_${VERSION}_$arch" "epiphany-browser-data_${VERSION}_a
 	[ -f "$W/$p.deb" ] || { echo "no $p.deb" >&2; exit 1; }
 	cp "$W/$p.deb" "$out/"
 done
+dpkg-deb -f "$out/epiphany-browser_${VERSION}_$arch.deb" Depends | grep -q 'libpriel-0-0' ||
+	{ echo "the deb does not depend on libpriel-0-0" >&2; exit 1; }
 log "debs ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"
 rm -rf "$W"

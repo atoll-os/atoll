@@ -1,17 +1,20 @@
 # web
 
 GNOME Web (Epiphany) from the [atoll-os/epiphany](https://github.com/atoll-os/epiphany) fork (GPL-3.0-or-later), built
-for Debian sid on arm64 and amd64. The fork is upstream's `51.3` plus the commits in its `PATCHES.md`: in a narrow window
-the address and the buttons follow the finger while scrolling, a swipe on the address changes the tab, both menus are one
-sheet, a long press on a link or a picture opens a sheet, the search in the page is at the bottom, and closing a tab in
-the overview can be undone. A wide window keeps its layout. What changes and why is in the fork's `docs/atoll-mobile.md`.
+for Debian sid on arm64 and amd64. The fork is upstream's `51.3` plus the commits in its `PATCHES.md`: in a narrow
+window the address and the buttons follow the finger while scrolling, a swipe on the address changes the tab, both menus
+are one sheet, a long press on a link or a picture opens a sheet, the search in the page is at the bottom, a tab in the
+overview is closed with a swipe and can be had back, pulling a page down reloads it, and with an on-screen keyboard open
+the field stays in view and the bars make room. A wide window keeps its layout. What changes and why is in the fork's
+`docs/atoll-mobile.md`.
 
 `build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), adds a changelog entry and builds with the fork's tests, under Xvfb as Debian does and not as root.
 Debian's own patches apply on top. The packages, `epiphany-browser` and `epiphany-browser-data`, have Debian's names and
-dependencies, at Debian's version plus `+atollN`. They do not use Priel. WebKitGTK is Debian's.
+dependencies, at Debian's version plus `+atollN`. Pulling a page down is a gesture of Priel (`../priel`), so
+`epiphany-browser` also needs `libpriel-0-0`; `build.sh` builds Priel first. WebKitGTK is Debian's.
 
-A rebuild of Debian's (`51.3-1+b1`) would sort after `51.3-1+atoll1`. Both packages are therefore in Atoll's apt pin
+A rebuild of Debian's (`51.3-1+b1`) would sort after `51.3-1+atollN`. Both packages are therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`). The pin also holds back a newer Epiphany of Debian's until the fork has it, so a
 security fix in Epiphany needs a new build here. Those in WebKitGTK come from Debian as before.
 
