@@ -29,6 +29,7 @@ import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {KeyHaptics} from './keyhaptics.js';
+import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
 import {AccountRecheck} from './onlineaccounts.js';
@@ -177,6 +178,9 @@ const PARTS = [
             },
         };
     }, {phoneOnly: true}],
+    // Atoll's own: a "Location" tile in GNOME's quick settings, Settings' Location Services switch (locationtile.js), where
+    // the machine has GeoClue: phones and computers
+    ['location', extension => new LocationTile(s => extension.gettext(s))],
     // Atoll's own: Settings' Microphone and Camera switches (Security and privacy) for every app, mirrored into the
     // permission store, which vibeos-sandbox's WirePlumber script watches: while one is blocked, no app gets the
     // microphone (or the camera), and the links one had are taken away (privacy.js). The icon in the top bar while one

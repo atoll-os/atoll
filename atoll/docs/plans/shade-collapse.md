@@ -105,7 +105,7 @@ The default order is the schema's default, so no override file is needed and "Re
 `g_settings_reset` on both keys.
 
 **Tiles get an id.** Atoll's own tiles set `item.tileId` (`atoll.stay-awake`, `atoll.flashlight`,
-`atoll.hotspot`). For the shell's built-in toggles the extension holds a table from GObject type
+`atoll.hotspot`, `atoll.location`). For the shell's built-in toggles the extension holds a table from GObject type
 name to id (`wifi`, `bluetooth`, `auto-rotate`, …; the full list goes into the key's description).
 A tile in neither falls back to its type name. The tiles test asserts on the built fork that every
 built-in toggle resolves through the table, so a class renamed at a rebase fails CI instead of
