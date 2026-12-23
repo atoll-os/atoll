@@ -118,6 +118,14 @@ jobs:
         run: sh atoll/tests/role-volumes.sh "$(ls atoll-phone_*.deb)"
       - name: role-volumes.sh beside VibeOS's scripts
         run: sh atoll/tests/role-volumes.sh "$(ls atoll-phone_*.deb)" beside
+      - name: media-volume.sh on the package (the media volume apart from the loudspeaker's, never loud by surprise)
+        run: sh atoll/tests/media-volume.sh "$(ls atoll-phone_*.deb)"
+      - name: media-volume.sh beside VibeOS's scripts
+        run: sh atoll/tests/media-volume.sh "$(ls atoll-phone_*.deb)" beside
+      - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone, on Debian's gnome-shell)
+        run: |
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/role-volumes-shell.sh
       - name: geoclue-conf.sh on the package (where a position may come from, as the real GeoClue reads it)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/geoclue-conf.sh "$(ls atoll-location_*.deb)"
       - name: journald.sh on the package
@@ -230,7 +238,8 @@ jobs:
           curl -fsSL -o "/tmp/$f" "https://github.com/atoll-os/atoll/releases/download/pkg/atoll-mobile-shell/$v/$f"
           curl -fsSL "https://github.com/atoll-os/atoll/releases/download/pkg/atoll-mobile-shell/$v/SHA256SUMS" | awk -v n="$f" '$2 == n' | (cd /tmp && sha256sum -c -)
           apt-get install -y -qq --no-install-recommends "/tmp/$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
-            gsettings-desktop-schemas dbus dbus-daemon procps
+            gsettings-desktop-schemas dbus dbus-daemon procps \
+            pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -265,6 +274,8 @@ jobs:
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: oskfocus.sh
         run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
+        run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: desktop-mode.sh (the phone's parts are left out on a computer)
         run: |
           sh atoll/tests/desktop-mode.sh desktop /opt/gnome-mobile/bin/gnome-shell
