@@ -12,7 +12,7 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 cp "$dir"/org.gnome.shell.extensions.atoll.gschema.xml "$t/"
 glib-compile-schemas --strict "$t" && ok "the schema compiles (--strict)" || fail "the schema does not compile"
-for key in suggest-rotation=true word-suggestions=true charging-sounds=true lock-sounds=false; do
+for key in suggest-rotation=true word-suggestions=true autocorrect=true double-space-period=true charging-sounds=true lock-sounds=false; do
 	want=${key#*=} key=${key%=*}
 	v=$(GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$t" gsettings get org.gnome.shell.extensions.atoll "$key" 2>&1) || true
 	[ "$v" = "$want" ] && ok "$key defaults to $want" || fail "$key: $v"

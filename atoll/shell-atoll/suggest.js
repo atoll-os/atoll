@@ -1,6 +1,7 @@
 // Copied from VibeOS's shell extension (extension/keyboard/suggest.js at 772f20d3), GPL-2.0-or-later; Copyright 2026
-// pulpoff and Pascal Garber. Changes for Atoll: without the parts that need the keys a finger presses, which GNOME's
-// keyboard does not tell: the auto-correction, and the neighbouring keys (a wrong letter costs the same whichever).
+// pulpoff and Pascal Garber. Changes for Atoll: without the neighbouring keys (a wrong letter costs the same whichever),
+// and an auto-correction that does less: it leaves a word alone that differs from the list's in capitals only (haus) or
+// that was typed with an accent (nö), and takes a word for this user's own only once it was typed twice.
 //
 // Word suggestions for the suggestion strip, as the AOSP keyboard makes them: the word being typed completed, or
 // corrected by one slip (a letter missed, doubled, swapped or wrong), from the language's word list (words/, made by
@@ -29,6 +30,13 @@ const MAX_LEARNT_PAIRS = 10000;
 const NEXT_WORD = {first: 60, step: 8};
 // the list's next words at a sentence's start are under this form
 const SENTENCE_START = '.';
+// auto-correction: a correction the list spells differently (accents, an apostrophe) where the word is this frequent;
+// one slip put right only in words of this many letters, scoring this much at least (frequency less the slip's
+// cost) in a word of that length, perLetter less for each letter more down to least (one slip in a long word is
+// more likely a slip), and this much more than the next likeliest (two as likely: no telling which was meant)
+const AUTOCORRECT = {form: 40, letters: 3, score: 120, perLetter: 10, least: 40, margin: 12};
+// typed this often a word is this user's own, and is not corrected
+const OWN_WORD = 2;
 // The form words are matched in: lower case, no accents, no apostrophes (dont finds don't, cafe café)
 export function fold(s) {
     return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ'’]/g, '');
@@ -204,6 +212,15 @@ export class Learnt {
         prune(this.pairs, MAX_LEARNT_PAIRS);
     }
 
+    // @word is not to be corrected (again)
+    keep(word) {
+        this.words.set(word, Math.max(OWN_WORD, this.words.get(word) ?? 0));
+    }
+
+    keeps(word) {
+        return (this.words.get(word) ?? 0) >= OWN_WORD;
+    }
+
     wordBoost(word) {
         return Math.min(LEARNT_WORD.max, (this.words.get(word) ?? 0) * LEARNT_WORD.step);
     }
@@ -300,6 +317,59 @@ export function suggest(lexicon, learnt, typed, previous, n = 3, capitalise = fa
     const ranked = [...scores].sort((a, b) => b[1] - a[1]).map(([word]) => inCase(word, typed, capitalise));
     // the same word twice (once as typed, once from the list) is shown once
     return [...new Set(ranked)].slice(0, n);
+}
+
+// What a space or a mark typed after @typed makes of it (null: it stays as typed), as LatinIME's auto-correction: a
+// correction the list has for it (dont: don't), the list's word with its accents or apostrophe (fur: für, in German),
+// or one slip put right (teh: the) where @typed is no word, neither in the list nor this user's own, and the
+// correction is a common one, clearly likelier than any other. Not a word with capitals inside or at its start where
+// none was asked for (a name): only the list's own corrections there. The first letter is taken as typed, but for two
+// swapped there (hte: the). @capitalise: a sentence starts here.
+export function autocorrection(lexicon, learnt, typed, previous, capitalise = false) {
+    if (!lexicon || !typed)
+        return null;
+    const chars = [...typed];
+    if (chars.slice(1).some(ch => ch !== ch.toLowerCase()))
+        return null;
+    const key = fold(typed);
+    const lower = typed.toLowerCase();
+    let valid = false;
+    let form = null;
+    lexicon.exact(key, (word, f) => {
+        if (word.toLowerCase() === lower)
+            valid = true;
+        else if (!form || f > form.f)
+            form = {word, f};
+    });
+    if (valid || learnt?.keeps(typed) || learnt?.keeps(lower))
+        return null;
+    const to = lexicon.shortcuts.get(key);
+    // an accent is not typed by accident
+    const plain = lower === lower.normalize('NFD').replace(/\p{M}/gu, '');
+    if (plain && to && to.toLowerCase() !== lower)
+        return inCase(to, typed, capitalise);
+    if (plain && form && form.f >= AUTOCORRECT.form)
+        return inCase(form.word, typed, capitalise);
+    if ((chars[0] !== chars[0].toLowerCase() && !capitalise) || [...key].length < AUTOCORRECT.letters)
+        return null;
+    const k = [...key];
+    const scored = new Map();
+    for (const [slip, cost] of slips(key, lexicon.letters)) {
+        const s = [...slip];
+        if (s[0] !== k[0] && !(s[0] === k[1] && s[1] === k[0]))
+            continue;
+        lexicon.exact(slip, (word, f) => {
+            const score = f - cost + (learnt?.wordBoost(word) ?? 0) + (learnt?.pairBoost(previous, word) ?? 0) +
+                nextBoost(lexicon, previous, capitalise, word);
+            if (!(scored.get(word) >= score))
+                scored.set(word, score);
+        });
+    }
+    const [best, second] = [...scored].sort((a, b) => b[1] - a[1]);
+    const least = Math.max(AUTOCORRECT.least, AUTOCORRECT.score - AUTOCORRECT.perLetter * (k.length - AUTOCORRECT.letters));
+    if (!best || best[1] < least || (second && best[1] - second[1] < AUTOCORRECT.margin))
+        return null;
+    return inCase(best[0], typed, capitalise);
 }
 
 // Where the suggestions go in the strip's three places, [left, middle, right]: the best in the middle, the next on its

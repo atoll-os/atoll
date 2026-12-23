@@ -48,6 +48,7 @@ import {PrivacyIndicator} from './privacyindicator.js';
 import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximity.js';
 import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
+import {OskKeys} from './oskkeys.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -110,7 +111,8 @@ const PARTS = [
     })],
     // GNOME's on-screen keyboard's keys tick under the finger, through feedbackd (keyhaptics.js)
     ['keyhaptics', () => new KeyHaptics()],
-    // words in GNOME's keyboard strip (no auto-correction yet, see wordsuggestions.js)
+    // words in GNOME's keyboard strip, auto-correction and the full stop for two spaces (wordsuggestions.js, and
+    // oskkeys.js, which tells it the keys)
     ['wordsuggestions', extension => new WordSuggestions({
         wordsDir: extension.dir.get_child('words').get_path(),
         learntDir: GLib.build_filenamev([GLib.get_user_data_dir(), 'atoll', 'keyboard']),
@@ -120,6 +122,7 @@ const PARTS = [
         purposes: Clutter.InputContentPurpose,
         hints: Clutter.InputContentHintFlags,
         settings: extension.getSettings(),
+        keys: words => new OskKeys(words),
     }), {phoneOnly: true}],
     // Android's rotation suggestion with auto-rotate off, in GNOME's look (rotationsuggestion.js)
     ['rotationsuggestion', extension => new RotationSuggestion({

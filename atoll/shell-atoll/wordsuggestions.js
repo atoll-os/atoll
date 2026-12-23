@@ -7,16 +7,22 @@
 // (keyboard/keyboard.js, _kbSuggest and _kbPick) has the logic, this follows it: the same fields get none, the same
 // picking.
 //
-// Not in this part, since both need the keys a finger presses (GNOME's keyboard gives an extension no hook there):
-//   - auto-correction on space (VibeOS's suggest.js has autocorrection() for it) and taking it back with backspace
-//   - the correction in the strip's middle, in bold: GNOME's strip has no bold
-// The `word-suggestions` key of org.gnome.shell.extensions.atoll switches them off, live: the strip is cleared and
-// stays empty while it is false (the strip itself is left to GNOME's keyboard).
+// A space or a mark corrects the word just typed (typed(), which oskkeys.js calls for each key): the correction is in
+// the strip's middle before, in bold, with the word as typed on its left. Backspace right after takes it back, and that
+// word is not corrected again. Rather too little than too much: only a word typed in one go on these keys, no word that
+// the list of any of the user's input sources has, and nothing where the field's text is not what was typed. And two
+// spaces after a word become a full stop and a space.
+//
+// Keys of org.gnome.shell.extensions.atoll, each live: `word-suggestions` switches all words off (the strip is cleared
+// and stays empty; no corrections either, as nothing would announce them), `autocorrect` the corrections alone,
+// `double-space-period` the full stop.
 export const KEY = 'word-suggestions';
+export const AUTOCORRECT_KEY = 'autocorrect';
+export const PERIOD_KEY = 'double-space-period';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {Learnt, Lexicon, atSentenceStart, placeInStrip, suggest, wordsBefore} from './suggest.js';
+import {Learnt, Lexicon, atSentenceStart, autocorrection, placeInStrip, suggest, wordsBefore} from './suggest.js';
 
 // an input source's XKB layout -> the language whose word list is used (VibeOS's keyboard has the same table)
 export const LOCALES = {us: 'en_US', gb: 'en_GB', de: 'de', fr: 'fr', it: 'it', es: 'es', pl: 'pl', ru: 'ru', ua: 'uk', il: 'iw'};
@@ -31,6 +37,11 @@ const SPACE_SWALLOWERS = /^[.,!?;:)\]}%]$/;
 // typed after a word, these end it
 const SEPARATORS = /^[ .,!?;:)\]}"\u2026\n]$/u;
 const LETTER = /^[\p{L}\p{M}]/u;
+// what a word to correct may stand after: not in an address or a path
+const WORD_START = /(?:^|[\s("'\u201c\u201e\u2018\u201a\u00ab\u00bb])$/u;
+// two spaces become a full stop this soon after each other (as in LatinIME), after a word or what closes one
+const DOUBLE_SPACE_MS = 1100;
+const BEFORE_PERIOD = /[\p{L}\p{M}\p{N})\]}"'\u201c\u201d\u2019\u00ab\u00bb%] $/u;
 
 // The locales that have a word list in @wordsDir
 export function listedLocales(wordsDir) {
@@ -77,9 +88,12 @@ export class WordSuggestions {
     // types is kept; inputMethod, keyboard (GNOME's Main.keyboard), inputSources (the input source manager, or null):
     // the shell's; purposes, hints: Clutter's InputContentPurpose and InputContentHintFlags; languageNames: the
     // session's languages. All of them handed in, so that the glue runs outside the shell (tests/wordsuggestions-test.js).
-    // settings: shell@atoll's (get_boolean, connect), or null for always on.
+    // settings: shell@atoll's (get_boolean, connect), or null for always on. keys: makes what calls typed(), deleted() and
+    // interrupted() for the keyboard's keys (oskkeys.js); without it nothing is corrected.
     constructor({wordsDir, learntDir, inputMethod, keyboard, inputSources = null, purposes, hints,
-        languageNames = GLib.get_language_names(), settings = null}) {
+        languageNames = GLib.get_language_names(), settings = null, now = () => GLib.get_monotonic_time() / 1000,
+        keys = null}) {
+        this._now = now;
         this._settings = settings;
         this._wordsDir = wordsDir;
         this._learntDir = learntDir;
@@ -99,6 +113,14 @@ export class WordSuggestions {
         this._suggestion = null;
         // a picked word, until the next text shows whether a mark followed its space
         this._picked = null;
+        // the word typed in one go on the keys, letter by letter
+        this._run = '';
+        // when the last key was a space
+        this._spaceAt = null;
+        // what backspace takes back: {done, was, typed}
+        this._undo = null;
+        // the words of the other input sources' languages, one text each, by locale (null while it loads)
+        this._others = new Map();
         this._ids = [
             [this._im, this._im.connect('surrounding-text-set', () => this._soon())],
             [this._im, this._im.connect('notify::content-purpose', () => this._soon())],
@@ -106,12 +128,15 @@ export class WordSuggestions {
         ];
         if (this._sources)
             this._ids.push([this._sources, this._sources.connect('current-source-changed', () => this._soon())]);
-        if (this._settings)
-            this._ids.push([this._settings, this._settings.connect(`changed::${KEY}`, () => this._soon())]);
+        for (const key of this._settings ? [KEY, AUTOCORRECT_KEY] : [])
+            this._ids.push([this._settings, this._settings.connect(`changed::${key}`, () => this._soon())]);
+        this._keys = keys?.(this) ?? null;
         this._soon();
     }
 
     destroy() {
+        this._keys?.destroy();
+        this._keys = null;
         for (const [object, id] of this._ids.splice(0))
             object.disconnect(id);
         if (this._updateId)
@@ -122,6 +147,8 @@ export class WordSuggestions {
             GLib.source_remove(this._words.loadId);
         this._words.loadId = 0;
         this._words.generation++;
+        this._others.clear();
+        this._undo = null;
         this._suggestion = null;
         this._picked = null;
         this._hide();
@@ -144,13 +171,25 @@ export class WordSuggestions {
             !(hints & (this._hints.HIDDEN_TEXT | this._hints.SENSITIVE_DATA)) && !!this._im.currentFocus;
     }
 
-    // GNOME's strip fills its three places from the middle one, then the left, then the right
-    _show(words) {
+    _on(key) {
+        return !this._settings || this._settings.get_boolean(key);
+    }
+
+    // GNOME's strip fills its three places from the middle one, then the left, then the right. @correction: the first
+    // is what a space will make of the word
+    _show(words, correction = false) {
         // filled again each time, not only on a change: GNOME's keyboard may have been made anew since (a monitor change)
         this._keyboard.resetSuggestions();
         for (const word of words)
             this._keyboard.addSuggestion(word, () => this._pick(word));
         this._keyboard.setSuggestionsVisible(true);
+        this._emphasise(correction);
+    }
+
+    // GNOME's strip has all its words in bold: only the correction is, the others not
+    _emphasise(correction) {
+        const buttons = this._keyboard._keyboard?._suggestions?._buttons ?? [];
+        buttons.forEach((button, i) => button.set_style(`font-weight: ${correction && i === 0 ? 'bold' : 'normal'};`));
     }
 
     _hide() {
@@ -168,7 +207,7 @@ export class WordSuggestions {
             return;
         const previousBefore = this._suggestion;
         this._suggestion = null;
-        if (this._settings && !this._settings.get_boolean(KEY)) {
+        if (!this._on(KEY)) {
             this._picked = null;
             this._hide();
             return;
@@ -193,15 +232,130 @@ export class WordSuggestions {
             this._show([]);
             return;
         }
-        const words = this._wordsFor(localeFor(source?.xkbId ?? source?.id, this._languageNames, this._listed));
+        const words = this._wordsFor(this._locale(source));
         const [typed, previous] = wordsBefore(before);
         const start = !previous && atSentenceStart(before.slice(0, before.length - typed.length));
         const capitalise = !typed && start && !!((this._im.content_hints ?? 0) & this._hints.AUTO_CAPITALIZATION);
-        const found = suggest(words.lexicon, words.learnt, typed, previous, 3, capitalise, {start});
-        this._suggestion = {typed, previous, before};
+        let found = suggest(words.lexicon, words.learnt, typed, previous, 3, capitalise, {start});
+        const fixed = this._correction(before)?.fixed;
+        if (fixed)
+            found = [fixed, typed, ...found.filter(w => w !== fixed && w !== typed)].slice(0, 3);
+        this._suggestion = {typed, previous, before, fixed};
         // [left, middle, right] -> the order GNOME's strip is filled in
         const [left, middle, right] = placeInStrip(found);
-        this._show([middle, left, right].filter(w => w !== null));
+        this._show([middle, left, right].filter(w => w !== null), !!fixed);
+    }
+
+    _locale(source) {
+        return localeFor(source?.xkbId ?? source?.id, this._languageNames, this._listed);
+    }
+
+    // What a space will make of the word before the cursor (@before: the field's text up to there): {typed, fixed,
+    // previous}, or null. Only of a word that was typed in one go.
+    _correction(before) {
+        const [typed, previous] = wordsBefore(before);
+        if (!typed || typed !== this._run || !this._on(KEY) || !this._on(AUTOCORRECT_KEY))
+            return null;
+        const rest = before.slice(0, before.length - typed.length);
+        const source = this._sources?.currentSource;
+        const words = this._wordsFor(this._locale(source));
+        if (!WORD_START.test(rest) || !words.lexicon || this._knownElsewhere(typed))
+            return null;
+        const fixed = autocorrection(words.lexicon, words.learnt, typed, previous, !previous && atSentenceStart(rest));
+        return fixed && fixed !== typed ? {typed, fixed, previous} : null;
+    }
+
+    // Whether another of the user's input sources has @word in its language's list: who writes German and English mixes
+    // them. While such a list still loads every word counts as known.
+    _knownElsewhere(word) {
+        const needle = `\n${word.toLowerCase()}\t`;
+        let known = false;
+        for (const source of Object.values(this._sources?.inputSources ?? {})) {
+            const locale = source.type === 'xkb' ? this._locale(source) : null;
+            if (!locale || locale === this._words.locale || !this._listed.includes(locale))
+                continue;
+            if (!this._others.has(locale)) {
+                this._others.set(locale, null);
+                this._readList(locale, text => {
+                    // the words alone, without the corrections and the next words
+                    const end = text.indexOf('\n=\n');
+                    this._others.set(locale, `\n${end < 0 ? text : text.slice(0, end)}`.toLowerCase());
+                    this._soon();
+                });
+            }
+            known ||= this._others.get(locale)?.includes(needle) ?? true;
+        }
+        return known;
+    }
+
+    // A key is about to type @str: what goes in instead, {remove (letters before the cursor), text}, or null for @str
+    // as it is. The field's text may lag behind quick fingers; then nothing is done.
+    typed(str) {
+        const run = this._run;
+        const spaceAt = this._spaceAt;
+        this._run = LETTER.test(str) || (run && /^['\u2019]$/.test(str)) ? run + str : '';
+        this._spaceAt = str === ' ' ? this._now() : null;
+        this._undo = null;
+        if (!SEPARATORS.test(str) || !this._fieldOn() || (this._sources?.currentSource?.type ?? 'xkb') !== 'xkb')
+            return null;
+        const before = this._before();
+        if (before === null)
+            return null;
+
+        if (str === ' ' && spaceAt !== null && this._spaceAt - spaceAt <= DOUBLE_SPACE_MS && BEFORE_PERIOD.test(before) &&
+            this._on(PERIOD_KEY)) {
+            this._spaceAt = null;
+            this._undo = {done: '. ', was: '  '};
+            return {remove: 1, text: '. '};
+        }
+
+        this._run = run;
+        const fix = run ? this._correction(before) : null;
+        this._run = '';
+        if (!fix)
+            return null;
+        this._learn(fix.previous, fix.fixed);
+        this._undo = {done: fix.fixed + str, was: fix.typed + str, typed: fix.typed};
+        return {remove: [...fix.typed].length, text: fix.fixed + str};
+    }
+
+    // Backspace is about to delete: what goes in instead, as typed() has it, where it follows a correction
+    deleted() {
+        const undo = this._undo;
+        this._undo = null;
+        this._spaceAt = null;
+        this._run = [...this._run].slice(0, -1).join('');
+        if (!undo || !this._before()?.endsWith(undo.done))
+            return null;
+        if (undo.typed)
+            this._keep(undo.typed);
+        return {remove: [...undo.done].length, text: undo.was};
+    }
+
+    // Something else moved the cursor or changed the text
+    interrupted() {
+        this._run = '';
+        this._spaceAt = null;
+        this._undo = null;
+    }
+
+    // the field's text up to the cursor, null where it does not tell, with text selected or inside a word
+    _before() {
+        const [text, cursor, anchor] = this._im.getSurroundingText();
+        if (typeof text !== 'string' || cursor === null || cursor === undefined || (anchor ?? cursor) !== cursor ||
+            LETTER.test(GLib.utf8_substring(text, cursor, -1)))
+            return null;
+        return GLib.utf8_substring(text, 0, cursor);
+    }
+
+    _keep(word) {
+        const {learnt} = this._words;
+        if (!learnt)
+            return;
+        this._learn(null, word);
+        learnt.keep(word);
+        // at a sentence's start or not
+        learnt.keep(word.toLowerCase());
     }
 
     // A suggestion picked: it takes the place of the word being typed, and a space follows (taken back if the next
@@ -211,8 +365,12 @@ export class WordSuggestions {
         if (!s)
             return;
         const n = [...s.typed].length;
+        this.interrupted();
         if (n > 0)
             this._im.delete_surrounding(-n, n);
+        // the word as typed rather than its correction
+        if (s.fixed && word === s.typed)
+            this._keep(word);
         this._learn(s.previous, word);
         this._picked = word;
         this._im.commit(`${word} `);
@@ -310,24 +468,33 @@ export class WordSuggestions {
         return words;
     }
 
-    _loadLexicon(locale, generation) {
-        const words = this._words;
+    // the list of @locale's language as text, handed to @use
+    _readList(locale, use) {
         const file = Gio.File.new_for_path(GLib.build_filenamev([this._wordsDir, `${locale}.txt.gz`]));
         file.load_contents_async(null, (_f, result) => {
-            if (generation !== words.generation)
-                return;
-            let lines;
+            let text;
             try {
                 const [, bytes] = file.load_contents_finish(result);
                 const gz = Gio.ConverterInputStream.new(Gio.MemoryInputStream.new_from_bytes(new GLib.Bytes(bytes)),
                     Gio.ZlibDecompressor.new(Gio.ZlibCompressorFormat.GZIP));
                 const out = Gio.MemoryOutputStream.new_resizable();
                 out.splice(gz, Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET, null);
-                lines = new TextDecoder().decode(out.steal_as_bytes().toArray()).split('\n');
+                text = new TextDecoder().decode(out.steal_as_bytes().toArray());
             } catch (e) {
                 console.error(`Atoll: no words for ${locale}: ${e}`);
                 return;
             }
+            if (this._ids.length)
+                use(text);
+        });
+    }
+
+    _loadLexicon(locale, generation) {
+        const words = this._words;
+        this._readList(locale, text => {
+            if (generation !== words.generation)
+                return;
+            const lines = text.split('\n');
             const lexicon = new Lexicon();
             let at = 0;
             words.loadId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
