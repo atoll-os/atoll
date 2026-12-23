@@ -135,6 +135,7 @@ if [ "$(status atoll-phone)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-phone
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-updates 2>/dev/null || true)
 if [ "$(status atoll-updates)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-updates $V (the version atoll/debian/changelog names)"; else fail "atoll-updates is not installed at $PW (found: ${V:-none})"; fi
 if [ -L "$M/etc/systemd/system/timers.target.wants/atoll-updates-check.timer" ]; then ok "atoll-updates-check.timer is on"; else fail "atoll-updates-check.timer is not on: no system updates"; fi
+if [ -L "$M/etc/systemd/system/paths.target.wants/atoll-updates-count.path" ]; then ok "atoll-updates-count.path is on"; else fail "atoll-updates-count.path is not on: installed updates stay announced"; fi
 if grep -q '^URIs: ' "$M/etc/apt/sources.list.d/atoll.sources" 2>/dev/null; then ok "Atoll's apt source"; else fail "no /etc/apt/sources.list.d/atoll.sources"; fi
 for r in flathub flatpark; do
 	if grep -q "^\[remote \"$r\"\]" "$M/var/lib/flatpak/repo/config" 2>/dev/null; then ok "Flatpak remote $r"; else fail "no Flatpak remote $r in /var/lib/flatpak/repo/config"; fi

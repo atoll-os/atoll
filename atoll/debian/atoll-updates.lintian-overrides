@@ -1,0 +1,2 @@
+# only the file's time, to know whether packages changed since the last count: dpkg has no notice of its own for that
+atoll-updates: uses-dpkg-database-directly [usr/libexec/atoll-updates-notify]

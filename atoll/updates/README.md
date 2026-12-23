@@ -13,7 +13,8 @@ is the base (Preview 1); Fedora Atomic's image-based updates come after it.
 | the power went away in the middle | the next start finishes the interrupted step before the login screen |
 
 A notification a person closed comes back the next day when a security fix or an update of Atoll's is in it, otherwise
-after a week. After an installation it asks for a restart when a program that runs still has the old files.
+after a week. Packages installed another way (apt or dpkg in a terminal, a script) are noticed: `atoll-updates-count.path`
+counts again after it, without a network, and the notification goes when its numbers no longer hold. After an installation it asks for a restart when a program that runs still has the old files.
 
 ## What does the work
 

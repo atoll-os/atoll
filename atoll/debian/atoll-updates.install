@@ -6,6 +6,8 @@ updates/updates.conf etc/atoll
 updates/52atoll-updates etc/apt/apt.conf.d
 updates/atoll-updates-check.timer usr/lib/systemd/system
 updates/atoll-updates-check.service usr/lib/systemd/system
+updates/atoll-updates-count.path usr/lib/systemd/system
+updates/atoll-updates-count.service usr/lib/systemd/system
 updates/atoll-updates-install.service usr/lib/systemd/system
 updates/atoll-updates-repair.service usr/lib/systemd/system
 updates/atoll-updates-notify.path usr/lib/systemd/user
