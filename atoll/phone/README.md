@@ -11,6 +11,7 @@
 | `60-atoll-bluetooth.conf` | A car kit or headset does not show, answer or end the phone's calls; its microphone can become the default one |
 | `63-atoll-call-routing.conf`, `call-routing.lua` | An app's call does not go to the car or the headset |
 | `64-atoll-role-volumes.conf`, `role-volumes.lua` | The ringtone and the alarm have no volume of their own |
+| `65-atoll-media-volume.conf`, `media-volume.lua` | The ringtone and the alarm are never louder than the media volume |
 | `60-atoll-sound-roles.conf` | WirePlumber takes the ringtone of GNOME Calls for a notification |
 | `60-atoll-no-v4l2.conf` | One video node that does not open can leave the phone without sound |
 | `60-atoll-web-volume.conf` | A web page starts at the volume an earlier page left |
@@ -25,8 +26,8 @@ WirePlumber's own role-based policy gives a stream with the role `Ringtone` or `
 (`input.loopback.sink.role.ringtone`, `input.loopback.sink.role.alarm`). The sink has a volume, which WirePlumber keeps,
 and plays on the output in use. To set one by hand: `pactl set-sink-volume input.loopback.sink.role.alarm 50%`.
 
-- The volume of the output is still the upper limit of both. They are independent of the media volume only when the
-  shell's media slider moves off the output (atoll-os/atoll#79).
+- The volume of the output is the upper limit of both: on headphones and in a car that is the volume set there, on the
+  phone's own loudspeaker it is 100 % (below).
 - A call has no such sink: `call-routing.lua` alone says where an app's call plays, and WirePlumber's voice call profile
   where the modem's does.
 - A list of outputs shows the two sinks. Choosing one there changes nothing.
@@ -35,6 +36,25 @@ and plays on the output in use. To set one by hand: `pactl set-sink-volume input
 - GNOME Clocks gives its sounds no role; that is for Atoll's fork (`atoll/clocks`).
 
 `atoll/tests/role-volumes.sh` checks all of it against the real PipeWire, WirePlumber and feedbackd.
+
+## The media volume
+
+On the phone's own loudspeaker media plays through a third sink, `input.loopback.sink.role.multimedia`. The media volume
+is that sink's, and the loudspeaker under it is at 100 %, so the ringtone and the alarm do not depend on it. Atoll's shell
+(`atoll/shell-atoll/rolevolumes.js`) puts its slider and the volume keys on it.
+
+- The loudspeaker is at 100 % only while a shell that knows this runs, it is the output, no call is on, and nothing plays
+  on it but through the sinks. Media has its volume before that, and the loudspeaker has its own again before anything
+  plays on it directly. `media-volume.lua` says how.
+- Headphones, a car and other outputs are as before: media plays on them directly, each with the volume it had.
+- In a call the loudspeaker and the earpiece have the volumes WirePlumber keeps for them, and the keys change those.
+- WirePlumber never stores the 100 %. Without the package, or with the rule switched off, the loudspeaker has the volume
+  from before, after WirePlumber's next start.
+- To switch it off, in a file of your own in `/etc/wireplumber/wireplumber.conf.d/`:
+  `wireplumber.profiles = { main = { policy.atoll-media-volume = disabled } }`
+
+`atoll/tests/media-volume.sh` checks the policy with a made-up sound card, `atoll/tests/role-volumes-shell.sh` the
+slider and the keys in a headless GNOME Shell, with and without this package.
 
 ## Origin
 

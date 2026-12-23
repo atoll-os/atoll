@@ -197,9 +197,9 @@ Description: Settings for a phone's sound, Bluetooth, storage and folders
  .
  Bluetooth pairs nothing without a question, and a paired car cannot read
  contacts or messages by itself. A car kit or a headset shows and takes the
- phone's calls, and an app's call goes to it. The ringtone and the alarm
- have a volume each. One camera node that does not open no longer leaves the
- phone without sound. Closing a cover does not suspend. The phone's own
+ phone's calls, and an app's call goes to it. Media, the ringtone and the
+ alarm have a volume each. One camera node that does not open no longer leaves
+ the phone without sound. Closing a cover does not suspend. The phone's own
  partitions do not show as drives. The user's folders have their English
  names in every language, and the style is dark.
  .

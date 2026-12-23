@@ -395,6 +395,10 @@ SimpleEventHook {
   execute = function (event)
     local _, om, si, si_props, _, target = lutils:unwrap_select_target_event (event)
     local route, kind = route_of (si)
+    if kind == "call" then
+      -- media-volume.lua gives the loudspeaker its volume for calls
+      event:set_data ("atoll-call", "true")
+    end
     if route ~= "phone" or (target and not bluetooth (target.properties) and not for_roles (target.properties)) then
       return
     end
