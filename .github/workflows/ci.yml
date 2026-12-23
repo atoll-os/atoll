@@ -26,7 +26,8 @@ jobs:
             build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
-            gnome-settings-daemon-common gir1.2-gnomeqr-4.0 alsa-utils pipewire wireplumber libpipewire-0.3-dev
+            gnome-settings-daemon-common gir1.2-gnomeqr-4.0 alsa-utils pipewire wireplumber libpipewire-0.3-dev \
+            bluez bluez-obexd
       - name: Build
         working-directory: atoll
         run: dpkg-buildpackage -us -uc -b
@@ -102,6 +103,12 @@ jobs:
         run: sh atoll/tests/unit-dropins.sh "$(ls atoll-session_*_all.deb)" "$(ls atoll-wakeup_*.deb)"
       - name: login-files.sh on the package (GDM's helpers, logind's record and the power key, beside VibeOS's and alone)
         run: sh atoll/tests/login-files.sh "$(ls atoll-session_*_all.deb)"
+      - name: bluetooth-dropins.sh on the package (no pairing without a question, no server but Object Push, BlueZ's own daemons)
+        run: sh atoll/tests/bluetooth-dropins.sh "$(ls atoll-phone_*.deb)"
+      - name: call-routing.sh on the packages (an app's call on the car, real WirePlumber)
+        run: sh atoll/tests/call-routing.sh "$(ls atoll-phone_*.deb)" "$(ls atoll-session_*_all.deb)"
+      - name: call-routing.sh beside VibeOS's call routing (exactly one acts)
+        run: sh atoll/tests/call-routing.sh "$(ls atoll-phone_*.deb)" "$(ls atoll-session_*_all.deb)" beside
       - name: geoclue-conf.sh on the package (where a position may come from, as the real GeoClue reads it)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/geoclue-conf.sh "$(ls atoll-location_*.deb)"
       - name: journald.sh on the package

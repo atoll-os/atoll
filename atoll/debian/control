@@ -174,6 +174,7 @@ Depends: gnome-session (>= 51~),
          ${misc:Depends},
 Recommends: atoll-branding,
             atoll-location,
+            atoll-phone,
             atoll-updates,
             atoll-wakeup,
 Description: Atoll as a session the display manager offers
@@ -186,6 +187,22 @@ Description: Atoll as a session the display manager offers
  which the shell's "Switch Session..." in the power menu runs through pkexec
  (polkit action org.atoll.session.switch, answered with the owner's PIN); from
  VibeOS's session an "Atoll" entry in its launcher does the same.
+
+Package: atoll-phone
+Architecture: arm64 armhf
+Multi-Arch: foreign
+Depends: ${misc:Depends},
+Description: Settings for a phone's sound, Bluetooth and cover
+ Settings for BlueZ, WirePlumber and logind that a phone needs:
+ .
+ Bluetooth pairs nothing without a question, and a paired car cannot read
+ contacts or messages by itself. A car kit or a headset shows and takes the
+ phone's calls, and an app's call goes to it. One camera node that does not
+ open no longer leaves the phone without sound. Closing a cover does not
+ suspend.
+ .
+ For phones and tablets only: a computer would lose its webcam in some
+ cases, internet over Bluetooth, and the suspend when its lid is closed.
 
 Package: atoll-location
 Architecture: arm64 armhf

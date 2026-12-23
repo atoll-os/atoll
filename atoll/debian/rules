@@ -50,6 +50,10 @@ execute_after_dh_install:
 	# 60: after vibeos-session's 50-vibeos.conf, whose condition it takes back
 	install -D -m 644 session/screensaver-proxy.conf \
 		debian/atoll-session/usr/lib/systemd/user/org.gnome.SettingsDaemon.ScreensaverProxy.service.d/60-atoll.conf
+	if [ -d debian/atoll-phone ]; then \
+		install -D -m 644 phone/bluetooth.conf \
+			debian/atoll-phone/usr/lib/systemd/system/bluetooth.service.d/60-atoll.conf && \
+		install -D -m 644 phone/obex.conf debian/atoll-phone/usr/lib/systemd/user/obex.service.d/60-atoll.conf; fi
 	if [ -d debian/atoll-location ]; then install -D -m 644 location/geoclue.conf \
 		debian/atoll-location/usr/lib/systemd/system/geoclue.service.d/50-atoll.conf; fi
 	install -D -m 644 updates/unattended-upgrades.conf \
