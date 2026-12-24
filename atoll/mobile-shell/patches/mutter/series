@@ -8,3 +8,4 @@
 0008-window-a-window-not-shown-yet-is-not-raised-as-it-goes-fullscreen.patch
 0009-window-actor-wayland-don-t-sync-a-window-actor-that-is-torn-down.patch
 0010-window-let-the-compositor-limit-the-area-for-popups.patch
+0011-wayland-a-popup-without-a-keyboard-on-the-seat-is-no-crash.patch

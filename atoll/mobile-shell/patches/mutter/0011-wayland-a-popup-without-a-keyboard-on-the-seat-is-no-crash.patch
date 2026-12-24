@@ -1,0 +1,30 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Subject: [PATCH] wayland: A popup without a keyboard on the seat is no crash
+
+meta_wayland_seat_can_popup() asks the keyboard for the serial of every
+popup that wants a grab, whether or not the seat has a keyboard. The table
+with the serials of the keys that are down is only there while it has one:
+meta_wayland_keyboard_enable() makes it and meta_wayland_keyboard_disable()
+clears it to NULL. A tap that opened a menu on a seat that never had a
+keyboard, or whose last one was gone, made meta_wayland_keyboard_can_popup()
+go over that NULL: a crash of the whole session, or, where GLib checks its
+arguments, criticals and an iterator that was never set up.
+
+Without the table no key is down, so no serial is one of a key. The other
+users of the table only run while the seat has a keyboard.
+
+For mutter-mobile 51.2.mobile.8. It is independent of 0001 to 0010.
+---
+--- a/src/wayland/meta-wayland-keyboard.c
++++ b/src/wayland/meta-wayland-keyboard.c
+@@ -911,6 +911,10 @@ meta_wayland_keyboard_can_popup (MetaWaylandKeyboard *keyboard,
+   GHashTableIter iter;
+   gpointer value;
+ 
++  /* The seat has no keyboard */
++  if (!keyboard->key_down_serials)
++    return FALSE;
++
+   if (keyboard->last_key_up_serial == serial)
+     return TRUE;
+ 
