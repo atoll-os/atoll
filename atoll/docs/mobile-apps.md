@@ -3,6 +3,11 @@
 A decision basis, as of 2026-12-23. It replaces `adaptive-apps.md`. Contacts is the pilot and is worked on
 apart from this, so it is not judged here.
 
+**Update 2026-12-24**: every app of the ranking is now built, as a fork or, for the viewers, as a patch. How they
+compare side by side, what they still do differently, and the rules for further work are in
+[app-patterns.md](app-patterns.md). Where the two differ, that file is newer. The section
+[What is still missing](#what-is-still-missing) is new.
+
 ## Recommendation
 
 After Contacts:
@@ -17,19 +22,19 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
 | 1 | Calls | very high | medium | Built in 51.1-1+atoll7 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
-| 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
-| 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
-| 4 | Weather | medium | small | In work: `atoll/weather` |
+| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll8 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
+| 3 | Calendar | high | medium | Built in 51.0-1+atoll3 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
+| 4 | Weather | medium | small | Built in 50.0-3+atoll3 (`atoll/weather`) |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, handles for selected text |
 | 6 | Maps | high in a car | large | Built in 51.2-1+atoll2 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
-| 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
+| 8 | Console | medium | medium | Built in 51.0-2+atoll1 (`atoll/console`): scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
 | - | Text Editor | - | - | Patched to fit (`patches/gnome-text-editor`). Upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
 | - | Papers | medium | small | Patched: search, page number and zoom at the bottom (`patches/papers`) |
 | - | Loupe | medium | small | Patched: the crop page fits, share and trash at the bottom (`patches/loupe`) |
-| - | Calculator | - | - | Leave alone, it is good |
-| - | Camera | unknown | unknown | Judge on a phone first |
+| - | Calculator | - | - | Upright it is good; sideways the keypad is outside the window (seen 2026-12-24) |
+| - | Camera | unknown | unknown | Built in 51.0-2+atoll1 (`atoll/snapshot`); the viewfinder has to be judged on a phone |
 
 ## How this was looked at
 
@@ -203,11 +208,44 @@ Asked of GLib on 2026-12-24 with the desktop files of that day's phone image and
 | Large pictures | none so far (Software has its own) | exists: `MediaViewer` |
 | Letters that stay | Calls | exists: `PinnedHeader` |
 | Menu as a sheet | Web, Files, Papers, Software | exists since 0.0.7: `MenuSheet` |
-| Popover that becomes a sheet | Weather, Calendar | missing: [priel#21](https://github.com/atoll-os/priel/issues/21) |
-| Time picker | Clocks, Calendar | planned as P101 and P102: [priel#22](https://github.com/atoll-os/priel/issues/22) |
-| Vala bindings | Clocks, Calculator, Contacts | the option builds nothing: [priel#23](https://github.com/atoll-os/priel/issues/23) |
+| Popover that becomes a sheet | Weather, Calendar | closed: [priel#21](https://github.com/atoll-os/priel/issues/21) |
+| Time picker | Clocks, Calendar | exists: `TimePicker`, [priel#22](https://github.com/atoll-os/priel/issues/22) |
+| Vala bindings | Clocks, Calculator, Contacts | closed: [priel#23](https://github.com/atoll-os/priel/issues/23) |
 
-The time picker comes first: it is in two of the first three apps.
+Open: a sheet with several heights beside usable content, [priel#29](https://github.com/atoll-os/priel/issues/29).
+
+## What is still missing
+
+Everyday apps of a main phone that Atoll does not have, or has only from VibeOS. Looked at on 2026-12-24 in the
+container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360 px, at normal and at 150 % text, in German.
+"Download" is what `apt` would fetch on top of Atoll's apps, without recommended packages.
+
+| For | Candidate in Debian sid | Licence | Download | Fits 360 px |
+| --- | --- | --- | --- | --- |
+| Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | yes, both; in "+" the title is cut |
+| Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both; "Record" is at the top, stop and pause at the bottom |
+| Notes | iotas 2026.10 | GPL-3+ | 99 MB | yes, and the editor has its keys above the keyboard; at 150 % the menu and close buttons are outside the window |
+| Passwords (KeePass) | secrets 13.0.1 | GPL-3 | 5.7 MB | yes, both |
+| To-do lists | errands 46.2.10 | MIT (Expat) | 4.4 MB | yes, both |
+| Translator | dialect 2.6.1 | GPL-3+ | 1.9 MB | yes; at 150 % the close button and the second language are cut |
+| QR codes | gnome-decoder 0.10.0 | GPL-3+ | 1.8 MB | yes, both; one label is cut at 150 % |
+| SMS | chatty 0.9.0~rc1 | GPL-3+ | 0.7 MB | yes, both. Today VibeOS's Messaging; the plan is Curlew, [#135](https://github.com/atoll-os/atoll/issues/135) |
+| Mail | geary 51.0 | LGPL-2.1+ | 3.5 MB | only its account window was seen: just 360 px wide, in an older look. [Curlew](https://github.com/JumpLink/curlew), which is for messages already, does mail too |
+| Wallet (tickets, cards) | none found | - | - | - |
+| Alarm widgets | none found | - | - | - |
+
+Numberstation (codes, LGPL-3) opened at 360 px too, in an older look. Podcasts, Foliate (books) and Planify (to-do) are in sid and
+were not tried. Only first pages and one step further were seen: no code was scanned, no sound was checked, nothing was synchronised.
+
+The three most worthwhile, in this order:
+
+1. **Authenticator**: sign-in codes are one of the things that keep people on their old phone, and it fits as it is.
+   Scanning needs the camera, so try that on a phone.
+2. **Sound Recorder**: 0.1 MB, and it fits as it is. Its record button belongs at the bottom, a small patch.
+3. **Iotas**: notes are used daily, and these synchronise with Nextcloud. Third because it takes 234 MB installed and
+   the large-text overflow has to be fixed first.
+
+SMS and mail matter more than all three. They are left out of the order because Curlew is the plan for SMS.
 
 ## What the container cannot show
 
