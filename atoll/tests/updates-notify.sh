@@ -51,22 +51,32 @@ do_ changed
 said 1 "org.atoll.SystemUpdate|System updates are ready|1 security update, 2 from Debian.|app.install"
 do_ changed; sleep 0.5
 [ "$(wc -l < "$t/notifications")" = 1 ] && ok "not said twice" || fail "said twice"
+# a tap closes the message: without Software it comes back
+gapplication launch org.atoll.SystemUpdate
+said 2 "org.atoll.SystemUpdate|System updates are ready|1 security update, 2 from Debian.|app.install"
 # another apt installed all three; until they are counted again nothing is said, then the message goes
 echo '{"waiting": {"security": ["a"], "atoll": [], "debian": ["b", "c"]}, "tracker": true, "installed": 1}' > "$t/state.json"
 gapplication launch org.atoll.SystemUpdate; sleep 0.5
-[ "$(wc -l < "$t/notifications")" = 1 ] && ok "an old count is not said again by a tap" || fail "said: $(sed -n 2p "$t/notifications")"
+[ "$(wc -l < "$t/notifications")" = 2 ] && ok "an old count is not said again by a tap" || fail "said: $(sed -n 3p "$t/notifications")"
 echo '{"waiting": {"security": [], "atoll": [], "debian": []}, "tracker": true}' > "$t/state.json"; do_ changed
-said 2 RemoveNotification
+said 3 RemoveNotification
 do_ install
 i=0; while [ ! -s "$t/pkexec" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 [ "$(cat "$t/pkexec")" = /usr/libexec/atoll-updates-start ] && ok "Install: pkexec $(cat "$t/pkexec")" || fail "pkexec $(cat "$t/pkexec")"
 echo 126 > "$t/pkexec-exit"; do_ install
-said 3 "org.atoll.SystemUpdate|The system update could not start||app.install"
+said 4 "org.atoll.SystemUpdate|The system update could not start||app.install"
 echo "{\"last\": {\"time\": 1, \"result\": \"done\", \"count\": 3}, \"restart\": \"$boot\"}" > "$t/state.json"
 do_ changed
-said 4 "org.atoll.SystemUpdate|System updated|3 packages were updated. / Restart to use the new versions.|app.restart"
+said 5 "org.atoll.SystemUpdate|System updated|3 packages were updated. / Restart to use the new versions.|app.restart"
 do_ restart
-said 5 Reboot
+said 6 Reboot
+# with Software a tap opens its updates, with the tap's token and nothing else of what came with it
+echo > "$t/software"
+i=0; while ! grep -q ready "$t/software" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+gdbus call --session -d org.atoll.SystemUpdate -o /org/atoll/SystemUpdate -m org.freedesktop.Application.Activate \
+	"{'activation-token': <'tap-1'>, 'other': <'x'>}" > /dev/null
+said 7 "Software set-mode ['updates'] {'activation-token': 'tap-1'}"
+sleep 0.5; [ "$(wc -l < "$t/notifications")" = 7 ] && ok "and the message is not said again" || fail "said: $(sed -n 8p "$t/notifications")"
 
 echo "the package's fixed parts"
 p=$src/org.atoll.system-update.policy

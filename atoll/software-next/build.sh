@@ -9,11 +9,11 @@ set -eu
 
 # the fork's `atoll-51` branch (gnome-software-next's `next` plus the commits in its PATCHES.md) at COMMIT (committed
 # COMMIT_DATE); VERSION is what its build-deb.sh then makes of it: Debian's version from build-aux/debian/changelog
-# plus +next<commit time>
+# plus +next<commit time>, in the time zone the commit was made in
 URL=https://github.com/atoll-os/gnome-software.git
-COMMIT=5b2ad676f755ad657d98471cacc13aaa62e25e95
-COMMIT_DATE=2026-12-13
-VERSION=51.1-1+next202612130119
+COMMIT=941ee09dcd7bb87aaa6c19495a466fba233810fd
+COMMIT_DATE=2026-12-24
+VERSION=51.1-1+next202612241335
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }

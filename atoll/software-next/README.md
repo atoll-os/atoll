@@ -3,7 +3,10 @@
 GNOME Software "next" from Atoll's fork [atoll-os/gnome-software](https://github.com/atoll-os/gnome-software)
 (GPL-2.0-or-later), built for Debian sid on arm64 and amd64. The fork's branch `atoll-51` is
 [gnome-software-next](https://gitlab.gnome.org/user_c1a5830a/gnome-software-next)'s `next` plus the commits in the
-fork's own `PATCHES.md`; Atoll's changes to Software (Priel's touch widgets, a system update for Atoll) go there.
+fork's own `PATCHES.md`; Atoll's changes to Software go there. One of them is the plugin `atoll-updates`: Updates has
+one entry for the whole system next to the Flatpaks, which shows what [`atoll-updates`](../updates/README.md) found and
+starts its look and its installation. Without `atoll-updates` on the system the plugin does nothing. Priel's touch
+widgets are to come.
 
 `build.sh` clones the fork at a pinned commit, copies its `build-aux/debian` to `debian/`, installs the build
 dependencies from that control file and runs the fork's own `.gitlab-ci/build-deb.sh`. The packages have Debian's

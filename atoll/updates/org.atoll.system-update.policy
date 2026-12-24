@@ -7,8 +7,8 @@
   may do that without a password, as PackageKit's org.freedesktop.packagekit.system-update has it; an ssh login or a
   session in the background may not.
 
-  "Check for Updates" in Settings is the same with atoll-updates-look and atoll-updates-look.service: the package lists
-  are fetched and the updates downloaded, nothing is installed.
+  The refresh button of Updates in Software is the same with atoll-updates-look and atoll-updates-look.service: the
+  package lists are fetched and the updates downloaded, nothing is installed.
 -->
 <policyconfig>
   <vendor>Atoll</vendor>

@@ -3,7 +3,8 @@
 system: NetworkManager's Metered (the number in DIR/metered) and logind's Inhibit; what was asked for goes into
 DIR/inhibit, and DIR/held is there while the inhibitor is held. ModemManager comes once DIR/call is there, with one
 modem and a call in the state DIR/call names.
-session: the shell's org.gtk.Notifications, each call a line in DIR/notifications, and gnome-session's Reboot.
+session: the shell's org.gtk.Notifications, each call a line in DIR/notifications, and gnome-session's Reboot. GNOME
+Software comes once DIR/software is there.
 """
 import os
 import sys
@@ -26,6 +27,8 @@ XML = """<node>
 <interface name="org.freedesktop.DBus.ObjectManager"><method name="GetManagedObjects">
 <arg type="a{oa{sa{sv}}}" direction="out"/></method></interface>
 <interface name="org.freedesktop.ModemManager1.Call"><property name="State" type="i" access="read"/></interface>
+<interface name="org.freedesktop.Application"><method name="ActivateAction"><arg type="s" direction="in"/>
+<arg type="av" direction="in"/><arg type="a{sv}" direction="in"/></method></interface>
 <interface name="org.gnome.SessionManager"><method name="Reboot"/></interface>
 </node>"""
 
@@ -61,6 +64,8 @@ def call(_bus, _sender, _path, _interface, method, arguments, invocation):
         body = given[2]
         buttons = ",".join(b["action"] for b in body.get("buttons", []))
         write("notifications", f"{given[0]}|{body['title']}|{body.get('body', '')}|{buttons}".replace("\n", " / "))
+    elif method == "ActivateAction":
+        write("notifications", f"Software {given[0]} {given[1]} {given[2]}")
     else:
         write("notifications", method)
     invocation.return_value(None)
@@ -81,6 +86,15 @@ def modem_manager():
     return False
 
 
+def software():
+    if not os.path.exists(f"{where}/software"):
+        return True
+    bus.register_object("/org/gnome/Software", node.lookup_interface("org.freedesktop.Application"), call, None, None)
+    Gio.bus_own_name_on_connection(bus, "org.gnome.Software", Gio.BusNameOwnerFlags.NONE,
+                                   lambda *_: write("software", "ready"), None)
+    return False
+
+
 node = Gio.DBusNodeInfo.new_for_xml(XML)
 bus = Gio.bus_get_sync(Gio.BusType.SYSTEM if which == "system" else Gio.BusType.SESSION)
 names = {"system": [("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
@@ -93,5 +107,7 @@ for name, path, interface in names[which]:
     Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, None, None)
 if which == "system":
     GLib.timeout_add(100, modem_manager)
+else:
+    GLib.timeout_add(100, software)
 GLib.timeout_add(100, lambda: write("ready", ""))
 GLib.MainLoop().run()
