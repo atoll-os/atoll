@@ -34,8 +34,9 @@ only.
   which apply to mutter-mobile 51.2.mobile.8 unchanged. `atoll/tests/mutter-close.sh` checks 0009
   (a window closing crashed the shell) against that source, and fails without it.
   0010 is Atoll's own: the shell tells mutter with it where popups may open while the on-screen
-  keyboard is up. The fork's `tests/shell/keyboardPopups.js` checks it. 0011 is Atoll's own as well: a
-  popup on a seat without a keyboard crashed the shell; `atoll/tests/popup-no-keyboard.sh` checks it.
+  keyboard is up. The fork's `tests/shell/keyboardPopups.js` and `atoll/tests/keyboard-popover.sh`
+  check it. 0011 is Atoll's own as well: a popup on a seat without a keyboard crashed the shell;
+  `atoll/tests/popup-no-keyboard.sh` checks it.
 - The shell carries VibeOS's `patches/gnome-shell` 0002-0009 as commits on `atoll-51`; 0001 is
   dropped, as upstream solved it its own way (the fork's `PATCHES.md` says how).
 - A new version: change `TAG`, the commits and `VERSION` in `build.sh`, and push the tag

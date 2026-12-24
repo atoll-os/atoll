@@ -14,6 +14,11 @@ does not move. Popups that are open and reactive are constrained again; one
 whose last position was not acknowledged yet starts over, or that change
 would be lost.
 
+A popup that is open may be outside of the area for a moment, while its
+window makes room. The overlap is empty then, and resizing the popup to it
+gave it no width and an x that was never set; GTK closed the popover. A
+popup that does not overlap the area keeps its size.
+
 For mutter-mobile 51.2.mobile.8. It is independent of 0001 to 0009.
 ---
 --- a/src/core/constraints.c
@@ -33,6 +38,28 @@ For mutter-mobile 51.2.mobile.8. It is independent of 0001 to 0009.
    if (meta_window_is_fullscreen (window) &&
        meta_window_has_fullscreen_monitors (window))
      {
+@@ -1212,17 +1220,19 @@ constrain_custom_rule (MetaWindow         *window,
+   if (constraint_satisfied)
+     goto done;
+ 
+-  if (current_rule.constraint_adjustment &
++  if (intersection.width > 0 &&
++      current_rule.constraint_adjustment &
+       META_PLACEMENT_CONSTRAINT_ADJUSTMENT_RESIZE_X)
+     {
+       int new_x;
+       new_x = intersection.x;
+       info->current.width = intersection.width;
+       info->rel_x += new_x - info->current.x;
+       info->current.x = new_x;
+     }
+-  if (current_rule.constraint_adjustment &
++  if (intersection.height > 0 &&
++      current_rule.constraint_adjustment &
+       META_PLACEMENT_CONSTRAINT_ADJUSTMENT_RESIZE_Y)
+     {
+       int new_y;
+       new_y = intersection.y;
 --- a/src/core/window-private.h
 +++ b/src/core/window-private.h
 @@ -944,6 +944,8 @@ GPtrArray * meta_window_get_transient_children (MetaWindow *window);

@@ -26,6 +26,7 @@ on:
       - "atoll/tests/lock-screen-keyboard.*"
       - "atoll/tests/keyboard-fit.*"
       - "atoll/tests/oskfocus*"
+      - "atoll/tests/keyboard-popover*"
       - "atoll/tests/popup-no-keyboard*"
       - "atoll/shell-atoll/oskfocus.js"
       - "atoll/tests/call-lock*"
@@ -167,6 +168,8 @@ jobs:
         run: sh atoll/tests/keyboard-fit.sh /opt/gnome-mobile/bin/gnome-shell
       - name: oskfocus.sh (shell@atoll wraps this keyboard's open and close)
         run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: keyboard-popover.sh (a popover with a text field stays as the on-screen keyboard comes and goes)
+        run: sh atoll/tests/keyboard-popover.sh /opt/gnome-mobile/bin/gnome-shell
       - name: popup-no-keyboard.sh (a menu opened by touch, with no keyboard on the seat)
         run: sh atoll/tests/popup-no-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: call-lock.sh (a call over the lock screen, and nothing else)
