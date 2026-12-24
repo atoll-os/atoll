@@ -7,3 +7,4 @@
 0007-wayland-a-toplevel-tag-for-a-toplevel-without-a-window-is-ignored.patch
 0008-window-a-window-not-shown-yet-is-not-raised-as-it-goes-fullscreen.patch
 0009-window-actor-wayland-don-t-sync-a-window-actor-that-is-torn-down.patch
+0010-window-let-the-compositor-limit-the-area-for-popups.patch
