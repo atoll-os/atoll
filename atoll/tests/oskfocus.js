@@ -13,6 +13,12 @@
 //   J  put away with the finger down, and the focus lost and back after it: the keys go
 //   K  the overview opens, whose search has a focus of its own: the keys go
 //   L  a swipe home that is given up, and an app that is slow to take its focus back: the keys stay
+// Then the focus is lost, the keys are away, and a tap far below the field makes the app focus something:
+//   M  what is typed anywhere in its window, for a search entry (the hint INHIBIT_OSK): the keys stay away
+//   N  the same with a GTK that does not give the hint, for an entry that cannot be seen: they stay away
+//   O  the field: the keys come up
+//   P  after M or N the field gets it, and the focus is never gone between: the keys come up
+//   Q  from the field to M's focus: the keys go; and back to the field before the finger lifts: they stay
 // E, F and L with GNOME Shell Mobile only, whose keyboard can be swiped away, as can its apps
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -106,7 +112,7 @@ export async function run() {
         if (rect.get_height() > 0)
             caret = {x: rect.get_x(), y: rect.get_y(), height: rect.get_height()};
     });
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE});
     launcher.setenv('GDK_DEBUG', 'no-portals', true);
     launcher.setenv('GSK_RENDERER', 'cairo', true);
     launcher.setenv('GTK_A11Y', 'none', true);
@@ -243,6 +249,62 @@ export async function run() {
         await sleep(2500);
         keys('L: a swipe home given up, the app slow: the keys stay', true, ...steps);
     }
+
+    // a tap that the app answers by a change of what has the input method's focus
+    const has = what => proc.get_stdin_pipe().write_all(`${what}\n`, null);
+    const answer = async what => {
+        device.notify_touch_down(GLib.get_monotonic_time(), 0, x, line + 500);
+        await sleep(60);
+        device.notify_touch_up(GLib.get_monotonic_time(), 0);
+        await sleep(20);
+        has(what);
+        await sleep(1500);
+    };
+    const away = async () => {
+        Main.keyboard.close();
+        return await until(() => !Main.keyboard.visible, 3000);
+    };
+    const nothing = async () => {
+        proc.send_signal(LOSE);
+        return await until(() => !focused(), 3000) && await away();
+    };
+
+    steps = [await nothing()];
+    await answer('intercepted');
+    steps.push(focused());
+    keys('M: a tap, and typed keys are intercepted: the keys stay away', false, ...steps);
+    steps = [await away()];
+    await answer('field');
+    keys('P: from M to the field: the keys come up', true, ...steps);
+
+    steps = [await nothing()];
+    await answer('unseen');
+    steps.push(focused());
+    keys('N: the same for an entry that cannot be seen: the keys stay away', false, ...steps);
+    steps = [await away()];
+    await answer('field');
+    keys('P: from N to the field: the keys come up', true, ...steps);
+
+    steps = [await nothing()];
+    await answer('field');
+    keys('O: a tap, and the app focuses the field: the keys come up', true, ...steps);
+
+    steps = [await press()];
+    has('intercepted');
+    steps.push(await until(held, 1500));
+    lift();
+    await sleep(900);
+    keys('Q: from the field to intercepted keys: the keys go', false, ...steps);
+    has('field');
+    await sleep(100);
+    steps = [await press()];
+    has('intercepted');
+    steps.push(await until(held, 1500));
+    has('field');
+    await sleep(200);
+    lift();
+    await sleep(900);
+    keys('Q: and back before the finger lifts: the keys stay', true, ...steps);
 
     proc.force_exit();
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
