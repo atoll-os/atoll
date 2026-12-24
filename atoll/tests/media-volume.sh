@@ -546,9 +546,43 @@ done
 ;;
 esac
 
+# media-volume.lua gives the loudspeaker 1.5 s to say it is at 100 %, then it takes that back, says "it does not take 100 %"
+# and begins again. On a machine that stands still for that long it is no fault: the card was only late. Its log tells the
+# two apart, as each volume it takes is there with the time. Printed is what is a fault: the card never took the 100 %,
+# or had another volume again before media-volume.lua gave up.
+not_taken() {
+	python3 -I - "$t" << 'EOF'
+import glob, re, sys, time
+DAY = 86400
+offset = time.time() - time.monotonic() + time.localtime().tm_gmtoff
+taken = []          # (seconds of the day, volume), in the card's order
+for log in sorted(glob.glob(sys.argv[1] + "/card.*.log"), key=lambda f: int(f.split(".")[-2])):
+    for line in open(log):
+        m = re.match(r"(\d+) 0 \[Out\] Speaker ([\d.]+) ", line)
+        if m:
+            taken.append(((int(m[1]) / 1000 + offset) % DAY, float(m[2])))
+for log in glob.glob(sys.argv[1] + "/wireplumber.*.log"):
+    for line in open(log):
+        m = re.search(r" (\d+):(\d+):([\d.]+) .*it does not take 100 %", line)
+        if not m:
+            continue
+        gave_up = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+        after = [(t - gave_up + DAY / 2) % DAY - DAY / 2 for t, _ in taken]
+        # the card's times are cut to the ms: what it is told in answer to giving up must not count as before it
+        before = [v for a, (_, v) in zip(after, taken) if a <= -0.003]
+        later = [v for a, (_, v) in zip(after, taken) if a > -0.003]
+        if before[-1:] == [1.0] or later[:1] == [1.0]:
+            print("(the card was late, which is no fault: %s)" % line.strip(), file=sys.stderr)
+        else:
+            print("%s\nthe card had %s, then %s" % (line.strip(), before[-3:], later[:3]))
+EOF
+}
 # wp_properties_get: see role-volumes.sh
-if grep -hE '^E |lua.*error|(media|role)-volume.*fail|does not take' "$t"/wireplumber.*.log |
-	grep -v -E "dbus|portal|bluez|logind|reserve|mod\.rt|wp_properties_get: assertion 'self != NULL'"; then
+{
+	grep -hE '^E |lua.*error|(media|role)-volume.*fail|does not take' "$t"/wireplumber.*.log | grep -v 'it does not take 100 %'
+	not_taken || echo "the logs were not read"
+} > "$t/complaints"
+if grep -v -E "dbus|portal|bluez|logind|reserve|mod\.rt|wp_properties_get: assertion 'self != NULL'" "$t/complaints"; then
 	bad "WirePlumber complains"
 fi
 exit $fail
