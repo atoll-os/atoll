@@ -12,8 +12,7 @@ After Contacts:
 3. **Calendar**. A new fork, with the largest visible gain: upstream has the month view and the event page as
    open merge requests.
 
-Next to these, one cheap fix: Loupe's crop page cuts off its Save button in German. Upstream's commit `77110c5`
-fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe release takes long.
+Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-packages`), no forks.
 
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
@@ -26,8 +25,10 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
 | 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
-| - | Text Editor | - | - | Wait: upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
-| - | Calculator, Papers, Loupe | - | - | Leave alone, they are good |
+| - | Text Editor | - | - | Patched to fit (`patches/gnome-text-editor`). Upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
+| - | Papers | medium | small | Patched: search, page number and zoom at the bottom (`patches/papers`) |
+| - | Loupe | medium | small | Patched: the crop page fits, share and trash at the bottom (`patches/loupe`) |
+| - | Calculator | - | - | Leave alone, it is good |
 | - | Camera | unknown | unknown | Judge on a phone first |
 
 ## How this was looked at
@@ -156,10 +157,13 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
 
 ### Text Editor, Calculator, Papers, Loupe
 
-- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries. Solved upstream, see above.
+- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries. Solved upstream, see above;
+  until then a small patch makes it fit.
 - **Calculator** (Vala): very good. With large text one key label is cut.
-- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries.
-- **Loupe** (Rust): good, but for the crop page.
+- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries. The patch moves the keys, the
+  search and the page number into a bar at the bottom; the menu fits, but for its shortcuts at 150 % text.
+- **Loupe** (Rust): good, but for the crop page, which the patch mends. Its menu fits.
+- Neither uses Priel: it has no Rust bindings, as the Camera app found too, and a bar at the bottom needs none.
 
 ### What opens a file
 

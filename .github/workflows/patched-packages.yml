@@ -17,6 +17,9 @@ on:
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
       - "patches/vte2.91/**"
+      - "patches/loupe/**"
+      - "patches/papers/**"
+      - "patches/gnome-text-editor/**"
       - "patches/xdg-desktop-portal-gnome/**"
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
@@ -133,6 +136,19 @@ jobs:
           else
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
+      - name: Debian's viewers do not fit a phone
+        if: matrix.source == 'loupe' || matrix.source == 'papers' || matrix.source == 'gnome-text-editor'
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          # as for gjs: a newer version in sid says nothing about the patches
+          apt-get install -y -qq --no-install-recommends sway dbus-daemon at-spi2-core python3-gi gir1.2-atspi-2.0 locales adwaita-icon-theme fonts-adwaita-sans "$SOURCE"
+          v=$(awk -v s="$SOURCE" '$1 == s { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${source:Version}' "$SOURCE")" = "$v" ]; then
+            EXPECT=broken sh atoll/patched-packages/tests/viewers-phone.sh "$SOURCE"
+          else
+            echo "::warning::sid has $SOURCE $(dpkg-query -W -f '${Version}' "$SOURCE"), not $v: the phone test runs on the build only"
+          fi
       - name: Build
         env:
           # the release has one copy of the source and of the packages for all architectures: arm64's
@@ -172,6 +188,24 @@ jobs:
           dpkg-query -W libgtk-4-1
           sh atoll/patched-packages/tests/texthandle.sh
           sh atoll/patched-packages/tests/textselection.sh
+      - name: The viewer fits a phone, with its actions at the bottom
+        if: matrix.source == 'loupe' || (matrix.source == 'papers' && matrix.arch == 'arm64') || matrix.source == 'gnome-text-editor'
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          # papers needs papers-common of its own version, which is of Architecture: all and so in the arm64 build only
+          set -- ./out/"$SOURCE"_*.deb
+          if [ "$SOURCE" = papers ]; then
+            set -- "$@" ./out/libpps*.deb ./out/papers-common_*.deb
+          fi
+          apt-get install -y -qq --allow-downgrades --no-install-recommends "$@"
+          dpkg-query -W "$SOURCE"
+          sh atoll/patched-packages/tests/viewers-phone.sh "$SOURCE"
+      - name: A tap on Loupe's hidden trash button leaves the picture alone
+        if: matrix.source == 'loupe'
+        run: |
+          apt-get install -y -qq --no-install-recommends gnome-shell
+          sh atoll/patched-packages/tests/viewers-touch.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
