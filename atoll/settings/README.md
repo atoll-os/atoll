@@ -23,13 +23,15 @@ The Wi-Fi hotspot dialog has a "Band" row that picks between Automatic, 2.4 GHz 
 `802-11-wireless` `band` property on the hotspot connection, so the band is saved with the hotspot and read back when the
 dialog opens.
 
-The Keyboard panel has a "Word Suggestions" group with a switch that turns the on-screen keyboard's strip of suggested
-words on and off. It writes `org.gnome.shell.extensions.atoll`'s `word-suggestions` and shows only where that schema and
-that key are installed, so a desktop without Atoll's shell is as upstream.
+The Keyboard panel has an "On-Screen Keyboard" group with three switches: "Show Word Suggestions", "Auto-Correction" and
+"Period with Double Space". They write `org.gnome.shell.extensions.atoll`'s `word-suggestions`, `autocorrect` and
+`double-space-period`. Each shows only where that schema has its key, so a desktop without Atoll's shell is as upstream. The
+auto-correction is greyed out while the word suggestions are off, as the shell corrects nothing without them.
 
 The panels are made to fit a window 360 px wide: rows show their whole value, and the network details and the mobile
-network's dialogs are sheets. The form for 802.1X (libnma's) is still wider and scrolls. Where hostnamed
-says the chassis is a `handset`, Color Management and Multitasking are only in the search, and the screen can also blank after 15 and 30 seconds.
+network's dialogs are sheets. The form for 802.1X (libnma's) is still wider and scrolls. With large text a
+dialog with a button on each side of its title leaves the title out. Where hostnamed says the chassis is a `handset`, Color
+Management and Multitasking are only in the search, and the screen can also blank after 15 and 30 seconds.
 
 The Screen Lock page has a row "Change PIN or Password", which opens the Users page's dialog for the own account. It shows
 only where `/usr/libexec/atoll-set-own-password` is installed. The Displays panel has a switch "Rotation Button" below "Auto
