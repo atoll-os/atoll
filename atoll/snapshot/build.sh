@@ -1,0 +1,95 @@
+#!/bin/sh
+# build.sh [OUTDIR]: GNOME Camera (Snapshot) for a phone (the atoll-os/snapshot fork) as a Debian package, built from a
+# pinned commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root INSIDE a
+# debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by default)
+# gets the .deb and the source tarball (the GPL asks for the corresponding source).
+# Settings: JOBS (the container's cores).
+set -eu
+
+# the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
+# whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
+URL=https://github.com/atoll-os/snapshot.git
+COMMIT=382c3cd96f8dde9e8de9a801bbc6b54f6f238e8c
+DEBIAN=51.0-2
+DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
+VERSION=51.0-2+atoll1
+
+[ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
+mkdir -p "${1:-out}"
+out=$(cd "${1:-out}" && pwd)
+arch=$(dpkg --print-architecture)
+# the fork's unit tests run in the build (dh_auto_test)
+export DEB_BUILD_OPTIONS="parallel=${JOBS:-$(nproc)}"
+export CARGO_BUILD_JOBS="${JOBS:-$(nproc)}"
+log() { echo "build.sh: $*"; }
+t0=$(date +%s)
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+# the GStreamer plugins are for the unit test of the zoom
+apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper \
+	gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+W=$(mktemp -d /var/tmp/atoll-snapshot.XXXXXX)
+src=$W/src
+git init -q "$src"
+git -C "$src" fetch -q --depth 1 "$URL" "$COMMIT"
+git -C "$src" -c advice.detachedHead=false checkout -q FETCH_HEAD
+[ "$(git -C "$src" rev-parse HEAD)" = "$COMMIT" ] || { echo "$URL: not $COMMIT" >&2; exit 1; }
+
+# the source tarball: git archive of the commit
+s=$W/tar/gnome-snapshot-$VERSION
+mkdir -p "$s"
+git -C "$src" archive HEAD | tar -x -C "$s"
+sde=$(git -C "$src" log -1 --format=%ct)
+tar -C "$W/tar" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$sde" -cf - "gnome-snapshot-$VERSION" |
+	xz -T0 > "$out/gnome-snapshot_$VERSION.orig.tar.xz"
+
+# Debian's packaging of the same release
+curl -fsSL -o "$W/debian.tar.xz" "https://deb.debian.org/debian/pool/main/g/gnome-snapshot/gnome-snapshot_$DEBIAN.debian.tar.xz"
+echo "$DEBIAN_SHA  $W/debian.tar.xz" | sha256sum -c -
+cd "$src"
+rm -rf debian
+tar -xf "$W/debian.tar.xz" -C "$src"
+
+# Debian's patches fit the build to its crates and stay. The fork needs two more features of ashpd: Debian has a package
+# for each, and the line with them is context in two of the patches, which dpkg-source applies without any fuzz
+sed -i '/^ ashpd = /s/"camera"\] }$/"camera", "email", "open_uri"] }/' debian/patches/*.patch
+sed -i 's/^ librust-ashpd-0\.13+camera-dev,$/&\n librust-ashpd-0.13+email-dev,\n librust-ashpd-0.13+open-uri-dev,/' debian/control
+line=$(grep '^ashpd = ' Cargo.toml)
+grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0.13+open-uri-dev,$' debian/control ||
+	{ echo "Debian's patches or control changed, or the fork's ashpd line: look" >&2; exit 1; }
+
+# Atoll's changelog entry
+{
+	printf 'gnome-snapshot (%s) unstable; urgency=medium\n\n' "$VERSION"
+	printf '  * Atoll: Camera for a phone (atoll-os/snapshot, PATCHES.md).\n'
+	printf '  * Photos and videos are upright however the phone is held.\n'
+	printf '  * Zoom with two fingers, in the viewfinder and in pictures.\n'
+	printf '  * Share and delete at the bottom of the gallery; a deletion can be undone.\n'
+	printf '  * Swipe between photo, video and QR code.\n'
+	printf '  * The camera is off behind the lock screen and the gallery.\n\n'
+	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
+	cat debian/changelog
+} > debian/changelog.new
+mv debian/changelog.new debian/changelog
+
+# build dependencies from Debian's control file
+apt-get build-dep -y -qq --no-install-recommends ./
+log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
+s=$(date +%s)
+dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || {
+	tail -60 "$W/build.txt" >&2
+	cat "$src"/obj-*/meson-logs/testlog.txt >&2 2> /dev/null || :
+	exit 1
+}
+# meson counts all of cargo's tests as one, its log has them
+grep -h '^test ' "$src"/obj-*/meson-logs/testlog.txt | grep -c ' ok$' > "$W/tests" ||
+	{ echo "the fork's tests did not run" >&2; exit 1; }
+log "built in $(( ($(date +%s) - s) / 60 )) min, $(cat "$W/tests") unit tests"
+
+ls "$W"/gnome-snapshot_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-snapshot_$VERSION deb" >&2; exit 1; }
+cp "$W"/gnome-snapshot_"${VERSION}"_*.deb "$out/"
+log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
+ls -l "$out"
+rm -rf "$W"

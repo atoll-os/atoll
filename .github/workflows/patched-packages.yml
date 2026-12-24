@@ -28,7 +28,7 @@ on:
       - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
-      # console.yml, contacts.yml, maps.yml, priel.yml and weather.yml publish theirs too
+      # console.yml, contacts.yml, maps.yml, priel.yml, snapshot.yml and weather.yml publish theirs too
       - "!pkg/atoll-console/**"
       - "!pkg/atoll-contacts/**"
       - "!pkg/atoll-files/**"
@@ -37,6 +37,7 @@ on:
       - "!pkg/atoll-mobile-shell/**"
       - "!pkg/atoll-priel/**"
       - "!pkg/atoll-settings/**"
+      - "!pkg/atoll-snapshot/**"
       - "!pkg/atoll-software-next/**"
       - "!pkg/atoll-speech-models/**"
       - "!pkg/atoll-weather/**"

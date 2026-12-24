@@ -1,0 +1,124 @@
+name: Camera
+
+# GNOME Camera (the atoll-os/snapshot fork) built from a pinned commit in a Debian sid container, for arm64
+# and amd64 (atoll/snapshot/build.sh does the build).
+#   pull request  builds both and installs the deb in a fresh container, and uses the app there with virtual fingers
+#   tag pkg/atoll-snapshot/<version>   (<version> is VERSION in build.sh) publishes the deb, SHA256SUMS and the
+#                                           source tarball (the GPL asks for it) as the tag's GitHub release
+on:
+  pull_request:
+    paths:
+      - "atoll/snapshot/**"
+      - ".github/workflows/snapshot.yml"
+  push:
+    tags: ["pkg/atoll-snapshot/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: debian:sid
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n 's/^VERSION=//p' atoll/snapshot/build.sh)
+          [ "${GITHUB_REF_NAME#pkg/atoll-snapshot/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, build.sh $v"; exit 1; }
+      - name: Build
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates
+          sh atoll/snapshot/build.sh "$PWD/out"
+      - name: The source tarball once
+        # both architectures build the same commit: the release has one copy
+        if: matrix.arch != 'amd64'
+        run: rm -f out/*.tar.xz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-${{ matrix.arch }}
+          path: out/*
+          compression-level: 0
+
+  test:
+    # the deb as a phone installs it, in a fresh container
+    name: Install (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    container: debian:sid
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot-${{ matrix.arch }}
+          path: out
+      - name: Install gnome-snapshot
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates ./out/gnome-snapshot_*.deb
+          dpkg -l gnome-snapshot | grep -q '^ii.*+atoll'
+      - name: The program starts
+        # it has no --version; --help loads every library
+        run: snapshot --help | grep -e --debug
+
+  phone:
+    # the fork's tests/phone/run.sh: the app in a headless Mutter with a virtual touchscreen and two test cameras
+    name: Fingers
+    needs: build
+    runs-on: ubuntu-24.04
+    container: debian:sid
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot-amd64
+          path: out
+      - name: Install gnome-snapshot and the tools of the tests
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends xz-utils ./out/gnome-snapshot_*.deb \
+            mutter gjs dbus-daemon dconf-gsettings-backend python3-gi gir1.2-gstreamer-1.0 pipewire pipewire-bin wireplumber \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-x ffmpeg procps fonts-dejavu-core \
+            adwaita-icon-theme gsettings-desktop-schemas
+          tar -xf out/gnome-snapshot_*.orig.tar.xz
+      - name: Use the app
+        run: gnome-snapshot-*/tests/phone/run.sh
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, test, phone]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        run: |
+          sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
+            --notes "GNOME Camera (the snapshot fork) built from the pinned commit of atoll/snapshot/build.sh at $GITHUB_SHA, by the Camera workflow. The tarball is the source of this package (the GPL asks for it)." \
+            *
