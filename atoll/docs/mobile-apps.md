@@ -22,7 +22,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
 | 4 | Weather | medium | small | In work: `atoll/weather` |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, text of a page to copy |
-| 6 | Maps | high in a car | large | Take !651 (navigation) when it has settled |
+| 6 | Maps | high in a car | large | Built in 51.2-1+atoll2 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
 | 8 | Console | medium | medium | In work: scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
@@ -125,11 +125,13 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
 
 ### Maps (GJS)
 
-- A place opens as a sheet that dims the map and has no half height. Search is at the top.
+- As it is in 51.2; the fork changes it. A place opens as a sheet that dims the map and has no half height. Search is
+  at the top.
 - **Phones**: the map stays usable above the sheet, spoken navigation.
-- **Priel**: sheet heights are P105 there, and wait for libadwaita.
+- **Priel**: the menus. Sheet heights are P105 there, and wait for libadwaita; the fork has a sheet of its own until
+  then (atoll-os/priel#29).
 - **Upstream**: !651 (turn by turn, speech) was active in December 2026 and has 1 conflict with 51.2. It is what Maps
-  lacks beside VibeOS's Navi.
+  lacks beside VibeOS's Navi. The fork has it, with GraphHopper instead of Valhalla.
 
 ### Files (C)
 
