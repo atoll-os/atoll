@@ -18,6 +18,12 @@ async function until(condition) {
     return condition();
 }
 
+// GNOME Shell connects to the end of its start only once this file is loaded. If the start was faster, it never calls run()
+export function init() {
+    if (!Main.layoutManager._startingUp)
+        run().catch(logError).finally(() => global.context.terminate());
+}
+
 export async function run() {
     const spawn = command => Gio.Subprocess.new(['sh', '-c', command], Gio.SubprocessFlags.NONE);
     const backend = spawn('exec "$PORTAL_BACKEND" --replace > "$PORTAL_LOG" 2>&1');

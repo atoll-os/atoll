@@ -36,6 +36,12 @@ function say(text) {
     stream.close(null);
 }
 
+// GNOME Shell connects to the end of its start only once this file is loaded. If the start was faster, it never calls run()
+export function init() {
+    if (!Main.layoutManager._startingUp)
+        run().catch(logError).finally(() => global.context.terminate());
+}
+
 export async function run() {
     // before the app starts: a touchscreen that comes later loses its first touch
     const finger = global.stage.context.get_backend().get_default_seat()
