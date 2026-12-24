@@ -1,6 +1,6 @@
-# gtk4 4.24.1+ds-1+atoll2
+# gtk4 4.24.1+ds-1+atoll3
 
-Debian's gtk4 4.24.1+ds-1 and seven patches.
+Debian's gtk4 4.24.1+ds-1 and eight patches.
 
 | Patch | What it does |
 | --- | --- |
@@ -11,6 +11,7 @@ Debian's gtk4 4.24.1+ds-1 and seven patches.
 | `0005-textview-keep-a-word-selected-by-a-double-tap.patch` | a word tapped twice in a `GtkTextView` stays selected when the finger is let go |
 | `0006-texthandle-go-above-the-line-without-room-below.patch` | a handle with no room below its line is above it, upside down, and can be taken there |
 | `0007-text-put-the-handles-at-the-ends-of-rtl-text.patch` | in right-to-left text the handles are at the ends of the selection, not inside of it |
+| `0008-text-no-osk-while-keys-are-only-intercepted.patch` | a search entry that only takes what is typed elsewhere in its window asks for no on-screen keyboard (`INHIBIT_OSK`) |
 
 ## Why
 
@@ -28,9 +29,14 @@ or behind the keys, and could not be taken. Now the compositor turns them over. 
 `atoll-mobile-shell` `+atoll19` or newer ([#292](https://github.com/atoll-os/atoll/pull/292)); with an older one, or another
 shell, only the edge of the screen counts.
 
+A search entry can take what is typed anywhere in its window (`key-capture-widget`). It then has the input method's focus while a
+row or a button has the real one, and the compositor could not tell. The on-screen keyboard came up where nobody was to type (the
+places in Weather, the contacts in Calls), and stayed after a search (Software, Contacts). GNOME Shell keeps its keyboard away from
+a focus with the hint `INHIBIT_OSK`; `shell@atoll`'s `oskfocus.js` looks at it too.
+
 ## No pin
 
-Unlike the other sets, this one is not in `atoll/archive/atoll-builds.pref`. `+atoll2` sorts after Debian's 4.24.1+ds-1, so apt
+Unlike the other sets, this one is not in `atoll/archive/atoll-builds.pref`. `+atoll3` sorts after Debian's 4.24.1+ds-1, so apt
 installs it. Any newer version of Debian's replaces it, a rebuild (`+b1`) too. More than 200 packages of sid need libgtk-4-1, and
 a pin would keep back those that need a newer one, and Debian's security fixes. Without it a phone at most loses the patch for a
 while. The weekly security watch opens an issue when that has happened. For the same reason it is not in
@@ -52,7 +58,9 @@ where the handle has to jump, and on the build.
 [`textselection.sh`](../../../atoll/patched-packages/tests/textselection.sh) adjusts a selection in four cases, one for each of
 the patches 0002 to 0005, and in four more at the lower edge of the screen, in an entry and a text view, in both directions, for
 0006 and 0007. All have to fail with Debian's GTK. Two more cases, with the on-screen keyboard, need our shell and are not in the
-workflow: `GNOME_SHELL=/opt/gnome-mobile/bin/gnome-shell sh atoll/patched-packages/tests/textselection.sh`. `atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the
+workflow: `GNOME_SHELL=/opt/gnome-mobile/bin/gnome-shell sh atoll/patched-packages/tests/textselection.sh`.
+[`textintercept.sh`](../../../atoll/patched-packages/tests/textintercept.sh) looks for the hint with the focus on a button, in the
+entry and on the button again, for 0008; Debian's GTK never has it. `atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the
 issue. The first patch runs on a OnePlus 6T, the others were not yet tested on a phone.
 
 ## Licence

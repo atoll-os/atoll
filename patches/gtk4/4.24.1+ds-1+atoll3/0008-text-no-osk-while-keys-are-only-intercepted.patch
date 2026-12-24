@@ -1,0 +1,99 @@
+Description: text: No on-screen keyboard while keys are only intercepted
+ A GtkText with an input interceptor (the key capture widget of a search
+ entry or bar) has the input method's focus also while a list row or a
+ button has the keyboard's. The compositor cannot tell that from a field
+ somebody is in: GNOME Shell kept the on-screen keyboard open after the
+ focus had left a search entry, and Atoll's shell opened it when a page
+ with such an entry came up.
+ .
+ Set the hint INHIBIT_OSK on the input method's context while the text is
+ not the focus itself. The property input-hints does not have it.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+--- a/gtk/gtktext.c
++++ b/gtk/gtktext.c
+@@ -263,6 +263,7 @@ struct _GtkTextPrivate
+   GdkDrag       *drag;
+ 
+   GtkWidget          *input_interceptor;
++  GtkInputHints       input_hints;
+   GtkEventController *key_capture;
+ 
+   float         xalign;
+@@ -475,6 +476,7 @@ static void        gtk_text_set_input_in
+                                                    GtkWidget *widget);
+ 
+ static GtkWidget * gtk_text_get_input_interceptor (GtkText   *self);
++static void        gtk_text_update_im_input_hints (GtkText   *self);
+ 
+ /* Default signal handlers
+  */
+@@ -3447,6 +3449,7 @@ gtk_text_focus_changed (GtkEventControll
+   GtkTextPrivate *priv = gtk_text_get_instance_private (self);
+ 
+   gtk_widget_queue_draw (widget);
++  gtk_text_update_im_input_hints (self);
+ 
+   if (gtk_event_controller_focus_is_focus (controller))
+     {
+@@ -7180,9 +7183,8 @@ gtk_text_set_input_hints (GtkText
+ 
+   if (gtk_text_get_input_hints (self) != hints)
+     {
+-      g_object_set (G_OBJECT (priv->im_context),
+-                    "input-hints", hints,
+-                    NULL);
++      priv->input_hints = hints;
++      gtk_text_update_im_input_hints (self);
+ 
+       g_object_notify_by_pspec (G_OBJECT (self), text_props[PROP_INPUT_HINTS]);
+       gtk_text_update_emoji_action (self);
+@@ -7201,15 +7203,31 @@ GtkInputHints
+ gtk_text_get_input_hints (GtkText *self)
+ {
+   GtkTextPrivate *priv = gtk_text_get_instance_private (self);
+-  GtkInputHints hints;
+ 
+   g_return_val_if_fail (GTK_IS_TEXT (self), GTK_INPUT_HINT_NONE);
+ 
+-  g_object_get (G_OBJECT (priv->im_context),
+-                "input-hints", &hints,
+-                NULL);
++  return priv->input_hints;
++}
++
++/* With an input interceptor the input method has the focus of this text also
++ * while another widget has the keyboard's, so that what is typed there arrives
++ * here. That is for a keyboard: nobody is in a text field, and the compositor,
++ * which cannot tell the two apart, is not to show the on-screen one for it.
++ */
++static void
++gtk_text_update_im_input_hints (GtkText *self)
++{
++  GtkTextPrivate *priv = gtk_text_get_instance_private (self);
++  GtkInputHints hints = priv->input_hints;
++  GtkInputHints old_hints;
++
++  if (priv->input_interceptor &&
++      !gtk_event_controller_focus_is_focus (GTK_EVENT_CONTROLLER_FOCUS (priv->focus_controller)))
++    hints |= GTK_INPUT_HINT_INHIBIT_OSK;
+ 
+-  return hints;
++  g_object_get (priv->im_context, "input-hints", &old_hints, NULL);
++  if (old_hints != hints)
++    g_object_set (priv->im_context, "input-hints", hints, NULL);
+ }
+ 
+ /**
+@@ -7767,6 +7785,8 @@ gtk_text_set_input_interceptor (GtkText
+       gtk_widget_add_controller (widget, priv->key_capture);
+     }
+ 
++  gtk_text_update_im_input_hints (self);
++
+   g_object_notify (G_OBJECT (self), "input-interceptor");
+ }
+ 

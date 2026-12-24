@@ -124,7 +124,7 @@ jobs:
           else
             echo "::warning::sid has xdg-desktop-portal-gnome $(dpkg-query -W -f '${Version}' xdg-desktop-portal-gnome), not $v: the width test runs on the build only"
           fi
-      - name: The handles of Debian's GTK jump and get lost
+      - name: The handles of Debian's GTK jump and get lost, and intercepted keys look like a field
         if: matrix.source == 'gtk4'
         run: |
           # as for gjs: a newer version in sid says nothing about the patch
@@ -133,6 +133,7 @@ jobs:
           if [ "$(dpkg-query -W -f '${source:Version}' libgtk-4-1)" = "$v" ]; then
             EXPECT=jumps sh atoll/patched-packages/tests/texthandle.sh
             EXPECT=broken sh atoll/patched-packages/tests/textselection.sh
+            EXPECT=broken sh atoll/patched-packages/tests/textintercept.sh
           else
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
@@ -180,7 +181,7 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/xdg-desktop-portal-gnome_*.deb
           dpkg-query -W xdg-desktop-portal-gnome
           sh atoll/patched-packages/tests/portal-width.sh
-      - name: The handles stay under the finger and adjust a selection
+      - name: The handles stay under the finger and adjust a selection, and intercepted keys are no field
         if: matrix.source == 'gtk4'
         run: |
           # libgtk-4-common is of Architecture: all, so the amd64 build has none; Debian's of the same version does
@@ -188,6 +189,7 @@ jobs:
           dpkg-query -W libgtk-4-1
           sh atoll/patched-packages/tests/texthandle.sh
           sh atoll/patched-packages/tests/textselection.sh
+          sh atoll/patched-packages/tests/textintercept.sh
       - name: The viewer fits a phone, with its actions at the bottom
         if: matrix.source == 'loupe' || (matrix.source == 'papers' && matrix.arch == 'arm64') || matrix.source == 'gnome-text-editor'
         env:
