@@ -6,7 +6,14 @@
 //   D  put away again and tapped again: up again
 //   E  swiped down: gone once the slide is over, and a tap brings the keys back at once
 //   F  swiped down a little and back up: they stay, and a close after that is not held
-// E and F with GNOME Shell Mobile only, whose keyboard can be swiped away
+// Then a finger is down and the field loses its focus, so that the keyboard's close is held:
+//   G  the field has the focus again before the finger lifts: the keys stay
+//   H  the same, and the lift never comes: the keys stay
+//   I  the field does not get it back: the keys go with the lift
+//   J  put away with the finger down, and the focus lost and back after it: the keys go
+//   K  the overview opens, whose search has a focus of its own: the keys go
+//   L  a swipe home that is given up, and an app that is slow to take its focus back: the keys stay
+// E, F and L with GNOME Shell Mobile only, whose keyboard can be swiped away, as can its apps
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -153,6 +160,88 @@ export async function run() {
         Main.keyboard.close();
         await sleep(900);
         check('F: a close after that is not held', !Main.keyboard.visible);
+    }
+
+    const LOSE = 10, GET = 12, STOP = 19, CONT = 18;
+    const focused = () => !!Main.inputMethod.currentFocus;
+    const held = () => !!Main.keyboard._keyboard?.__vibeosCloseHeld;
+    // the keys up and settled, then a finger far below the caret
+    const press = async () => {
+        if (!focused())
+            proc.send_signal(GET);
+        await until(focused, 5000);
+        if (!Main.keyboard.visible)
+            await tap(x, line);
+        await sleep(300);
+        device.notify_touch_down(GLib.get_monotonic_time(), 0, x, line + 500);
+        await sleep(100);
+        return Main.keyboard.visible;
+    };
+    const lift = () => device.notify_touch_up(GLib.get_monotonic_time(), 0);
+    const lose = async () => {
+        proc.send_signal(LOSE);
+        return await until(() => !focused() && held(), 5000);
+    };
+    const get = async () => {
+        proc.send_signal(GET);
+        return await until(focused, 1500);
+    };
+    const was = (...steps) => steps.every(Boolean) ? '' : `the steps before went wrong: ${steps}`;
+    const keys = (name, up, ...steps) =>
+        check(name, Main.keyboard.visible === up && steps.every(Boolean), was(...steps));
+
+    let steps = [await press(), await lose(), await get()];
+    lift();
+    await sleep(900);
+    keys('G: the focus lost and back under a finger: the keys stay', true, ...steps);
+
+    steps = [await press(), await lose(), await get()];
+    await sleep(2300);
+    keys('H: also when the lift never comes', true, ...steps);
+    lift();
+    await sleep(900);
+
+    steps = [await press(), await lose()];
+    lift();
+    await sleep(900);
+    keys('I: the focus lost for good: the keys go', false, ...steps);
+
+    steps = [await press()];
+    Main.keyboard.close();
+    steps.push(held(), await lose());
+    // the shell's own close for the lost focus comes 50 ms after it
+    await sleep(200);
+    steps.push(await get());
+    lift();
+    await sleep(900);
+    keys('J: put away under a finger: the keys go, whatever the focus does', false, ...steps);
+
+    steps = [await press(), await lose()];
+    Main.overview.show();
+    steps.push(await until(() => focused() && Main.overview._shownState === 'SHOWN', 5000));
+    lift();
+    await sleep(900);
+    keys('K: the overview\'s search has the focus: the keys go', false, ...steps);
+    Main.overview.hide();
+    await until(() => !Main.overview.visible, 5000);
+    await sleep(500);
+
+    if (keyboard?._panGesture) {
+        steps = [await press()];
+        lift();
+        await sleep(900);
+        steps.push(Main.keyboard.visible);
+        const {width, height} = global.stage;
+        // the app stands still from the swipe until 300 ms after it, as a slow one: the shell takes the focus for
+        // lost 50 ms after it did not come back
+        proc.send_signal(STOP);
+        await swipe(width / 2, height - 2, -0.2 * height, 0.2 * height);
+        steps.push(await until(() => !focused() && held(), 3000));
+        await sleep(300);
+        proc.send_signal(CONT);
+        steps.push(await until(focused, 1500));
+        await sleep(2500);
+        keys('L: a swipe home given up, the app slow: the keys stay', true, ...steps);
     }
 
     proc.force_exit();
