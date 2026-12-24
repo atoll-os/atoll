@@ -2,18 +2,20 @@
 # build.sh [OUTDIR]: GNOME Calendar for a phone (the atoll-os/gnome-calendar fork) as a Debian package, built from a
 # pinned commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root INSIDE a
 # debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by default)
-# gets the .deb and the source tarball (the GPL asks for the corresponding source).
+# gets the .deb and the source tarball (the GPL asks for the corresponding source), and in OUTDIR/priel the packages of
+# Priel it was built with: Priel is not in Debian, ../priel/build.sh builds them first.
 # Settings: JOBS (the container's cores).
 set -eu
 
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-calendar.git
-COMMIT=18633a2a29ee1935a5266c8f7a3438b2519efa40
+COMMIT=a91a198fd1f2fa4baeefb7c97a7b5cf8709379c0
 DEBIAN=51.0-1
 DEBIAN_SHA=6e0f8ffd3d44f45b240f46527187eb4ba3b53cd5f74e00b986f0a352fee9414c
-VERSION=51.0-1+atoll1
+VERSION=51.0-1+atoll2
 
+here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
 out=$(cd "${1:-out}" && pwd)
@@ -26,6 +28,11 @@ t0=$(date +%s)
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper
+
+# Priel, in a shell of its own: its build has other settings
+sh "$here/../priel/build.sh" "$out/priel"
+apt-get install -y -qq --no-install-recommends "$out"/priel/libpriel-0-0_*.deb "$out"/priel/gir1.2-priel-0_*.deb \
+	"$out"/priel/libpriel-0-dev_*.deb
 
 W=$(mktemp -d /var/tmp/atoll-calendar.XXXXXX)
 src=$W/src
@@ -50,18 +57,25 @@ rm -rf debian
 tar -xf "$W/debian.tar.xz" -C "$src"
 [ -z "$(cat debian/patches/series 2> /dev/null)" ] || { echo "Debian patches $DEBIAN: they may clash with ours, look" >&2; exit 1; }
 
-# Atoll's changelog entry
+# Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the time picker
+# out. 0.0.6 is the first whose picker stays visible above an on-screen keyboard
 {
 	printf 'gnome-calendar (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Calendar for a phone (atoll-os/gnome-calendar, PATCHES.md).\n'
 	printf '  * A month with a dot per calendar above the list; swipe, or fold it to a week.\n'
 	printf '  * An event has a page of its own; dates and times are set in sheets.\n'
 	printf '  * Today and New Event at the bottom edge of a narrow window.\n'
-	printf '  * The map opens for places with a space in their name.\n\n'
+	printf '  * The map opens for places with a space in their name.\n'
+	printf '  * Times are set with the time picker of Priel, in 12 or 24 hours.\n'
+	printf '  * The end of an event moves along with its start.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
+grep -q '^override_dh_auto_configure' debian/rules && { echo "Debian's rules changed: they configure themselves" >&2; exit 1; }
+printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n' >> debian/rules
+sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.6),/' debian/control
+grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
@@ -71,6 +85,8 @@ dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" 
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
 ls "$W"/gnome-calendar_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-calendar_$VERSION deb" >&2; exit 1; }
+dpkg-deb -f "$W"/gnome-calendar_"${VERSION}"_*.deb Depends | grep -q 'libpriel-0-0' ||
+	{ echo "the deb does not depend on libpriel-0-0" >&2; exit 1; }
 cp "$W"/gnome-calendar_"${VERSION}"_*.deb "$out/"
 log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"

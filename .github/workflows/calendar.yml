@@ -2,13 +2,14 @@ name: Calendar
 
 # GNOME Calendar (the atoll-os/gnome-calendar fork) built from a pinned commit in a Debian sid container, for arm64
 # and amd64 (atoll/calendar/build.sh does the build).
-#   pull request  builds both and installs the deb in a fresh container
+#   pull request  builds both and installs the deb in a fresh container, with the libpriel-0-0 it was built with
 #   tag pkg/atoll-calendar/<version>   (<version> is VERSION in build.sh) publishes the deb, SHA256SUMS and the
 #                                           source tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/calendar/**"
+      - "atoll/priel/**"
       - ".github/workflows/calendar.yml"
   push:
     tags: ["pkg/atoll-calendar/**"]
@@ -73,8 +74,9 @@ jobs:
       - name: Install gnome-calendar
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates ./out/gnome-calendar_*.deb
-          dpkg -l gnome-calendar | grep -q '^ii'
+          apt-get install -y -qq --no-install-recommends ca-certificates \
+            ./out/priel/libpriel-0-0_*.deb ./out/gnome-calendar_*.deb
+          dpkg -l gnome-calendar libpriel-0-0 | grep -c '^ii' | grep -qx 2
       - name: gnome-calendar --version
         # it asks a session bus for the settings before it prints anything
         run: dbus-run-session -- gnome-calendar --version
@@ -91,10 +93,12 @@ jobs:
           path: out
           merge-multiple: true
       - name: Release
+        # Priel's packages have a release of their own (pkg/atoll-priel)
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: out
         run: |
+          rm -rf priel
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
             --notes "GNOME Calendar (the gnome-calendar fork) built from the pinned commit of atoll/calendar/build.sh at $GITHUB_SHA, by the Calendar workflow. The tarball is the source of this package (the GPL asks for it)." \
