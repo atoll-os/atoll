@@ -1,6 +1,8 @@
 #!/bin/sh
-# viewers-phone.sh SOURCE: does the installed loupe, papers or gnome-text-editor fit a phone, in German, and are its
-# actions at the bottom? A headless sway with a screen of 360x780 opens a file in it, at normal and at 150 % text.
+# viewers-phone.sh SOURCE: does the installed loupe, papers, gnome-text-editor or gnome-calculator fit a phone, in German,
+# and are its actions at the bottom? A headless sway with a screen of 360x780 opens a file in it, at normal and at 150 %
+# text.
+# For gnome-calculator the phone is on its side, 780x310 without the shell's bars: are all keys on the screen?
 #   EXPECT=broken  passes if something is wrong: run it so against Debian's package first, or a pass says nothing.
 # Needs sway, dbus-daemon, at-spi2-core, python3-gi, gir1.2-atspi-2.0, locales, adwaita-icon-theme and
 # fonts-adwaita-sans; as root, it makes the German locale itself. SHOTS=DIR keeps pictures there (needs grim).
@@ -8,9 +10,11 @@ set -eu
 ulimit -c 0
 
 here=$(cd "$(dirname "$0")" && pwd)
-src=${1:?usage: viewers-phone.sh loupe|papers|gnome-text-editor}
+src=${1:?usage: viewers-phone.sh loupe|papers|gnome-text-editor|gnome-calculator}
 if [ "${2:-}" != inside ]; then
 	locale -a | grep -qi '^de_DE.utf-\?8$' || localedef -i de_DE -f UTF-8 de_DE.UTF-8 || true
+	mode=720x1560
+	[ "$src" != gnome-calculator ] || mode=1560x620
 	t=$(mktemp -d)
 	trap 'rm -rf "$t"' EXIT
 	rc=0
@@ -22,8 +26,8 @@ if [ "${2:-}" != inside ]; then
 		# font, window buttons and text size come from the portal where there is one, and else from here, as GNOME
 		# has them (96 dpi, times 1024)
 		printf '[Settings]\ngtk-font-name=Adwaita Sans 11\ngtk-decoration-layout=appmenu:close\ngtk-xft-dpi=%s\n' "$(awk "BEGIN { print 98304 * $x }")" > "$s/home/.config/gtk-4.0/settings.ini"
-		printf 'output * mode 720x1560 scale 2\ndefault_border none\nexec sh %s %s inside > %s 2>&1; exec true\n' \
-			"$here/viewers-phone.sh" "$src" "$s/out" > "$s/config"
+		printf 'output * mode %s scale 2\ndefault_border none\nexec sh %s %s inside > %s 2>&1; exec true\n' \
+			"$mode" "$here/viewers-phone.sh" "$src" "$s/out" > "$s/config"
 		# glycin cannot build its sandbox in a container; the only picture here is the test's own
 		env -i PATH=/usr/bin:/bin HOME="$s/home" XDG_RUNTIME_DIR="$s/run" LANG=de_DE.UTF-8 LANGUAGE=de X="$x" \
 			SHOTS="${SHOTS:-}" GSETTINGS_BACKEND=keyfile GTK_A11Y=atspi GLYCIN_DISABLE_SANDBOX=i-know-the-risks \
@@ -62,6 +66,14 @@ fits() {
 lower() {
 	y=$(ui names | awk -F'\t' -v n="$1" '$1 == n { split($2, b, " "); if (b[2] >= 680 && b[1] >= 0 && b[1] + b[3] <= 360) y = b[2] } END { print y }')
 	[ -n "$y" ] && echo "ok: \"$1\" is at the bottom" || echo "FAIL: \"$1\" is not at the bottom"
+}
+# keys: the ten digits are on the screen, 310 px high
+keys() {
+	sleep 0.7
+	[ -z "${SHOTS:-}" ] || grim "$SHOTS/$src-$X-$1.png"
+	[ -n "${height:-}" ] || height=$(ui height)
+	ui names | awk -F'\t' -v m="$1" '$1 ~ /^[0-9]$/ { split($2, b, " "); n++; if (b[2] + b[4] > low) low = b[2] + b[4] }
+		END { print (n >= 10 && low <= 310 ? "ok" : "FAIL") ": " m ": " n + 0 " digits, the lowest ends at " low + 0 " of 310" }'
 }
 cd "$HOME"
 case $src in
@@ -106,6 +118,14 @@ gnome-text-editor)
 	fits 'the document'
 	ui press 'Zuletzt verwendete Dokumente' || echo "FAIL: no Open button"
 	fits 'the Open popover'
+	;;
+gnome-calculator)
+	for m in basic advanced financial programming conversion; do
+		gnome-calculator --mode=$m > app.log 2>&1 & app=$!
+		until_ shown Hauptmenü || echo "FAIL: no window"
+		keys $m
+		[ $m = conversion ] || { kill $app; until_ gone Hauptmenü; }
+	done
 	;;
 esac
 echo "label height $height"

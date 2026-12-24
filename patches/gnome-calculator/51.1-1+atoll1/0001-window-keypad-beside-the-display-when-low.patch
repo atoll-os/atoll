@@ -1,0 +1,162 @@
+Description: put the keypad beside the display in a low window
+ The window was at least 616 px high. A phone on its side has about 310, so all
+ keys were outside the screen. In a window up to 500 px high and at least 600 px
+ wide the keypad is now to the right of the display, with smaller margins, so
+ that all rows are on the screen, also with text at 150 %. A new window still
+ opens 616 px high.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/gnome-calculator.vala b/src/gnome-calculator.vala
+index dc52e47..ec0a5d7 100644
+--- a/src/gnome-calculator.vala
++++ b/src/gnome-calculator.vala
+@@ -75,7 +75,8 @@ public class Calculator : Adw.Application
+         var current_window = new MathWindow (this, equation);
+         current_window.set_title (_("Calculator"));
+         current_window.maximized = maximized;
+-        current_window.set_default_size (width, height);
++        /* The window can be lower than that, but it does not open so */
++        current_window.set_default_size (width, height > 0 ? height : 616);
+ 
+         var converter = current_window.converter;
+         converter.source_units = source_units;
+diff --git a/src/math-window.vala b/src/math-window.vala
+index 172491f..0ab21ab 100644
+--- a/src/math-window.vala
++++ b/src/math-window.vala
+@@ -40,6 +40,8 @@ public class MathWindow : Adw.ApplicationWindow
+     private unowned Gtk.Button back_button;
+     [GtkChild]
+     private unowned Gtk.Box display_box;
++    [GtkChild]
++    private unowned Gtk.Box content_box;
+ 
+     private Gtk.EventControllerKey event_controller;
+     private MathPreferencesDialog preferences_dialog;
+@@ -123,6 +125,18 @@ public class MathWindow : Adw.ApplicationWindow
+         _display.grab_focus ();
+     }
+ 
++    [GtkCallback]
++    private void short_apply_cb ()
++    {
++        content_box.add_css_class ("short");
++    }
++
++    [GtkCallback]
++    private void short_unapply_cb ()
++    {
++        content_box.remove_css_class ("short");
++    }
++
+     private void clear_cb ()
+     {
+         history.clear ();
+diff --git a/src/ui/math-window.blp b/src/ui/math-window.blp
+index c4f4e4c..b7178bb 100644
+--- a/src/ui/math-window.blp
++++ b/src/ui/math-window.blp
+@@ -116,7 +116,23 @@ menu primary_menu {
+ 
+ template $MathWindow: Adw.ApplicationWindow {
+   title: _("Calculator");
+-  height-request: 616;
++  width-request: 360;
++  height-request: 300;
++
++  /* A phone on its side: there is no room for the keypad below the display */
++  Adw.Breakpoint short_breakpoint {
++    condition ("max-height: 500px and min-width: 600px")
++
++    setters {
++      clamp.maximum-size: 1000;
++      clamp.tightening-threshold: 1000;
++      content_box.orientation: horizontal;
++      content_box.homogeneous: true;
++    }
++
++    apply => $short_apply_cb();
++    unapply => $short_unapply_cb();
++  }
+ 
+   Adw.ToolbarView {
+     top-bar-style: raised;
+@@ -162,14 +178,14 @@ template $MathWindow: Adw.ApplicationWindow {
+       }
+     }
+ 
+-    content: Adw.Clamp {
++    content: Adw.Clamp clamp {
+       /* 10*64px button width + 9*4px spacing + 2*12px margin = 700 width.
+          Update the panel size in CSS accordingly. */
+       maximum-size: 700;
+       tightening-threshold: 700;
+       unit: px;
+ 
+-      Box {
++      Box content_box {
+         vexpand: true;
+         orientation: vertical;
+ 
+diff --git a/src/ui/style.css b/src/ui/style.css
+index a9c95c9..c990e92 100644
+--- a/src/ui/style.css
++++ b/src/ui/style.css
+@@ -24,6 +24,11 @@ clamp > .small .display-container:last-child {
+   margin-bottom: 0;
+ }
+ 
++/* The keypad is beside the display, not below it */
++box.short > .display-container {
++  margin: 6px;
++}
++
+ /* History view */
+ 
+ .history-view {
+@@ -397,3 +402,44 @@ button.action-button {
+ .currency-search-entry {
+   margin: 3px 12px;
+ }
++
++/* Beside the display, all rows have to fit in the height of a phone on its
++   side, also with large text */
++box.short widget.math-buttons,
++box.short box.math-buttons {
++  margin: 6px;
++}
++
++box.short carousel.math-buttons > widget > grid.buttons {
++  margin: 6px 6px 0 6px;
++}
++
++box.short .math-buttons grid.buttons {
++  min-height: calc(36px * 5 + 4px * 4);
++}
++
++box.short .math-buttons grid > button,
++box.short .math-buttons grid > menubutton > button,
++box.short .math-buttons grid > stack > button {
++  padding-top: 0;
++  padding-bottom: 0;
++  min-height: 0;
++}
++
++box.short .math-buttons .operator-button,
++box.short .math-buttons .suggested-action {
++  font-size: 1.2em;
++}
++
++box.short > mathconverter {
++  padding: 6px 12px 0 12px;
++}
++
++box.short > mathconverter textview {
++  margin-bottom: 0;
++  font-size: 140%;
++}
++
++box.short > mathconverter textview:not(:first-child) {
++  margin-top: 6px;
++}
