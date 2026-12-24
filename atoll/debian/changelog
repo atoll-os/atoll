@@ -25,6 +25,9 @@ atoll (0.1.39) unstable; urgency=medium
   * atoll-updates: a tap on the notification opens Updates in Software.
   * atoll-updates: updates that are only not downloaded yet are no longer
     called held back.
+  * An app in front can ask for the volume keys, as a camera does for its
+    shutter. They stay the volume's on the lock screen, during a call and
+    while a call or an alarm rings.
 
  -- Pascal Garber <pascal@artandcode.studio>  Thu, 24 Dec 2026 13:30:00 +0100
 

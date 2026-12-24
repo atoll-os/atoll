@@ -51,6 +51,7 @@ import {ModemCalls, Panel, ProximitySensor, Proximity, Speaker} from './proximit
 import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {OskKeys} from './oskkeys.js';
+import {VolumeKeys} from './volumekeys.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -60,8 +61,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
 // keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the bootloader, the session switch,
-// the first PIN, the torch, the screen at the ear (proximity) and the screenshot chord. The other parts (the on-screen keyboard's focus, the keys' haptics) keep
-// running everywhere: their purpose is a phone's, but what they do without one is not known here.
+// the first PIN, the torch, the screen at the ear (proximity), the screenshot chord and the volume keys for
+// an app (volumekeys). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
 // Left out of VibeOS's, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -320,6 +321,25 @@ const PARTS = [
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them
     ['screenshotchord', () => new ScreenshotChordKeys(), {phoneOnly: true}],
+    // The volume keys for the app in front that asks for them, a camera's shutter (volumekeys.js): vibeos.Shell's
+    // TakeVolumeKeys, which keyboardshell has on the bus. Between the chord, which has volume down first, and rolevolumes
+    ['volumekeys', extension => {
+        const calls = [ringingCalls(), appCalls()];
+        const panel = new DisplayPanel();
+        const part = new VolumeKeys({
+            shell: extension._parts[extension._running.indexOf('keyboardshell')],
+            calls,
+            panel,
+            ringing: () => !!extension._parts[extension._running.indexOf('rolevolumes')]?.ringing,
+        });
+        return {
+            destroy() {
+                part.destroy();
+                panel.destroy();
+                calls.forEach(c => c.destroy());
+            },
+        };
+    }, {phoneOnly: true}],
     // Atoll's own: the volume slider and keys on media's, the ringtone's or the alarm's volume, where the sound policy has
     // them apart (rolevolumes.js); nothing where it has not. After screenshotchord, whose chord has volume down first
     ['rolevolumes', extension => {
@@ -333,6 +353,9 @@ const PARTS = [
             });
         });
         return {
+            get ringing() {             // for volumekeys
+                return part?.ringing ?? false;
+            },
             destroy() {
                 noMixer();
                 part?.destroy();

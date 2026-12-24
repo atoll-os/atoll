@@ -54,6 +54,7 @@ shell-atoll/proximity.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/accelerators.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/screenshotchord.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/screenshotchordkeys.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/volumekeys.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/rolevolumes.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/outputs.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/pipewire usr/share/gnome-shell/extensions/shell@atoll
