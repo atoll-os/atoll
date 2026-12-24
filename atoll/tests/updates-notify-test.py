@@ -60,6 +60,10 @@ equal("what is held back and without its fix is named",
       choose(state(debian=1, held=["a", "b"], unfixed=["b"]), {}, NOW, BOOT)[1],
       "1 from Debian.\n2 packages are held back: their updates do not fit the others yet.\n"
       "1 package stays without its security fix for now.")
+equal("what is not downloaded is not called held back", choose(state(debian=1, undownloaded=["a", "b"]), {}, NOW, BOOT)[1],
+      "1 from Debian.\n2 more updates are not downloaded yet.")
+equal("nothing but such ones: nothing to install", choose(state(undownloaded=["a"]), after(9), NOW, BOOT), "withdraw")
+equal("while it looks: nothing, the numbers may be old", choose(state(1, looking=BOOT), {}, NOW, BOOT), None)
 equal("Debian alone: not again after six days", choose(state(debian=9), after(6), NOW, BOOT), None)
 equal("but after a week", choose(state(debian=9), after(7), NOW, BOOT)[0], READY)
 equal("a security fix: the next day", choose(state(security=1), after(0.9), NOW, BOOT)[0], READY)
@@ -93,10 +97,11 @@ for result in ("repaired", "stopped", "battery", "call", "busy", "space", "faile
 
 german = gettext.translation("atoll", sys.argv[2], ["de"])
 notify._, notify.ngettext = german.gettext, german.ngettext
-equal("German", choose(state(1, 2, 3, held=["a"]), {}, NOW, BOOT),
+equal("German", choose(state(1, 2, 3, held=["a"], undownloaded=["b", "c"]), {}, NOW, BOOT),
       ("Systemaktualisierungen stehen bereit",
        "1 Sicherheitsaktualisierung, 2 von Atoll, 3 von Debian.\n"
-       "1 Paket wird zurückgehalten: Seine Aktualisierung passt noch nicht zu den anderen.", "install"))
+       "1 Paket wird zurückgehalten: Seine Aktualisierung passt noch nicht zu den anderen.\n"
+       "2 weitere Aktualisierungen sind noch nicht heruntergeladen.", "install"))
 english = set()
 for result in ("done", "repaired", "stopped", "battery", "call", "busy", "space", "failed", "broken"):
     notify._, notify.ngettext = gettext.NullTranslations().gettext, gettext.NullTranslations().ngettext

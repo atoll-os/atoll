@@ -1,5 +1,6 @@
 updates/atoll-updates usr/libexec
 updates/atoll-updates-start usr/libexec
+updates/atoll-updates-look usr/libexec
 updates/atoll-updates-notify usr/libexec
 updates/install.conf usr/share/atoll-updates
 updates/updates.conf etc/atoll
@@ -9,6 +10,7 @@ updates/atoll-updates-check.service usr/lib/systemd/system
 updates/atoll-updates-count.path usr/lib/systemd/system
 updates/atoll-updates-count.service usr/lib/systemd/system
 updates/atoll-updates-install.service usr/lib/systemd/system
+updates/atoll-updates-look.service usr/lib/systemd/system
 updates/atoll-updates-repair.service usr/lib/systemd/system
 updates/atoll-updates-notify.path usr/lib/systemd/user
 updates/atoll-updates-notify.service usr/lib/systemd/user

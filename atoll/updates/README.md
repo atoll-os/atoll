@@ -6,7 +6,8 @@ is the base (Preview 1); Fedora Atomic's image-based updates come after it.
 | When | What |
 | --- | --- |
 | once a day, on a network that is not metered, while the device is up (it is never woken for it) | the package lists are fetched, and the updates downloaded; nothing is installed |
-| updates are waiting | a notification says how many: security fixes, Atoll's, Debian's, and how many are held back. Its button is "Install" |
+| updates are waiting | a notification says how many: security fixes, Atoll's, Debian's, how many are held back, and how many are not downloaded yet. Its button is "Install" |
+| a person asks for it ("Check for Updates" in Settings) | the same look now, however short ago the last one was. On a metered network, below 40 % of battery without a charger, or while another program installs, it does not look and says why in the state (`problem`); the timer makes up for it |
 | "Install", or `Automatic=yes` in `/etc/atoll/updates.conf` and a charger | the updates are installed in the background, in small steps; the phone stays usable, and does not suspend meanwhile |
 | below 40 % of battery without a charger, below 15 % with one | the installation does not begin; one that is under way ends after the step it is in |
 | a call is active or rings | the installation does not begin: `Automatic=yes` tries again three hours later, "Install" says so and stays. A call that comes meanwhile ends it after its step, if ModemManager or NetworkManager is still to come |
@@ -15,6 +16,13 @@ is the base (Preview 1); Fedora Atomic's image-based updates come after it.
 A notification a person closed comes back the next day when a security fix or an update of Atoll's is in it, otherwise
 after a week. Packages installed another way (apt or dpkg in a terminal, a script) are noticed: `atoll-updates-count.path`
 counts again after it, without a network, and the notification goes when its numbers no longer hold. After an installation it asks for a restart when a program that runs still has the old files.
+
+**Held back** is an update `unattended-upgrades` had before it and left out, in that very version: it would remove a
+package, it does not fit the others yet, or it is on the list of packages never touched. **Not downloaded yet** is one
+that is only in apt's lists, because somebody else ran `apt-get update` after the last look, or because its download
+failed. It comes with the next look, and nothing is wrong with it. When the downloads of a look fail,
+`unattended-upgrades` does not say what it left out: only what an earlier look knew in the same version is called held
+back then.
 
 ## What does the work
 
@@ -31,7 +39,8 @@ Debian's `unattended-upgrades` chooses, downloads and installs, set up by `52ato
 `atoll-updates` (root, from systemd) adds what it does not have: when to look, the three groups, a phone's battery and
 charger, dpkg's repair at the next start. It takes no package name and no option from anybody. The notification's button
 runs `pkexec atoll-updates-start`, which takes no argument and starts one unit; the person at the device needs no
-password for it, a login from outside cannot do it at all.
+password for it, a login from outside cannot do it at all. `pkexec atoll-updates-look` is the same for a look now, with
+`atoll-updates-look.service` and a polkit action of its own.
 
 Why not something else:
 
@@ -66,10 +75,27 @@ while that very step runs, or in the five seconds before it, is not saved. Calls
 cat /var/lib/atoll-updates/state.json                      # what is waiting, held back, how the last one ended
 journalctl -u 'atoll-updates-*'                            # what was done
 less /var/log/unattended-upgrades/unattended-upgrades-dpkg.log
-sudo rm /var/lib/atoll-updates/state.json; sudo systemctl start atoll-updates-check   # look now, not tomorrow
+sudo systemctl start atoll-updates-look                    # look now, what "Check for Updates" does
 sudo systemctl start atoll-updates-install                 # what "Install" does
 ```
 
 Tests: `atoll/tests/updates.sh` (real apt, dpkg and `unattended-upgrades` on archives of its own, in a container) and
 `atoll/tests/updates-notify.sh` (the notification). Not covered by them: systemd running the units, polkit's answer, a
 real battery, a restart after a real power loss.
+
+## The state, for programs that show it
+
+`/var/lib/atoll-updates/state.json` is readable for everyone and replaced as a whole, so watch its directory or let GIO do it.
+
+| Key | What |
+| --- | --- |
+| `waiting` | `security`, `atoll`, `debian`: names of what "Install" installs |
+| `held`, `undownloaded`, `unfixed` | names: held back, not downloaded yet, without their security fix for now |
+| `size` | bytes of what is waiting |
+| `checked` | when the last complete look was (seconds since 1970) |
+| `looking` | the boot id while it looks; another boot's is an old one |
+| `installing` | true while it installs |
+| `problem` | why the last look did not come to its end: `metered`, `battery`, `sources`, `busy`, or null |
+| `last` | the last installation: `time`, `count`, `result` (`done`, `repaired`, `stopped`, `battery`, `call`, `busy`, `space`, `failed`, `broken`) |
+| `restart` | the boot id in which a restart became needed; another boot's is over |
+| `stale` | no complete look for a week |

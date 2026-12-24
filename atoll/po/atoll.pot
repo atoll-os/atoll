@@ -116,6 +116,12 @@ msgid_plural "%d from Debian"
 msgstr[0] ""
 msgstr[1] ""
 
+#: updates/atoll-updates-notify
+msgid "%d more update is not downloaded yet."
+msgid_plural "%d more updates are not downloaded yet."
+msgstr[0] ""
+msgstr[1] ""
+
 #: updates/atoll-updates-notify:62
 msgid "System updates are ready"
 msgstr ""
@@ -227,6 +233,14 @@ msgstr ""
 
 #: updates/org.atoll.system-update.policy:16
 msgid "Authentication is required to install system updates"
+msgstr ""
+
+#: updates/org.atoll.system-update.policy
+msgid "Look for system updates"
+msgstr ""
+
+#: updates/org.atoll.system-update.policy
+msgid "Authentication is required to look for system updates"
 msgstr ""
 
 #: updates/org.atoll.SystemUpdate.desktop:3

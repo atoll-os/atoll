@@ -1,0 +1,5 @@
+#!/bin/sh
+# atoll-updates-look: what pkexec runs for "Check for Updates" in Settings (polkit action org.atoll.system-update.look).
+# It starts the unit that looks now and nothing else; it takes no argument, so a caller has nothing to choose.
+[ $# = 0 ] || { echo "usage: atoll-updates-look" >&2; exit 2; }
+exec /usr/bin/systemctl start --no-block atoll-updates-look.service

@@ -125,6 +125,12 @@ msgid_plural "%d from Debian"
 msgstr[0] "%d von Debian"
 msgstr[1] "%d von Debian"
 
+#: updates/atoll-updates-notify
+msgid "%d more update is not downloaded yet."
+msgid_plural "%d more updates are not downloaded yet."
+msgstr[0] "%d weitere Aktualisierung ist noch nicht heruntergeladen."
+msgstr[1] "%d weitere Aktualisierungen sind noch nicht heruntergeladen."
+
 #: updates/atoll-updates-notify:62
 msgid "System updates are ready"
 msgstr "Systemaktualisierungen stehen bereit"
@@ -246,6 +252,14 @@ msgid "Authentication is required to install system updates"
 msgstr ""
 "Zum Installieren von Systemaktualisierungen ist eine Legitimierung "
 "erforderlich"
+
+#: updates/org.atoll.system-update.policy
+msgid "Look for system updates"
+msgstr "Nach Systemaktualisierungen suchen"
+
+#: updates/org.atoll.system-update.policy
+msgid "Authentication is required to look for system updates"
+msgstr "Zum Suchen nach Systemaktualisierungen ist eine Legitimierung erforderlich"
 
 #: updates/org.atoll.SystemUpdate.desktop:3
 msgid "System Update"

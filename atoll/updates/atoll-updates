@@ -2,6 +2,7 @@
 """atoll-updates: looks for system updates and installs them, with unattended-upgrades.
 
     check    (atoll-updates-check.timer) the package lists, the download, what is waiting
+    look     (atoll-updates-look.service) the same now, for the person who asks, not once a day
     install  (atoll-updates-install.service) what is waiting, nothing else
     repair   (atoll-updates-repair.service, before the login screen) an installation that was cut short
     count    (atoll-updates-count.path) what is still waiting after somebody else's apt or dpkg, without a network
@@ -76,6 +77,11 @@ def load():
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def boot():
+    with open("/proc/sys/kernel/random/boot_id") as f:
+        return f.read().strip()
 
 
 def save(state, name="state.json"):
@@ -222,9 +228,14 @@ def installed():
     return os.stat(apt_pkg.config.find_file("Dir::State::status")).st_mtime_ns
 
 
-def look(state, fetch=False):
+def look(state, fetch=False, chosen=False):
     """What is waiting, into the state. Waiting is what unattended-upgrades chose and downloaded, so what the person is
-    told is what the installation brings, and it needs no network any more."""
+    told is what the installation brings, and it needs no network any more.
+
+    Without a file there are two kinds. Held back is a version unattended-upgrades had before it and left out: chosen
+    says that it just came to its end with every download, so what has no file now is that ("left_out"), and "skip" is
+    what it left out while installing. Anything else came into apt's lists later, by somebody else's "apt-get update",
+    or its download failed: not downloaded, and no reason to call it held back."""
     state["installed"] = installed()    # before it is read: a change meanwhile makes the state an old one
     # not from apt's cache file: apt takes it for current while dpkg's status has the same size and the same second, as
     # it can have after 1.0 became 1.1, and what was just installed would still be waiting
@@ -234,8 +245,9 @@ def look(state, fetch=False):
     archives = apt_pkg.config.find_dir("Dir::Cache::archives")
     known = fixes(fetch)
     older = lambda a, b: apt_pkg.version_compare(a, b) < 0
-    groups, held, kept, unfixed, size = {"security": [], "atoll": [], "debian": []}, [], [], [], 0
-    skip = state.get("skip", {})
+    groups, size = {"security": [], "atoll": [], "debian": []}, 0
+    held, undownloaded, kept, unfixed = [], [], [], []
+    skip, left_out = state.get("skip", {}), {} if chosen else state.get("left_out", {})
     for pkg in cache:
         if not pkg.is_installed:
             continue
@@ -255,14 +267,23 @@ def look(state, fetch=False):
             groups["security" if fixed(new) else "atoll" if atoll else "debian"].append(pkg.name)
             if fixed(new):
                 continue
-        else:
+        elif chosen or new.version in (skip.get(pkg.name), left_out.get(pkg.name)):
             held.append(pkg.name)
+            if chosen:
+                left_out[pkg.name] = new.version
+        else:
+            undownloaded.append(pkg.name)
+            continue        # it comes with the next look, its security fix too
         if any(fixed(v) for v in pkg.versions if v > now):
             unfixed.append(pkg.name)
-    state.update(waiting=groups, held=held, skip={name: v for name, v in skip.items() if name in held},
-                 unfixed=unfixed, tracker=known is not None, size=size)
+    state.update(waiting=groups, held=held, undownloaded=undownloaded, unfixed=unfixed,
+                 skip={name: v for name, v in skip.items() if name in held},
+                 tracker=known is not None, size=size)
+    if chosen or "left_out" in state:
+        state["left_out"] = {name: v for name, v in left_out.items() if name in held}
     say("waiting: " + "; ".join(f"{k}: {' '.join(v) or '-'}" for k, v in groups.items()))
     say(f"held back: {' '.join(held) or '-'}; without their security fix: {' '.join(unfixed) or '-'}")
+    say(f"not downloaded yet: {' '.join(undownloaded) or '-'}")
     say(f"held or pinned, with a newer version: {', '.join(kept) or '-'}")
 
 
@@ -318,8 +339,7 @@ def over(state, result, before):
     changed = [name for name, version in before.items() if now.get(name, version) != version]
     state["last"] = {"time": time.time(), "result": result, "count": len(changed)}
     if changed and restart_needed(changed):
-        with open("/proc/sys/kernel/random/boot_id") as f:
-            state["restart"] = f.read().strip()
+        state["restart"] = boot()
     state["installing"] = False
     say(f"{result}: {len(changed)} packages changed")
     if not unfinished() and os.path.exists(f"{LIB}/running"):
@@ -350,15 +370,20 @@ def tidy(state, network, **env):
 
 # ---- the commands
 
-def check():
+def check(asked=False):
     state = load()
     now = time.time()
     if busy():
+        if asked:
+            state["problem"] = "busy"
+            save(state)
         return
     last = state.get("last", {})
     if power_ok() and not calling() and not (last.get("result") == "broken" and 0 <= now - last["time"] < EVERY):
         tidy(state, not metered())
-    if not 0 <= now - state.get("checked", 0) < EVERY:
+    # what a person asked for and did not get (mobile data, say) is made up for; a state from before "left_out" does not
+    # know what was held back
+    if asked or state.get("problem") or "left_out" not in state or not 0 <= now - state.get("checked", 0) < EVERY:
         look_again(state, now)
     elif outdated(state):
         look(state)
@@ -385,11 +410,20 @@ def look_again(state, now):
     if metered() or not power_ok():
         problem = "metered" if metered() else "battery"
     else:
-        # one source that fails does not keep the updates of the others away; its old lists stay
-        failed = [run([*APT_GET, "update", "--error-on=any"]), run([UNATTENDED, "--download-only", "--verbose"])]
-        problem = "sources" if any(failed) else None
-        run([*APT_GET, "autoclean"])
-        look(state, fetch=True)
+        state["looking"] = boot()
+        save(state)
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped while looking"))
+        try:
+            # one source that fails does not keep the updates of the others away; its old lists stay
+            failed = [run([*APT_GET, "update", "--error-on=any"]), run([UNATTENDED, "--download-only", "--verbose"])]
+            problem = "sources" if any(failed) else None
+            run([*APT_GET, "autoclean"])
+            look(state, fetch=True, chosen=not failed[1])
+        except BaseException:
+            del state["looking"]
+            save(state)
+            raise
+        del state["looking"]
     say(f"looked for updates: {problem or 'done'}")
     if problem is None:
         state["checked"] = now
@@ -408,6 +442,12 @@ def install():
     result = install_waiting(state)
     if result != "busy" and unfinished():
         result = "broken" if not mend(False) else result or "failed"
+    elif result == "failed":
+        # unattended-upgrades also tries what is in the lists without a file, which cannot be fetched here: with all that
+        # was waiting installed that is no failure
+        look(state)
+        if state["undownloaded"] and not count(state):
+            result = None
     over(state, result or "done", before)
     look(state)
     if not result:
@@ -470,9 +510,10 @@ def repair():
 
 
 def main(argv):
-    commands = {"check": check, "install": install, "repair": repair, "count": count_again}
+    commands = {"check": check, "look": lambda: check(asked=True), "install": install, "repair": repair,
+                "count": count_again}
     if len(argv) != 1 or argv[0] not in commands:
-        sys.exit("usage: atoll-updates check|install|repair|count")
+        sys.exit("usage: atoll-updates check|look|install|repair|count")
     os.makedirs(LIB, 0o755, exist_ok=True)
     # apt runs dpkg many times and keeps the lock until the last one: counted once, after it. Waited for without LOCK,
     # which an installation of ours needs meanwhile. systemd does not tell of a change while this runs: hence again
@@ -482,6 +523,9 @@ def main(argv):
             time.sleep(WATCH)
         with open(LOCK, "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            state = load()
+            if state.pop("looking", None):      # of one that was killed: nobody else looks while this has the lock
+                save(state)
             commands[argv[0]]()
         if not again or not outdated(load()):
             break

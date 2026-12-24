@@ -5,7 +5,8 @@
 #
 # An ordinary update; one that would remove a package; a hold, a device package, another origin; a wrong signature and a
 # changed package; the power gone while dpkg works, in both of its halves; low battery before and during; a call
-# before and during; a metered network; somebody else's apt, at work and done; the setting. Stand-ins: NetworkManager, ModemManager and
+# before and during; a metered network; a look a person asks for; somebody else's apt, at work and done; versions only
+# in the lists; the setting. Stand-ins: NetworkManager, ModemManager and
 # logind (updates-bus.py), the battery (files), systemctl. Not here: systemd running the units, polkit, a real suspend.
 set -eu
 [ "${ATOLL_TEST_THROWAWAY:-}" = 1 ] && [ "$(id -u)" = 0 ] || { echo "ATOLL_TEST_THROWAWAY=1 and root: this changes the system it runs on" >&2; exit 2; }
@@ -142,6 +143,7 @@ is "security" "$(state waiting.security)" "t-sec"
 is "Atoll" "$(state waiting.atoll)" "gnome-shell-extension-t"
 is "Debian" "$(state waiting.debian)" "t-app t-conf t-lib"
 is "held back" "$(state held)" "atoll-device-t t-gnome"
+is "nothing else is without its file" "$(state undownloaded)" ""
 is "without its fix, by a hold and by a pin" "$(state unfixed)" "t-hold t-pinned"
 is "the log names both with the version there is" "$(grep -o 'held or pinned.*' "$t/log" | tail -n 1)" \
 	"held or pinned, with a newer version: t-gp 1.0+gp1 (Debian has 1.2), t-hold 1.0 (Debian has 1.1), t-pinned 1.0 (Debian has 3.0)"
@@ -181,7 +183,7 @@ echo "a package that is not the one that was signed"
 release debian Debian sid; sed -i 's/1[.]2$/6.6/' "$t/www/debian/t-lib_1.2_all.deb"
 due; updates check
 is "not offered" "$(state waiting.debian)" ""
-is "held back" "$(state held)" "atoll-device-t t-gnome t-lib"
+is "nor called held back: its download failed" "$(state undownloaded)" "atoll-device-t t-gnome t-lib"
 updates install
 is "installed" "$(v t-lib)" 1.1
 rm "$t/www/debian/t-lib_1.2_all.deb"
@@ -323,12 +325,64 @@ is "without a network" "$(grep -c GET "$t/requests")" "$n"
 rm /var/lib/atoll-updates/state.json; updates count
 [ ! -e /var/lib/atoll-updates/state.json ] && ok "nothing to count before the first look" || fail "a state without a look"
 
+echo "in the lists, but not downloaded"
+due; updates check
+is "nothing is" "$(state undownloaded)" ""
+is "left out by unattended-upgrades" "$(state held)" "atoll-device-t t-gnome"
+pkg debian t-lib 1.4; pkg debian t-sec 1.2; pkg debian t-gnome 2.1 'Depends: t-abi2'; release debian Debian sid
+apt-get -qq update; touch /var/lib/dpkg/status; updates count
+is "somebody else's apt-get update holds nothing back" "$(state undownloaded)" "t-gnome t-lib t-sec"
+is "what was left out in the same version is still held" "$(state held)" atoll-device-t
+is "nothing is waiting" "$(state waiting.security)$(state waiting.debian)" ""
+updates install
+is "an installation without them is no failure" "$(state last.result) $(state last.count) $(v t-lib)" "done 0 1.3"
+is "and does not hold them back" "$(state undownloaded)" "t-gnome t-lib t-sec"
+pkg debian t-half 1.4; release debian Debian sid; due; updates check
+pkg debian t-lib 1.4.1; release debian Debian sid; apt-get -qq update; touch /var/lib/dpkg/status; updates count
+is "some are here, one is not" "$(state waiting.debian)/$(state undownloaded)" "t-half t-sec/t-lib"
+updates install
+is "those are installed" "$(state last.result) $(v t-half) $(v t-sec) $(v t-lib)" "done 1.4 1.2 1.3"
+pkg debian t-sec 1.3; pkg debian t-gnome 2.2 'Depends: t-abi2'; release debian Debian sid; apt-get -qq update; touch /var/lib/dpkg/status; updates count
+
+echo "a person asks for a look"
+echo 1 > "$t/bus/metered"; n=$(grep -c GET "$t/requests"); updates look
+is "on a metered network: the reason, and nothing fetched" "$(state problem) $(grep -c GET "$t/requests")" "metered $n"
+echo 4 > "$t/bus/metered"; updates check
+is "the timer makes up for it the same day" "$(state problem) $(state waiting.debian)" "None t-lib t-sec"
+is "the one unattended-upgrades leaves out is held again" "$(state undownloaded)/$(state held)" "/atoll-device-t t-gnome"
+pkg debian t-lib 1.5; release debian Debian sid; updates check
+is "the timer alone: not the same day" "$(state undownloaded)$(state held)" "atoll-device-t t-gnome"
+updates look; dpkg-deb -f /var/cache/apt/archives/t-lib_1.5_all.deb Version > "$t/v" 2> /dev/null || true
+is "asked: fetched the same day" "$(cat "$t/v")" 1.5
+python3 -c 'import fcntl, time; f = open("/var/lib/dpkg/lock-frontend", "a"); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(30)' & g=$!
+sleep 0.5; updates look
+is "another apt is at work: said" "$(state problem)" busy
+kill $g; updates check
+is "and made up for" "$(state problem)" None
+looks() { # a look that waits for an archive that does not answer
+	kill -STOP $http
+	python3 "$here/updates-run.py" /usr/libexec/atoll-updates look >> "$t/log" 2>&1 & g=$!
+	i=0; while [ "$(state looking)" = None ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	is "a look says that it is under way" "$(state looking)" "$(cat /proc/sys/kernel/random/boot_id)"
+}
+looks; kill -CONT $http; wait $g || fail "look: exit $?"
+is "and that it is over" "$(state looking) $(state problem)" "None None"
+looks; kill $g; wait $g && fail "a stop: exit 0" || ok "stopped"
+is "stopped: over" "$(state looking)" None
+is "what was known stays" "$(state waiting.debian)" "t-lib t-sec"
+kill -CONT $http; looks; kill -9 $g; wait $g 2> /dev/null || true; pkill -x apt-get || true; kill -CONT $http; updates count
+is "killed: the next run takes it back" "$(state looking)" None
+
 echo "what pkexec runs"
 : > "$t/systemctl"
 /usr/libexec/atoll-updates-start t-lib 2> /dev/null && fail "takes an argument" || ok "refuses an argument"
 is "and starts nothing then" "$(cat "$t/systemctl")" ""
 /usr/libexec/atoll-updates-start; is "starts" "$(cat "$t/systemctl")" "start --no-block atoll-updates-install.service"
-for a in "install t-lib" "-o" ""; do
+: > "$t/systemctl"
+/usr/libexec/atoll-updates-look t-lib 2> /dev/null && fail "look: takes an argument" || ok "look: refuses an argument"
+is "look: and starts nothing then" "$(cat "$t/systemctl")" ""
+/usr/libexec/atoll-updates-look; is "look: starts" "$(cat "$t/systemctl")" "start --no-block atoll-updates-look.service"
+for a in "install t-lib" "look t-lib" "-o" ""; do
 	# shellcheck disable=SC2086
 	/usr/libexec/atoll-updates $a 2> /dev/null && fail "atoll-updates takes '$a'" || ok "atoll-updates refuses '$a'"
 done
