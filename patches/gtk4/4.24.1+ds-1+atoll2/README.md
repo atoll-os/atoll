@@ -1,6 +1,6 @@
 # gtk4 4.24.1+ds-1+atoll2
 
-Debian's gtk4 4.24.1+ds-1 and five patches.
+Debian's gtk4 4.24.1+ds-1 and seven patches.
 
 | Patch | What it does |
 | --- | --- |
@@ -9,6 +9,8 @@ Debian's gtk4 4.24.1+ds-1 and five patches.
 | `0003-text-keep-the-handles-in-order-of-the-text.patch` | each handle moves its own end of the selection, wherever the insert mark is |
 | `0004-text-keep-the-handles-while-the-bubble-is-open.patch` | the handles stay while the bubble with Copy and Paste is open; the bubble is above the selection |
 | `0005-textview-keep-a-word-selected-by-a-double-tap.patch` | a word tapped twice in a `GtkTextView` stays selected when the finger is let go |
+| `0006-texthandle-go-above-the-line-without-room-below.patch` | a handle with no room below its line is above it, upside down, and can be taken there |
+| `0007-text-put-the-handles-at-the-ends-of-rtl-text.patch` | in right-to-left text the handles are at the ends of the selection, not inside of it |
 
 ## Why
 
@@ -20,6 +22,11 @@ A selection could often not be adjusted by its handles. In a dialog of libadwait
 took it. When the insert mark was at the end of the selection, each handle moved the other end. After a tap on a handle both were
 gone, because the bubble it opens hid them. And a text that cannot be edited dropped a word tapped twice as soon as the finger was
 let go. [#299](https://github.com/atoll-os/atoll/issues/299) has the measurements.
+
+For a text at the lower edge of the screen, or right above the on-screen keyboard as in a chat, the handles were behind the edge
+or behind the keys, and could not be taken. Now the compositor turns them over. Where the keyboard starts it only knows with
+`atoll-mobile-shell` `+atoll19` or newer ([#292](https://github.com/atoll-os/atoll/pull/292)); with an older one, or another
+shell, only the edge of the screen counts.
 
 ## No pin
 
@@ -43,7 +50,9 @@ at. Drop this set once Debian's GTK passes the tests below.
 headless GNOME Shell, with text from left to right and from right to left. The Patched packages workflow runs it on Debian's GTK,
 where the handle has to jump, and on the build.
 [`textselection.sh`](../../../atoll/patched-packages/tests/textselection.sh) adjusts a selection in four cases, one for each of
-the other patches; all four have to fail with Debian's GTK. `atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the
+the patches 0002 to 0005, and in four more at the lower edge of the screen, in an entry and a text view, in both directions, for
+0006 and 0007. All have to fail with Debian's GTK. Two more cases, with the on-screen keyboard, need our shell and are not in the
+workflow: `GNOME_SHELL=/opt/gnome-mobile/bin/gnome-shell sh atoll/patched-packages/tests/textselection.sh`. `atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the
 issue. The first patch runs on a OnePlus 6T, the others were not yet tested on a phone.
 
 ## Licence

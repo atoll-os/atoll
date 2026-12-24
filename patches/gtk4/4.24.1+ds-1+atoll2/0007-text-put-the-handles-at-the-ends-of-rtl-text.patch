@@ -1,0 +1,83 @@
+Description: text: Put the handles at the ends of right-to-left text
+ In right-to-left text both handles were drawn inside of the selection,
+ and their areas for the finger overlapped on a short word: GtkText took
+ a PangoDirection for a GtkTextDirection, and GtkTextView only looked at
+ the direction of tags. GtkText also put the handle of the selection
+ bound one letter too far, as the width of such a letter is negative.
+ .
+ Use the direction of the line, and the place of the cursor for both ends.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktext.c b/gtk/gtktext.c
+index 7232a00..3737d9b 100644
+--- a/gtk/gtktext.c
++++ b/gtk/gtktext.c
+@@ -2463,7 +2463,9 @@ gtk_text_move_handle (GtkText       *self,
+       rect.height = height;
+ 
+       gtk_text_handle_set_position (handle, &rect);
+-      gtk_widget_set_direction (GTK_WIDGET (handle), priv->resolved_dir);
++      /* resolved_dir is a PangoDirection, whose values are others */
++      gtk_widget_set_direction (GTK_WIDGET (handle),
++                                priv->resolved_dir == PANGO_DIRECTION_RTL ? GTK_TEXT_DIR_RTL : GTK_TEXT_DIR_LTR);
+       gtk_widget_set_visible (GTK_WIDGET (handle), TRUE);
+     }
+ }
+@@ -2474,21 +2476,17 @@ gtk_text_get_selection_bound_location (GtkText *self)
+   GtkTextPrivate *priv = gtk_text_get_instance_private (self);
+   PangoLayout *layout;
+   PangoRectangle pos;
+-  int x;
+   const char *text;
+   int index;
+ 
+   layout = gtk_text_ensure_layout (self, FALSE);
+   text = pango_layout_get_text (layout);
+   index = g_utf8_offset_to_pointer (text, priv->selection_bound) - text;
+-  pango_layout_index_to_pos (layout, index, &pos);
+ 
+-  if (gtk_widget_get_direction (GTK_WIDGET (self)) == GTK_TEXT_DIR_RTL)
+-    x = (pos.x + pos.width) / PANGO_SCALE;
+-  else
+-    x = pos.x / PANGO_SCALE;
++  /* As for the cursor: what is right-to-left has its start on the right */
++  pango_layout_get_cursor_pos (layout, index, &pos, NULL);
+ 
+-  return x;
++  return pos.x / PANGO_SCALE;
+ }
+ 
+ static void
+diff --git a/gtk/gtktextview.c b/gtk/gtktextview.c
+index 885f49b..1de40ed 100644
+--- a/gtk/gtktextview.c
++++ b/gtk/gtktextview.c
+@@ -5370,8 +5370,7 @@ gtk_text_view_set_handle_position (GtkTextView   *text_view,
+     }
+   else
+     {
+-      GtkTextDirection dir = GTK_TEXT_DIR_LTR;
+-      GtkTextAttributes attributes = { 0 };
++      GtkTextLineDisplay *display;
+ 
+       rect.x = CLAMP (x, 0, SCREEN_WIDTH (text_view));
+       rect.y = CLAMP (y, 0, SCREEN_HEIGHT (text_view));
+@@ -5379,10 +5378,12 @@ gtk_text_view_set_handle_position (GtkTextView   *text_view,
+ 
+       gtk_text_handle_set_position (handle, &rect);
+ 
+-      if (gtk_text_iter_get_attributes (iter, &attributes))
+-        dir = attributes.direction;
++      display = gtk_text_layout_get_line_display (priv->layout,
++                                                  _gtk_text_iter_get_text_line (iter),
++                                                  FALSE);
++      gtk_widget_set_direction (GTK_WIDGET (handle), display->direction);
++      gtk_text_line_display_unref (display);
+ 
+-      gtk_widget_set_direction (GTK_WIDGET (handle), dir);
+       gtk_widget_set_visible (GTK_WIDGET (handle), TRUE);
+     }
+ }
