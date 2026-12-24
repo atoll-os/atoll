@@ -9,20 +9,23 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll18
+VERSION=51.2.mobile.8-0+atoll19
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=0fc2cd4b8aba2b9ea665899cc194a085616ae94a
-SHELL_COMMIT=0fc2cd4b8aba2b9ea665899cc194a085616ae94a
+SHELL_REF=f14120310fe16b75a6624ace2546ff368fefa55b
+SHELL_COMMIT=f14120310fe16b75a6624ace2546ff368fefa55b
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * On-screen keyboard on a phone: a wider space bar, the period and Enter where other phones have them. A long press on
-    the space bar changes the language, and it shows which one is on (#34).
-  * On-screen keyboard: dictation is offered, at the end of the suggestions (#35). It never was, by a mistake.
-  * On-screen keyboard: a finger that slides sideways on the space bar moves the text cursor (#37)."
+CHANGES="  * The shell no longer crashes now and then when an entry of its own goes away, as after a password (#38).
+  * On-screen keyboard: a menu or a bubble of an app, such as Paste, opens above the keys instead of behind them (#40,
+    with a patch for mutter).
+  * On-screen keyboard: a dialog that is a window of its own goes up as far as its text field needs, together with the
+    keyboard (#41).
+  * The battery icon shows a charger as long as the cable is in, also one that gives less than the phone uses (#42).
+  * On-screen keyboard: it no longer stays on the screen, with nothing to close it, after two quick swipes down (#43)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
