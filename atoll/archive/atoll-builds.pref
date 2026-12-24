@@ -22,6 +22,8 @@
 # GNOME Camera (51.0-2+atoll1, Atoll's fork) as Console.
 # xdg-desktop-portal-gnome, the dialogs apps ask for (Open With, Share Screen): +atoll1 makes them fit a phone
 # (patches/xdg-desktop-portal-gnome/). A rebuild or a newer version of Debian's without that must not replace it.
+# Loupe, Papers and Text Editor: +atoll1 makes them fit a phone and puts what the thumb needs at the bottom (patches/loupe/,
+# patches/papers/, patches/gnome-text-editor/). As for the portal; the names go once Debian's pass viewers-phone.sh.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
          gnome-software gnome-software-common gnome-software-plugin-flatpak
          modemmanager libmm-glib0 gir1.2-modemmanager-1.0 gnome-calls gnome-calendar
@@ -35,6 +37,8 @@ Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* li
          gnome-snapshot
          gnome-clocks gnome-weather gnome-maps gnome-control-center gnome-control-center-data
          xdg-desktop-portal-gnome
+         loupe gnome-text-editor
+         papers papers-common libppsdocument-4.0-6 libppsview-4.0-5 libpapers-dev gir1.2-papers-4.0
 Pin: release o=Atoll
 Pin-Priority: 1002
 

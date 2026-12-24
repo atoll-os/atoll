@@ -1,0 +1,76 @@
+Description: Fit a narrow screen, also with large text
+ The popover of recent documents and, with large text, the whole window were wider than a
+ phone. Buttons of bars that are hidden most of the time set that width too.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/editor-info-bar.ui b/src/editor-info-bar.ui
+index 983adc7..6b19fe0 100644
+--- a/src/editor-info-bar.ui
++++ b/src/editor-info-bar.ui
+@@ -91,12 +91,14 @@
+             <child type="action">
+               <object class="GtkButton" id="discard">
+                 <property name="label" translatable="yes">_Discard…</property>
++                <property name="can-shrink">True</property>
+                 <property name="use-underline">True</property>
+               </object>
+             </child>
+             <child type="action">
+               <object class="GtkButton" id="save">
+                 <property name="label" translatable="yes">_Save…</property>
++                <property name="can-shrink">True</property>
+                 <property name="use-underline">True</property>
+               </object>
+             </child>
+@@ -134,6 +136,7 @@
+             <child type="action">
+               <object class="GtkButton" id="change_encoding">
+                 <property name="label" translatable="yes">Change _Encoding…</property>
++                <property name="can-shrink">True</property>
+                 <property name="use-underline">True</property>
+                 <property name="action-name">page.change-encoding</property>
+               </object>
+diff --git a/src/editor-open-popover.ui b/src/editor-open-popover.ui
+index 9bbc9b1..b05894b 100644
+--- a/src/editor-open-popover.ui
++++ b/src/editor-open-popover.ui
+@@ -8,7 +8,7 @@
+     </style>
+     <property name="halign">start</property>
+     <property name="valign">end</property>
+-    <property name="width-request">350</property>
++    <property name="width-request">320</property>
+     <child>
+       <object class="GtkBox" id="box">
+         <property name="orientation">vertical</property>
+@@ -78,6 +78,9 @@
+                 <child>
+                   <object class="GtkLabel">
+                     <property name="label" translatable="yes">No Recent Documents</property>
++                    <property name="wrap">True</property>
++                    <property name="justify">center</property>
++                    <property name="max-width-chars">20</property>
+                     <attributes>
+                       <attribute name="weight" value="bold"/>
+                       <attribute name="scale" value="1.4"/>
+diff --git a/src/editor-page.ui b/src/editor-page.ui
+index 614035a..1915714 100644
+--- a/src/editor-page.ui
++++ b/src/editor-page.ui
+@@ -92,6 +92,7 @@
+                         <child>
+                           <object class="GtkLabel">
+                             <property name="label" translatable="yes">Go to Line</property>
++                            <property name="wrap">True</property>
+                             <property name="margin-start">3</property>
+                             <property name="margin-end">3</property>
+                             <style>
+@@ -109,6 +110,7 @@
+                         <child>
+                           <object class="GtkButton" id="goto_line_button">
+                             <property name="label" translatable="yes">Go</property>
++                            <property name="can-shrink">True</property>
+                             <property name="width-request">50</property>
+                             <property name="action-name">page.goto-line</property>
+                             <style>
