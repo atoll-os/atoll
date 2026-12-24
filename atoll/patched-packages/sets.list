@@ -2,6 +2,7 @@
 #   SOURCE  DEBIAN-VERSION  BUILD-VERSION  PATCH-FOLDER (under patches/)  SHA-256 of Debian's .dsc  [amd64]
 # build.sh downloads Debian's source at DEBIAN-VERSION, checks every file against the .dsc and the .dsc against the
 # hash here, puts the patch folder's series after Debian's own, and builds BUILD-VERSION.
+# BUILD-VERSION is DEBIAN-VERSION plus +atollN, or plus +bN+atollN where sid has a rebuild +bN of it (AGENTS.md).
 # Every set is built for arm64; "amd64" at the end: for amd64 too.
 gjs 1.90.1-1 1.90.1-1+atoll1 gjs/1.90.1-1+atoll1 36db2bd20e579c0029cd98d6e5483ea23e779266b0bddfdd077304bc631ae68b
 gtk4 4.24.1+ds-1 4.24.1+ds-1+atoll1 gtk4/4.24.1+ds-1+atoll1 43ca7e4305ba039a28451b818c5f2f0027ea998f3279fa2a18087e7a8146a640 amd64

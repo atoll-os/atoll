@@ -11,6 +11,9 @@ t yes 51.4-1+atoll1 51.3-1+atoll3
 t no 51.3-1+atoll1 51.3-1+atoll3
 t no 51.4-1 51.3-1+atoll1
 t no '' 51.3-1+atoll1
+t yes 51.0-1+b1+atoll3 51.0-1+atoll2
+t no 51.0-1+b1 51.0-1+atoll2
+t no 51.0-1+b2 51.0-1+b1+atoll3
 t yes 1.58.2-1+fajita1 1.58.1-1+fajita1
 t no 1.58.2-1 1.58.1-1+fajita1
 t no 51.2-1 51.1-1+next202612130119
