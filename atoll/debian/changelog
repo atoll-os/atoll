@@ -21,7 +21,12 @@ atoll (0.1.39) unstable; urgency=medium
   * Software: Updates has one entry for the whole system, next to the
     Flatpaks. It says what is waiting, what is held back and why it waits, and
     installs or restarts. The refresh button looks for system updates at once
-    (with gnome-software 51.1-1+next202612241335).
+    (with gnome-software 51.1-1+next202612241955).
+  * Software on a phone: the search is a tab at the bottom, and Install, Open
+    or Update stays in reach while you read about an app. Screenshots use the
+    whole width. The main menu is a sheet at the bottom, and pulling Updates
+    down looks for new ones. Large text and long German headings are no longer
+    cut off (same version).
   * atoll-updates: a tap on the notification opens Updates in Software.
   * atoll-updates: updates that are only not downloaded yet are no longer
     called held back.

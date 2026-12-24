@@ -3,7 +3,8 @@
 # packages, built from a pinned commit with the fork's own packaging (build-aux/debian, via its
 # .gitlab-ci/build-deb.sh) against Debian sid. Runs as root INSIDE a debian:sid container, for the container's
 # architecture (arm64 or amd64); see README.md. OUTDIR (./out by default) gets the .debs and the source tarball (the
-# GPL asks for the corresponding source).
+# GPL asks for the corresponding source), and in OUTDIR/priel the packages of Priel it was built with: Priel is not in
+# Debian, ../priel/build.sh builds them first.
 # Settings: JOBS (the container's cores).
 set -eu
 
@@ -11,9 +12,9 @@ set -eu
 # COMMIT_DATE); VERSION is what its build-deb.sh then makes of it: Debian's version from build-aux/debian/changelog
 # plus +next<commit time>, in the time zone the commit was made in
 URL=https://github.com/atoll-os/gnome-software.git
-COMMIT=941ee09dcd7bb87aaa6c19495a466fba233810fd
+COMMIT=81c094c0acd3a00def54095242340f7c502cda2f
 COMMIT_DATE=2026-12-24
-VERSION=51.1-1+next202612241335
+VERSION=51.1-1+next202612241955
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -28,6 +29,11 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git patch xz-utils dpkg-dev debhelper \
 	meson python3
+
+# Priel, in a shell of its own: its build has other settings
+sh "$here/../priel/build.sh" "$out/priel"
+apt-get install -y -qq --no-install-recommends "$out"/priel/libpriel-0-0_*.deb "$out"/priel/gir1.2-priel-0_*.deb \
+	"$out"/priel/libpriel-0-dev_*.deb
 
 W=$(mktemp -d /var/tmp/atoll-software-next.XXXXXX)
 src=$W/src
@@ -72,6 +78,11 @@ built=$(sed -n 's/^gnome-software (\(.*\)) unstable.*/\1/p;q' debian/changelog)
 for p in gnome-software gnome-software-common gnome-software-plugin-flatpak; do
 	ls _debs/"${p}_${VERSION}_"*.deb > /dev/null || { echo "no $p in _debs" >&2; exit 1; }
 done
+# the version Priel's menu sheet came with (the fork's meson.build asks for it too)
+v=$(dpkg-deb -f _debs/gnome-software_"${VERSION}_$arch".deb Depends | sed -n 's/.*libpriel-0-0 (>= \([^)]*\)).*/\1/p')
+[ -n "$v" ] && dpkg --compare-versions "$v" ge 0.0.7 ||
+	{ echo "gnome-software does not depend on libpriel-0-0 (>= 0.0.7): '$v'" >&2; exit 1; }
+log "gnome-software depends on libpriel-0-0 (>= $v)"
 cp _debs/*.deb "$out/"
 log "$(ls _debs | wc -l) debs ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"

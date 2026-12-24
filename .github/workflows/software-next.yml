@@ -2,13 +2,15 @@ name: Software next
 
 # GNOME Software "next" (the gnome-software-next fork) built from a pinned commit in a Debian sid container, for arm64
 # and amd64 (atoll/software-next/build.sh does the build).
-#   pull request  builds both and installs the debs a phone takes in a fresh container
+#   pull request  builds both and installs the debs a phone takes in a fresh container, with the libpriel-0-0 they were
+#                 built with
 #   tag pkg/atoll-software-next/<version>   (<version> is VERSION in build.sh) publishes the debs, SHA256SUMS and the
 #                                           source tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/software-next/**"
+      - "atoll/priel/**"
       - ".github/workflows/software-next.yml"
   push:
     tags: ["pkg/atoll-software-next/**"]
@@ -73,9 +75,10 @@ jobs:
       - name: Install gnome-software, -common and -plugin-flatpak
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates ./out/gnome-software_*.deb \
+          apt-get install -y -qq --no-install-recommends ca-certificates \
+            ./out/priel/libpriel-0-0_*.deb ./out/gnome-software_*.deb \
             ./out/gnome-software-common_*.deb ./out/gnome-software-plugin-flatpak_*.deb
-          dpkg -l 'gnome-software*' | grep '^ii'
+          dpkg -l 'gnome-software*' libpriel-0-0 | grep '^ii'
           ! dpkg -s gnome-software-plugin-deb 2> /dev/null | grep -q '^Status: install ok installed'
       - name: gnome-software --version
         # Software refuses to run as root
@@ -99,6 +102,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: out
         run: |
+          # Priel's packages have a release of their own (pkg/atoll-priel)
+          rm -rf priel
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
             --notes "GNOME Software next (the gnome-software-next fork) built from the pinned commit of atoll/software-next/build.sh at $GITHUB_SHA, by the Software next workflow. The tarball is the source of these packages (the GPL asks for it)." \

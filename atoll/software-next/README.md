@@ -4,14 +4,15 @@ GNOME Software "next" from Atoll's fork [atoll-os/gnome-software](https://github
 (GPL-2.0-or-later), built for Debian sid on arm64 and amd64. The fork's branch `atoll-51` is
 [gnome-software-next](https://gitlab.gnome.org/user_c1a5830a/gnome-software-next)'s `next` plus the commits in the
 fork's own `PATCHES.md`; Atoll's changes to Software go there. One of them is the plugin `atoll-updates`: Updates has
-one entry for the whole system next to the Flatpaks, which shows what [`atoll-updates`](../updates/README.md) found and
-starts its look and its installation. Without `atoll-updates` on the system the plugin does nothing. Priel's touch
-widgets are to come.
+one entry for the whole system next to the Flatpaks, which shows what [`atoll-updates`](../updates/README.md) found
+and starts its look and its installation. Without `atoll-updates` on the system the plugin does nothing. On a phone
+the main menu is a sheet and Updates can be pulled down, both with Priel's widgets.
 
-`build.sh` clones the fork at a pinned commit, copies its `build-aux/debian` to `debian/`, installs the build
-dependencies from that control file and runs the fork's own `.gitlab-ci/build-deb.sh`. The packages have Debian's
-names (`gnome-software`, `gnome-software-common`, `gnome-software-plugin-flatpak`, …) at Debian's version plus
-`+next<commit time>`, so they replace Debian's own.
+`build.sh` builds [Priel](../priel/README.md) first, which is not in Debian (its packages are in `priel/` of the
+output, and have a release of their own), clones the fork at a pinned commit, copies its `build-aux/debian` to
+`debian/`, installs the build dependencies from that control file and runs the fork's own `.gitlab-ci/build-deb.sh`.
+The packages have Debian's names (`gnome-software`, `gnome-software-common`, `gnome-software-plugin-flatpak`, …) at
+Debian's version plus `+next<commit time>`, so they replace Debian's own.
 
 Atoll's `atoll-flatpak-defaults` conflicts with `gnome-software-plugin-deb`: install only
 `gnome-software`, `gnome-software-common` and `gnome-software-plugin-flatpak`, never the deb plugin

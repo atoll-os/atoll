@@ -87,7 +87,7 @@ Carried in this tree (`atoll/shell-atoll/`); nothing is imported from `shell@vib
 | GNOME Calls fork | GNOME Calls as Atoll's dialer | A dialer needs a modem; the role is still `later` | Do not depend on it for desktops | phone-only | `atoll/calls/README.md` |
 | GNOME Initial Setup fork | Existing-user mode with a stamp and a vendor password program, plus a mobile-network page | The mobile page shows only while ModemManager has a modem; existing-user mode is not enabled yet | Keep | both | `atoll/initial-setup/README.md` |
 | GNOME Settings fork | The Users panel's password dialog sets a PIN through Atoll's helpers | Falls back to upstream behavior without the helpers | Keep | both | `atoll/settings/README.md` |
-| GNOME Software fork | Software "next" with an entry for `atoll-updates`' system updates; Priel's touch widgets are to come | Fine anywhere | Keep | both | `atoll/software-next/README.md` |
+| GNOME Software fork | Software "next" with an entry for `atoll-updates`' system updates; Priel's menu sheet and pull to refresh on a phone | Fine anywhere | Keep | both | `atoll/software-next/README.md` |
 | Simulator | The atoll session in a container, with a remote control and an MCP server | A development tool that runs on any computer | Keep | both | `atoll/sim/` |
 
 ## Session defaults
