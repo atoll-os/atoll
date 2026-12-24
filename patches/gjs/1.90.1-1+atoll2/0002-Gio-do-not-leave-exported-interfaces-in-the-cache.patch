@@ -1,0 +1,29 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Fri, 25 Dec 2026 01:00:00 +0100
+Subject: [PATCH] Gio: do not leave exported interfaces in GDBus's cache
+
+wrapJSObject() called g_dbus_interface_info_cache_build() and nothing ever
+called g_dbus_interface_info_cache_release(). The cache is one for the
+process and its key is the address of the GDBusInterfaceInfo. When the
+garbage collector had freed a dropped service with its info, the entry
+stayed, with pointers to the freed names, methods and properties. The next
+info at that address got this entry: cache_build() only counts up when it
+finds one. Lookups then read freed memory and did not find what the
+interface has: "No such method" for a method that is there, and properties
+with a signature that is not valid UTF-8.
+
+The call is not needed. GDBus builds the cache when an object is exported,
+and releases it when the export ends. Without a cache the lookups walk the
+arrays of the info.
+
+---
+--- a/modules/core/overrides/Gio.js
++++ b/modules/core/overrides/Gio.js
+@@ -440,7 +440,6 @@
+         info = interfaceInfo;
+     else
+         info = Gio.DBusInterfaceInfo.new_for_xml(interfaceInfo);
+-    info.cache_build();
+ 
+     var impl = new GjsPrivate.DBusImplementation({g_interface_info: info});
+     impl.connect('handle-method-call', function (_, ...args) {

@@ -99,6 +99,7 @@ jobs:
           v=$(awk '$1 == "gjs" { print $2 }' atoll/patched-packages/sets.list)
           if [ "$(dpkg-query -W -f '${Version}' libgjs0)" = "$v" ]; then
             EXPECT=hang sh atoll/patched-packages/tests/gjs-toggle-deadlock.sh
+            EXPECT=stale sh atoll/patched-packages/tests/gjs-interface-cache.sh
           else
             echo "::warning::sid has libgjs0 $(dpkg-query -W -f '${Version}' libgjs0), not $v: the deadlock test runs on the build only"
           fi
@@ -168,6 +169,7 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/gjs_*.deb ./out/libgjs0_*.deb
           dpkg-query -W gjs libgjs0
           sh atoll/patched-packages/tests/gjs-toggle-deadlock.sh
+          sh atoll/patched-packages/tests/gjs-interface-cache.sh
       - name: A finger scrolls VTE and opens its menu
         if: matrix.source == 'vte2.91'
         run: |
