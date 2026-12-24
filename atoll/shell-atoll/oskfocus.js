@@ -9,6 +9,11 @@
 // - a close held because the field lost the focus is dropped if a field has it again (_closeHeld). After a
 //   swipe home that is given up the shell opens the keys again, but the app takes its focus back a moment later: a close
 //   came in between, was held, as the gesture had kept the finger's lift, and took the keys away 2 s later;
+// - the input method's focus alone is no text field (_field). A GTK window whose search entry takes what is typed
+//   anywhere in it (key-capture-widget: Weather's places, the contacts in Calls, Settings, Web's tabs) has it with
+//   the real focus on a row or a button, and the keys came up where nobody was to type. Such a focus has the hint
+//   INHIBIT_OSK with Atoll's GTK (patches/gtk4, 0008). With another GTK it is only told by a caret without a height,
+//   which it has as long as the entry cannot be seen;
 // - the GLib sources' names say Atoll, and one comment names VibeOS's Settings in words (settings-launch.sh).
 
 // A text field that a tap gives focus opens the keyboard, as a phone's does. GTK asks for the keyboard itself when its
@@ -16,9 +21,9 @@
 // stayed without keys), and neither does a field an app focuses in answer to a tap elsewhere (the browser's address bar
 // opened by its pill): their text input is enabled without show_input_panel, so mutter keeps the keyboard closed.
 //
-// So: a finger comes down while no client text field has the input focus; within FOCUS_WAIT_MS of it lifting, one
-// does → the keyboard opens, on that window's monitor. The input method's focus is polled for that short while only
-// (there is no signal for it): nothing runs between touches. A field that keeps the focus across the tap (a key on the
+// So: a finger comes down while no client text field (_field) has the input focus; within FOCUS_WAIT_MS of it
+// lifting, one does → the keyboard opens, on that window's monitor. The input method's focus is polled for that
+// short while only (there is no signal for it): nothing runs between touches. A field that keeps the focus across the tap (a key on the
 // keyboard, the send button) opens nothing, and the focus leaving the field closes the keyboard as before (the input
 // method's own focus-out).
 //
@@ -54,6 +59,8 @@ const CLOSE_HELD_MAX_MS = 2000; // a lift that never came (a grab took the touch
 const TAP_SLOP = 8;             // px of the stage (dp): Android's touch slop
 const TAP_MAX_MS = 500;         // a long press is no tap
 const TERMINAL_WAIT_MS = 120;   // a focused field tapped: the app has the tap (and a button it hit, the focus) first
+const CARET_WAIT_MS = 200;      // a new focus says where its caret is a moment later, or never
+const CARET_SETTLE_MS = 80;     // and GTK first where it was the last time, before the layout
 const FIELD_REACH = 28;         // px of the stage (dp): how far from the caret's line a tap still meets its field
 
 // the one running, for gestureTookTouches ()
@@ -69,7 +76,7 @@ export function gestureTookTouches() {
 export class TouchFocusKeyboard {
     constructor() {
         current = this;
-        this._hadFocus = true;
+        this._hadField = true;
         this._pollId = 0;
         this._touches = 0;
         this._tap = null;
@@ -84,8 +91,26 @@ export class TouchFocusKeyboard {
         Main.inputMethod.connectObject('cursor-location-changed', (_im, rect) => {
             const y = rect.get_y(), height = rect.get_height();
             if (Number.isFinite(y) && Number.isFinite(height))
-                this._caret = {focus: Main.inputMethod.currentFocus, y, height};
+                this._caret = {focus: Main.inputMethod.currentFocus, window: global.display.focus_window, y, height};
         }, this);
+    }
+
+    // the caret of what has the focus now. Every app's focus is the same object to mutter, so the window counts too
+    _caretNow() {
+        const caret = this._caret;
+        return caret && caret.focus === Main.inputMethod.currentFocus && caret.window === global.display.focus_window
+            ? caret : null;
+    }
+
+    // the input method's focus, if somebody can be in a text field there
+    _field() {
+        const {currentFocus, content_hints: hints, content_purpose: purpose} = Main.inputMethod;
+        if (currentFocus === null || (hints & Clutter.InputContentHintFlags.INHIBIT_OSK) !== 0)
+            return null;
+        const caret = this._caretNow();
+        if (caret && !(caret.height > 0) && purpose !== Clutter.InputContentPurpose.TERMINAL)
+            return null;
+        return currentFocus;
     }
 
     // Keyboard.close and open, wrapped while the extension runs (the keyboard is made again whenever the OSK setting
@@ -100,7 +125,7 @@ export class TouchFocusKeyboard {
         proto.close = function (...args) {
             if (self._touches > 0) {
                 // a close for another reason than the focus (the hide key) stands, also with one for the focus after it
-                self._heldForFocus = Main.inputMethod.currentFocus === null &&
+                self._heldForFocus = self._field() === null &&
                     (!this.__vibeosCloseHeld || self._heldForFocus);
                 this.__vibeosCloseHeld = true;
                 self._closeLater(CLOSE_HELD_MAX_MS);
@@ -121,7 +146,7 @@ export class TouchFocusKeyboard {
             const keyboard = Main.keyboard._keyboard;
             if (keyboard?.__vibeosCloseHeld) {
                 keyboard.__vibeosCloseHeld = false;
-                if (this._heldForFocus && Main.inputMethod.currentFocus !== null)
+                if (this._heldForFocus && this._field() !== null)
                     return;
                 close.call(keyboard);
             }
@@ -195,11 +220,13 @@ export class TouchFocusKeyboard {
             const actor = global.stage.get_event_actor(event);
             const onKeys = !!actor && Main.layoutManager.keyboardBox.contains(actor);
             this._tap = this._touches === 0 && !onKeys
-                ? {x, y, time: event.get_time(), focus: Main.inputMethod.currentFocus} : null;
+                ? {x, y, time: event.get_time(), focus: this._field()} : null;
             this._touches++;
             this._watchSwipe();
             this._stop();
-            this._hadFocus = Main.inputMethod.currentFocus !== null;
+            if (Main.inputMethod.currentFocus === null)
+                this._caret = null;
+            this._hadField = this._field() !== null;
         } else if (type === Clutter.EventType.TOUCH_UPDATE) {
             if (this._tap && this._moved(this._tap, event))
                 this._tap = null;
@@ -238,8 +265,8 @@ export class TouchFocusKeyboard {
             return false;
         if (Main.inputMethod.content_purpose === Clutter.InputContentPurpose.TERMINAL)
             return true;
-        const caret = this._caret?.focus === tap.focus ? this._caret : null;
-        if (!caret || !(caret.height > 0))
+        const caret = this._caretNow();
+        if (!caret)
             return true;
         return tap.y >= caret.y - FIELD_REACH && tap.y < caret.y + caret.height + FIELD_REACH;
     }
@@ -250,16 +277,24 @@ export class TouchFocusKeyboard {
         const end = start + FOCUS_WAIT_MS * 1000;
         // a tap with a field focused already: on it, with the keys put away?
         let held = tap?.focus ? tap : null;
+        let since = 0;
         this._pollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
-            if (Main.inputMethod.currentFocus === null) {
+            const now = GLib.get_monotonic_time();
+            if (this._field() === null) {
                 // the focus left a field: it may come back to another one
-                this._hadFocus = false;
+                this._hadField = false;
                 held = null;
-            } else if (!this._hadFocus) {
-                this._pollId = 0;
-                this._open();
-                return GLib.SOURCE_REMOVE;
-            } else if (held && GLib.get_monotonic_time() - start >= TERMINAL_WAIT_MS * 1000) {
+                since = 0;
+                if (Main.inputMethod.currentFocus === null)
+                    this._caret = null;
+            } else if (!this._hadField) {
+                since ||= now;
+                if (now - since >= (this._caretNow() ? CARET_SETTLE_MS : CARET_WAIT_MS) * 1000) {
+                    this._pollId = 0;
+                    this._open();
+                    return GLib.SOURCE_REMOVE;
+                }
+            } else if (held && now - start >= TERMINAL_WAIT_MS * 1000) {
                 const terminal = this._onFocusedField(held);
                 held = null;
                 if (terminal) {
@@ -268,7 +303,7 @@ export class TouchFocusKeyboard {
                     return GLib.SOURCE_REMOVE;
                 }
             }
-            if (GLib.get_monotonic_time() < end)
+            if (now < end || since)
                 return GLib.SOURCE_CONTINUE;
             this._pollId = 0;
             return GLib.SOURCE_REMOVE;
