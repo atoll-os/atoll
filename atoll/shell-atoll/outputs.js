@@ -26,6 +26,9 @@ const EXTERNAL = /^(bluez_output\.|alsa_output\.usb-)/;
 // of device it is, then "-output" for music, "-set-output" for a pair of LE Audio earbuds and "-hf-output" for calls. A
 // device without a music profile has the last one alone.
 const BLUETOOTH = /^(headset|handsfree|microphone|speaker|headphone|portable|car|hifi|phone|bluetooth)-(set-|hf-)?output$/;
+// what is plugged into the machine and has no sound card of its own: a port of the built-in one
+const PLUGGED = /head-?(phone|set)|line-?\s?out|hdmi|displayport/i;
+const isOwnDevice = ({port, sink}) => EXTERNAL.test(sink ?? '') || BLUETOOTH.test(port ?? '');
 // the names ALSA's use case files and PulseAudio give the ports of a phone, in English
 const PORT_NAMES = ['Speaker', 'Headphones', 'Headset'];
 const _ = s => s;       // marks a string for the catalogue
@@ -37,8 +40,7 @@ export const NAMES = {Speaker: _('Speaker'), Headphones: _('Headphones'), Headse
 export function outputNames(devices, translate = s => s) {
     const port = d => PORT_NAMES.includes(d.description) ? translate(NAMES[d.description]) : d.description;
     // a Bluetooth device in its other profile has no sink to know it by
-    const external = d => EXTERNAL.test(d.sink ?? '') || BLUETOOTH.test(d.port ?? '');
-    const short = devices.map(d => (external(d) && d.origin) || port(d) || d.origin || '');
+    const short = devices.map(d => (isOwnDevice(d) && d.origin) || port(d) || d.origin || '');
     const count = (list, name) => list.filter(n => n === name).length;
     const long = devices.map(d => d.origin && d.description ? `${port(d)} – ${d.origin}` : '');
     return short.map((name, i) => {
@@ -51,6 +53,58 @@ export function outputNames(devices, translate = s => s) {
 // Whether an output is one to choose for media: PORT its port's name, SINK its sink's
 export function isOffered({port, description, sink}) {
     return !ROLE_SINK.test(sink ?? '') && !EARPIECE.test(port ?? '') && !EARPIECE.test(description ?? '');
+}
+
+// Whether an output is heard by the one who wears or plugged it ('outside': Bluetooth, USB, a jack) or by everybody
+// around ('inside': the loudspeaker). 'unknown' where that says nothing about media: no output, PipeWire's dummy while
+// the card changes its profile, a role's sink, the earpiece in a call
+export function outputPlace({port, description, sink}) {
+    if (isOwnDevice({port, sink}))
+        return 'outside';
+    if (!sink || sink === 'auto_null' || !isOffered({port, description, sink}))
+        return 'unknown';
+    return PLUGGED.test(`${port ?? ''} ${description ?? ''}`) ? 'outside' : 'inside';
+}
+
+// Where sound plays now, for callpause.js. `now` is outputPlace() of the default output, or null while there is no mixer or it
+// is not ready
+export class OutputPlace {
+    constructor() {
+        this._mixer = null;
+        this._ids = [];
+        this._handlers = new Set();
+    }
+
+    watch(mixer) {
+        this._mixer = mixer;
+        this._ids = ['active-output-update', 'default-sink-changed', 'stream-added', 'stream-removed', 'state-changed']
+            .map(signal => mixer.connect(signal, () => this._changed()));
+        this._changed();
+    }
+
+    get now() {
+        if (this._mixer?.get_state() !== Gvc.MixerControlState.READY)
+            return null;
+        const sink = this._mixer.get_default_sink();
+        const device = sink && this._mixer.lookup_device_from_stream(sink);
+        return outputPlace({port: device?.port_name, description: device?.description, sink: sink?.name});
+    }
+
+    _changed() {
+        for (const h of [...this._handlers])
+            h();
+    }
+
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    destroy() {
+        this._handlers.clear();
+        this._ids.splice(0).forEach(id => this._mixer.disconnect(id));
+        this._mixer = null;
+    }
 }
 
 // The hands-free output of a Bluetooth device that has one for music too, to that one: Map id → id. @devices: [{id, port,

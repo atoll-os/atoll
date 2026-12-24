@@ -56,6 +56,9 @@ export const CALL_DIALING = 1;
 export const CALL_RINGING_OUT = 2;
 export const CALL_ACTIVE = 4;
 export const AT_THE_EAR = [CALL_DIALING, CALL_RINGING_OUT, CALL_ACTIVE];
+// a call there is, also one that rings in (3), is held (5) or waits (6): not unknown (0, made and not yet dialed) and
+// not terminated (7), which stays in ModemManager's list until the app deletes it
+export const ANY_CALL = [CALL_DIALING, CALL_RINGING_OUT, 3, CALL_ACTIVE, 5, 6];
 
 export const SENSOR = 'net.hadess.SensorProxy';
 export const SENSOR_PATH = '/net/hadess/SensorProxy';
@@ -81,11 +84,16 @@ function call(bus, name, path, iface, method, args, type, flags = Gio.DBusCallFl
 
 const plain = v => v instanceof GLib.Variant ? v.deepUnpack() : v;
 
-// The calls ModemManager has: `active` is true while one of them is at the ear. callback() whenever that changes.
+// The calls ModemManager has: `active` is true while one of them is at the ear, or in one of the `states` asked for.
+// callback() whenever that changes. `ready` resolves once the calls there were at the start are read. Another service
+// with an ObjectManager of calls that have a State can be read the same way (path, iface: callpause.js)
 export class ModemCalls {
-    constructor(bus = Gio.DBus.system, name = MM) {
+    constructor(bus = Gio.DBus.system, name = MM, {states = AT_THE_EAR, path: root = MM_PATH, iface: callIface = MM_CALL} = {}) {
         this._bus = bus;
         this._name = name;
+        this._counted = states;
+        this._root = root;
+        this._iface = callIface;
         this._states = new Map();       // object path => MMCallState
         this._handlers = new Set();
         this._active = false;
@@ -93,15 +101,15 @@ export class ModemCalls {
         const sub = (iface, member, path, arg0, handler) => bus.signal_subscribe(name, iface, member, path, arg0,
             Gio.DBusSignalFlags.NONE, (_c, _s, objectPath, _i, _m, params) => handler(objectPath, params.deepUnpack()));
         this._subs = [
-            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesAdded', MM_PATH, null, (_p, [path, ifaces]) => {
-                if (ifaces[MM_CALL])
-                    this._set(path, plain(ifaces[MM_CALL].State));
+            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesAdded', root, null, (_p, [path, ifaces]) => {
+                if (ifaces[callIface])
+                    this._set(path, plain(ifaces[callIface].State));
             }),
-            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesRemoved', MM_PATH, null, (_p, [path, ifaces]) => {
-                if (ifaces.includes(MM_CALL))
+            sub('org.freedesktop.DBus.ObjectManager', 'InterfacesRemoved', root, null, (_p, [path, ifaces]) => {
+                if (ifaces.includes(callIface))
                     this._set(path, null);
             }),
-            sub('org.freedesktop.DBus.Properties', 'PropertiesChanged', null, MM_CALL, (path, [, changed]) => {
+            sub('org.freedesktop.DBus.Properties', 'PropertiesChanged', null, callIface, (path, [, changed]) => {
                 if (changed.State !== undefined)
                     this._set(path, plain(changed.State));
             }),
@@ -116,7 +124,7 @@ export class ModemCalls {
                 else
                     this._clear();
             });
-        this._list();
+        this.ready = this._list();
     }
 
     get active() {
@@ -131,16 +139,16 @@ export class ModemCalls {
     async _list() {
         let objects;
         try {
-            [objects] = await call(this._bus, this._name, MM_PATH, 'org.freedesktop.DBus.ObjectManager',
+            [objects] = await call(this._bus, this._name, this._root, 'org.freedesktop.DBus.ObjectManager',
                 'GetManagedObjects', null, '(a{oa{sa{sv}}})', Gio.DBusCallFlags.NO_AUTO_START);
         } catch {
-            return;     // no ModemManager: no calls
+            return;     // no such service: no calls
         }
         if (this._destroyed)
             return;
         for (const [path, ifaces] of Object.entries(objects)) {
-            if (ifaces[MM_CALL])
-                this._set(path, plain(ifaces[MM_CALL].State));
+            if (ifaces[this._iface])
+                this._set(path, plain(ifaces[this._iface].State));
         }
     }
 
@@ -158,7 +166,7 @@ export class ModemCalls {
     }
 
     _update() {
-        const active = [...this._states.values()].some(s => AT_THE_EAR.includes(s));
+        const active = [...this._states.values()].some(s => this._counted.includes(s));
         if (active === this._active)
             return;
         this._active = active;

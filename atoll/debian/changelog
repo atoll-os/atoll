@@ -1,5 +1,9 @@
 atoll (0.1.39) unstable; urgency=medium
 
+  * A podcast, music or a video pauses when a call comes in or goes out, and
+    plays on after it, if you have not touched it meanwhile. What you start
+    during the call stays on. If it played on headphones and they are gone
+    after the call, it stays paused.
   * Quick settings: the buttons for the sound output are gone. An arrow at the
     end of the volume slider opens the list, while there is more than one
     output and no call is on.

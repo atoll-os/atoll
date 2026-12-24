@@ -9,6 +9,7 @@
 //   E  the arrow is 48 px to a finger, reaches nothing else and moves nothing; also from right to left and with text at
 //      150 %, where no name is cut
 //   F  names; which two outputs are one Bluetooth device's
+//      for callpause.js, which outputs only the one who wears them hears; and P: the one in use, as the shell has it
 //   G  Bluetooth: a headset for music and calls is there once, by its name, in either profile; a device for calls alone is
 //      there; two headsets of the same name are two
 //   H  the extension off: GNOME's own list and arrow
@@ -138,11 +139,18 @@ async function test() {
     const music = Gio.Subprocess.new(['pw-cat', '--playback', '--raw', '--rate', '48000', '--channels', '1', '--format', 's16',
         '--media-role', 'Music', '/dev/zero'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     check('B music plays on the loudspeaker', await plays('speaker', 'headphones'));
+    // callpause.js asks, and is told of a change
+    const output = part('callpause').output;
+    const heard = () => output.now;
+    let told = null;
+    output.onChanged(() => (told = output.now));
+    check('P the loudspeaker is everybody\'s', heard() === 'inside', heard());
     await open();
     check('B a tap on the arrow opens the list', list.isOpen && list._headerTitle.text === 'Sound Output', list._headerTitle.text);
     await close();
     await choose('Headphones');
     check('B a tap on an output: it plays there', await plays('headphones', 'speaker'), found());
+    check('P the headphones are the person\'s own', await until(() => heard() === 'outside'), heard());
     await until(() => slider().stream?.name === 'headphones');
     check('B the slider has its volume', slider().stream?.name === 'headphones', slider().stream?.name);
     check('B the list closes, the shade stays open', !list.isOpen && menu.isOpen);
@@ -239,7 +247,7 @@ async function test() {
     check('D afterwards it is back', arrow().visible && is('Headphones, Speaker'), found());
     Gio.bus_unown_name(owner);
 
-    const {handsfreePairs, outputNames} = await import(`file://${extension().path}/outputs.js`);
+    const {handsfreePairs, outputNames, outputPlace} = await import(`file://${extension().path}/outputs.js`);
     const phone = {description: 'Speaker', origin: 'Built-in Audio', sink: 'alsa_output.platform-sound.HiFi__Speaker__sink'};
     const head = {port: 'headset-output', description: 'Headphones', origin: 'My Headset', sink: 'bluez_output.x.1'};
     const usb = description => ({description, origin: 'USB Audio', sink: 'alsa_output.usb-x'});
@@ -250,6 +258,20 @@ async function test() {
     named('two of one device', [phone, usb('Headphones'), usb('Line Out')],
         'SPEAKER, HEADPHONES – USB Audio, Line Out – USB Audio');
     named('two of the same name and kind', [head, phone, head], 'My Headset (1), SPEAKER, My Headset (2)');
+    for (const [place, ...outputs] of [
+        ['outside', ['headset-output', 'Headset', 'bluez_output.x.1'], ['headset-hf-output', 'Handsfree', 'sink-x'],
+            ['speaker-output', 'Speaker', 'bluez_output.x.1'], [undefined, undefined, 'bluez_output.x.1'],
+            ['analog-output-speaker', 'Speakers', 'alsa_output.usb-x'], ['[Out] Headphones', 'Headphones', 'alsa_output.x'],
+            ['[Out] Headset', 'Headset', 'alsa_output.x'], ['analog-output-headphones', 'Kopfhörer', 'alsa_output.pci-x'],
+            ['analog-output-lineout', 'Line Out', 'alsa_output.pci-x'], ['hdmi-output-0', 'HDMI', 'alsa_output.pci-x']],
+        ['inside', ['[Out] Speaker', 'Speaker', 'alsa_output.x'], ['analog-output-speaker', 'Speakers', 'alsa_output.pci-x'],
+            [undefined, undefined, 'alsa_output.x']],
+        ['unknown', ['[Out] Earpiece', 'Earpiece', 'alsa_output.x'], ['[Out] Handset', 'Handset', 'alsa_output.x'],
+            [undefined, undefined, 'auto_null'], [undefined, undefined, undefined], [undefined, undefined, MEDIA]],
+    ]) {
+        const wrong = outputs.filter(([port, description, sink]) => outputPlace({port, description, sink}) !== place);
+        check(`F ${place}`, !wrong.length, JSON.stringify(wrong));
+    }
     const pairs = (...ports) => JSON.stringify([...handsfreePairs(ports.map(([id, port, origin = 'X']) => ({id, port, origin})))]);
     const paired = (what, ports, expected) => check(`F ${what}`, pairs(...ports) === JSON.stringify(expected), pairs(...ports));
     paired('a headset\'s two', [[1, 'headset-output'], [2, 'headset-hf-output']], [[2, 1]]);
@@ -287,6 +309,7 @@ async function test() {
     const port = () => mixer.get_default_sink()?.get_port()?.port;
     await headset('profile 1');
     await until(() => port() === 'headset-hf-output');
+    check('P a Bluetooth headset, for calls too', heard() === 'outside' && told === 'outside', `${heard()} ${told}`);
     await sleep(300);
     check('G in the profile for calls it is the same one', port() === 'headset-hf-output' &&
         is('My Headset, Speaker', 'My Headset'), `${port()}: ${found()}`);
@@ -317,6 +340,7 @@ async function test() {
     await second('');
     await headset('');
     await until(() => is('Speaker', 'Speaker'));
+    check('P the headset gone: the loudspeaker', await until(() => told === 'inside') && heard() === 'inside', `${heard()} ${told}`);
     check('G both gone: no arrow', is('Speaker', 'Speaker') && !arrow().visible, found());
 
     menu.close(false);
