@@ -8,9 +8,9 @@
 set -eu
 
 # Priel's tag vUPSTREAM and the sha256 of GitHub's tarball of it; VERSION is UPSTREAM plus the packaging's revision
-UPSTREAM=0.0.4
-SHA=f5dcca4d3e06d8c71ce2b78036c76cdb99eb108ddc8fb4f683f8513a16cd6c91
-VERSION=0.0.4-1
+UPSTREAM=0.0.5
+SHA=8ba686bdbd89a25391d59a20f0296cc5659abbdb0205f84f0696daf9103f0f7d
+VERSION=0.0.5-1
 URL=https://github.com/atoll-os/priel/archive/refs/tags/v$UPSTREAM.tar.gz
 
 here=$(cd "$(dirname "$0")" && pwd)
