@@ -5,3 +5,4 @@
 0005-textview-keep-a-word-selected-by-a-double-tap.patch
 0006-texthandle-go-above-the-line-without-room-below.patch
 0007-text-put-the-handles-at-the-ends-of-rtl-text.patch
+0008-text-no-osk-while-keys-are-only-intercepted.patch
