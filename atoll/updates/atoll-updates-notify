@@ -3,7 +3,7 @@
 
 The session bus starts it for a notification's button, and atoll-updates-notify.service for the action "changed" when
 the state of atoll-updates changed or the session began. It has no window. "Install" goes through pkexec
-(org.atoll.system-update), which starts one system unit and passes nothing on.
+(org.atoll.system-update), which starts one system unit and passes nothing on. A tap opens Updates in Software.
 """
 import gettext
 import json
@@ -138,6 +138,7 @@ class SystemUpdate(Gio.Application):
         super().__init__(application_id="org.atoll.SystemUpdate")
         # a button pressed as the process ends would be lost: it stays a little after each action
         self.set_inactivity_timeout(10000)
+        self.tapped = {}
         for name, run in (("changed", self.changed), ("install", self.install), ("restart", self.restart)):
             action = Gio.SimpleAction(name=name)
             action.connect("activate", lambda _action, _parameter, run=run: run())
@@ -168,8 +169,29 @@ class SystemUpdate(Gio.Application):
             with open(SEEN, "w") as f:
                 json.dump(seen, f)
 
+    def do_before_emit(self, platform_data):
+        # the shell's token of the tap: with it Software's window comes to the front
+        self.tapped = {key: GLib.Variant("s", value) for key, value in platform_data.unpack().items()
+                       if key in ("activation-token", "desktop-startup-id") and isinstance(value, str)}
+
     def do_activate(self):
-        # a tap on the notification itself closes it: it is said again, nothing starts by such a tap
+        # a tap on the notification itself, which closes it
+        def answered(bus, result):
+            try:
+                bus.call_finish(result)
+            except GLib.Error as e:
+                print(f"GNOME Software: {e.message}", file=sys.stderr)
+                self.again()
+            self.release()
+        self.hold()
+        self.get_dbus_connection().call("org.gnome.Software", "/org/gnome/Software", "org.freedesktop.Application",
+                                        "ActivateAction",
+                                        GLib.Variant("(sava{sv})", ("set-mode", [GLib.Variant("s", "updates")],
+                                                                    self.tapped)),
+                                        None, Gio.DBusCallFlags.NONE, -1, None, answered)
+
+    def again(self):
+        # no Software here: the message would be gone, so it is said once more
         state = read(STATE)
         if state.get("restart") == self.boot() and "last" in state:
             self.show(outcome(state, self.boot()))

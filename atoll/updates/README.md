@@ -7,15 +7,18 @@ is the base (Preview 1); Fedora Atomic's image-based updates come after it.
 | --- | --- |
 | once a day, on a network that is not metered, while the device is up (it is never woken for it) | the package lists are fetched, and the updates downloaded; nothing is installed |
 | updates are waiting | a notification says how many: security fixes, Atoll's, Debian's, how many are held back, and how many are not downloaded yet. Its button is "Install" |
-| a person asks for it ("Check for Updates" in Settings) | the same look now, however short ago the last one was. On a metered network, below 40 % of battery without a charger, or while another program installs, it does not look and says why in the state (`problem`); the timer makes up for it |
+| a person asks for it (the refresh button of Updates in Software) | the same look now, however short ago the last one was. On a metered network, below 40 % of battery without a charger, or while another program installs, it does not look and says why in the state (`problem`); the timer makes up for it |
 | "Install", or `Automatic=yes` in `/etc/atoll/updates.conf` and a charger | the updates are installed in the background, in small steps; the phone stays usable, and does not suspend meanwhile |
 | below 40 % of battery without a charger, below 15 % with one | the installation does not begin; one that is under way ends after the step it is in |
 | a call is active or rings | the installation does not begin: `Automatic=yes` tries again three hours later, "Install" says so and stays. A call that comes meanwhile ends it after its step, if ModemManager or NetworkManager is still to come |
 | the power went away in the middle | the next start finishes the interrupted step before the login screen |
 
 A notification a person closed comes back the next day when a security fix or an update of Atoll's is in it, otherwise
-after a week. Packages installed another way (apt or dpkg in a terminal, a script) are noticed: `atoll-updates-count.path`
-counts again after it, without a network, and the notification goes when its numbers no longer hold. After an installation it asks for a restart when a program that runs still has the old files.
+after a week. A tap on it opens Updates in Software, which has an entry for the system; without Software it is said
+again. Software itself sends no notification about the system. Packages installed another way (apt or dpkg in a
+terminal, a script) are noticed: `atoll-updates-count.path` counts again after it, without a network, and the
+notification goes when its numbers no longer hold. After an installation it asks for a restart when a program that runs
+still has the old files.
 
 **Held back** is an update `unattended-upgrades` had before it and left out, in that very version: it would remove a
 package, it does not fit the others yet, or it is on the list of packages never touched. **Not downloaded yet** is one
@@ -47,7 +50,8 @@ Why not something else:
 - **PackageKit** (GNOME Software's update page, and its offline update at a restart) refuses the whole update as soon as
   one package in it needs a removal (1.4.1), so in sid security fixes would wait with it. Offline, the phone cannot be
   called while it installs, and it needs one more restart. Its GNOME Software plugin is left out of Atoll on purpose
-  (`atoll-flatpak-defaults`).
+  (`atoll-flatpak-defaults`). The system's entry in Software is Atoll's own plugin (`atoll/software-next`): it shows the
+  state below and starts the two units, and chooses nothing itself.
 - **apt's own timers** fetch the lists on mobile data too, and with `unattended-upgrades`' default they install without
   asking. `52atoll-updates` turns them off.
 - **debsecan** brings cron and a mail server along. `atoll-updates` reads the same list of Debian's security tracker,
@@ -75,7 +79,7 @@ while that very step runs, or in the five seconds before it, is not saved. Calls
 cat /var/lib/atoll-updates/state.json                      # what is waiting, held back, how the last one ended
 journalctl -u 'atoll-updates-*'                            # what was done
 less /var/log/unattended-upgrades/unattended-upgrades-dpkg.log
-sudo systemctl start atoll-updates-look                    # look now, what "Check for Updates" does
+sudo systemctl start atoll-updates-look                    # look now, what Software's refresh button does
 sudo systemctl start atoll-updates-install                 # what "Install" does
 ```
 
