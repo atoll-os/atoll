@@ -16,9 +16,6 @@ pkg mutter-common 51.0-3
 pkg mutter-common-bin 51.0-3
 # the viewers atoll-apps recommends (session/apps): system.sh installs without Recommends, VibeOS's build-system.sh
 # removes Showtime, and the base has no Gapless
-pkg loupe 51.2-1
-pkg papers 51.1-2
-pkg gnome-text-editor 51.0-1
 pkg showtime 50.1.1-1
 pkg gapless 4.6.2-2
 pkg gstreamer1.0-libav 1.28.10-1
