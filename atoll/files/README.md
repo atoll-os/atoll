@@ -4,14 +4,18 @@ GNOME Files from the [atoll-os/nautilus](https://github.com/atoll-os/nautilus) f
 sid on arm64 and amd64. The fork is upstream's `51.0.1` plus the commits in its `PATCHES.md`: in a narrow window a tap
 opens, a long press selects and dragging on selects a range, a bar at the bottom has Share, Copy, Move and Trash, the
 list shows names again, and the dialog about a file that exists fits the screen. The file chooser, which other apps open
-through the portal, can be used with one hand. Swiping from the edge goes back, recent files are in the bottom bar, and
-renaming opens a sheet. A wide window stays as it is. What changes and why is in the fork's `docs/atoll-mobile.md`.
+through the portal, can be used with one hand. Swiping from the edge goes back, recent files are in the bottom bar,
+renaming opens a sheet, and so do the menus, with [Priel](../priel). A wide window stays as it is. What changes and why is in the fork's `docs/atoll-mobile.md`.
 
-`build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
+`build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none; the fork needs Priel 0.0.5 or
+later, and the package asks for at least the version it was built with. Then it takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), adds a changelog entry and builds with the fork's tests, as Debian does. Debian's one patch switches
 off the test of the file chooser; another patch stops the build, to be looked at. The subproject `libgxdp` comes from
 Debian's upstream tarball (sha256 too). The packages have Debian's names and dependencies, at Debian's version plus
-`+atollN`. They do not use Priel.
+`+atollN`.
+
+Without Priel the fork still builds, with popovers for menus. `build.sh` therefore passes `-Dpriel=enabled`, and checks that
+the package depends on `libpriel-0-0` and that `nautilus` is linked to it.
 
 No other test is switched off. Two that failed now and then with the unpatched 51.0.1 too are fixed in the fork: a crash
 when a view closes early (`test-files-view`) and a race in `test-bookmarks`. If a test fails, the build prints what it
@@ -41,5 +45,6 @@ Glycin, which loads pictures, cannot start its sandbox in a rootless Podman cont
 
 ## Release
 
-The tag `pkg/atoll-files/<version>` (`VERSION` in `build.sh`) publishes the debs, `SHA256SUMS` and the source tarball as
-a GitHub release.
+Release Priel first (`pkg/atoll-priel/<version>`, see [its README](../priel/README.md)): the package does not install
+without the `libpriel-0-0` it was built with (0.0.6). Then the tag `pkg/atoll-files/<version>` (`VERSION` in `build.sh`) publishes the debs,
+`SHA256SUMS` and the source tarball as a GitHub release.

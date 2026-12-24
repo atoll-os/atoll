@@ -2,13 +2,14 @@ name: Files
 
 # GNOME Files (the atoll-os/nautilus fork) built from a pinned commit in a Debian sid container, for arm64
 # and amd64 (atoll/files/build.sh does the build).
-#   pull request  builds both and installs the debs in a fresh container
+#   pull request  builds both and installs the debs in a fresh container, with the libpriel-0-0 they were built with
 #   tag pkg/atoll-files/<version>   (<version> is VERSION in build.sh) publishes the debs, SHA256SUMS and the
 #                                           source tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/files/**"
+      - "atoll/priel/**"
       - "atoll/tools/failed-tests.py"
       - ".github/workflows/files.yml"
   push:
@@ -74,7 +75,9 @@ jobs:
       - name: Install nautilus
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates ./out/*.deb
+          apt-get install -y -qq --no-install-recommends ca-certificates \
+            ./out/priel/libpriel-0-0_*.deb ./out/*.deb
+          dpkg -l libpriel-0-0 | grep -q '^ii'
           for p in nautilus nautilus-data libnautilus-extension4; do dpkg -l "$p" | grep -q '^ii.*+atoll'; done
       - name: nautilus --version
         # it refuses to run as root, and wants a display before it prints anything
@@ -94,9 +97,10 @@ jobs:
         with:
           path: in
       - name: One copy of nautilus-data
-        # both builds make this package for all architectures: the release has arm64's
+        # both builds make this package for all architectures: the release has arm64's. Priel's packages, in priel/,
+        # have a release of their own (pkg/atoll-priel)
         run: |
-          mkdir out && rm in/files-amd64/*_all.deb && cp in/*/* out/
+          mkdir out && rm in/files-amd64/*_all.deb && cp in/*/*.* out/
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
