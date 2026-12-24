@@ -11,10 +11,12 @@ set -eu
 # the libraries). DEBIAN is the Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is
 # used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-weather.git
-COMMIT=b688db9ea5fb554877a876c4255552e2344aec0b
+COMMIT=b2aa074264542abe5ea1a35a0b8e7d9c00cf309d
 DEBIAN=50.0-3
 DEBIAN_SHA=7ce70a7a828fcfdaf3df4a52362d383814dbc7ac76184dc88aec9998a7c1cade
-VERSION=50.0-3+atoll1
+VERSION=50.0-3+atoll2
+# the oldest Priel that has all of what the fork uses (AdaptivePane as a popover)
+PRIEL=0.0.6
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -67,18 +69,19 @@ rm -r debian/patches
 	printf '  * Atoll: Weather for a phone (atoll-os/gnome-weather, PATCHES.md).\n'
 	printf '  * One page to scroll for now, the hours, the days and the details, with the\n'
 	printf '    amount of rain, wind, sunrise and sunset.\n'
-	printf '  * Swipe between places; they are in a sheet, where they can be ordered, and\n'
-	printf '    removing one can be undone.\n'
+	printf '  * Swipe between places; they are in a sheet or a popover, where they can be\n'
+	printf '    ordered, and removing one can be undone.\n'
 	printf '  * Pull down to refresh.\n'
-	printf '  * Without a connection it says so, instead of 0 degrees.\n\n'
+	printf '  * Without a connection it says so, instead of 0 degrees.\n'
+	printf '  * The search shows a city once, without the weather station of the same name.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
-sed -i -e 's/^ libgweather-4-dev,$/&\n libpriel-0-dev,\n libsoup-3.0-dev,\n gjs <!nocheck>,\n xauth <!nocheck>,\n xvfb <!nocheck>,/' \
-	-e 's/^ gir1.2-gweather-4.0,$/&\n gir1.2-priel-0,\n gir1.2-soup-3.0,/' debian/control
+sed -i -e 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= '$PRIEL'),\n libsoup-3.0-dev,\n gjs <!nocheck>,\n xauth <!nocheck>,\n xvfb <!nocheck>,/' \
+	-e 's/^ gir1.2-gweather-4.0,$/&\n gir1.2-priel-0 (>= '$PRIEL'),\n gir1.2-soup-3.0,/' debian/control
 sed -i 's/dh_auto_configure -- /&-Dpriel=enabled /' debian/rules
-grep -q '^ libpriel-0-dev,$' debian/control && grep -q '^ gir1.2-priel-0,$' debian/control &&
+grep -qxF " libpriel-0-dev (>= $PRIEL)," debian/control && grep -qxF " gir1.2-priel-0 (>= $PRIEL)," debian/control &&
 	grep -q -e '-Dpriel=enabled' debian/rules ||
 	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
@@ -87,13 +90,15 @@ apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
 dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
-grep -E '^[0-9 /]+.*(data|widgets) +OK' "$W/build.txt" | grep -c . | grep -qx 2 ||
+grep -E '^[0-9 /]+.*(data|widgets|pane) +OK' "$W/build.txt" | grep -c . | grep -qx 3 ||
 	{ echo "the fork's tests did not run" >&2; exit 1; }
 grep -E '^(Ok|Fail):' "$W/build.txt"
 log "built in $(( $(date +%s) - s )) s"
 
 deb=$W/gnome-weather_${VERSION}_all.deb
-dpkg-deb -f "$deb" Depends | grep -q 'gir1.2-priel-0' || { echo "the deb does not depend on gir1.2-priel-0" >&2; exit 1; }
+# Priel comes in at run time, so nothing but this version keeps an older one out
+dpkg-deb -f "$deb" Depends | grep -qF "gir1.2-priel-0 (>= $PRIEL)" ||
+	{ echo "the deb does not depend on gir1.2-priel-0 (>= $PRIEL)" >&2; exit 1; }
 cp "$deb" "$out/"
 log "deb in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"

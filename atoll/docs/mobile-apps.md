@@ -112,8 +112,8 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
   50.0 without a conflict. A look at their code later: !217 makes its amounts of rain from the names of the icons,
   not from data.
 - **Since then**: the fork [atoll-os/gnome-weather](https://github.com/atoll-os/gnome-weather) has all of this
-  (`atoll/weather` builds it). It takes !224 and reads the rain from met.no's own answer. Its places are its own sheet
-  and its pages an `Adw.Carousel`; from Priel it uses `RefreshView` and `SwipeBin`. Not yet tested on a phone.
+  (`atoll/weather` builds it). It takes !224 and reads the rain from met.no's own answer. Its pages are an
+  `Adw.Carousel`; from Priel it uses `AdaptivePane` for the places, `RefreshView` and `SwipeBin`.
 
 ### Web (C)
 
