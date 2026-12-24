@@ -1,0 +1,147 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Subject: [PATCH] window: Let the compositor limit the area for popups
+
+Popups are constrained to the work area. A compositor can cover a part of
+that without changing it, as the shell does with its on-screen keyboard:
+the windows are moved or fitted instead. A popup then opens under the
+keyboard although its positioner would let it flip. GTK's bubble with
+"Paste" did that in every text field right above the keys.
+
+Add meta_window_set_popup_area(), an area that takes the place of the work
+area for the popups of a window. The positioner's rules stay as they are,
+so a popup that allows no adjustment, such as the handle of a text cursor,
+does not move. Popups that are open and reactive are constrained again; one
+whose last position was not acknowledged yet starts over, or that change
+would be lost.
+
+For mutter-mobile 51.2.mobile.8. It is independent of 0001 to 0009.
+---
+--- a/src/core/constraints.c
++++ b/src/core/constraints.c
+@@ -486,6 +486,14 @@ setup_constraint_info (MetaBackend         *backend,
+                                                  logical_monitor,
+                                                  &info->work_area_monitor);
+ 
++  if (placement_rule)
++    {
++      const MtkRectangle *popup_area = meta_window_get_popup_area (window);
++
++      if (popup_area && mtk_rectangle_overlap (popup_area, &logical_monitor->rect))
++        info->work_area_monitor = *popup_area;
++    }
++
+   if (meta_window_is_fullscreen (window) &&
+       meta_window_has_fullscreen_monitors (window))
+     {
+--- a/src/core/window-private.h
++++ b/src/core/window-private.h
+@@ -944,6 +944,8 @@ GPtrArray * meta_window_get_transient_children (MetaWindow *window);
+ 
+ void meta_window_update_exposed (MetaWindow *window);
+ 
++const MtkRectangle * meta_window_get_popup_area (MetaWindow *window);
++
+ gboolean meta_window_apply_external_constraints (MetaWindow                  *window,
+                                                  MetaGravity                  resize_gravity,
+                                                  MtkRectangle                *constrained_rect,
+--- a/src/core/window.c
++++ b/src/core/window.c
+@@ -192,6 +192,9 @@ typedef struct _MetaWindowPrivate
+ 
+   GHashTable *external_constraints;
+ 
++  gboolean has_popup_area;
++  MtkRectangle popup_area;
++
+   MetaWindowConfig *pending_config;
+ 
+   gboolean is_ready;
+@@ -9341,6 +9344,75 @@ meta_window_remove_external_constraint (MetaWindow             *window,
+   g_hash_table_remove (priv->external_constraints, constraint);
+ }
+ 
++static gboolean
++reposition_popup (MetaWindow *window,
++                  gpointer    user_data)
++{
++  MetaPlacementRule *placement_rule = meta_window_get_placement_rule (window);
++
++  if (window->hidden || !placement_rule || !placement_rule->is_reactive)
++    return G_SOURCE_CONTINUE;
++
++  /* A position the client did not acknowledge yet is out of date as well */
++  if (window->placement.state != META_PLACEMENT_STATE_UNCONSTRAINED)
++    window->placement.state = META_PLACEMENT_STATE_INVALIDATED;
++
++  meta_window_reposition (window);
++
++  return G_SOURCE_CONTINUE;
++}
++
++/**
++ * meta_window_set_popup_area:
++ * @window: a #MetaWindow
++ * @area: (nullable): the area for the popups of @window, or %NULL
++ *
++ * Sets the area that popups of @window, and their popups, are constrained to
++ * in place of the work area, for instance because the compositor covers a part
++ * of the work area. As far as their placement rules allow it, popups that do
++ * not fit in are flipped, moved or resized. Those that are open already are
++ * constrained again if their rule is reactive.
++ *
++ * @area is in the same coordinates as the frame rectangle of @window. It has no
++ * effect on @window itself, nor on popups on a monitor that @area is not on.
++ */
++void
++meta_window_set_popup_area (MetaWindow         *window,
++                            const MtkRectangle *area)
++{
++  MetaWindowPrivate *priv;
++
++  g_return_if_fail (META_IS_WINDOW (window));
++
++  priv = meta_window_get_instance_private (window);
++
++  if (area ? priv->has_popup_area && mtk_rectangle_equal (&priv->popup_area, area)
++           : !priv->has_popup_area)
++    return;
++
++  priv->has_popup_area = area != NULL;
++  if (area)
++    priv->popup_area = *area;
++
++  if (!window->unmanaging)
++    meta_window_foreach_transient (window, reposition_popup, NULL);
++}
++
++const MtkRectangle *
++meta_window_get_popup_area (MetaWindow *window)
++{
++  MetaWindowPrivate *priv;
++
++  while (window && meta_window_get_placement_rule (window))
++    window = meta_window_get_transient_for (window);
++
++  if (!window)
++    return NULL;
++
++  priv = meta_window_get_instance_private (window);
++  return priv->has_popup_area ? &priv->popup_area : NULL;
++}
++
+ gboolean
+ meta_window_apply_external_constraints (MetaWindow                  *window,
+                                         MetaGravity                  resize_gravity,
+--- a/src/meta/window.h
++++ b/src/meta/window.h
+@@ -480,6 +480,10 @@ META_EXPORT
+ void meta_window_remove_external_constraint (MetaWindow             *window,
+                                              MetaExternalConstraint *constraint);
+ 
++META_EXPORT
++void meta_window_set_popup_area (MetaWindow         *window,
++                                 const MtkRectangle *area);
++
+ META_EXPORT
+ gboolean meta_window_get_min_size (MetaWindow *window,
+                                    int        *width,

@@ -30,9 +30,11 @@ only.
   [atoll-os/gnome-shell-mobile](https://github.com/atoll-os/gnome-shell-mobile); `SHELL_URL` and
   `SHELL_COMMIT` at the top of `build.sh` name the commit that is built.
 - Changes to mutter are a series in `patches/mutter/series` (one patch file name per line, files
-  beside it). The nine there are VibeOS's `patches/mutter` 0001-0009, each with its author, all of
+  beside it). 0001-0009 are VibeOS's `patches/mutter`, each with its author, all of
   which apply to mutter-mobile 51.2.mobile.8 unchanged. `atoll/tests/mutter-close.sh` checks 0009
   (a window closing crashed the shell) against that source, and fails without it.
+  0010 is Atoll's own: the shell tells mutter with it where popups may open while the on-screen
+  keyboard is up. The fork's `tests/shell/keyboardPopups.js` checks it.
 - The shell carries VibeOS's `patches/gnome-shell` 0002-0009 as commits on `atoll-51`; 0001 is
   dropped, as upstream solved it its own way (the fork's `PATCHES.md` says how).
 - A new version: change `TAG`, the commits and `VERSION` in `build.sh`, and push the tag

@@ -32,7 +32,9 @@ fi
 
 [ "$(LC_ALL=C ls "$P" | grep '\.patch$')" = "$(cat "$P/series")" ] && echo "ok: series lists the patch files in order" ||
 	{ echo "FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
-[ "$(tail -1 "$P/series")" = "$FIX" ] || { echo "FAIL: $FIX is not the last patch"; exit 1; }
+grep -q -x -F "$FIX" "$P/series" || { echo "FAIL: $FIX is not in the series"; exit 1; }
+BEFORE=$(awk -v f="$FIX" '$0 == f { exit } { print }' "$P/series")
+AFTER=$(awk -v f="$FIX" 's { print } $0 == f { s = 1 }' "$P/series")
 
 # apply DIR PATCH...: the patches from patches/mutter, in this order
 apply() {
@@ -72,7 +74,7 @@ echo "mutter-mobile $TAG:"
 S=$W/src; WA=$S/src/compositor/meta-window-actor-wayland.c
 mkdir "$S" && git -C "$M" archive HEAD | tar -C "$S" -x || { echo "FAIL: cannot unpack mutter-mobile"; exit 1; }
 check "meta_window_actor_dispose() marks the actor destroyed, then drops the window, then disposes the children" premise
-if apply "$S" $(grep -v -x -F "$FIX" "$P/series"); then
+if apply "$S" $BEFORE; then
 	echo "  ok: the patches before 0009 apply"
 	check "0005's size-changed handler asks the window for its display" reaches
 	! guarded && echo "  ok: without 0009 it does so after the window is gone too" ||
@@ -80,6 +82,7 @@ if apply "$S" $(grep -v -x -F "$FIX" "$P/series"); then
 	if apply "$S" "$FIX"; then
 		echo "  ok: 0009 applies on top"
 		check "with 0009 the handler returns before that once the window actor is destroyed" guarded
+		if apply "$S" $AFTER; then echo "  ok: the patches after 0009 apply"; else FAILS=$((FAILS + 1)); fi
 	else
 		FAILS=$((FAILS + 1))
 	fi
