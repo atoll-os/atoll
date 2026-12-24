@@ -1,0 +1,37 @@
+Description: textview: Keep a word selected by a double tap
+ A second tap selects the word under the finger, but letting go took
+ every finger that had not moved for a single tap, cleared the selection
+ and placed the cursor. A text that is not editable has no handles
+ without a selection, so nothing could be selected in it by touch.
+ .
+ Clear the selection only when the press did not start one, as for a
+ pointer.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktextview.c b/gtk/gtktextview.c
+index 5cc8ee7..f198bab 100644
+--- a/gtk/gtktextview.c
++++ b/gtk/gtktextview.c
+@@ -7813,7 +7813,6 @@ gtk_text_view_drag_gesture_end (GtkGestureDrag *gesture,
+   gboolean clicked_in_selection;
+   int start_x, start_y, x, y;
+   GdkEventSequence *sequence;
+-  GdkEvent *event;
+   guint32 timestamp = GDK_CURRENT_TIME;
+ 
+   sequence = gtk_gesture_single_get_current_sequence (GTK_GESTURE_SINGLE (gesture));
+@@ -7837,9 +7836,8 @@ gtk_text_view_drag_gesture_end (GtkGestureDrag *gesture,
+   if (!gtk_gesture_handles_sequence (GTK_GESTURE (gesture), sequence))
+     return;
+ 
+-  event = gtk_gesture_get_last_event (GTK_GESTURE (gesture), sequence);
+-
+-  if ((gtk_event_treat_as_touch (event) || clicked_in_selection) &&
++  /* A finger has selected something only if there is selection data */
++  if (clicked_in_selection &&
+       !gtk_drag_check_threshold_double (GTK_WIDGET (text_view), 0, 0, offset_x, offset_y))
+     {
+       GtkTextIter iter;

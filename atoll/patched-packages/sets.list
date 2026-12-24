@@ -4,7 +4,7 @@
 # hash here, puts the patch folder's series after Debian's own, and builds BUILD-VERSION.
 # Every set is built for arm64; "amd64" at the end: for amd64 too.
 gjs 1.90.1-1 1.90.1-1+atoll1 gjs/1.90.1-1+atoll1 36db2bd20e579c0029cd98d6e5483ea23e779266b0bddfdd077304bc631ae68b
-gtk4 4.24.1+ds-1 4.24.1+ds-1+atoll1 gtk4/4.24.1+ds-1+atoll1 43ca7e4305ba039a28451b818c5f2f0027ea998f3279fa2a18087e7a8146a640 amd64
+gtk4 4.24.1+ds-1 4.24.1+ds-1+atoll2 gtk4/4.24.1+ds-1+atoll2 43ca7e4305ba039a28451b818c5f2f0027ea998f3279fa2a18087e7a8146a640 amd64
 libcamera 0.8.0-4 0.8.0-4+atoll1 libcamera/0.8.0-4+atoll1 76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
 modemmanager 1.24.2-2 1.24.2-2+atoll2 modemmanager/1.24.2-2+atoll2 51f3682ceb1f0ba154107d9cf2f75218b332823be19302c875d8d6874f1694a2
 network-manager 1.58.1-1 1.58.1-1+fajita1 network-manager/1.58.1-1+fajita1 4019446cd3e731da0fe8e45aecde9da2113666072d4d6f80f080dd2cb5135ade

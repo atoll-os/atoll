@@ -1,0 +1,80 @@
+Description: text: Keep the handles while the bubble is open
+ The handles were hidden as long as the bubble with Copy and Paste was
+ open. A tap on a handle opens the bubble, so after it the selection
+ could not be adjusted any more.
+ .
+ Show them as long as there is a selection. Put the bubble above the
+ selection, and below the handles if there is no space above.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktext.c b/gtk/gtktext.c
+index 1881447..10919e1 100644
+--- a/gtk/gtktext.c
++++ b/gtk/gtktext.c
+@@ -6460,7 +6460,9 @@ show_or_hide_handles (GtkWidget  *popover,
+   gboolean visible;
+ 
+   visible = gtk_widget_get_visible (popover);
+-  priv->text_handles_enabled = !visible;
++  /* The ends of a selection can be moved while the bubble is open */
++  priv->text_handles_enabled = !visible ||
++    priv->selection_bound != priv->current_pos;
+   gtk_text_update_handles (self);
+ }
+ 
+@@ -6599,6 +6601,14 @@ gtk_text_selection_bubble_popup_show (gpointer user_data)
+   rect.width += 10;
+   rect.height += 10;
+ 
++  /* Stay clear of the handles, they are below the selection */
++  if (has_selection)
++    {
++      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
++      if (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND])
++        rect.height += gtk_widget_get_height (GTK_WIDGET (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND]));
++    }
++
+   gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
+   gtk_popover_popup (GTK_POPOVER (priv->selection_bubble));
+ 
+diff --git a/gtk/gtktextview.c b/gtk/gtktextview.c
+index 09b1d58..5cc8ee7 100644
+--- a/gtk/gtktextview.c
++++ b/gtk/gtktextview.c
+@@ -5840,7 +5840,6 @@ gtk_text_view_click_gesture_pressed (GtkGestureClick *gesture,
+                         !gtk_widget_get_visible (priv->selection_bubble))
+                       {
+                         gtk_text_view_selection_bubble_popup_set (text_view);
+-                        priv->text_handles_enabled = FALSE;
+                       }
+                     else
+                       {
+@@ -9480,7 +9479,9 @@ show_or_hide_handles (GtkWidget   *popover,
+   gboolean visible;
+ 
+   visible = gtk_widget_get_visible (popover);
+-  text_view->priv->text_handles_enabled = !visible;
++  /* The ends of a selection can be moved while the bubble is open */
++  text_view->priv->text_handles_enabled = !visible ||
++    gtk_text_buffer_get_has_selection (get_buffer (text_view));
+   gtk_text_view_update_handles (text_view);
+ }
+ 
+@@ -9605,6 +9606,14 @@ gtk_text_view_selection_bubble_popup_show (gpointer user_data)
+   rect.width += 10;
+   rect.height += 10;
+ 
++  /* Stay clear of the handles, they are below the selection */
++  if (gtk_text_buffer_get_has_selection (get_buffer (text_view)))
++    {
++      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
++      if (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND])
++        rect.height += gtk_widget_get_height (GTK_WIDGET (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND]));
++    }
++
+   gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
+   gtk_widget_set_visible (priv->selection_bubble, TRUE);
+ }

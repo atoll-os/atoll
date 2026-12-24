@@ -1,0 +1,47 @@
+Description: texthandle: Take touches in limit-events widgets
+ A widget with limit-events set, such as an AdwDialog, keeps the
+ controllers of its ancestors from seeing events on its children. The
+ drag gesture of the text handles is on the native, so a text handle in
+ such a widget never saw a touch: the text below took it instead, and
+ extended the selection by words at the place of the finger.
+ .
+ Lift the propagation limit from the gesture, and compare the surface of
+ the event instead, so that touches on a popover are still not taken.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktexthandle.c b/gtk/gtktexthandle.c
+index bb47a58..c3efa90 100644
+--- a/gtk/gtktexthandle.c
++++ b/gtk/gtktexthandle.c
+@@ -483,6 +483,11 @@ text_handle_set_up_gesture (GtkTextHandle *handle)
+   handle->controller = GTK_EVENT_CONTROLLER (gtk_gesture_drag_new ());
+   gtk_event_controller_set_propagation_phase (handle->controller,
+                                               GTK_PHASE_CAPTURE);
++  /* The text may be inside a widget with limit-events set, such as a dialog
++   * in the window. Touches on other surfaces are sorted out in drag-begin.
++   */
++  gtk_event_controller_set_propagation_limit (handle->controller,
++                                              GTK_LIMIT_NONE);
+   g_signal_connect (handle->controller, "drag-begin",
+                     G_CALLBACK (handle_drag_begin), handle);
+   g_signal_connect (handle->controller, "drag-update",
+@@ -681,6 +686,16 @@ handle_drag_begin (GtkGestureDrag *gesture,
+ {
+   GtkBorder input_extents;
+   graphene_point_t p, selection_target;
++  GdkEvent *event;
++
++  event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (gesture));
++  if (event &&
++      gdk_event_get_surface (event) !=
++      gtk_native_get_surface (GTK_NATIVE (handle->controller_widget)))
++    {
++      gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_DENIED);
++      return;
++    }
+ 
+   handle_get_input_extents (handle, &input_extents);
+ 

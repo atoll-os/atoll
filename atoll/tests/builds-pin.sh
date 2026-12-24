@@ -200,10 +200,10 @@ root vo-nopref; status vo-nopref install gnome-shell-extension-vibeos 1:0.1.8; s
 want "VibeOS 0.1.8 without the file: 0.2.1 (why the pin)" "$(upgrade vo-nopref)" \
 	"gnome-shell-extension-vibeos 1:0.2.1;vibeos-launcher 1:0.2.1;"
 
-# GTK has no pin on purpose: Atoll's build (+atoll1) comes over Debian's same version by its number, and whatever is newer
+# GTK has no pin on purpose: Atoll's build (+atollN) comes over Debian's same version by its number, and whatever is newer
 # of Debian's, a rebuild (+b1) too, replaces it. So it never keeps a security fix or an upgrade out. Archives of its own,
 # with the dependencies as Debian's packages have them.
-GT=4.24.1+ds-1+atoll1
+GT=4.24.1+ds-1+atoll2
 # gtk REPO ORIGIN VERSION [VERSION of the packages for all architectures] [libadwaita's VERSION and the GTK it needs]
 gtk() {
 	r=$t/repo-$1; mkdir -p "$r"; all=${4:-$3}

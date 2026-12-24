@@ -1,0 +1,5 @@
+0001-texthandle-keep-a-dragged-handle-under-the-finger.patch
+0002-texthandle-take-touches-in-limit-events-widgets.patch
+0003-text-keep-the-handles-in-order-of-the-text.patch
+0004-text-keep-the-handles-while-the-bubble-is-open.patch
+0005-textview-keep-a-word-selected-by-a-double-tap.patch
