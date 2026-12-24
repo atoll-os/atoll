@@ -3,7 +3,7 @@
 GNOME Camera from the [atoll-os/snapshot](https://github.com/atoll-os/snapshot) fork (GPL-3.0-or-later), built for
 Debian sid on arm64 and amd64. The fork is upstream's `51.0` plus the commits in its `PATCHES.md`: upright photos and
 videos, zoom with two fingers, a gallery whose buttons are at the thumb, undo for a deletion, swiping between photo,
-video and QR code, and a camera that is off when nobody sees the viewfinder. What changes and why, and what to try on a
+video and QR code, a volume key as the shutter, and a camera that is off when nobody sees the viewfinder. What changes and why, and what to try on a
 phone, is in the fork's `docs/atoll-mobile.md`.
 
 `build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
