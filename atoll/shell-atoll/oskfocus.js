@@ -6,6 +6,9 @@
 // - the keyboard's own swipe down counts its finger gone here (_watchSwipe): VibeOS's keyboard, which Atoll does not
 //   run, calls gestureTookTouches itself. Without it the keys, swiped away, counted as open for up to 2 s more, and a
 //   tap on the field did not bring them back;
+// - a close held because the field lost the focus is dropped if a field has it again (_closeHeld). After a
+//   swipe home that is given up the shell opens the keys again, but the app takes its focus back a moment later: a close
+//   came in between, was held, as the gesture had kept the finger's lift, and took the keys away 2 s later;
 // - the GLib sources' names say Atoll, and one comment names VibeOS's Settings in words (settings-launch.sh).
 
 // A text field that a tap gives focus opens the keyboard, as a phone's does. GTK asks for the keyboard itself when its
@@ -71,6 +74,7 @@ export class TouchFocusKeyboard {
         this._touches = 0;
         this._tap = null;
         this._closeId = 0;
+        this._heldForFocus = false;
         this._caret = null;
         this._swipe = null;
         this._holdClose();
@@ -95,6 +99,9 @@ export class TouchFocusKeyboard {
         const self = this;
         proto.close = function (...args) {
             if (self._touches > 0) {
+                // a close for another reason than the focus (the hide key) stands, also with one for the focus after it
+                self._heldForFocus = Main.inputMethod.currentFocus === null &&
+                    (!this.__vibeosCloseHeld || self._heldForFocus);
                 this.__vibeosCloseHeld = true;
                 self._closeLater(CLOSE_HELD_MAX_MS);
                 return undefined;
@@ -114,6 +121,8 @@ export class TouchFocusKeyboard {
             const keyboard = Main.keyboard._keyboard;
             if (keyboard?.__vibeosCloseHeld) {
                 keyboard.__vibeosCloseHeld = false;
+                if (this._heldForFocus && Main.inputMethod.currentFocus !== null)
+                    return;
                 close.call(keyboard);
             }
         };

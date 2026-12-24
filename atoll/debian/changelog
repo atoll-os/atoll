@@ -3,6 +3,8 @@ atoll (0.1.39) unstable; urgency=medium
   * Quick settings: the buttons for the sound output are gone. An arrow at the
     end of the volume slider opens the list, while there is more than one
     output and no call is on.
+  * Keyboard: it stays open when a swipe home is given up. It could close two
+    seconds later although the text field had the focus again.
   * A Bluetooth headset is in that list once, by its name, and no longer a
     second time as "Handsfree". A device for calls alone, as in a car, is
     still there.
