@@ -2,8 +2,9 @@
 # textintercept.sh: does GTK tell a text field somebody is in from a search entry that only takes what is typed elsewhere
 # in its window (key-capture-widget)? Both have the input method's focus. In a headless GNOME Shell a button has the
 # focus, then the entry by a tap, then the app gives it back to the button. The hint INHIBIT_OSK has to be there with the
-# button and not with the entry, and the on-screen keyboard is only up with the entry. A letter typed at the button still
-# arrives.
+# button and not with the entry, and the on-screen keyboard goes when the entry loses the focus. A letter typed at the
+# button still arrives. Only our shell opens the keyboard at the tap; with GNOME's, the test opens it
+# (textintercept-shell.js says why).
 #   EXPECT=broken  passes if the hint is never there and the keyboard stays: run it so against Debian's package first, or
 #                  a pass says nothing.
 #   GNOME_SHELL=/opt/gnome-mobile/bin/gnome-shell  the shell to use
@@ -16,7 +17,8 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 shell=${GNOME_SHELL:-gnome-shell}
 data=/usr/local/share:/usr/share
-case $shell in */gnome-mobile/*) data=${shell%/bin/*}/share:$data ;; esac
+came='up|opened'
+case $shell in */gnome-mobile/*) data=${shell%/bin/*}/share:$data came=up ;; esac
 
 mkdir "$t/home"
 mkdir -m 700 "$t/run"
@@ -33,9 +35,9 @@ grep -q '^done$' "$t/out" || { echo "  FAIL: the taps did not happen:"; cat "$t/
 got=$(grep -E '^(start|entered|left|text) ' "$t/out" | tr '\n' ',')
 echo "  $got"
 case ${EXPECT:-fixed} in
-broken) want='start not away,entered not up,left not up,text a,' ;;
-fixed) want='start has away,entered not up,left has away,text a,' ;;
+broken) want="start not away,entered not ($came),left not up,text a," ;;
+fixed) want="start has away,entered not ($came),left has away,text a," ;;
 *) echo "textintercept.sh: EXPECT is broken or fixed" >&2; exit 2 ;;
 esac
-[ "$got" = "$want" ] || { echo "  FAIL: expected $want"; exit 1; }
+echo "$got" | grep -qxE "$want" || { echo "  FAIL: expected $want"; exit 1; }
 echo "  ok: as expected (${EXPECT:-fixed})"
