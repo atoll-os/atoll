@@ -1,0 +1,36 @@
+# snapshot
+
+GNOME Camera from the [atoll-os/snapshot](https://github.com/atoll-os/snapshot) fork (GPL-3.0-or-later), built for
+Debian sid on arm64 and amd64. The fork is upstream's `51.0` plus the commits in its `PATCHES.md`: upright photos and
+videos, zoom with two fingers, a gallery whose buttons are at the thumb, undo for a deletion, swiping between photo,
+video and QR code, and a camera that is off when nobody sees the viewfinder. What changes and why, and what to try on a
+phone, is in the fork's `docs/atoll-mobile.md`.
+
+`build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
+against a sha256), with Debian's three patches, which fit it to Debian's crates. It adds a changelog entry and two build
+dependencies: the features `email` and `open_uri` of `ashpd`, for sharing a picture. The fork's unit tests run in the
+build. The package has Debian's name at Debian's version plus `+atollN`.
+
+A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll1`. `gnome-snapshot` is therefore in Atoll's apt pin
+(`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
+
+The camera role in `atoll/session/apps` names `gnome-snapshot` without a version, so an image takes Debian's until
+`atoll-apps` asks for this one.
+
+Not yet tested on a phone.
+
+## Build locally
+
+```sh
+podman run --rm -v "$PWD":/src:Z debian:sid sh /src/atoll/snapshot/build.sh /src/out
+```
+
+## The app with fingers
+
+The workflow also installs the amd64 deb and runs the fork's `tests/phone/run.sh`, from the source tarball: the app in a
+headless Mutter of 360x780 with a virtual touchscreen and two test cameras.
+
+## Release
+
+The tag `pkg/atoll-snapshot/<version>` (`VERSION` in `build.sh`) publishes the deb, `SHA256SUMS` and the source tarball
+as a GitHub release.
