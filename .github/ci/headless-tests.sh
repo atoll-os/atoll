@@ -32,11 +32,13 @@ run() { # NAME COMMAND...
 	n=$1
 	shift
 	echo "::group::$n"
-	"$@"
+	# no test takes 5 minutes; one that hangs (a GNOME Shell that stands still) must not hold the job for 6 hours
+	timeout -k 10 "${TEST_LIMIT:-600}" "$@"
 	rc=$?
 	echo "::endgroup::"
 	case $rc in
 	0) passed=$((passed + 1)) ;;
+	124 | 137) failed="$failed $n"; echo "::error::$n hung and was stopped" ;;
 	77) skipped=$((skipped + 1)); echo "$n: skipped" ;;
 	*) failed="$failed $n"; echo "::error::$n failed ($rc)" ;;
 	esac
