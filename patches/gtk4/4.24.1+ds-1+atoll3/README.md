@@ -50,6 +50,30 @@ built for arm64 and amd64.
 Not filed; [#279](https://github.com/atoll-os/atoll/issues/279) is the text for the first patch, [#299](https://github.com/atoll-os/atoll/issues/299) for the others. Whether a newer GTK has it fixed was not looked
 at. Drop this set once Debian's GTK passes the tests below.
 
+### Upstream (GTK, file by hand): the on-screen keyboard is asked for without a commit
+
+`gtk_im_context_wayland_activate_osk_with_event()` (`gtk/gtkimcontextwayland.c`) sends `show_input_panel` and no `commit`.
+text-input-v3 says of `commit` that it "must be issued after any changes to apply them". mutter 51.0 keeps the request until the
+next commit, and none comes while nothing is typed: a tap into a field opens no
+keyboard. mutter-mobile opens it at once, so our phones are not affected, and no patch here changes it.
+
+`WAYLAND_DEBUG=client` of GTK 4.24.1, a finger on an entry. The commit when it goes down is for the focus; the request follows
+when it lifts, and the next commit is 1.2 s later, when the test takes the focus away:
+
+```
+[22:16:36.405971] wl_touch#7.down(2, 124313016, wl_surface#42, 288, 200.00000000, 131.00000000)
+[22:16:36.406287]  -> zwp_text_input_v3#53.set_cursor_rectangle(125, 115, 0, 32)
+[22:16:36.406294]  -> zwp_text_input_v3#53.commit()
+[22:16:36.407362] zwp_text_input_v3#53.done(3)
+[22:16:36.465858] wl_touch#7.up(3, 124313077, 288)
+[22:16:36.465990]  -> zwp_text_input_v3#53.show_input_panel()
+[22:16:37.666029]  -> zwp_text_input_v3#53.disable()
+[22:16:37.666032]  -> zwp_text_input_v3#53.commit()
+```
+
+A `zwp_text_input_v3_commit()` after the request should be enough; not tried. `textintercept.sh` opens the keyboard itself with
+GNOME's shell for this reason.
+
 ## Test
 
 [`atoll/patched-packages/tests/texthandle.sh`](../../../atoll/patched-packages/tests/texthandle.sh) drags the handle in a
