@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-contacts.git
-COMMIT=06bee07b8873d7e20eb76d7744d4f58d585a2b62
+COMMIT=03d80d289bad82629466415d1f86a0dddfcbcdf2
 DEBIAN=51.0-1
 DEBIAN_SHA=0d4d9daabe13363bde750410ca1d8b267f79739ab9977564a6c86bae2162de33
-VERSION=51.0-1+atoll1
+VERSION=51.0-1+atoll2
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -66,7 +66,8 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Sections by letter, search and add at the bottom edge of a narrow window.\n'
 	printf '  * Pull the list down to sync online address books.\n'
 	printf '  * Labels of numbers and addresses show in every language.\n'
-	printf '  * Invisible characters no longer get into phone numbers.\n\n'
+	printf '  * Invisible characters no longer get into phone numbers.\n'
+	printf '  * Calls can hand over a number to save, and open the first contact, too.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
