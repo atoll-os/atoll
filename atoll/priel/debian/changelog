@@ -1,3 +1,12 @@
+priel (0.0.8-1) unstable; urgency=medium
+
+  * Atoll: Priel 0.0.8: a menu sheet and a pane glide to a new height instead
+    of jumping, the pinned header shows the right section after rows come or
+    go above it, and a pane keeps the focus when a breakpoint applies.
+    priel_pinned_header_scroll_to_section () is new.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 24 Dec 2026 20:18:36 +0100
+
 priel (0.0.7-1) unstable; urgency=medium
 
   * Atoll: Priel 0.0.7: an open menu sheet follows its menu, a pane's dialog
