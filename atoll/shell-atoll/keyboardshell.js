@@ -3,10 +3,10 @@
 // a window whose desktop file says X-Vibeos-Keyboard=overlay or whose app claimed the keys. In VibeOS that is
 // extension/service.js, which Atoll does not run (shell@vibeos stays off, and it brings the whole phone look); this is
 // the keyboard's part of it and nothing else, so an app that works with VibeOS's shell works in Atoll unchanged
-// (atoll-os/atoll#1).
+// (atoll-os/atoll#1). TakeVolumeKeys is on the same interface, and volumekeys.js's.
 //
 // The slides are keyboardmotion.js, the claims keyboardclaims.js, which app's window is one of these keyboardoverlays.js:
-// copies of VibeOS's (GPL-2.0-or-later, as each says). The interface XML below is service.js's for these three members;
+// copies of VibeOS's (GPL-2.0-or-later, as each says). The interface XML below is service.js's for these members;
 // atoll/tests/keyboard-shell.sh checks them on the bus.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -28,6 +28,10 @@ export const INTERFACE_XML = `<node>
       <arg type="s" name="app_id" direction="in"/>
       <arg type="b" name="on" direction="in"/>
     </method>
+    <method name="TakeVolumeKeys">
+      <arg type="s" name="app_id" direction="in"/>
+      <arg type="b" name="take" direction="in"/>
+    </method>
     <signal name="KeyboardMotion">
       <arg type="i" name="from"/>
       <arg type="i" name="to"/>
@@ -40,6 +44,7 @@ export const INTERFACE_XML = `<node>
 
 export class KeyboardShell {
     constructor() {
+        this.volumeKeys = null;         // volumekeys.js's VolumeKeys while it runs
         this._overlap = 0;
         this._sizedKeyboard = null;
         this._sizedWindow = null;
@@ -74,6 +79,14 @@ export class KeyboardShell {
     HandleKeyboardAsync([appId, on], invocation) {
         this._claims.handle(appId, on, invocation);
         invocation.return_value(null);
+    }
+
+    TakeVolumeKeysAsync([appId, take], invocation) {
+        if (this.volumeKeys) {
+            this.volumeKeys.take(appId, take, invocation).catch(logError);
+            return;
+        }
+        invocation.return_dbus_error('org.freedesktop.DBus.Error.NotSupported', 'The volume keys cannot be taken');
     }
 
     // service.js's _updateOverlap: the keys' top edge against the bottom of the window in front, measured again

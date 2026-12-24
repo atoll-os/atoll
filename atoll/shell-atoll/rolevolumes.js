@@ -26,6 +26,7 @@ import {addAcceleratorFilter} from './accelerators.js';
 
 export const ROLE_SINK = /^input\.loopback\.sink\.role\./;
 export const KEY = 'current.role-based.volume.control';
+const RINGING = /\.(ringtone|alarm)$/;
 const RETRY_S = 3;
 
 // gnome-settings-daemon's plugins/media-keys: the step of a precise key, in percent, and the keys' XKB keycodes (evdev + 8)
@@ -161,6 +162,11 @@ export class RoleVolumes {
     get stream() {
         const name = this._metadata.name;
         return name ? this._roleSinks().find(s => s.name === name) ?? null : null;
+    }
+
+    // the ringtone or an alarm sounds: its volume is the one to be changed now
+    get ringing() {
+        return RINGING.test(this._metadata.name ?? '');
     }
 
     _sync() {
