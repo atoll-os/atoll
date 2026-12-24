@@ -89,14 +89,14 @@ Seen in the container, sorted by how much they are in the way.
 
 | # | What | App or part | Effort |
 | --- | --- | --- | --- |
-| B1 | The keyboard stays open after the search is left: Software to another tab or into an app, Contacts from a result to its page. The focus is on something that is no text field. The same without Atoll's extension | shell, mutter or GTK; cause not found | medium |
-| B2 | The keyboard opens although nobody tapped a field: Weather's places, Calls' Contacts (3 of 3), Settings going back to the list, Web's tab overview, Contacts after deleting (2 of 2; the toast then lies over the search entry). In Weather it stays closed without Atoll's extension, so there it is rule 5: the entry gets the focus on opening. The others were not traced | the apps | small each |
+| B1 | The keyboard stays open after the search is left: Software to another tab or into an app, Contacts from a result to its page. The same without Atoll's extension. Cause, traced in Contacts: `gtk_search_entry_set_key_capture_widget ()` ("just type to search"). GTK's text field then listens on the whole page with its own input context, so text input counts as on wherever the focus is on that page. Without that call the keyboard closes. Software was not traced | GTK, once for all apps: atoll-os/atoll#328 | done, once that is merged and built |
+| B2 | The keyboard opens although nobody tapped a field: Contacts after deleting (2 of 2; the toast then lies over the search entry), Weather's places, Calls' Contacts (3 of 3), Settings going back to the list, Web's tab overview. In Contacts the cause is that of B1. Calls and Weather make the same call, but were not tried without it; Settings and Web were not looked at | GTK, as B1 | look again after B1 |
 | B3 | Contacts: a swipe to the left opens the contact, as a tap would (3 of 3). Calls did the same towards a side that had no action | Priel: `SwipeBin` does not claim a touch towards a side without an action (`prepare_directions`), so the row takes it for a tap. [priel#49](https://github.com/atoll-os/priel/issues/49) | small |
-| B4 | Calculator sideways: the keypad is outside the window | Calculator (Debian's) | medium |
+| B4 | Calculator sideways: the keypad is outside the window. Patch: `patches/gnome-calculator/`, in no build yet | Calculator (Debian's) | done, once it is built |
 | B5 | The camera question of the desktop portal is in English on a German system, and stays above all other apps when the app that asked is gone. Seen with Camera and Decoder, both killed by the test | shell or portal | small to medium |
 | B6 | Calendar's undo toast covers "New Event" and "Today" | Calendar | small |
-| B7 | A white strip around the home bar under dark apps in the light style: Console, Loupe, Camera, Showtime | shell | small |
-| B8 | Calls: the main menu button has no accessible name | Calls | small |
+| B7 | A white strip around the home bar under dark apps in the light style: Console, Loupe, Camera, Showtime. The strip had the color of the system's style; it takes that of the app in atoll-os/gnome-shell-mobile#44 | shell | done, once that is merged and built |
+| B8 | Calls: the main menu button has no accessible name. Fixed in atoll-os/calls#17 | Calls | done, once it is built |
 | B9 | Not translated: "Close" in Calendar's event sheet, "Search shortcuts" in Web | Calendar, Web | small |
 | B10 | Files: pulling down with a finger draws a selection rectangle | Files | small |
 | B11 | A text cursor in the contact's name, sometimes in the event's title | Contacts, Calendar | small |
