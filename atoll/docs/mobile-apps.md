@@ -54,7 +54,7 @@ Pictures, not in git: `/var/tmp/atoll-mobile-apps/doc/` has `calls-clocks.png`, 
 
 ## In every app
 
-- **Small keys**: buttons in header bars are 34x34 px. Atoll wants 48.
+- **Small keys**: buttons in header bars are 34x34 px. Atoll wants 44 (see [app-patterns.md](app-patterns.md)).
 - **The top edge**: menu, "+" and search sit there, out of the thumb's reach. Web and Files have their bar at the
   bottom.
 - **Menus**: popovers with narrow rows and keyboard shortcuts.
