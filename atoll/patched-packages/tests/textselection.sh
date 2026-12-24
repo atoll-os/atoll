@@ -10,6 +10,8 @@
 #                  the text is also right above the on-screen keyboard; Debian's does not tell popups about its keys.
 #   CASES="..."    only these cases
 #   PICTURES=DIR   screenshots of the cases with no room; DARK=1: with GTK's dark theme
+# "the drags did not happen" with nothing printed by the app: GNOME Shell was up before it had loaded the script, and never
+# called run(). About one start in 60 did that in a container; init() in the scripts takes care of it.
 # Needs gnome-shell, gjs, dbus-daemon and gir1.2-gtk-4.0.
 set -eu
 ulimit -c 0
