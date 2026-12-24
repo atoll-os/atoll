@@ -93,6 +93,12 @@ async function test() {
     check('C a key ticks once again', n === 1, `${n}`);
 }
 
+// GNOME Shell connects to the end of its start only once this file is loaded. If the start was faster, it never calls run()
+export function init() {
+    if (!Main.layoutManager._startingUp)
+        run().catch(logError).finally(() => global.context.terminate());
+}
+
 export async function run() {
     try {
         await test();

@@ -58,6 +58,12 @@ async function keyboardDown(w) {
     await sleep(500);
 }
 
+// GNOME Shell connects to the end of its start only once this file is loaded. If the start was faster, it never calls run()
+export function init() {
+    if (!Main.layoutManager._startingUp)
+        run().catch(logError).finally(() => global.context.terminate());
+}
+
 export async function run() {
     try {
         new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.applications'}).set_boolean('screen-keyboard-enabled', true);

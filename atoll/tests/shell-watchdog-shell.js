@@ -33,6 +33,12 @@ function block(seconds) {
         ;
 }
 
+// GNOME Shell connects to the end of its start only once this file is loaded. If the start was faster, it never calls run()
+export function init() {
+    if (!Main.layoutManager._startingUp)
+        run().catch(logError).finally(() => global.context.terminate());
+}
+
 export async function run() {
     if (!Main.screenShield?._phoneCalls) {
         say('SKIP no phone calls in this shell: not GNOME Shell Mobile');
