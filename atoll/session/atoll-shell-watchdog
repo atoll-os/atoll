@@ -6,9 +6,12 @@
 #   before  if it did so MAX times within the last WINDOW seconds, the next shell is watched only once the first of
 #           those is WINDOW seconds ago: GNOME_SHELL_WATCHDOG_DELAY_SEC in the unit's EnvironmentFile
 #
+# In a machine that is only emulated (qemu without KVM; the image tests boot such a one) no shell is watched: its start alone
+# can keep the main loop busy for more than a minute.
+#
 # The times are the kernel's uptime with the boot's id, not the clock's: a phone's clock can jump after the start.
 #
-# For its test: ATOLL_WATCHDOG_STATE, ATOLL_WATCHDOG_ENV, ATOLL_UPTIME, ATOLL_BOOT_ID.
+# For its test: ATOLL_WATCHDOG_STATE, ATOLL_WATCHDOG_ENV, ATOLL_UPTIME, ATOLL_BOOT_ID, ATOLL_VIRT.
 set -eu
 WINDOW=600
 MAX=2
@@ -28,6 +31,11 @@ recent() {
 case ${1:-} in
 before)
 	rm -f "$env"
+	if [ "${ATOLL_VIRT-$(systemd-detect-virt --vm 2>/dev/null || true)}" = qemu ]; then
+		echo "GNOME_SHELL_WATCHDOG_SEC=0" > "$env"
+		echo "atoll-shell-watchdog: an emulated machine: this shell is not watched" >&2
+		exit 0
+	fi
 	set -- $(recent)
 	[ $# -ge $MAX ] || exit 0
 	delay=$((WINDOW - (now - $1)))

@@ -45,7 +45,7 @@ echo boot-2 > "$t/boot-2"
 at() {
 	echo "$2.50 1.00" > "$t/uptime"
 	SERVICE_RESULT=${4:-} ATOLL_WATCHDOG_STATE="$t/state/times" ATOLL_WATCHDOG_ENV="$t/env" ATOLL_UPTIME="$t/uptime" \
-		ATOLL_BOOT_ID="$t/$1" "$helper" "$3" 2>> "$t/log" || fail "$3 at $2 s: exit $?"
+		ATOLL_BOOT_ID="$t/$1" ATOLL_VIRT="${virt:-none}" "$helper" "$3" 2>> "$t/log" || fail "$3 at $2 s: exit $?"
 }
 # starts BOOT SECONDS EXPECTED WHAT: what the next shell gets
 starts() {
@@ -70,6 +70,10 @@ starts boot-1 720 GNOME_SHELL_WATCHDOG_DELAY_SEC=180 "the second and a third wit
 starts boot-2 720 "" "a new boot starts at nought"
 printf 'rubbish\nboot-2 x\nboot-2 99999\n' > "$t/state/times"
 starts boot-2 730 "" "a damaged file does no harm"
+virt=qemu
+starts boot-2 740 GNOME_SHELL_WATCHDOG_SEC=0 "an emulated machine: not watched"
+virt=kvm
+starts boot-2 750 "" "a virtual machine with KVM: watched"
 grep -q 'is not watched for 390 s' "$t/log" && ok "the journal says so" || fail "nothing in the journal"
 
 [ $FAILS = 0 ] || { echo "$FAILS failed"; exit 1; }
