@@ -10,10 +10,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-clocks.git
-COMMIT=e45f8e2d396666ac3a839be23531327e603f4729
+COMMIT=7880d3e7d64cb40b06c5597a13f85e6dfda2e7c1
 DEBIAN=51.0-1
 DEBIAN_SHA=f4a97ee74faef93013a41ba4a65dd47e304a348b9cee7af28efb2604804ae245
-VERSION=51.0-1+atoll7
+VERSION=51.0-1+atoll8
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -78,7 +78,7 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 mv debian/changelog.new debian/changelog
 printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dautostart=true -Dpriel=enabled\n' >> debian/rules
 echo etc/xdg/autostart >> debian/gnome-clocks.install
-sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.3),/' debian/control
+sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.6),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file
