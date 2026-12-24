@@ -30,15 +30,57 @@ atoll (0.1.39) unstable; urgency=medium
   * atoll-updates: a tap on the notification opens Updates in Software.
   * atoll-updates: updates that are only not downloaded yet are no longer
     called held back.
-  * An app in front can ask for the volume keys, as a camera does for its
+  * An app in front can ask for the volume keys, as Camera does for its
     shutter. They stay the volume's on the lock screen, during a call and
     while a call or an alarm rings.
   * OnePlus 6T: no app can use the chip's video encoder any more. Its firmware
     could stall the phone's storage when a recording ended, and only a hard
     switch-off helped. Videos are recorded in software. Playing them is
     unchanged.
+  * Dialogs and menus have room above the on-screen keyboard, the battery icon
+    also shows a weak charger, and the keyboard no longer gets stuck after two
+    quick swipes down (with atoll-mobile-shell 51.2.mobile.8-0+atoll19).
+  * The on-screen keyboard only comes up for a text field, no longer where a
+    window merely takes typed keys for its search, as in Weather, Calls,
+    Contacts, Software, Settings and Web's tabs. It also closes when you leave
+    a search (with GTK 4.24.1+ds-1+atoll3).
+  * Calls 51.1-1+atoll7: contacts by letter with favorites first and a search
+    at the bottom edge, a count of missed calls, and "Add Contact" in the
+    details of a call (with Contacts 51.0-1+atoll2). A finger that slides over
+    a call button in a list or on the dial pad no longer calls.
+  * Calls: numbers can be blocked, in the details of a call or a contact. Such
+    a call is declined without a sound and only shows in the history. For two
+    hours after an emergency call nobody is declined.
+  * Web 51.3-1+atoll5: text you select on a page with a finger has handles at
+    its ends, and a bar to copy it, select all or search for it. Pulling down
+    reloads only when the page itself does not use the touch, as a map does.
+    Closing a tab right after opening the overview no longer ends Web.
+  * Every file has an app that opens it: Loupe for pictures, Papers for PDFs,
+    Text Editor for text, Showtime for videos and Gapless for music. They are
+    recommended, so you can remove each of them.
+  * Loupe 51.2-1+atoll1, Papers 51.1-2+atoll1 and Text Editor 51.0-1+atoll1
+    fit a phone. In a narrow window Loupe has share and trash at the bottom,
+    and its crop page shows Save in German. Papers has search, the page number
+    and zoom at the bottom. Text Editor's list of recent files is no longer
+    cut off.
+  * Files 51.0.1-3+atoll3: menus are sheets on a phone, and renaming opens one.
+  * Clocks 51.0-1+atoll8 and Calendar 51.0-1+atoll3: times are set with a time
+    picker. In Calendar the end of an event moves along with its start.
+  * Weather 50.0-3+atoll2: the places are a sheet, and the search no longer
+    lists a city's weather station as well.
+  * Maps 51.2-1+atoll2: a place, a route and the results of a search are in a
+    sheet that follows the finger, with the map usable beside it. The search
+    starts with favorites and the places you looked at last.
+  * Camera 51.0-2+atoll1: zoom with two fingers, swipe between photo, video
+    and QR code, a gallery to zoom, share and delete with undo, and pictures
+    that are upright however you hold the phone. The volume keys take the
+    picture too.
+  * Menus and sheets glide to a new height instead of jumping (with Priel
+    0.0.8-1).
+  * Settings 51.1-2+atoll8: Keyboard has switches for the auto-correction and
+    for the full stop after two spaces.
 
- -- Pascal Garber <pascal@artandcode.studio>  Thu, 24 Dec 2026 13:30:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Fri, 25 Dec 2026 11:00:00 +0100
 
 atoll (0.1.38) unstable; urgency=medium
 

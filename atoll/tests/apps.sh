@@ -83,7 +83,8 @@ done
 r=$(field atoll-apps Recommends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | sed '/^$/d' | sort -u)
 for p in $(cat "$t/viewers"); do
 	echo "$r" | grep -qx "$p" && ok "atoll-apps recommends $p" || fail "atoll-apps does not recommend $p (viewer row)"
-	grep -q "^pkg $p " "$here/../image/system-packages.atoll" && ok "the image installs $p" || fail "system-packages.atoll lacks $p: system.sh installs no Recommends"
+	cat "$here/../image/system-packages.atoll" "$here/../image/archive-builds.atoll" | grep -q "^pkg $p " && ok "the image installs $p" ||
+		fail "neither system-packages.atoll nor archive-builds.atoll has $p: system.sh installs no Recommends"
 done
 extra=$(echo "$r" | grep -vxF -f "$t/viewers" | tr '\n' ' ')
 [ "$extra" = "gstreamer1.0-libav " ] && ok "besides the viewers: gstreamer1.0-libav" || fail "other Recommends: $extra"
