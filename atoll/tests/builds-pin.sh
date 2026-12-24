@@ -32,7 +32,7 @@ EP=51.3-1+atoll3
 NA=51.0.1-3+atoll3
 VT=0.84.3-2+atoll1
 KG=51.0-2+atoll1
-PG=51.0-2+atoll1
+PG=51.0-2+atoll2
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
 echo "atoll-builds.pref ($PREF)"
