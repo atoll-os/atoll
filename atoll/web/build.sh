@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=43d5f2b35aa5009bab5a46279774ba39a604335e
+COMMIT=823fad599caef4066e046b4980048c155dcbb7f1
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
-VERSION=51.3-1+atoll4
+VERSION=51.3-1+atoll5
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
