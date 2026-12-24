@@ -60,6 +60,7 @@ FORKS="gnome-clocks=51.0-1+atoll7=51.0-1+b1 gnome-weather=50.0-3+atoll2=50.0-4 g
 	gnome-software=51.1-1+next202612241335=51.1-2
 	gnome-control-center=1:51.1-2+atoll8=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll8=1:51.1-3"
+FORKS="$FORKS gnome-snapshot=51.0-2+atoll1=51.0-2+b1"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
 repo debian Debian xdg-desktop-portal-gnome=51.0-2+b1 xdg-desktop-portal-gnome=51.1-1
 # a version after Debian's rebuild, as AGENTS.md has it for new builds (gjs-tests stands for any pinned package)
