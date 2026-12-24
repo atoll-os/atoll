@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-calendar.git
-COMMIT=a91a198fd1f2fa4baeefb7c97a7b5cf8709379c0
+COMMIT=675c8dc7cda4d4fa99bc48affbe86773299a7fa3
 DEBIAN=51.0-1
 DEBIAN_SHA=6e0f8ffd3d44f45b240f46527187eb4ba3b53cd5f74e00b986f0a352fee9414c
-VERSION=51.0-1+atoll2
+VERSION=51.0-1+atoll3
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -58,7 +58,7 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 [ -z "$(cat debian/patches/series 2> /dev/null)" ] || { echo "Debian patches $DEBIAN: they may clash with ours, look" >&2; exit 1; }
 
 # Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the time picker
-# out. 0.0.6 is the first whose picker stays visible above an on-screen keyboard
+# out. 0.0.7 is the first whose picker can hand Enter to its dialog (activates-default)
 {
 	printf 'gnome-calendar (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Calendar for a phone (atoll-os/gnome-calendar, PATCHES.md).\n'
@@ -74,7 +74,7 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 mv debian/changelog.new debian/changelog
 grep -q '^override_dh_auto_configure' debian/rules && { echo "Debian's rules changed: they configure themselves" >&2; exit 1; }
 printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n' >> debian/rules
-sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.6),/' debian/control
+sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.7),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file
