@@ -2,13 +2,14 @@ name: Maps
 
 # GNOME Maps (the atoll-os/gnome-maps fork) built from a pinned commit in a Debian sid container, for arm64 and amd64
 # (atoll/maps/build.sh does the build).
-#   pull request  builds the debs, installs each in a fresh container and starts it
+#   pull request  builds the debs, installs each in a fresh container, with the Priel it was built with, and starts it
 #   tag pkg/atoll-maps/<version>   (<version> is VERSION in build.sh) publishes the debs, SHA256SUMS and the source
 #                                       tarball (the GPL asks for it) as the tag's GitHub release
 on:
   pull_request:
     paths:
       - "atoll/maps/**"
+      - "atoll/priel/**"
       - ".github/workflows/maps.yml"
   push:
     tags: ["pkg/atoll-maps/**"]
@@ -85,7 +86,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: out
+        # Priel's packages have a release of their own (pkg/atoll-priel)
         run: |
+          rm -rf priel
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
             --notes "GNOME Maps (the gnome-maps fork) built from the pinned commit of atoll/maps/build.sh at $GITHUB_SHA, by the Maps workflow. The tarball is the source of this package (the GPL asks for it)." \
