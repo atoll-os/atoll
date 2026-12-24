@@ -71,18 +71,18 @@ is "the mobile shell's mutter, older than the fix; VibeOS's build with the highe
 # GTK has no pin: Atoll's build comes over Debian's same version, and any newer one of Debian's replaces it
 # behind: the second report, "SOURCE BUILD SID PACKAGES;" for each row
 behind() { awk -F' [|] ' '/^\| / && !/^\| (Source|---)/ { sub(/^\| /, "", $1); sub(/ \|$/, "", $4); printf "%s %s %s %s; ", $1, $2, $3, $4 }' "$t/behind"; }
-GTK="libgtk-4-1=4.24.1+ds-1+atoll1=gtk4 libgtk-4-common=4.24.1+ds-1+atoll1=gtk4"
+GTK="libgtk-4-1=4.24.1+ds-1+atoll2=gtk4 libgtk-4-common=4.24.1+ds-1+atoll2=gtk4"
 repo gtk Atoll $GTK
 debian libgtk-4-1=4.24.1+ds-1=gtk4 libgtk-4-common=4.24.1+ds-1=gtk4
 tracker 'x,1,S  F,1.0,'
 is "GTK: Atoll's build over Debian's same version" "$(watch)$(behind)" ""
 [ ! -s "$t/behind" ] && ok "nothing replaced: an empty report" || fail "the second report: $(cat "$t/behind")"
 debian libgtk-4-1=4.24.1+ds-1+b1=gtk4 libgtk-4-common=4.24.1+ds-1=gtk4
-is "GTK: a rebuild of Debian's" "$(watch)$(behind)" "gtk4 4.24.1+ds-1+atoll1 4.24.1+ds-1+b1 libgtk-4-1; "
+is "GTK: a rebuild of Debian's" "$(watch)$(behind)" "gtk4 4.24.1+ds-1+atoll2 4.24.1+ds-1+b1 libgtk-4-1; "
 debian libgtk-4-1=4.24.2+ds-1=gtk4 libgtk-4-common=4.24.2+ds-1=gtk4
 tracker 'gtk4,0,S  F,4.24.2+ds-1,'
 is "GTK: a newer version of Debian's, with a security fix a phone then has" "$(watch)$(behind)" \
-	"gtk4 4.24.1+ds-1+atoll1 4.24.2+ds-1 libgtk-4-1 libgtk-4-common; "
+	"gtk4 4.24.1+ds-1+atoll2 4.24.2+ds-1 libgtk-4-1 libgtk-4-common; "
 repo gtk Atoll $GTK modemmanager-dev=1.24.2-2+atoll1=modemmanager
 debian modemmanager-dev=1.24.2-3=modemmanager
 is "a package the pin of its source does not name" "$(watch)$(behind)" ""

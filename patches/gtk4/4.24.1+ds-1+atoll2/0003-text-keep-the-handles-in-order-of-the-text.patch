@@ -1,0 +1,55 @@
+Description: text: Keep the handles in order of the text
+ The first handle has the role of the start and the second one the role
+ of the end of the selection, but they moved the insert mark and the
+ selection bound. With the insert mark behind the bound, as after a
+ double tap, each handle moved the other end, and the check that keeps
+ them from passing each other pushed it to the wrong side.
+ .
+ Sort the two ends where the handles are placed and dragged.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktext.c b/gtk/gtktext.c
+index 96ae162..1881447 100644
+--- a/gtk/gtktext.c
++++ b/gtk/gtktext.c
+@@ -4972,6 +4972,13 @@ gtk_text_handle_dragged (GtkTextHandle *handle,
+   cursor_pos = priv->current_pos;
+   selection_bound_pos = priv->selection_bound;
+ 
++  /* The handles are the start and the end, wherever the cursor is */
++  if (cursor_pos > selection_bound_pos)
++    {
++      cursor_pos = priv->selection_bound;
++      selection_bound_pos = priv->current_pos;
++    }
++
+   tmp_pos = gtk_text_find_position (self, x + priv->scroll_offset);
+ 
+   if (handle == priv->text_handles[TEXT_HANDLE_CURSOR])
+diff --git a/gtk/gtktextview.c b/gtk/gtktextview.c
+index 65fb820..09b1d58 100644
+--- a/gtk/gtktextview.c
++++ b/gtk/gtktextview.c
+@@ -5447,6 +5447,10 @@ gtk_text_view_handle_dragged (GtkTextHandle *handle,
+   gtk_text_buffer_get_iter_at_mark (buffer, &bound,
+                                     gtk_text_buffer_get_selection_bound (buffer));
+ 
++  /* The handles are the start and the end, wherever the insert mark is */
++  if (gtk_text_handle_get_role (priv->text_handles[TEXT_HANDLE_CURSOR]) != GTK_TEXT_HANDLE_ROLE_CURSOR)
++    gtk_text_iter_order (&cursor, &bound);
++
+   /* Leave a line only when the finger is well past its edge, so that the
+    * cursor does not go back and forth between two lines
+    */
+@@ -5600,6 +5604,8 @@ gtk_text_view_update_handles (GtkTextView *text_view)
+       else if (gtk_text_iter_compare (&cursor, &bound) != 0)
+         {
+           /* Selection mode */
++          gtk_text_iter_order (&cursor, &bound);
++
+           gtk_text_view_set_handle_position (text_view,
+                                              priv->text_handles[TEXT_HANDLE_CURSOR],
+                                              &cursor);

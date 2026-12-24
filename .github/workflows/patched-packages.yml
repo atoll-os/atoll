@@ -120,7 +120,7 @@ jobs:
           else
             echo "::warning::sid has xdg-desktop-portal-gnome $(dpkg-query -W -f '${Version}' xdg-desktop-portal-gnome), not $v: the width test runs on the build only"
           fi
-      - name: The handle of Debian's GTK jumps
+      - name: The handles of Debian's GTK jump and get lost
         if: matrix.source == 'gtk4'
         run: |
           # as for gjs: a newer version in sid says nothing about the patch
@@ -128,6 +128,7 @@ jobs:
           v=$(awk '$1 == "gtk4" { print $2 }' atoll/patched-packages/sets.list)
           if [ "$(dpkg-query -W -f '${source:Version}' libgtk-4-1)" = "$v" ]; then
             EXPECT=jumps sh atoll/patched-packages/tests/texthandle.sh
+            EXPECT=broken sh atoll/patched-packages/tests/textselection.sh
           else
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
@@ -162,13 +163,14 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/xdg-desktop-portal-gnome_*.deb
           dpkg-query -W xdg-desktop-portal-gnome
           sh atoll/patched-packages/tests/portal-width.sh
-      - name: The handle stays under the finger
+      - name: The handles stay under the finger and adjust a selection
         if: matrix.source == 'gtk4'
         run: |
           # libgtk-4-common is of Architecture: all, so the amd64 build has none; Debian's of the same version does
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/libgtk-4-1_*.deb ./out/gir1.2-gtk-4.0_*.deb
           dpkg-query -W libgtk-4-1
           sh atoll/patched-packages/tests/texthandle.sh
+          sh atoll/patched-packages/tests/textselection.sh
       - name: Checksums
         working-directory: out
         run: sha256sum *.deb > SHA256SUMS && cat SHA256SUMS
