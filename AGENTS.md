@@ -19,6 +19,12 @@ when this repository is checked out there.
   `Atoll: merge VibeOS <version>` at every VibeOS release, before other work that day.
 - Atoll's packages are their own Debian source package in `atoll/` (`atoll/debian/`), so VibeOS's
   `debian/control` never needs a change. A new Atoll package is a binary package there.
+- A build of a Debian package (`atoll/patched-packages/sets.list`, an app's `build.sh`) has Debian's
+  version plus `+atollN`. Where sid has a rebuild of that version (`+bN`, the highest of arm64 and
+  amd64), ours goes after it: `51.0-1+b1+atoll3`, not `51.0-1+atoll3`. `+b1` sorts after `+atoll3`,
+  and `unattended-upgrades` never goes down a version, whatever the pin says: a phone with Debian's
+  `+b1` would keep it. The pin (`atoll-builds.pref`) keeps a later `+b2` away. `DEBIAN` and the source
+  stay `51.0-1`: a rebuild has no source of its own. No package is built anew only for this.
 - `shell@atoll` and VibeOS's `shell@vibeos` are never enabled together: both patch the same
   places of the shell. `shell@atoll` imports nothing from `shell@vibeos`; a module it needs is
   copied into `atoll/shell-atoll/`, with a note of its origin.

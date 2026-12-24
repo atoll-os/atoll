@@ -57,10 +57,14 @@ repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
 repo debian Debian gnome-console=51.0-2+b1
 # the forks whose version has nothing special: Debian's next rebuild (+b1), or its next version for Architecture: all
 FORKS="gnome-clocks=51.0-1+atoll7=51.0-1+b1 gnome-weather=50.0-3+atoll2=50.0-4 gnome-maps=51.2-1+atoll1=51.2-1+b1
+	gnome-software=51.1-1+next202612241335=51.1-2
 	gnome-control-center=1:51.1-2+atoll8=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll8=1:51.1-3"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
 repo debian Debian xdg-desktop-portal-gnome=51.0-2+b1 xdg-desktop-portal-gnome=51.1-1
+# a version after Debian's rebuild, as AGENTS.md has it for new builds (gjs-tests stands for any pinned package)
+RB=51.0-1+b1+atoll3
+repo debian Debian gjs-tests=51.0-1+b1 gjs-tests=51.0-1+b2
 SUITE=experimental
 repo experimental Debian libwebkitgtk-6.0-4=2.55.1-1 libjavascriptcoregtk-6.0-1=2.55.1-1
 SUITE=
@@ -76,6 +80,7 @@ repo atoll Atoll libvte-2.91-gtk4-0="$VT"
 repo atoll Atoll gnome-console="$KG"
 for f in $FORKS; do repo atoll Atoll "${f%=*}"; done
 repo atoll Atoll xdg-desktop-portal-gnome="$PG"
+repo atoll Atoll gjs-tests="$RB"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -179,6 +184,16 @@ for f in $FORKS; do
 	root "$p-nopref"; status "$p-nopref" install "$p" "$our"
 	want "$p without the file: Debian's $deb (why the pin)" "$(upgrade "$p-nopref")" "$p $deb;"
 done
+
+for v in 51.0-1+b1 51.0-1+atoll2; do
+	root "rb-$v" "$PREF"; status "rb-$v" install gjs-tests "$v"
+	want "$v installed: $RB comes" "$(upgrade "rb-$v")" "gjs-tests $RB;"
+	dpkg --compare-versions "$RB" gt "$v" && ok "as an upgrade, which unattended-upgrades needs" || bad "$RB is not newer than $v"
+done
+root rb-ours "$PREF"; status rb-ours install gjs-tests "$RB"
+want "$RB installed: it stays, Debian's 51.0-1+b2 does not come" "$(upgrade rb-ours)" ""
+root rb-nopref; status rb-nopref install gjs-tests "$RB"
+want "without the file: Debian's next rebuild (why the pin)" "$(upgrade rb-nopref)" "gjs-tests 51.0-1+b2;"
 
 root mu-held "$PREF"; status mu-held hold libmutter-51-0 51.0-3+gp1
 want "VibeOS's mutter +gp1 held: the hold stays until it is lifted" "$(upgrade mu-held)" ""
