@@ -23,6 +23,15 @@ arch=$(dpkg --print-architecture)
 # the fork's tests run in the build (dh_auto_test), under Xvfb as in Debian's rules
 export DEB_BUILD_OPTIONS="parallel=${JOBS:-$(nproc)}"
 log() { echo "build.sh: $*"; }
+# failed: the output of the tests that failed, which the end of the log may not have
+failed() {
+	awk 'function put() { if (bad) printf "%s", block; block = ""; bad = 0 }
+		/^=+ *[0-9]+\/[0-9]+ *=+$/ { put(); on = 1 }
+		/^Summary of Failures:/ { put(); on = 0 }
+		on { block = block $0 "\n" }
+		on && /^result: / && !/exit status (0|77)$/ { bad = 1 }
+		END { put() }' "$1" | tail -200
+}
 t0=$(date +%s)
 
 export DEBIAN_FRONTEND=noninteractive
@@ -101,7 +110,7 @@ s=$(date +%s)
 # not as root: a test of upstream's expects that it may not delete everything
 chmod 755 "$W"; mkdir "$W/home"; chown -R nobody:nogroup "$W"
 setpriv --reuid nobody --regid nogroup --clear-groups env HOME="$W/home" \
-	dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
+	dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { failed "$W/build.txt" >&2; tail -20 "$W/build.txt" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min; tests: $(grep -E "^(Ok|Fail|Skipped):" "$W/build.txt" | tr -s " \n" " ")"
 
 for p in "epiphany-browser_${VERSION}_$arch" "epiphany-browser-data_${VERSION}_all"; do
