@@ -1,23 +1,25 @@
 // outputs-shell.sh's automation script, inside a headless GNOME Shell in the atoll mode with a sound card that has a
-// loudspeaker, headphones, a headset on the loudspeaker's sink and an earpiece for calls.
-//   A  a button for each output, not for the earpiece or a role's sink; the one in use is checked; no arrow at the slider
-//   B  a tap: the sound that plays goes there, the button is checked, the slider has that output's volume; and back
-//   C  an output nothing is plugged into has no button; with one output there is no row
-//   D  in a call there is no row
-//   E  48 px high, inside the screen and no name cut, also with text at 150 %; right to left; icons; what a screen
-//      reader says
-//   F  names
-//   G  the extension off: GNOME's own list and arrow
-//   H  started before the shell puts the slider into the grid: the row comes with the slider, once; ended before that,
-//      nothing is left
+// loudspeaker, headphones, a headset on the loudspeaker's sink and an earpiece for calls, and made-up Bluetooth devices.
+//   A  the slider's list: the phone's outputs by short names, not the earpiece or a role's sink; the one in use is checked
+//   B  a tap on the arrow opens it, a tap on an output: the sound that plays goes there, the slider has that output's
+//      volume, the shade stays open; and back
+//   C  headphones nothing is plugged into are not there; with one output there is no arrow, and the slider is as long as
+//      any other
+//   D  a call: no arrow, and an open list closes
+//   E  the arrow is 48 px to a finger, reaches nothing else and moves nothing; also from right to left and with text at
+//      150 %, where no name is cut
+//   F  names; which two outputs are one Bluetooth device's
+//   G  Bluetooth: a headset for music and calls is there once, by its name, in either profile; a device for calls alone is
+//      there; two headsets of the same name are two
+//   H  the extension off: GNOME's own list and arrow
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {QuickSlider} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
@@ -49,15 +51,19 @@ const command = (...argv) => new Promise(resolve => {
 const card = line => command('sh', '-c', `echo "${line}" > "${bin}/../fifo"`);
 
 const extension = () => Main.extensionManager.lookup('shell@atoll');
-const outputs = () => {
+const part = name => {
     const {_parts: parts, _running: running} = extension().stateObj;
-    return parts[running.indexOf('outputs')]?.part;
+    return parts[running.indexOf(name)];
 };
 const slider = () => Main.panel.statusArea.quickSettings._volumeOutput._output;
-const buttons = () => outputs()?.row?.visible ? outputs().row.get_children() : [];
-const names = () => buttons().map(b => b.accessible_name).sort().join(', ');
-const checked = () => buttons().filter(b => b.checked).map(b => b.accessible_name).join(', ');
-const button = name => buttons().find(b => b.accessible_name === name);
+const arrow = () => slider()._menuButton;
+const items = () => [...slider()._deviceItems.values()].filter(i => i.visible);
+const item = name => items().find(i => i.label.text === name);
+const names = () => items().map(i => i.label.text).sort().join(', ');
+const isChecked = i => i._ornamentIcon.icon_name === 'ornament-check-symbolic';
+const checked = () => items().filter(isChecked).map(i => i.label.text).join(', ');
+const is = (list, active) => names() === list && (active === undefined || checked() === active);
+const found = () => `${names()}; checked: ${checked()}`;
 
 // what plays into the sink NAME, by PipeWire's links
 async function feeds(name) {
@@ -75,111 +81,146 @@ async function feeds(name) {
 async function test() {
     // Debian's shell has the extension off while it is locked, Atoll's has it on
     Main.screenShield.deactivate(false);
-    await until(() => !Main.screenShield.locked && Main.sessionMode.currentMode === 'atoll' && outputs(), 30000);
+    await until(() => !Main.screenShield.locked && Main.sessionMode.currentMode === 'atoll' && part('outputs')?.part, 30000);
     const mixer = getMixerControl();
     await until(() => mixer.get_sinks().length >= 5);
     await command('pactl', 'set-default-sink', 'speaker');
-    await until(() => names() === 'Headphones, Headset, Speaker' && checked() === 'Speaker');
-    check('A a button for each output, not for the earpiece or a role', names() === 'Headphones, Headset, Speaker', names());
-    check('A the slider\'s own list has the earpiece', [...slider()._deviceItems.keys()]
+    await until(() => is('Headphones, Headset, Speaker', 'Speaker'));
+    check('A the phone\'s outputs by their ports, not the earpiece or a role', is('Headphones, Headset, Speaker'), found());
+    check('A GNOME has the earpiece', [...slider()._deviceItems.keys()]
         .some(id => mixer.lookup_output_id(id)?.description === 'Earpiece'));
     check('A the one in use is checked', checked() === 'Speaker', checked());
-    check('A no arrow at the slider, the row right under it', !slider().menuEnabled &&
-        outputs().row.get_previous_sibling() === slider());
+    check('A an arrow', slider().menuEnabled && arrow().visible);
+    const icons = ['Speaker', 'Headphones', 'Headset'].map(n => item(n)?._icon.icon_name).join(' ');
+    check('A an icon each', icons === 'audio-speakers-symbolic audio-headphones-symbolic audio-headset-symbolic', icons);
     if (failures)
         return;
 
     const {menu} = Main.panel.statusArea.quickSettings;
     const finger = global.stage.context.get_backend().get_default_seat()
         .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
-    const show = async () => {
-        menu.open(false);
-        const {_parts: parts, _running: running} = extension().stateObj;
-        const shade = parts[running.indexOf('shadecollapse')];
-        if (shade?.active)      // GNOME Shell Mobile; Debian's shade is always whole
-            shade.expand();
-        await sleep(800);
-    };
-    const tap = async actor => {
+    menu.open(false);
+    if (part('shadecollapse')?.active)      // GNOME Shell Mobile; Debian's shade is always whole
+        part('shadecollapse').expand();
+    await sleep(800);
+    const place = actor => {
         const [x, y] = actor.get_transformed_position();
         const [w, h] = actor.get_transformed_size();
-        finger.notify_touch_down(GLib.get_monotonic_time(), 0, x + w / 2, y + h / 2);
+        return {x, y, w, h, right: x + w, bottom: y + h, middle: [x + w / 2, y + h / 2]};
+    };
+    const tap = async (x, y) => {
+        finger.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
         await sleep(60);
         finger.notify_touch_up(GLib.get_monotonic_time(), 0);
     };
-    await show();
+    const list = slider().menu;
+    const close = async () => {
+        list.close({animate: false});
+        await until(() => !list.actor.visible);
+    };
+    const open = async () => {
+        await tap(...place(arrow()).middle);
+        await until(() => list.isOpen);
+        await sleep(500);
+    };
+    const choose = async name => {
+        await open();
+        await tap(...place(item(name)).middle);
+        await until(() => checked() === name && !list.isOpen);
+        await sleep(500);
+    };
+    const plays = async (there, notThere) => {
+        for (let i = 0; i < 50 && !(await feeds(there) && !await feeds(notThere)); i++)
+            await sleep(100);
+        return await feeds(there) > 0 && await feeds(notThere) === 0;
+    };
+
     const music = Gio.Subprocess.new(['pw-cat', '--playback', '--raw', '--rate', '48000', '--channels', '1', '--format', 's16',
         '--media-role', 'Music', '/dev/zero'], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
-    for (let i = 0; i < 50 && !await feeds('speaker'); i++)
-        await sleep(100);
-    check('B music plays on the loudspeaker', await feeds('speaker') > 0 && await feeds('headphones') === 0);
-    await tap(button('Headphones'));
-    await until(() => checked() === 'Headphones' && slider().stream?.name === 'headphones');
-    for (let i = 0; i < 50 && !await feeds('headphones'); i++)
-        await sleep(100);
-    check('B a tap: it plays on the headphones', await feeds('headphones') > 0 && await feeds('speaker') === 0,
-        `headphones ${await feeds('headphones')}, loudspeaker ${await feeds('speaker')}`);
-    check('B the headphones are checked', checked() === 'Headphones', checked());
-    check('B the slider has their volume', slider().stream?.name === 'headphones', slider().stream?.name);
-    check('B the shade stays open', menu.isOpen);
-    await tap(button('Speaker'));
-    await until(() => checked() === 'Speaker' && slider().stream?.name === MEDIA);
-    for (let i = 0; i < 50 && !await feeds('speaker'); i++)
-        await sleep(100);
-    check('B and back, with media\'s volume', await feeds('speaker') > 0 && await feeds('headphones') === 0 &&
-        checked() === 'Speaker' && slider().stream?.name === MEDIA, `${checked()}, ${slider().stream?.name}`);
-    music.force_exit();
-    await tap(button('Headset'));
-    await until(() => checked() === 'Headset');
+    check('B music plays on the loudspeaker', await plays('speaker', 'headphones'));
+    await open();
+    check('B a tap on the arrow opens the list', list.isOpen && list._headerTitle.text === 'Sound Output', list._headerTitle.text);
+    await close();
+    await choose('Headphones');
+    check('B a tap on an output: it plays there', await plays('headphones', 'speaker'), found());
+    await until(() => slider().stream?.name === 'headphones');
+    check('B the slider has its volume', slider().stream?.name === 'headphones', slider().stream?.name);
+    check('B the list closes, the shade stays open', !list.isOpen && menu.isOpen);
+    await choose('Speaker');
+    await until(() => slider().stream?.name === MEDIA);
+    check('B and back, with media\'s volume', await plays('speaker', 'headphones') && slider().stream?.name === MEDIA,
+        `${checked()}, ${slider().stream?.name}`);
+    await choose('Headset');
     check('B another port of the same sink', checked() === 'Headset', checked());
-    await tap(button('Speaker'));
-    await until(() => checked() === 'Speaker');
+    await choose('Speaker');
+    const state = name => item(name).get_accessible().ref_state_set().contains_state(Atk.StateType.CHECKED);
+    check('B a screen reader hears which one is checked', state('Speaker') && !state('Headphones'));
 
-    // the shade must not be wider than the screen with larger text
-    const fits = () => {
-        const [left] = outputs().row.get_transformed_position();
-        const right = left + outputs().row.get_transformed_size()[0];
-        return buttons().every(b => {
-            const [x] = b.get_transformed_position();
-            const [w, h] = b.get_transformed_size();
-            return h >= 48 && w >= 48 && x >= left - 1 && x + w <= right + 1;
-        }) && left >= 0 && right <= global.stage.width;
+    // a tap at each corner of the 48 px, and one just before them
+    const corners = async rtl => {
+        const {x, right, middle: [, y]} = place(arrow());
+        const [from, to] = rtl ? [x + 1, x + 47] : [right - 47, right - 1];
+        const missed = [];
+        for (const at of [[from, y - 23], [to, y - 23], [from, y + 23], [to, y + 23]]) {
+            await tap(...at);
+            if (!await until(() => list.isOpen, 600))
+                missed.push(at.map(Math.round).join());
+            await close();
+        }
+        return missed.join(' ');
     };
-    // no name is cut
-    const whole = () => buttons().every(b => !b.child.get_last_child().clutter_text.get_layout().is_ellipsized());
-    const sizes = () => buttons().map(b => b.get_transformed_size().map(Math.round).join('x')).join(' ');
-    const place = name => button(name).get_transformed_position().map(Math.round);
-    check('E 48 px, inside the screen', fits() && whole(), sizes());
-    const [first, second] = buttons().map(b => b.accessible_name);
-    check('E two beside each other', place(first)[1] === place(second)[1] && place(first)[0] < place(second)[0]);
-    const direction = Clutter.TextDirection;
-    outputs().row.set_text_direction(direction.RTL);
+    const grid = () => menu._grid.get_children().filter(c => c.visible && c !== slider())
+        .map(c => place(c)).map(({x, y, w, h}) => [x, y, w, h].map(Math.round).join()).join(' ');
+    const withArrow = grid();
+    // the other actors a finger can hit
+    const others = () => [slider().slider, slider()._iconButton, ...menu._grid.get_children().filter(c => c.visible && c !== slider() && c.reactive)];
+    const apart = () => {
+        const target = place(part('outputs').part._target);
+        return others().every(other => {
+            const {x, y, right, bottom} = place(other);
+            return right <= target.x + 0.5 || x >= target.right - 0.5 || bottom <= target.y + 0.5 || y >= target.bottom - 0.5;
+        });
+    };
+    let missed = await corners(false);
+    check('E the arrow is 48 px to a finger', missed === '', missed);
+    check('E it covers nothing else', apart());
+    slider().set_text_direction(Clutter.TextDirection.RTL);
     await sleep(300);
-    check('E from right to left the first is on the right', place(first)[0] > place(second)[0]);
-    outputs().row.set_text_direction(direction.LTR);
+    check('E from right to left it is on the left', place(arrow()).x < place(slider().slider).x);
+    missed = await corners(true);
+    check('E and 48 px there', missed === '' && apart(), missed);
+    slider().set_text_direction(Clutter.TextDirection.LTR);
     const look = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     look.set_double('text-scaling-factor', 1.5);
     await sleep(800);
-    check('E and with text at 150 %, where a name needs the whole width', fits() && whole(), sizes());
+    missed = await corners(false);
+    check('E text at 150 %: 48 px', missed === '' && apart(), missed);
+    await open();
+    const whole = () => [...items().map(i => i.label), list._headerTitle].every(l =>
+        !l.clutter_text.get_layout().is_ellipsized() && place(l).x >= 0 && place(l).right <= global.stage.width);
+    check('E and no name is cut or outside the screen', whole());
+    await close();
     look.reset('text-scaling-factor');
-    await until(() => place(first)[1] === place(second)[1]);
-    check('E and two beside each other again', place(first)[1] === place(second)[1], sizes());
-    const icons = ['Speaker', 'Headphones', 'Headset'].map(n => button(n).child.get_first_child().icon_name).join(' ');
-    check('E an icon each', icons === 'audio-speakers-symbolic audio-headphones-symbolic audio-headset-symbolic', icons);
-    const states = name => button(name).get_accessible().ref_state_set();
-    check('E a screen reader hears radio buttons, one checked',
-        button('Speaker').get_accessible().get_role() === Atk.Role.RADIO_BUTTON &&
-        states('Speaker').contains_state(Atk.StateType.CHECKED) && !states('Headphones').contains_state(Atk.StateType.CHECKED));
+    await sleep(500);
 
     await card('available 2 0');
-    await until(() => names() === 'Headphones, Speaker');
-    check('C nothing plugged in: no button', names() === 'Headphones, Speaker', names());
+    await until(() => is('Headphones, Speaker'));
+    check('C nothing plugged in: not in the list', is('Headphones, Speaker'), found());
     await card('available 1 0');
-    await until(() => !outputs().row.visible);
-    check('C one output: no row and no arrow', !outputs().row.visible && !slider().menuEnabled, names());
+    await until(() => !slider().menuEnabled);
+    await sleep(300);
+    check('C one output: no arrow', !slider().menuEnabled && !arrow().visible && is('Speaker'), found());
+    const other = new QuickSlider({icon_name: 'display-brightness-symbolic', icon_reactive: true});
+    menu.addItem(other, 2);
+    await sleep(300);
+    const [own, their] = [slider(), other].map(s => place(s.slider));
+    check('C the slider is as long as another one', own.w === their.w && own.w > 0, `${own.w}, ${their.w}`);
+    other.destroy();
+    await sleep(300);
+    check('C and nothing else moved', grid() === withArrow && withArrow !== '', `${grid()} / ${withArrow}`);
     await card('available 1 1');
-    await until(() => names() === 'Headphones, Speaker');
-    check('C plugged in: they are back', names() === 'Headphones, Speaker', names());
+    await until(() => slider().menuEnabled);
+    check('C plugged in: they are back', is('Headphones, Speaker') && arrow().visible, found());
 
     // ModemManager's call, on the test's own system bus
     const MM = 'org.freedesktop.ModemManager1', path = `/${MM.replaceAll('.', '/')}`;
@@ -189,65 +230,105 @@ async function test() {
     await sleep(300);
     const signal = (name, type, value) => Gio.DBus.system.emit_signal(null, path, 'org.freedesktop.DBus.ObjectManager', name,
         new GLib.Variant(type, value));
+    await open();
     signal('InterfacesAdded', '(oa{sa{sv}})', [`${path}/Call/0`, {[`${MM}.Call`]: {State: new GLib.Variant('i', 4)}}]);
-    await until(() => !outputs().row.visible);
-    check('D in a call: no row', !outputs().row.visible && !slider().menuEnabled);
+    await until(() => !slider().menuEnabled);
+    check('D a call: no arrow, the open list closes', !arrow().visible && !list.isOpen);
     signal('InterfacesRemoved', '(oas)', [`${path}/Call/0`, [`${MM}.Call`]]);
-    await until(() => outputs().row.visible);
-    check('D afterwards it is back', names() === 'Headphones, Speaker', names());
+    await until(() => slider().menuEnabled);
+    check('D afterwards it is back', arrow().visible && is('Headphones, Speaker'), found());
     Gio.bus_unown_name(owner);
 
-    const {outputNames} = await import(`file://${extension().path}/outputs.js`);
+    const {handsfreePairs, outputNames} = await import(`file://${extension().path}/outputs.js`);
     const phone = {description: 'Speaker', origin: 'Built-in Audio', sink: 'alsa_output.platform-sound.HiFi__Speaker__sink'};
-    const head = {description: 'Headphones', origin: 'My Headset', sink: 'bluez_output.x.1'};
+    const head = {port: 'headset-output', description: 'Headphones', origin: 'My Headset', sink: 'bluez_output.x.1'};
     const usb = description => ({description, origin: 'USB Audio', sink: 'alsa_output.usb-x'});
     const called = (...devices) => outputNames(devices, s => s.toUpperCase()).join(', ');
-    check('F the phone\'s by its port, a headset by its name', called(phone, head) === 'SPEAKER, My Headset', called(phone, head));
-    check('F two of one device', called(phone, usb('Headphones'), usb('Line Out')) ===
-        'SPEAKER, HEADPHONES – USB Audio, Line Out – USB Audio', called(phone, usb('Headphones'), usb('Line Out')));
+    const named = (what, devices, expected) => check(`F ${what}`, called(...devices) === expected, called(...devices));
+    named('the phone\'s by its port, a headset by its name', [phone, head], 'SPEAKER, My Headset');
+    named('also while it has no sink', [{...head, sink: null}], 'My Headset');
+    named('two of one device', [phone, usb('Headphones'), usb('Line Out')],
+        'SPEAKER, HEADPHONES – USB Audio, Line Out – USB Audio');
+    named('two of the same name and kind', [head, phone, head], 'My Headset (1), SPEAKER, My Headset (2)');
+    const pairs = (...ports) => JSON.stringify([...handsfreePairs(ports.map(([id, port, origin = 'X']) => ({id, port, origin})))]);
+    const paired = (what, ports, expected) => check(`F ${what}`, pairs(...ports) === JSON.stringify(expected), pairs(...ports));
+    paired('a headset\'s two', [[1, 'headset-output'], [2, 'headset-hf-output']], [[2, 1]]);
+    paired('calls connected first', [[1, 'headset-hf-output'], [2, 'headset-output']], [[1, 2]]);
+    paired('calls alone', [[1, 'car-hf-output'], [2, '[Out] Speaker']], []);
+    paired('two devices', [[1, 'headset-output'], [2, 'headset-hf-output', 'Y']], []);
+    paired('one name, one of them for calls alone',
+        [[1, 'headset-hf-output'], [2, 'headset-output'], [3, 'headset-hf-output']], [[3, 2]]);
+    paired('a pair of LE Audio earbuds', [[1, 'headset-set-output'], [2, 'headset-hf-output']], [[2, 1]]);
 
-    const Outputs = outputs().constructor;
-    menu.close(false);
-    await Main.extensionManager.disableExtension('shell@atoll');
-    await until(() => slider().menuEnabled);
-    check('G off: GNOME\'s own arrow', slider().menuEnabled && !Object.hasOwn(slider(), '_sync'));
-
-    const {quickSettings} = Main.panel.statusArea;
-    const grid = menu._grid;
-    const own = slider();
-    const before = own.get_previous_sibling();
-    const takeOut = () => grid.remove_child(own);
-    const putIn = () => {
-        grid.insert_child_above(own, before);
-        grid.layout_manager.child_set_property(grid, own, 'column-span', 2);
+    const connect = async (name, kind, description) => {
+        const process = Gio.Subprocess.new([`${bin}/card`, name, kind, description],
+            Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE);
+        for (let i = 0; i < 50 && !(await command('pactl', 'list', 'short', 'cards')).includes(name); i++)
+            await sleep(100);
+        await command(`${bin}/sink`, `sink-${name}`, '0', '800', name);
+        return async line => {
+            if (line) {
+                process.get_stdin_pipe().write_all(`${line}\n`, null);
+            } else {
+                await command('pw-cli', 'destroy', `sink-${name}`);
+                process.force_exit();
+            }
+        };
     };
-    const make = () => new Outputs({mixer, quickSettings, calls: {active: false, onChanged: () => () => {}}, gettext: s => s});
-    const waits = () => GObject.signal_handler_find(own, {signalId: 'parent-set'}) !== 0;
-    const children = grid.get_n_children();
-    const indicators = quickSettings._indicators.get_n_children();
-    takeOut();
-    let early = make();
+    await card('available 1 0');
+    await until(() => is('Speaker'));
+    const headset = await connect('bluez_card.a', 'headset', 'My Headset');
+    await until(() => is('My Headset, Speaker', 'Speaker'));
+    check('G GNOME has it twice', [...slider()._deviceItems.keys()]
+        .filter(id => mixer.lookup_output_id(id)?.origin === 'My Headset').length === 2);
+    check('G a headset for music and calls: once, by its name', is('My Headset, Speaker', 'Speaker') && arrow().visible, found());
+    await choose('My Headset');
+    check('G chosen: it plays there', await plays('sink-bluez_card.a', 'speaker') && is('My Headset, Speaker', 'My Headset'), found());
+    const port = () => mixer.get_default_sink()?.get_port()?.port;
+    await headset('profile 1');
+    await until(() => port() === 'headset-hf-output');
     await sleep(300);
-    check('H no slider in the grid: it waits, and nothing runs', waits() && !early._idle && !early.row.get_parent());
-    putIn();
-    await until(() => early.row.get_parent());
-    check('H the row comes right under the slider', early.row.get_previous_sibling() === own && early.row.visible && !waits());
-    early.destroy();
-    const clean = () => grid.get_n_children() === children && quickSettings._indicators.get_n_children() === indicators &&
-        !waits() && !Object.hasOwn(own, '_sync') && own.menuEnabled;
-    check('H ended: nothing is left', clean());
-    takeOut();
-    early = make();
-    early.destroy();
-    putIn();
-    await sleep(300);
-    check('H ended before the slider came: nothing is left', clean());
-    takeOut();
-    early = make();
-    putIn();
-    early.destroy();
-    await sleep(300);
-    check('H ended right after it came: nothing is left', clean());
+    check('G in the profile for calls it is the same one', port() === 'headset-hf-output' &&
+        is('My Headset, Speaker', 'My Headset'), `${port()}: ${found()}`);
+    await open();
+    await tap(...place(item('My Headset')).middle);
+    await until(() => port() === 'headset-output');
+    check('G chosen there: back to music\'s profile', port() === 'headset-output' && checked() === 'My Headset', port());
+    await sleep(500);
+    await choose('Speaker');
+    music.force_exit();
+    const car = await connect('bluez_card.b', 'handsfree', 'Old Car');
+    await until(() => is('My Headset, Old Car, Speaker'));
+    check('G a device for calls alone is there', is('My Headset, Old Car, Speaker'), found());
+    await choose('Old Car');
+    check('G and can be chosen', mixer.get_default_sink()?.name === 'sink-bluez_card.b', mixer.get_default_sink()?.name);
+    await car('');
+    await until(() => is('My Headset, Speaker'));
+    const second = await connect('bluez_card.c', 'headset', 'My Headset');
+    await until(() => is('My Headset (1), My Headset (2), Speaker'));
+    check('G two of the same name are two', is('My Headset (1), My Headset (2), Speaker'), found());
+    const chosen = [];
+    for (const name of ['My Headset (1)', 'My Headset (2)', 'My Headset (1)']) {
+        // eslint-disable-next-line no-await-in-loop
+        await choose(name);
+        chosen.push(mixer.get_default_sink()?.name);
+    }
+    check('G and each its own', chosen.join() === 'sink-bluez_card.a,sink-bluez_card.c,sink-bluez_card.a', chosen.join());
+    await second('');
+    await headset('');
+    await until(() => is('Speaker', 'Speaker'));
+    check('G both gone: no arrow', is('Speaker', 'Speaker') && !arrow().visible, found());
+
+    menu.close(false);
+    const left = slider();
+    const inBox = arrow().get_parent().get_n_children();
+    await Main.extensionManager.disableExtension('shell@atoll');
+    await until(() => left.menuEnabled);
+    check('H off: GNOME\'s own list and arrow', left.menuEnabled &&
+        !['_sync', '_setActiveDevice'].some(name => Object.hasOwn(left, name)) &&
+        items().some(i => i.label.text === 'Earpiece') && items().length === left._deviceItems.size, names());
+    check('H and nothing left in the slider', arrow().get_parent().get_n_children() === inBox - 1 &&
+        arrow().child.get_children().every(c => !c.reactive));
 }
 
 let started = false;

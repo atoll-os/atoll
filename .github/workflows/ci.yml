@@ -126,7 +126,7 @@ jobs:
         run: |
           mkdir -p /run/systemd/seats
           sh atoll/tests/role-volumes-shell.sh
-      - name: outputs-shell.sh (where sound plays, chosen under the volume slider, on Debian's gnome-shell)
+      - name: outputs-shell.sh (where sound plays, chosen behind the volume slider's arrow, on Debian's gnome-shell)
         run: SHELL_MONITOR=800x1280 sh atoll/tests/outputs-shell.sh
       - name: geoclue-conf.sh on the package (where a position may come from, as the real GeoClue reads it)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/geoclue-conf.sh "$(ls atoll-location_*.deb)"
@@ -288,7 +288,7 @@ jobs:
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
-      - name: outputs-shell.sh (where sound plays, chosen under the volume slider)
+      - name: outputs-shell.sh (where sound plays, chosen behind the volume slider's arrow)
         run: sh atoll/tests/outputs-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: desktop-mode.sh (the phone's parts are left out on a computer)
         run: |

@@ -1,4 +1,4 @@
-/* media-volume-card NAME: a made-up built-in sound card in PipeWire, for media-volume.sh. It treats its routes as
+/* media-volume-card NAME [KIND DESCRIPTION]: a made-up built-in sound card in PipeWire, for media-volume.sh. It treats its routes as
  * PipeWire's own ALSA card does (spa/plugins/alsa/alsa-acp-device.c): a route has a volume and a mute, which are those
  * of the sink of its profile device; what is set with "save" says so when it is read; a new route has the volume the
  * sink had, until somebody sets one. The sinks are null sinks the test makes, with this card's device.id.
@@ -7,6 +7,11 @@
  *                     profile device 1 with the headphones (1), a sink of their own
  *   profile 1 "Voice Call (Earpiece, Mic)": device 0 with the earpiece (3)
  *   profile 2 "Voice Call (Mic, Speaker)": device 0 with the loudspeaker (0)
+ *
+ * KIND makes it a Bluetooth device's card instead, with the routes and profiles PipeWire gives one
+ * (spa/plugins/bluez5/bluez5-device.c, build_route()), all on profile device 0, for outputs-shell.sh:
+ *   headset           profile 0 "a2dp-sink" with "headset-output", 1 "headset-head-unit" with "headset-hf-output"
+ *   handsfree         a device for calls alone: profile 0 "headset-head-unit" with "handsfree-hf-output"
  *
  * Lines on stdin: "route N", "profile N", "available N 0|1" (whether something is plugged into route N; unknown before).
  * Each volume that is set goes to stdout, with the time in ms. The end of stdin takes the card away. */
@@ -29,23 +34,46 @@
 #include <spa/pod/iter.h>
 #include <spa/pod/parser.h>
 
-#define N_ROUTES 4
-#define N_PROFILES 3
+#define MAX_ROUTES 4
 #define MAX_NODES 16
 
-static const struct { const char *name, *type; int device, priority; } routes[N_ROUTES] = {
-  { "[Out] Speaker", "speaker", 0, 100 },
-  { "[Out] Headphones", "headphones", 1, 200 },
-  { "[Out] Headset", "headset", 0, 50 },
-  { "[Out] Earpiece", "handset", 0, 200 },
+struct route { const char *name, *description, *type; int device, priority, profiles; };       /* profiles: a bit each */
+struct profile { const char *name; int priority, devices; };
+static const struct kind {
+  const char *name;
+  unsigned n_routes, n_profiles;
+  struct route routes[MAX_ROUTES];
+  struct profile profiles[3];
+} kinds[] = {
+  { "built-in", 4, 3, {
+    { "[Out] Speaker", "Speaker", "speaker", 0, 100, 1 | 4 },
+    { "[Out] Headphones", "Headphones", "headphones", 1, 200, 1 },
+    { "[Out] Headset", "Headset", "headset", 0, 50, 1 },
+    { "[Out] Earpiece", "Earpiece", "handset", 0, 200, 2 },
+  }, { { "HiFi", 100, 2 }, { "Voice Call (Earpiece, Mic)", 2, 1 }, { "Voice Call (Mic, Speaker)", 1, 1 } } },
+  { "headset", 2, 2, {
+    { "headset-output", "Headphones", "headset", 0, 0, 1 },
+    { "headset-hf-output", "Handsfree", "headset", 0, 0, 2 },
+  }, { { "a2dp-sink", 16, 1 }, { "headset-head-unit", 1, 1 } } },
+  { "handsfree", 1, 1, {
+    { "handsfree-hf-output", "Handsfree (HFP)", "handsfree", 0, 0, 1 },
+  }, { { "headset-head-unit", 1, 1 } } },
 };
-static const struct { const char *name; int priority, devices; } profiles[N_PROFILES] = {
-  { "HiFi", 100, 2 }, { "Voice Call (Earpiece, Mic)", 2, 1 }, { "Voice Call (Mic, Speaker)", 1, 1 },
-};
+static const struct kind *kind = kinds;
 static bool
 in_profile (int route, int profile)
 {
-  return profile == 0 ? route <= 2 : profile == 1 ? route == 3 : route == 0;
+  return kind->routes[route].profiles & 1 << profile;
+}
+/* the route a profile starts with */
+static int
+first_route (int profile)
+{
+  int r = 0;
+
+  while (!in_profile (r, profile))
+    r++;
+  return r;
 }
 
 static struct pw_main_loop *loop;
@@ -58,7 +86,7 @@ static struct spa_param_info params[N_PARAMS] = {
   { SPA_PARAM_EnumRoute, SPA_PARAM_INFO_READ }, { SPA_PARAM_Route, SPA_PARAM_INFO_READWRITE },
 };
 static int profile;
-static enum spa_param_availability available[N_ROUTES];
+static enum spa_param_availability available[MAX_ROUTES];
 static struct { int route; float volume; bool mute, save; } devices[2] = { { 0, 1.0f }, { 1, 1.0f } };
 static struct { uint32_t id; int device; struct pw_node *proxy; struct spa_hook hook; } nodes[MAX_NODES];
 static uint32_t card_id = SPA_ID_INVALID;
@@ -93,7 +121,7 @@ apply (int device)
 
   clock_gettime (CLOCK_MONOTONIC, &now);
   printf ("%lld %d %s %.4f %s%s\n", (long long) now.tv_sec * 1000 + now.tv_nsec / 1000000, device,
-          routes[devices[device].route].name, devices[device].volume, devices[device].mute ? "muted" : "on",
+          kind->routes[devices[device].route].name, devices[device].volume, devices[device].mute ? "muted" : "on",
           devices[device].save ? " save" : "");
   fflush (stdout);
   for (int i = 0; i < MAX_NODES; i++)
@@ -126,18 +154,18 @@ build_profile (struct spa_pod_builder *b, uint32_t id, int p)
 
   spa_pod_builder_push_object (b, &f[0], SPA_TYPE_OBJECT_ParamProfile, id);
   spa_pod_builder_add (b, SPA_PARAM_PROFILE_index, SPA_POD_Int (p), SPA_PARAM_PROFILE_name,
-      SPA_POD_String (profiles[p].name), SPA_PARAM_PROFILE_description, SPA_POD_String (profiles[p].name),
-      SPA_PARAM_PROFILE_priority, SPA_POD_Int (profiles[p].priority),
+      SPA_POD_String (kind->profiles[p].name), SPA_PARAM_PROFILE_description, SPA_POD_String (kind->profiles[p].name),
+      SPA_PARAM_PROFILE_priority, SPA_POD_Int (kind->profiles[p].priority),
       SPA_PARAM_PROFILE_available, SPA_POD_Id (SPA_PARAM_AVAILABILITY_unknown), 0);
   spa_pod_builder_prop (b, SPA_PARAM_PROFILE_classes, 0);
   spa_pod_builder_push_struct (b, &f[1]);
   spa_pod_builder_int (b, 1);
   spa_pod_builder_push_struct (b, &f[2]);
   spa_pod_builder_string (b, "Audio/Sink");
-  spa_pod_builder_int (b, profiles[p].devices);
+  spa_pod_builder_int (b, kind->profiles[p].devices);
   spa_pod_builder_string (b, "card.profile.devices");
   spa_pod_builder_push_array (b, &f[3]);
-  for (int i = 0; i < profiles[p].devices; i++)
+  for (int i = 0; i < kind->profiles[p].devices; i++)
     spa_pod_builder_int (b, i);
   spa_pod_builder_pop (b, &f[3]);
   spa_pod_builder_pop (b, &f[2]);
@@ -152,24 +180,24 @@ build_route (struct spa_pod_builder *b, uint32_t id, int r, int device)
 
   spa_pod_builder_push_object (b, &f[0], SPA_TYPE_OBJECT_ParamRoute, id);
   spa_pod_builder_add (b, SPA_PARAM_ROUTE_index, SPA_POD_Int (r),
-      SPA_PARAM_ROUTE_direction, SPA_POD_Id (SPA_DIRECTION_OUTPUT), SPA_PARAM_ROUTE_name, SPA_POD_String (routes[r].name),
-      SPA_PARAM_ROUTE_description, SPA_POD_String (routes[r].name + strlen ("[Out] ")),
-      SPA_PARAM_ROUTE_priority, SPA_POD_Int (routes[r].priority),
+      SPA_PARAM_ROUTE_direction, SPA_POD_Id (SPA_DIRECTION_OUTPUT), SPA_PARAM_ROUTE_name, SPA_POD_String (kind->routes[r].name),
+      SPA_PARAM_ROUTE_description, SPA_POD_String (kind->routes[r].description),
+      SPA_PARAM_ROUTE_priority, SPA_POD_Int (kind->routes[r].priority),
       SPA_PARAM_ROUTE_available, SPA_POD_Id (available[r]), 0);
   spa_pod_builder_prop (b, SPA_PARAM_ROUTE_info, 0);
   spa_pod_builder_push_struct (b, &f[1]);
   spa_pod_builder_int (b, 1);
   spa_pod_builder_string (b, "port.type");
-  spa_pod_builder_string (b, routes[r].type);
+  spa_pod_builder_string (b, kind->routes[r].type);
   spa_pod_builder_pop (b, &f[1]);
   spa_pod_builder_prop (b, SPA_PARAM_ROUTE_profiles, 0);
   spa_pod_builder_push_array (b, &f[1]);
-  for (int p = 0; p < N_PROFILES; p++)
+  for (unsigned p = 0; p < kind->n_profiles; p++)
     if (in_profile (r, p))
       spa_pod_builder_int (b, p);
   spa_pod_builder_pop (b, &f[1]);
   spa_pod_builder_prop (b, SPA_PARAM_ROUTE_devices, 0);
-  spa_pod_builder_array (b, sizeof (int32_t), SPA_TYPE_Int, 1, &routes[r].device);
+  spa_pod_builder_array (b, sizeof (int32_t), SPA_TYPE_Int, 1, &kind->routes[r].device);
   if (device >= 0) {
     float volumes[2] = { devices[device].volume, devices[device].volume };
     uint32_t map[2] = { SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR };
@@ -197,7 +225,7 @@ enum_params (void *object, int seq, uint32_t id, uint32_t start, uint32_t max, c
 
     switch (id) {
       case SPA_PARAM_EnumProfile:
-        if (i >= N_PROFILES)
+        if (i >= kind->n_profiles)
           return 0;
         result.param = build_profile (&b, id, i);
         break;
@@ -207,12 +235,12 @@ enum_params (void *object, int seq, uint32_t id, uint32_t start, uint32_t max, c
         result.param = build_profile (&b, id, profile);
         break;
       case SPA_PARAM_EnumRoute:
-        if (i >= N_ROUTES)
+        if (i >= kind->n_routes)
           return 0;
         result.param = build_route (&b, id, i, -1);
         break;
       case SPA_PARAM_Route:
-        if (i >= (uint32_t) profiles[profile].devices)
+        if (i >= (uint32_t) kind->profiles[profile].devices)
           return 0;
         result.param = build_route (&b, id, devices[i].route, i);
         break;
@@ -232,7 +260,7 @@ set_profile (int p)
     return;
   profile = p;
   /* new sinks: nothing of the old volume is left */
-  devices[0].route = p == 1 ? 3 : 0;
+  devices[0].route = first_route (p);
   devices[0].volume = devices[1].volume = 0.5f;
   devices[0].mute = devices[1].mute = devices[0].save = devices[1].save = false;
   changed (PROFILE);
@@ -252,7 +280,7 @@ set_param (void *object, uint32_t id, uint32_t flags, const struct spa_pod *para
     return -EINVAL;
   if (id == SPA_PARAM_Profile) {
     if (spa_pod_parse_object (param, SPA_TYPE_OBJECT_ParamProfile, NULL, SPA_PARAM_PROFILE_index, SPA_POD_Int (&index)) < 0
-        || index < 0 || index >= N_PROFILES)
+        || index < 0 || (unsigned) index >= kind->n_profiles)
       return -EINVAL;
     set_profile (index);
     return 0;
@@ -262,8 +290,8 @@ set_param (void *object, uint32_t id, uint32_t flags, const struct spa_pod *para
   if (spa_pod_parse_object (param, SPA_TYPE_OBJECT_ParamRoute, NULL, SPA_PARAM_ROUTE_index, SPA_POD_Int (&index),
           SPA_PARAM_ROUTE_device, SPA_POD_Int (&device), SPA_PARAM_ROUTE_props, SPA_POD_OPT_Pod (&props),
           SPA_PARAM_ROUTE_save, SPA_POD_OPT_Bool (&save)) < 0
-      || index < 0 || index >= N_ROUTES || device < 0 || device >= profiles[profile].devices
-      || routes[index].device != device || !in_profile (index, profile))
+      || index < 0 || (unsigned) index >= kind->n_routes || device < 0 || device >= kind->profiles[profile].devices
+      || kind->routes[index].device != device || !in_profile (index, profile))
     return -EINVAL;
   devices[device].route = index;
   devices[device].save = save;
@@ -354,15 +382,15 @@ on_stdin (void *data, int fd, uint32_t mask)
     pw_main_loop_quit (loop);
     return;
   }
-  if (sscanf (line, "route %d", &n) == 1 && n >= 0 && n < N_ROUTES) {
+  if (sscanf (line, "route %d", &n) == 1 && n >= 0 && (unsigned) n < kind->n_routes) {
     /* the jack: the port changes, the sink keeps its volume until somebody sets the new route's */
-    devices[routes[n].device].route = n;
-    devices[routes[n].device].save = false;
+    devices[kind->routes[n].device].route = n;
+    devices[kind->routes[n].device].save = false;
     changed (ROUTE);
     emit_info ();
-  } else if (sscanf (line, "profile %d", &n) == 1 && n >= 0 && n < N_PROFILES) {
+  } else if (sscanf (line, "profile %d", &n) == 1 && n >= 0 && (unsigned) n < kind->n_profiles) {
     set_profile (n);
-  } else if (sscanf (line, "available %d %d", &n, &on) == 2 && n >= 0 && n < N_ROUTES) {
+  } else if (sscanf (line, "available %d %d", &n, &on) == 2 && n >= 0 && (unsigned) n < kind->n_routes) {
     available[n] = on ? SPA_PARAM_AVAILABILITY_yes : SPA_PARAM_AVAILABILITY_no;
     changed (ENUM_ROUTE);
     changed (ROUTE);
@@ -380,10 +408,18 @@ main (int argc, char **argv)
   static struct spa_hook proxy_hook;
 
   pw_init (&argc, &argv);
+  for (size_t i = 0; argc > 3 && i < SPA_N_ELEMENTS (kinds); i++)
+    if (strcmp (kinds[i].name, argv[2]) == 0)
+      kind = &kinds[i];
   spa_hook_list_init (&hooks);
   device.iface = SPA_INTERFACE_INIT (SPA_TYPE_INTERFACE_Device, SPA_VERSION_DEVICE, &methods, &device);
   props = pw_properties_new (PW_KEY_MEDIA_CLASS, "Audio/Device", PW_KEY_DEVICE_API, "alsa", "device.bus", "platform",
                              PW_KEY_DEVICE_NAME, argc > 1 ? argv[1] : "card", NULL);
+  if (kind != kinds) {
+    pw_properties_set (props, PW_KEY_DEVICE_API, "bluez5");
+    pw_properties_set (props, "device.bus", "bluetooth");
+    pw_properties_set (props, PW_KEY_DEVICE_DESCRIPTION, argv[3]);
+  }
   loop = pw_main_loop_new (NULL);
   core = pw_context_connect (pw_context_new (pw_main_loop_get_loop (loop), NULL, 0), NULL, 0);
   proxy = core ? pw_core_export (core, SPA_TYPE_INTERFACE_Device, &props->dict, &device, 0) : NULL;
