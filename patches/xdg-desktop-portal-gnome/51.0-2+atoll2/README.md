@@ -1,4 +1,4 @@
-# xdg-desktop-portal-gnome 51.0-2+atoll1
+# xdg-desktop-portal-gnome 51.0-2+atoll2
 
 Debian's xdg-desktop-portal-gnome 51.0-2 and one patch. It draws the dialogs apps ask for through the portal: Open With, sharing
 the screen, access to a device.
@@ -27,7 +27,9 @@ The print dialog is GTK's own and stays 779 px wide.
 In a wide window the dialogs look as before, except that a long sentence wraps where it made the dialog wider, and Capture Input
 has a flat header bar.
 
-Known limit: in German at 150 %, on the page with the options of a screenshot, the button on the right covers part of Cancel.
+On the page with the options of a screenshot the button on the right gets shorter where the text is long (German: from 100 %).
+Its whole text is the heading below it. In +atoll1 it covered part of Cancel there. The test below does not open this page; it was
+checked by picture in German at 100 % and 150 %.
 
 ## Upstream
 
