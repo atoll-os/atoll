@@ -40,6 +40,8 @@ jobs:
         run: sh atoll/tests/archive-keyring.sh "$(ls atoll-archive-keyring_*_all.deb)"
       - name: builds-pin.sh (Atoll's builds over VibeOS's pin, apt's resolver)
         run: sh atoll/tests/builds-pin.sh
+      - name: automation-init.sh (every script for GNOME Shell runs when the shell starts faster than it loads)
+        run: sh atoll/tests/automation-init.sh
       - name: background.sh (GNOME's wallpaper over VibeOS's parallax set)
         run: sh atoll/tests/background.sh
       - name: screen-lock.sh (GNOME's screen lock on, after a minute, over VibeOS's lock-enabled=false)
