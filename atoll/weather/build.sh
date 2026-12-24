@@ -11,12 +11,12 @@ set -eu
 # the libraries). DEBIAN is the Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is
 # used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-weather.git
-COMMIT=b2aa074264542abe5ea1a35a0b8e7d9c00cf309d
+COMMIT=a67fc8fd7adcfb4dbba26e345ddc4ce410397ab8
 DEBIAN=50.0-3
 DEBIAN_SHA=7ce70a7a828fcfdaf3df4a52362d383814dbc7ac76184dc88aec9998a7c1cade
-VERSION=50.0-3+atoll2
-# the oldest Priel that has all of what the fork uses (AdaptivePane as a popover)
-PRIEL=0.0.6
+VERSION=50.0-3+atoll3
+# the oldest Priel that has all of what the fork uses (AdaptivePane:initial-focus)
+PRIEL=0.0.7
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
