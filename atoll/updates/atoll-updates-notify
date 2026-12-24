@@ -48,7 +48,7 @@ def waiting(state):
 
 def left_out(state):
     """What stays as it is, as sentences"""
-    held, unfixed = len(state.get("held", [])), len(state.get("unfixed", []))
+    held, unfixed, later = (len(state.get(key, [])) for key in ("held", "unfixed", "undownloaded"))
     text = []
     if held:
         text.append(ngettext("%d package is held back: its update does not fit the others yet.",
@@ -56,6 +56,9 @@ def left_out(state):
     if unfixed:
         text.append(ngettext("%d package stays without its security fix for now.",
                              "%d packages stay without their security fixes for now.", unfixed) % unfixed)
+    if later:
+        text.append(ngettext("%d more update is not downloaded yet.", "%d more updates are not downloaded yet.",
+                             later) % later)
     return text
 
 
@@ -106,7 +109,7 @@ def choose(state, seen, now, boot):
     last = state.get("last", {}).get("time", 0)
     if state.get("installing"):
         return _("Installing system updates"), _("No suspend and no shutdown until this is done."), None
-    if outdated(state):
+    if outdated(state) or state.get("looking"):
         return None
     if last > seen.get("last", 0):
         seen.update(last=last, offered=now, count=0)

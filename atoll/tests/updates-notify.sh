@@ -71,8 +71,12 @@ said 5 Reboot
 echo "the package's fixed parts"
 p=$src/org.atoll.system-update.policy
 x() { xmllint --nonet --noent --xpath "string($1)" "$p" 2> /dev/null; }
-v="$(x //allow_any) $(x //allow_inactive) $(x //allow_active) $(x //annotate)"
-[ "$v" = "no no yes /usr/libexec/atoll-updates-start" ] && ok "polkit: $v" || fail "polkit: $v"
+for a in org.atoll.system-update=start org.atoll.system-update.look=look; do
+	q="//action[@id='${a%=*}']"
+	v="$(x "$q//allow_any") $(x "$q//allow_inactive") $(x "$q//allow_active") $(x "$q/annotate")"
+	[ "$v" = "no no yes /usr/libexec/atoll-updates-${a#*=}" ] && ok "polkit, ${a%=*}: $v" || fail "polkit, ${a%=*}: $v"
+done
+[ "$(x 'count(//action)')" = 2 ] && ok "polkit: no other action" || fail "polkit: $(x 'count(//action)') actions"
 grep -q '^WakeSystem=' "$src/atoll-updates-check.timer" && fail "the timer wakes the phone" || ok "the timer does not wake the phone"
 grep -qx 'Persistent=true' "$src/atoll-updates-check.timer" && ok "a missed time is caught up with" || fail "the timer is not persistent"
 desktop-file-validate "$src/org.atoll.SystemUpdate.desktop" && ok "the desktop file" || fail "the desktop file"
@@ -80,7 +84,7 @@ desktop-file-validate "$src/org.atoll.SystemUpdate.desktop" && ok "the desktop f
 mkdir "$t/units"; cp "$src"/*.service "$src"/*.timer "$src"/*.path "$t/units/"
 rm "$t/units/org.atoll.SystemUpdate.service"
 sed -i 's|^ExecStart=/usr/libexec/[a-z-]*|ExecStart=/bin/true|; s|^ExecStart=/usr/bin/gapplication|ExecStart=/bin/true|' "$t/units"/*.service
-w=$(cd "$t/units" && systemd-analyze verify --man=no --recursive-errors=no ./atoll-updates-check.timer ./atoll-updates-check.service \
+w=$(cd "$t/units" && systemd-analyze verify --man=no --recursive-errors=no ./atoll-updates-check.timer ./atoll-updates-check.service ./atoll-updates-look.service \
 	./atoll-updates-count.path ./atoll-updates-count.service ./atoll-updates-install.service ./atoll-updates-repair.service 2>&1 | grep atoll-updates || true)
 w="$w$(cd "$t/units" && systemd-analyze verify --user --man=no --recursive-errors=no ./atoll-updates-notify.path ./atoll-updates-notify.service 2>&1 |
 	grep atoll-updates || true)"

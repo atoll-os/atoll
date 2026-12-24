@@ -6,6 +6,9 @@
   newer versions of installed packages from the signed archives apt is set up with. The person in front of the phone
   may do that without a password, as PackageKit's org.freedesktop.packagekit.system-update has it; an ssh login or a
   session in the background may not.
+
+  "Check for Updates" in Settings is the same with atoll-updates-look and atoll-updates-look.service: the package lists
+  are fetched and the updates downloaded, nothing is installed.
 -->
 <policyconfig>
   <vendor>Atoll</vendor>
@@ -20,5 +23,16 @@
       <allow_active>yes</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/atoll-updates-start</annotate>
+  </action>
+
+  <action id="org.atoll.system-update.look">
+    <description>Look for system updates</description>
+    <message>Authentication is required to look for system updates</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/atoll-updates-look</annotate>
   </action>
 </policyconfig>
