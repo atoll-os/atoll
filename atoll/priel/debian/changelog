@@ -1,3 +1,11 @@
+priel (0.0.7-1) unstable; urgency=medium
+
+  * Atoll: Priel 0.0.7: an open menu sheet follows its menu, a pane's dialog
+    follows the height of its content and says what gets the focus, and Enter
+    in the time picker can press the dialog's default button.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 24 Dec 2026 13:54:07 +0100
+
 priel (0.0.6-1) unstable; urgency=medium
 
   * Atoll: Priel 0.0.6: PrielAdaptivePane as a popover, and the time picker
