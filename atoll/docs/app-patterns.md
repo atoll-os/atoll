@@ -10,22 +10,26 @@ everywhere. The keyboard, the main menu, the size of the header buttons and the 
 
 They hold for a narrow window (a phone held upright). A wide window keeps GNOME's desktop pattern.
 
-1. **Main menu**: Priel's `MenuSheet`, titled "Main Menu", no keyboard shortcuts beside the entries. Order: the app's own
-   entries, Preferences, Keyboard Shortcuts, Help, About. The button has an accessible name.
-2. **Touch targets**: 48x48 px, never under 44, header bars included. The picture on the button may be smaller.
+1. **Main menu**: always a sheet, Priel's `MenuSheet`, titled "Main Menu" ("Hauptmenü") in every app. No column of shortcuts, and no
+   "Keyboard Shortcuts" entry. Order: the app's own entries, Preferences, Help, About. An entry that is off is left out
+   where it is only noise (Files: Undo and Redo). The button has an accessible name.
+2. **Touch targets**: at least 44x44 px. A header bar button keeps GNOME's look of 34 px and is 44 px for the finger, so all header
+   bars are 46 px high. CSS alone does that: a transparent border and `background-clip: padding-box`
+   ([priel#50](https://github.com/atoll-os/priel/issues/50) has the rule and the measurements).
 3. **Bottom bar**: two to five places as `Adw.ViewSwitcherBar`, icon and text. A bar of actions may be icons alone; each has an
    accessible name. No label is cut at normal text size: use a shorter word.
-4. **Search**: where looking something up is what the app is opened for, the entry is always visible at the bottom, above
-   the keyboard when it is open. Elsewhere it is a button that opens an entry over the full width. Never a small entry
-   beside the title.
+4. **Search**: where it is the main way through the app, the entry is at the bottom, at the thumb (Contacts, Calls, Maps, Web;
+   Software has its tab). Elsewhere it is a button at the top that opens a search bar over the full width, never an entry squeezed
+   into the header bar. Leaving it empty closes it. Opening a result closes the keyboard.
 5. **Keyboard**: it opens when the person taps an entry or a search button, and not when a page or a sheet opens. Do not
    give an entry the focus on opening (`shell-atoll/oskfocus.js` opens the keys for a field focused after a tap). It
    closes when the entry leaves the screen.
 6. **Sheets**: title in the middle, round close button on the right. A handle only where the sheet has several heights.
    Swiping down and Back close it.
-7. **Editors**: a sheet with Cancel on the left, the title, and the confirming button on the right, named by what it does
-   (Save, Add). If the title does not fit between them, leave the title out. Ask only if something typed would be lost.
-8. **Swiping a row**: to the right contacts someone (blue), to the left deletes (red, trash can). A side without an
+7. **Editors**: Cancel on the left and Save on the right of the header bar ("Add" for something new), the right one highlighted
+   (`suggested-action`). The same words in every app, and no second way at the bottom. If the title does not fit between them, leave
+   the title out. Ask only if something typed would be lost.
+8. **Swiping a row**: to the right writes a message (blue), to the left deletes (red, trash can), with undo. A side without an
    action does nothing; it is never a tap. No second delete button in the row.
 9. **Long press**: the row's menu, as a sheet with 48 px rows. Selecting several starts with a long press only where that is the main
    use (Files); elsewhere there is a "Select" button.
@@ -36,12 +40,12 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
     loading shows a spinner, never nothing.
 13. **Pull to refresh**: `RefreshView`, only where new content can come. A refresh button stays for other input.
 14. **Large text and languages**: at 150 % text in German nothing is wider than 360 px, upright and sideways.
-15. **Words**: the same thing has the same name in every app, also in the German translation: "Tastenkürzel", "Hauptmenü",
+15. **Words**: the same thing has the same name in every app, also in the German translation: "Hauptmenü", "Tastenkürzel",
     "Info zu ..." with the app's name as the app grid shows it.
 
-Reasons: the thumb reaches the lower half; iOS and Android put main navigation at the bottom, and sheets, too. 48 px is
-Android's size, 44 iOS's. GNOME's guidelines ask for undo rather than a question, and for narrow-window switchers at the
-bottom.
+Reasons: the thumb reaches the lower half; iOS and Android put main navigation at the bottom, and sheets, too. 44 px is
+iOS's size (Android's is 48), and fits GNOME's header bar of 46 px. GNOME's guidelines ask for undo rather than a question, and for
+the switcher of a narrow window at the bottom.
 
 ## What each app does today
 
@@ -51,14 +55,14 @@ Yes means: follows the rule. "?" means: not seen.
 | --- | --- | --- | --- | --- | --- | --- |
 | Calls | popover, 32 px rows | 34 px | 3 tabs | bottom, on Contacts | both sides | undo |
 | Contacts | popover, 32 px, shortcuts | 34 px | search 34 px, "+" | bottom | right: message; left: a bug | undo, named "Cancel" |
-| Clocks | popover, 32 px, shortcuts | yes | "Add", 4 tabs | in the sheet for a place | left | undo |
-| Calendar | popover, shortcuts | yes | Today, New Event | small, in the header | none | undo |
-| Weather | popover | yes | refresh, dots, places | in the sheet, top | left | undo |
+| Clocks | popover, 32 px, shortcuts | 48 px | "Add", 4 tabs | in the sheet for a place | left | undo |
+| Calendar | popover, shortcuts | 48 px | Today, New Event | small, in the header | none | undo |
+| Weather | popover | 48 px | refresh, dots, places | in the sheet, top | left | undo |
 | Maps | yes, at the bottom | 44 to 54 px | search 54 px, actions 44 px | bottom | ? | ? |
 | Web | yes, at the bottom, titled "Menu" | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
 | Software | yes | 34 px | 4 tabs, one cut | a tab, entry on top | none seen | ? |
 | Files | yes, in the sidebar | 34 px | 6 icons, 34 px | top, replaces the path | none seen | undo |
-| Console | popover, 44 px, at the bottom | yes | header bar | button at the bottom, entry on top | - | - |
+| Console | popover, 44 px, at the bottom | 48 px | header bar | button at the bottom, entry on top | - | - |
 | Settings | none seen | 34 px | none | top | none seen | ? |
 | Camera | popover, 32 px, shortcuts | ? | ? (no camera) | - | - | ? |
 | Loupe, Papers | popover, 32 px, shortcuts | 34 px | Loupe 3 groups, 34 px; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
@@ -104,16 +108,16 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 
 | Rule | What differs | Take it from | Where to change it | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Four apps have the menu as a sheet, the rest a popover with narrow rows, most with shortcuts nobody can press | Maps, Software, Files, Web | Calls, Contacts, Clocks, Calendar, Weather, Console: `MenuSheet`. Loupe, Papers, Camera: no Priel for Rust; larger rows from a libadwaita style | small per app, medium for the style |
-| 2 | Header buttons of 34 and of 48 px, so titles sit at different heights from app to app | Clocks, Calendar, Weather | once, in a style for narrow windows (libadwaita or Priel), not app by app; [#278](https://github.com/atoll-os/atoll/issues/278) is the idea | medium |
+| 1 | Four apps have the menu as a sheet, the rest a popover with narrow rows, most with shortcuts nobody can press; the four still have the "Keyboard Shortcuts" entry | Maps, Software, Files, Web | Calls, Contacts, Clocks, Calendar, Weather, Console: `MenuSheet`. Loupe, Papers, Camera: no Priel for Rust; larger rows from a libadwaita style | small per app, medium for the style |
+| 2 | Header buttons of 34, 38 and 48 px, so titles sit at different heights from app to app | none: 34 px to see, 44 px to touch | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes | small |
 | 4 | Six places for the search | Contacts, Maps, Web | Calendar first (the title shrinks to "..."), then Settings; Software and Files may stay | medium |
-| 7 | Cancel and Done, Cancel and Save, close button and wide "Add" | Calendar | Clocks and Contacts. The top right is out of the thumb's reach, but the keyboard is open in an editor and covers the bottom | small |
+| 7 | Cancel and Done, Cancel and Save, close button and wide "Add" | Calendar | Clocks and Contacts. The top right is out of the thumb's reach, but the keyboard is open in an editor and covers the bottom. Priel's time picker still confirms at the bottom | small |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 8 | Alarms sideways and world clocks still have a delete button in the row | Weather | Clocks | small |
 | 10 | "Cancel" in Contacts' toast, "Undo" elsewhere | Calls | Contacts | small |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details get a title; Maps' place drops one of the two | small |
 | 11 | "+" of 34 px in Contacts, a wide button in Clocks, a round-cornered one in Calendar | Calendar | Contacts | small |
-| 1, 15 | Three German words for keyboard shortcuts; "Menü" in Web; "Info zu Calls" where the window says "Anrufe" | most apps | translations of Web, Calculator, Console, Calls | small |
+| 1, 15 | "Menü" in Web, "Hauptmenü" elsewhere; three German words for keyboard shortcuts in wide windows; "Info zu Calls" where the window says "Anrufe" | most apps | Web; translations of Calculator, Console, Calls | small |
 | 12 | Software's Installed page was blank in the container, where nothing is installed | Weather | Software; look at it on a phone first | small |
 | - | The same contacts look different in Calls (36 px pictures, black letters, numbers) and Contacts (48 px, grey letters) | Contacts | Calls | small |
 
