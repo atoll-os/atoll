@@ -5,7 +5,8 @@
 #   sound_setup POLICY      after shell_setup: writes it all to $t. POLICY "with": atoll-phone's sound policy too
 #   shell_run SCRIPT "$sound_start"
 #                           starts it before the shell. $ATOLL_TEST_BIN has what the script may run then: wp (WirePlumber
-#                           again), sink NAME DEVICE PRIORITY; a line written to the pipe $ATOLL_TEST_BIN/../fifo is one for the card
+#                           again), sink NAME DEVICE PRIORITY [CARD], card NAME KIND DESCRIPTION (another one, media-volume-card.c);
+#                           a line written to the pipe $ATOLL_TEST_BIN/../fifo is one for the card "built-in"
 for b in pipewire pipewire-pulse wireplumber pw-cli pw-cat pw-metadata pactl setpriv cc; do
 	command -v "$b" > /dev/null || { echo "$(basename "$0"): no $b here" >&2; exit 2; }
 done
@@ -33,10 +34,10 @@ sound_setup() {
 	EOF
 	cat > "$t/bin/sink" <<- 'EOF'
 		#!/bin/sh
-		# sink NAME DEVICE PRIORITY
+		# sink NAME DEVICE PRIORITY [CARD]
 		card=$(pw-dump | python3 -I -c 'import json, sys
 		for o in json.load(sys.stdin):
-		    if ((o.get("info") or {}).get("props") or {}).get("device.name") == "built-in": print(o["id"])')
+		    if ((o.get("info") or {}).get("props") or {}).get("device.name") == sys.argv[1]: print(o["id"])' "${4:-built-in}")
 		pw-cli create-node adapter "{ factory.name = support.null-audio-sink node.name = $1 media.class = Audio/Sink
 			audio.position = [ FL FR ] object.linger = true priority.session = $3 device.api = alsa device.id = $card
 			card.profile.device = $2 device.routes = 1 }"

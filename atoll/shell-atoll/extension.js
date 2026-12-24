@@ -318,8 +318,8 @@ const PARTS = [
             },
         };
     }],
-    // Atoll's own: where sound plays, a button for each output under the volume slider while there is a choice (outputs.js,
-    // #55). A computer keeps GNOME's list behind the slider's arrow
+    // Atoll's own: where sound plays, GNOME's list behind the volume slider's arrow, for a phone (outputs.js, #55). A
+    // computer keeps the list as it is
     ['outputs', extension => {
         const calls = new ModemCalls();
         let part = null;
