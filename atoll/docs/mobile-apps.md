@@ -17,7 +17,7 @@ fixes it (one file, applies to 51.2). It is worth a patch only if the next Loupe
 
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
-| 1 | Calls | very high | medium | Built in 51.1-1+atoll6 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom; not yet tested on a phone |
+| 1 | Calls | very high | medium | Built in 51.1-1+atoll7 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
 | 2 | Clocks | high | small, time picker medium | Build: width at large text, undo for delete, time picker |
 | 3 | Calendar | high | medium | Take: !847 (month), then !825 (event page) |
 | 4 | Weather | medium | small | In work: `atoll/weather` |
@@ -79,7 +79,7 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
 - **Priel**: `SwipeBin` (message, delete; no call before atoll-os/priel#27), `ContextBin`, `PinnedHeader` for letters,
   as in the Contacts fork.
 - **Upstream**: !508 (call details) is a draft from 2022; nothing to take. The call window and the
-  main window are done in the fork (atoll-os/calls#6, #7 and #9); the contacts page is what is left.
+  main window are done in the fork (atoll-os/calls#6, #7 and #9), and so is the contacts page (#14).
 
 ### Clocks (Vala, Atoll's fork)
 

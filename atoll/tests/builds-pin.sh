@@ -24,10 +24,10 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll2
-GC=51.1-1+atoll2
+GC=51.1-1+atoll7
 CA=51.0-1+atoll3
 JS=1.90.1-1+atoll1
-CO=51.0-1+atoll1
+CO=51.0-1+atoll2
 EP=51.3-1+atoll4
 NA=51.0.1-3+atoll3
 VT=0.84.3-2+atoll1
@@ -140,7 +140,7 @@ want "modemmanager without the file: Debian's newer 1.24.2-3" "$(upgrade mm-nopr
 root gc-deb "$PREF"; status gc-deb install gnome-calls 51.1-1+b1
 want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
 root gc-nopref; status gc-nopref install gnome-calls 51.1-1
-want "gnome-calls without the file: Debian's +b1 sorts after +atoll2 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
+want "gnome-calls without the file: Debian's +b1 sorts after +atoll7 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
 root ca-deb "$PREF"; status ca-deb install gnome-calendar 51.0-1+b1
 want "Debian's binNMU gnome-calendar 51.0-1+b1 installed: Atoll's" "$(upgrade ca-deb)" "gnome-calendar $CA;"
 root ca-nopref; status ca-nopref install gnome-calendar "$CA"

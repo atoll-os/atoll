@@ -12,10 +12,10 @@ set -eu
 # atoll-os/libcall-ui, whose WirePlumber audio handler is what the speaker button needs on the 6T). DEBIAN is the
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=816c1e432ea4e62acc89154fc51b824e0913c88e
+COMMIT=f62fec3383a75d2774b84e5d34fef54a663faffa
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll6
+VERSION=51.1-1+atoll7
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -99,7 +99,12 @@ done < debian/patches/series
 	printf '  * The history has one row for the calls of a number and shows missed\n'
 	printf '    calls on their own. Swipe a row to write a message or to delete, or\n'
 	printf '    long press for a menu; deleting can be undone. No swipe calls.\n'
-	printf '  * The dial pad is at the thumb and suggests contacts.\n\n'
+	printf '  * The dial pad is at the thumb and suggests contacts.\n'
+	printf '  * Contacts are listed by letter with favorites first; search names and\n'
+	printf '    numbers at the bottom edge, and tap a letter to jump.\n'
+	printf '  * Recent shows how many calls you have missed.\n'
+	printf '  * The details of a call have Message, Copy Number and Add Contact.\n'
+	printf '  * A finger that slides over a call button in a list no longer calls.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

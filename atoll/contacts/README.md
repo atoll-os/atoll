@@ -11,7 +11,7 @@ pinned commit and Debian's own `debian/` directory of the same upstream release 
 changelog entry, the build dependency `libpriel-0-dev` and `-Dpriel=enabled`, builds with the fork's tests and checks
 that the deb depends on `libpriel-0-0`. The package has Debian's name at Debian's version plus `+atollN`.
 
-Debian's rebuild `51.0-1+b1` sorts after `51.0-1+atoll1`. `gnome-contacts` is therefore in Atoll's apt pin
+Debian's rebuild `51.0-1+b1` sorts after `51.0-1+atoll2`. `gnome-contacts` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-calls`.
 
 The contacts role in `atoll/session/apps` names `gnome-contacts` without a version, so an image takes Debian's until
