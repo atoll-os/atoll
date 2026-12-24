@@ -8,6 +8,8 @@
 //      subtitle says so, no icon in the top bar; the switch in the tile's menu is GNOME's key; the cable pulled: the
 //      press goes on
 //   G  the tile's menu on the lock screen: the switch, no Power Settings
+//   H  callpause.js in the running shell, unlocked and locked: a call (a stand-in GNOME Calls) pauses the player and holds
+//      the phone awake, and after the call it plays on
 //   E  the lock turned off in Settings: the panel goes off, nothing locks
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -55,6 +57,59 @@ async function unlock() {
     setPanel(0);
     await until(() => panelMode() === 0);
     await sleep(700);                   // powerkey.js: a press right after the panel came on only wakes
+}
+
+async function callCase(awake) {
+    const connect = () => Gio.DBusConnection.new_for_address_sync(GLib.getenv('DBUS_SESSION_BUS_ADDRESS'),
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+    const [podcast, calls] = [connect(), connect()];
+    const asked = [];
+    let status = 'Playing';
+    const object = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.mpris.MediaPlayer2.Player">
+        <method name="Pause"/><method name="Play"/>
+        <property name="CanPause" type="b" access="read"/>
+        <property name="PlaybackStatus" type="s" access="read"/></interface></node>`, {
+        CanPause: true,
+        get PlaybackStatus() {
+            return status;
+        },
+        Pause: () => set('Pause', 'Paused'),
+        Play: () => set('Play', 'Playing'),
+    });
+    const set = (method, to) => {
+        asked.push(method);
+        status = to;
+        object.emit_property_changed('PlaybackStatus', new GLib.Variant('s', to));
+    };
+    object.export(podcast, '/org/mpris/MediaPlayer2');
+    Gio.bus_own_name_on_connection(podcast, 'org.mpris.MediaPlayer2.podcast', 0, null, null);
+    await until(() => awake._reasons.get('media')?.until === Infinity);
+    Gio.bus_own_name_on_connection(calls, 'org.gnome.Calls', 0, null, null);
+    await sleep(300);
+    const signal = (name, args) => calls.emit_signal(null, '/org/gnome/Calls', 'org.freedesktop.DBus.ObjectManager',
+        name, args);
+    for (const locked of [false, true]) {
+        const where = locked ? 'locked' : 'unlocked';
+        if (locked) {
+            shield().lock(false);
+            await until(() => shield().locked);
+        }
+        asked.length = 0;
+        const path = `/org/gnome/Calls/Call/${Number(locked)}`;
+        signal('InterfacesAdded', new GLib.Variant('(oa{sa{sv}})',
+            [path, {'org.gnome.Calls.Call': {State: new GLib.Variant('u', 5)}}]));
+        check(`H ${where}: a call rings, the player is paused`, await until(() => asked.join() === 'Pause', 2000), asked.join());
+        check(`H ${where}: held awake for it`, await until(() => awake._reasons.has('call'), 1000));
+        signal('InterfacesRemoved', new GLib.Variant('(oas)', [path, ['org.gnome.Calls.Call']]));
+        check(`H ${where}: the call over, it plays on`, await until(() => asked.join() === 'Pause,Play', 4000) &&
+            await until(() => !awake._reasons.has('call'), 1000), asked.join());
+        check(`H ${where}: as the screen was`, shield().locked === locked, state());
+    }
+    podcast.close_sync(null);
+    calls.close_sync(null);
+    await until(() => awake._reasons.get('media')?.until !== Infinity);
+    awake.want('media', false);
+    await unlock();
 }
 
 async function main() {
@@ -197,6 +252,10 @@ async function main() {
     check('D on the lit lock screen: the panel off, still locked', await until(() => panelMode() === 3, 2000) &&
         shield().locked, `${state()} panel ${panelMode()}`);
     await unlock();
+
+    awake.want('test', false);
+    await callCase(awake);
+    awake.want('test', true);
 
     settings.set_boolean('lock-enabled', false);
     await press(POWER);

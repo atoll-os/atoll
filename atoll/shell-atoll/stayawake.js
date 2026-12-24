@@ -119,7 +119,7 @@ export function holders(sessionInhibitors, logindInhibitors, appName = id => id)
     return [...new Set(names.filter(n => n))];
 }
 
-const clock = {
+export const clock = {
     now: () => GLib.get_monotonic_time() / 1000,
     later(ms, callback) {
         const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -285,6 +285,7 @@ export class MediaPlayers {
         this._bus = bus;
         this._players = new Map();      // its bus name: {cancellable, proxy, id}
         this._last = null;              // the player that plays, or the last one that did
+        this._handlers = new Set();
         // the sender is left open: the bus daemon signals with its own unique name
         this._ownerId = bus.signal_subscribe(null, DBUS[2], 'NameOwnerChanged', DBUS[1], MPRIS,
             Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, (_bus, _sender, _path, _iface, _signal, params) => {
@@ -311,8 +312,8 @@ export class MediaPlayers {
                 } catch {
                     return;             // gone meanwhile
                 }
-                player.id = player.proxy.connect('g-properties-changed', () => this._sync());
-                this._sync();
+                player.id = player.proxy.connect('g-properties-changed', () => this._changed(name));
+                this._changed(name);
             });
     }
 
@@ -321,7 +322,34 @@ export class MediaPlayers {
         player?.cancellable.cancel();
         player?.proxy?.disconnect(player.id);
         if (this._players.delete(name))
-            this._sync();
+            this._changed(name);
+    }
+
+    _changed(name) {
+        this._sync();
+        for (const h of [...this._handlers])
+            h(name);
+    }
+
+    // callback(name) when a player came, changed or went; returns the disconnect. For other parts (callpause.js), so
+    // that the players are watched once
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
+    }
+
+    get names() {
+        return [...this._players.keys()];
+    }
+
+    // a property of the player's, undefined where it has none or is gone
+    get(name, property) {
+        return this._players.get(name)?.proxy?.get_cached_property(property)?.unpack();
+    }
+
+    // Pause or Play; rejects when the player refuses or does not answer
+    send(name, method) {
+        return call(this._bus, [name, '/org/mpris/MediaPlayer2', `${MPRIS}.Player`], method, null, null);
     }
 
     _sync() {
@@ -334,6 +362,7 @@ export class MediaPlayers {
 
     destroy() {
         this._want = () => {};
+        this._handlers.clear();
         this._bus.signal_unsubscribe(this._ownerId);
         this._ownerId = 0;
         [...this._players.keys()].forEach(name => this._remove(name));

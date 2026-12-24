@@ -14,6 +14,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {CallPause, appCalls, ringingCalls} from './callpause.js';
 import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
@@ -34,7 +35,7 @@ import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
 import {withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
-import {Outputs} from './outputs.js';
+import {OutputPlace, Outputs} from './outputs.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -243,11 +244,31 @@ const PARTS = [
         return {
             part,
             charger,
+            media,                      // callpause pauses them
             destroy() {
                 unwatch?.();
                 charger?.destroy();
                 media.destroy();
                 part.destroy();
+            },
+        };
+    }],
+    // Atoll's own: what plays is paused for a phone call and plays on after it (callpause.js); after stayawake, whose
+    // media players it uses, and which keeps the phone awake until they play on
+    ['callpause', extension => {
+        const {part: awake, media} = extension._parts[extension._running.indexOf('stayawake')];
+        const calls = [ringingCalls(), appCalls()];
+        const output = new OutputPlace();
+        const noMixer = withMixer(mixer => output.watch(mixer));
+        const part = new CallPause({calls, players: media, output, hold: on => awake.want('call', on)});
+        return {
+            part,
+            output,
+            destroy() {
+                part.destroy();
+                noMixer();
+                output.destroy();
+                calls.forEach(c => c.destroy());
             },
         };
     }],

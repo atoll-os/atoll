@@ -42,6 +42,7 @@ shell-atoll/shadepages.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shademotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadetiles.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/powerkey.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/callpause.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawake.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawaketoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/icons/atoll-stay-awake-symbolic.svg usr/share/gnome-shell/extensions/shell@atoll/icons
