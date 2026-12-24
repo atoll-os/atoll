@@ -1,0 +1,576 @@
+Description: texthandle: Put a handle above the line if there is no room below
+ The handles are below the line. For a text at the lower edge of the
+ screen, or right above an on-screen keyboard, they were cut off or not
+ to be seen, and no finger could take them.
+ .
+ Anchor the popup to the whole height of the line and let the compositor
+ flip it: only that knows where the screen or the keyboard starts. A
+ handle that is above the line is drawn upside down and takes touches
+ there. It may also slide in from the left and the right edge. The bubble
+ with Copy and the magnifier stay clear of handles above the line.
+Author: Pascal Garber <pascal@artandcode.studio>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+diff --git a/gtk/gtktext.c b/gtk/gtktext.c
+index 10919e1..7232a00 100644
+--- a/gtk/gtktext.c
++++ b/gtk/gtktext.c
+@@ -634,6 +634,8 @@ static void         buffer_connect_signals             (GtkText       *self);
+ static void         buffer_disconnect_signals          (GtkText       *self);
+ 
+ static void         gtk_text_selection_bubble_popup_set   (GtkText *self);
++static void         gtk_text_handle_side_changed          (GtkTextHandle *handle,
++                                                        GtkText       *self);
+ static void         gtk_text_selection_bubble_popup_unset (GtkText *self);
+ 
+ static void         begin_change                       (GtkText *self);
+@@ -2006,6 +2008,8 @@ gtk_text_ensure_text_handles (GtkText *self)
+                         G_CALLBACK (gtk_text_handle_dragged), self);
+       g_signal_connect (priv->text_handles[i], "drag-finished",
+                         G_CALLBACK (gtk_text_handle_drag_finished), self);
++      g_signal_connect (priv->text_handles[i], "side-changed",
++                        G_CALLBACK (gtk_text_handle_side_changed), self);
+     }
+ }
+ 
+@@ -3124,6 +3128,19 @@ gtk_text_show_magnifier (GtkText *self,
+ 
+   _gtk_magnifier_set_coords (GTK_MAGNIFIER (priv->magnifier), rect.x,
+                              rect.y + rect.height / 2);
++
++  /* Not over a dragged handle that is above the line */
++  for (int i = 0; i < TEXT_HANDLE_N_HANDLES; i++)
++    {
++      GtkTextHandle *handle = priv->text_handles[i];
++
++      if (handle && gtk_text_handle_get_is_dragged (handle) && gtk_text_handle_get_above (handle))
++        {
++          rect.y -= gtk_widget_get_height (GTK_WIDGET (handle));
++          rect.height += gtk_widget_get_height (GTK_WIDGET (handle));
++        }
++    }
++
+   gtk_popover_set_pointing_to (GTK_POPOVER (priv->magnifier_popover),
+                                &rect);
+   gtk_popover_popup (GTK_POPOVER (priv->magnifier_popover));
+@@ -6519,16 +6536,92 @@ append_bubble_item (GtkText    *self,
+ }
+ 
+ static void
+-gtk_text_selection_bubble_popup_show (gpointer user_data)
++gtk_text_selection_bubble_update_position (GtkText *self)
+ {
+-  GtkText *self = user_data;
+   GtkTextPrivate *priv = gtk_text_get_instance_private (self);
+   const int text_width = gtk_widget_get_width (GTK_WIDGET (self));
+   const int text_height = gtk_widget_get_height (GTK_WIDGET (self));
++  const gboolean has_selection = priv->selection_bound != priv->current_pos;
+   cairo_rectangle_int_t rect;
+   graphene_point_t p;
+-  gboolean has_selection;
+   int start_x, end_x;
++
++  if (!gtk_widget_compute_point (GTK_WIDGET (self), gtk_widget_get_parent (GTK_WIDGET (self)),
++                                 &GRAPHENE_POINT_INIT (0, 0), &p))
++    graphene_point_init (&p, 0, 0);
++
++  gtk_text_get_cursor_locations (self, &start_x, NULL);
++
++  start_x -= priv->scroll_offset;
++  start_x = CLAMP (start_x, 0, text_width);
++  rect.y = - p.y;
++  rect.height = text_height;
++
++  if (has_selection)
++    {
++      end_x = gtk_text_get_selection_bound_location (self) - priv->scroll_offset;
++      end_x = CLAMP (end_x, 0, text_width);
++
++      rect.x = - p.x + MIN (start_x, end_x);
++      rect.width = ABS (end_x - start_x);
++    }
++  else
++    {
++      rect.x = - p.x + start_x;
++      rect.width = 0;
++    }
++
++  rect.x -= 5;
++  rect.y -= 5;
++  rect.width += 10;
++  rect.height += 10;
++
++  /* Stay clear of the handles, they are below the selection, or above it */
++  if (has_selection)
++    {
++      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
++
++      for (int i = 0; i < TEXT_HANDLE_N_HANDLES; i++)
++        {
++          int height;
++
++          if (!priv->text_handles[i])
++            continue;
++
++          height = gtk_widget_get_height (GTK_WIDGET (priv->text_handles[i]));
++
++          if (!gtk_text_handle_get_above (priv->text_handles[i]))
++            {
++              if (gtk_text_handle_get_role (priv->text_handles[i]) == GTK_TEXT_HANDLE_ROLE_SELECTION_END)
++                rect.height += height;
++            }
++          else if (gtk_text_handle_get_role (priv->text_handles[i]) == GTK_TEXT_HANDLE_ROLE_SELECTION_START)
++            {
++              rect.y -= height;
++              rect.height += height;
++            }
++        }
++    }
++
++  gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
++}
++
++static void
++gtk_text_handle_side_changed (GtkTextHandle *handle,
++                              GtkText       *self)
++{
++  GtkTextPrivate *priv = gtk_text_get_instance_private (self);
++
++  if (priv->selection_bubble && gtk_widget_get_visible (priv->selection_bubble))
++    gtk_text_selection_bubble_update_position (self);
++}
++
++static void
++gtk_text_selection_bubble_popup_show (gpointer user_data)
++{
++  GtkText *self = user_data;
++  GtkTextPrivate *priv = gtk_text_get_instance_private (self);
++  gboolean has_selection;
+   GtkWidget *box;
+   GtkWidget *toolbar;
+   GMenuModel *model;
+@@ -6571,45 +6664,7 @@ gtk_text_selection_bubble_popup_show (gpointer user_data)
+ 
+   g_object_unref (model);
+ 
+-  if (!gtk_widget_compute_point (GTK_WIDGET (self), gtk_widget_get_parent (GTK_WIDGET (self)),
+-                                 &GRAPHENE_POINT_INIT (0, 0), &p))
+-    graphene_point_init (&p, 0, 0);
+-
+-  gtk_text_get_cursor_locations (self, &start_x, NULL);
+-
+-  start_x -= priv->scroll_offset;
+-  start_x = CLAMP (start_x, 0, text_width);
+-  rect.y = - p.y;
+-  rect.height = text_height;
+-
+-  if (has_selection)
+-    {
+-      end_x = gtk_text_get_selection_bound_location (self) - priv->scroll_offset;
+-      end_x = CLAMP (end_x, 0, text_width);
+-
+-      rect.x = - p.x + MIN (start_x, end_x);
+-      rect.width = ABS (end_x - start_x);
+-    }
+-  else
+-    {
+-      rect.x = - p.x + start_x;
+-      rect.width = 0;
+-    }
+-
+-  rect.x -= 5;
+-  rect.y -= 5;
+-  rect.width += 10;
+-  rect.height += 10;
+-
+-  /* Stay clear of the handles, they are below the selection */
+-  if (has_selection)
+-    {
+-      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
+-      if (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND])
+-        rect.height += gtk_widget_get_height (GTK_WIDGET (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND]));
+-    }
+-
+-  gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
++  gtk_text_selection_bubble_update_position (self);
+   gtk_popover_popup (GTK_POPOVER (priv->selection_bubble));
+ 
+   priv->selection_bubble_timeout_id = 0;
+diff --git a/gtk/gtktexthandle.c b/gtk/gtktexthandle.c
+index c3efa90..43b5070 100644
+--- a/gtk/gtktexthandle.c
++++ b/gtk/gtktexthandle.c
+@@ -44,6 +44,7 @@ enum {
+   DRAG_STARTED,
+   HANDLE_DRAGGED,
+   DRAG_FINISHED,
++  SIDE_CHANGED,
+   LAST_SIGNAL
+ };
+ 
+@@ -64,6 +65,7 @@ struct _GtkTextHandle
+ #endif
+ 
+   GdkRectangle pointing_to;
++  GdkRectangle anchor_rect;
+   GtkBorder border;
+   graphene_point_t drag_origin;
+   float drag_x;
+@@ -77,6 +79,7 @@ struct _GtkTextHandle
+   guint user_visible : 1;
+   guint has_point : 1;
+   guint has_drag_x : 1;
++  guint above : 1;
+ };
+ 
+ static void gtk_text_handle_native_interface_init (GtkNativeInterface *iface);
+@@ -246,8 +249,9 @@ gtk_text_handle_present_surface (GtkTextHandle *handle)
+   GtkWidget *parent;
+   GtkNative *native;
+   graphene_point_t point;
+-  graphene_point_t transformed;
++  graphene_point_t top, bottom;
+   double nx, ny;
++  GdkGravity rect_anchor, surface_anchor;
+ 
+   gtk_widget_get_preferred_size (widget, NULL, &req);
+   gtk_text_handle_get_padding (handle, &handle->border);
+@@ -263,25 +267,48 @@ gtk_text_handle_present_surface (GtkTextHandle *handle)
+     graphene_matrix_init_identity (&handle->inv_surface_transform);
+ 
+   handle_get_anchor_point (handle, &point);
+-  graphene_matrix_transform_point (&handle->inv_surface_transform, &point, &transformed);
++  graphene_matrix_transform_point (&handle->inv_surface_transform, &point, &bottom);
++  point.y -= handle->pointing_to.height;
++  graphene_matrix_transform_point (&handle->inv_surface_transform, &point, &top);
+ 
+-  rect.x = (int)(transformed.x + nx);
+-  rect.y = (int)(transformed.y + ny) - handle->border.top;
+-
+-  rect.width = req.width - handle->border.left - handle->border.right;
+-  rect.height = 1;
++  /* The whole height of the line, so that a handle that is flipped is above it */
++  rect.x = (int)(bottom.x + nx);
++  rect.width = 1;
++  rect.y = (int)(top.y + ny) - 1;
++  rect.height = MAX ((int)(bottom.y + ny) + 1 - rect.y, 1);
+ 
+   if (handle->role == GTK_TEXT_HANDLE_ROLE_CURSOR)
+-    rect.x -= rect.width / 2;
++    {
++      rect_anchor = GDK_GRAVITY_SOUTH;
++      surface_anchor = GDK_GRAVITY_NORTH;
++    }
+   else if ((handle->role == GTK_TEXT_HANDLE_ROLE_SELECTION_END &&
+             gtk_widget_get_direction (widget) == GTK_TEXT_DIR_RTL) ||
+            (handle->role == GTK_TEXT_HANDLE_ROLE_SELECTION_START &&
+             gtk_widget_get_direction (widget) != GTK_TEXT_DIR_RTL))
+-    rect.x -= rect.width;
++    {
++      rect_anchor = GDK_GRAVITY_SOUTH_WEST;
++      surface_anchor = GDK_GRAVITY_NORTH_EAST;
++    }
++  else
++    {
++      rect_anchor = GDK_GRAVITY_SOUTH_WEST;
++      surface_anchor = GDK_GRAVITY_NORTH_WEST;
++    }
++
++  layout = gdk_popup_layout_new (&rect, rect_anchor, surface_anchor);
+ 
+-  layout = gdk_popup_layout_new (&rect,
+-                                 GDK_GRAVITY_SOUTH,
+-                                 GDK_GRAVITY_NORTH);
++  /* All of the handle has to be seen, to be taken by a finger: only the
++   * compositor knows what is below the line, the end of the screen or an
++   * on-screen keyboard. The padding is only there to be touched.
++   */
++  gdk_popup_layout_set_anchor_hints (layout, GDK_ANCHOR_FLIP_Y | GDK_ANCHOR_SLIDE_X);
++  gdk_popup_layout_set_shadow_width (layout,
++                                     handle->border.left,
++                                     handle->border.right,
++                                     handle->border.top,
++                                     handle->border.bottom);
++  handle->anchor_rect = rect;
+ 
+   gdk_popup_present (GDK_POPUP (handle->surface),
+                      MAX (req.width, 1),
+@@ -341,6 +368,23 @@ gtk_text_handle_present (GtkTextHandle *handle)
+     gtk_text_handle_present_surface (handle);
+ }
+ 
++/* Whether the compositor put the handle above the line */
++static void
++gtk_text_handle_update_side (GtkTextHandle *handle,
++                             int            height)
++{
++  const GdkRectangle *rect = &handle->anchor_rect;
++  int y = gdk_popup_get_position_y (GDK_POPUP (handle->surface));
++  gboolean above = y + height / 2 < rect->y + rect->height / 2;
++
++  if (handle->above == above)
++    return;
++
++  handle->above = above;
++  gtk_widget_queue_draw (GTK_WIDGET (handle));
++  g_signal_emit (handle, signals[SIDE_CHANGED], 0);
++}
++
+ static void
+ gtk_text_handle_native_layout (GtkNative *native,
+                                int        width,
+@@ -348,6 +392,8 @@ gtk_text_handle_native_layout (GtkNative *native,
+ {
+   GtkWidget *widget = GTK_WIDGET (native);
+ 
++  gtk_text_handle_update_side (GTK_TEXT_HANDLE (native), height);
++
+   if (_gtk_widget_get_alloc_needed (widget))
+     gtk_widget_allocate (widget, width, height, -1, NULL);
+   else
+@@ -376,9 +422,9 @@ gtk_text_handle_snapshot (GtkWidget   *widget,
+                           GtkSnapshot *snapshot)
+ {
+   GtkCssStyle *style = gtk_css_node_get_style (gtk_widget_get_css_node (widget));
++  GtkTextHandle *handle = GTK_TEXT_HANDLE (widget);
+ 
+ #if DEBUG_TEXTHANDLE_LOGIC
+-  GtkTextHandle *handle = (GtkTextHandle*)widget;
+   GtkBorder border;
+ 
+   handle_get_input_extents (GTK_TEXT_HANDLE (widget), &border);
+@@ -415,12 +461,23 @@ gtk_text_handle_snapshot (GtkWidget   *widget,
+   gtk_snapshot_append_border (snapshot, &irect, irl, iclrl);
+ #endif
+ 
++  gtk_snapshot_save (snapshot);
++
++  /* Above the line it is upside down: the tip points at the text */
++  if (handle->above)
++    {
++      gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, gtk_widget_get_height (widget)));
++      gtk_snapshot_scale (snapshot, 1, -1);
++    }
++
+   gtk_css_style_snapshot_icon (style,
+                                snapshot,
+                                gtk_widget_get_width (widget),
+                                gtk_widget_get_height (widget));
+ 
+   GTK_WIDGET_CLASS (gtk_text_handle_parent_class)->snapshot (widget, snapshot);
++
++  gtk_snapshot_restore (snapshot);
+ }
+ 
+ static void
+@@ -627,6 +684,14 @@ gtk_text_handle_class_init (GtkTextHandleClass *klass)
+                   NULL,
+                   G_TYPE_NONE, 0, G_TYPE_NONE);
+ 
++  signals[SIDE_CHANGED] =
++    g_signal_new (I_("side-changed"),
++                  G_OBJECT_CLASS_TYPE (object_class),
++                  G_SIGNAL_RUN_LAST, 0,
++                  NULL, NULL,
++                  NULL,
++                  G_TYPE_NONE, 0, G_TYPE_NONE);
++
+   gtk_widget_class_set_css_name (widget_class, I_("cursor-handle"));
+   gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
+ }
+@@ -657,8 +722,23 @@ handle_get_input_extents (GtkTextHandle *handle,
+       border->right = gtk_widget_get_width (widget) + handle->border.right;
+     }
+ 
+-  border->top = - handle->border.top;
+-  border->bottom = gtk_widget_get_height (widget) + handle->border.bottom;
++  if (handle->above)
++    {
++      graphene_rect_t line;
++
++      graphene_matrix_transform_bounds (&handle->inv_surface_transform,
++                                        &GRAPHENE_RECT_INIT (handle->pointing_to.x, handle->pointing_to.y,
++                                                             1, handle->pointing_to.height),
++                                        &line);
++
++      border->top = - line.size.height - gtk_widget_get_height (widget) - handle->border.bottom;
++      border->bottom = - line.size.height + handle->border.top;
++    }
++  else
++    {
++      border->top = - handle->border.top;
++      border->bottom = gtk_widget_get_height (widget) + handle->border.bottom;
++    }
+ }
+ 
+ /* transform controller-space to tip-space */
+@@ -872,3 +952,15 @@ gtk_text_handle_get_is_dragged (GtkTextHandle *handle)
+ 
+   return handle->dragged;
+ }
++
++/* Whether the handle is above the line it belongs to, because there was no
++ * room below. It is known, and "side-changed" emitted, only once the
++ * compositor placed the handle.
++ */
++gboolean
++gtk_text_handle_get_above (GtkTextHandle *handle)
++{
++  g_return_val_if_fail (GTK_IS_TEXT_HANDLE (handle), FALSE);
++
++  return handle->above;
++}
+diff --git a/gtk/gtktexthandleprivate.h b/gtk/gtktexthandleprivate.h
+index 5229e59..faa3933 100644
+--- a/gtk/gtktexthandleprivate.h
++++ b/gtk/gtktexthandleprivate.h
+@@ -45,5 +45,7 @@ void               gtk_text_handle_set_position (GtkTextHandle      *handle,
+ 
+ gboolean           gtk_text_handle_get_is_dragged (GtkTextHandle *handle);
+ 
++gboolean           gtk_text_handle_get_above     (GtkTextHandle *handle);
++
+ G_END_DECLS
+ 
+diff --git a/gtk/gtktextview.c b/gtk/gtktextview.c
+index f198bab..885f49b 100644
+--- a/gtk/gtktextview.c
++++ b/gtk/gtktextview.c
+@@ -676,6 +676,8 @@ static void gtk_text_view_update_handles       (GtkTextView           *text_view
+ 
+ static void gtk_text_view_selection_bubble_popup_unset (GtkTextView *text_view);
+ static void gtk_text_view_selection_bubble_popup_set   (GtkTextView *text_view);
++static void gtk_text_view_handle_side_changed          (GtkTextHandle *handle,
++                                                        GtkTextView   *text_view);
+ 
+ static gboolean gtk_text_view_extend_selection (GtkTextView            *text_view,
+                                                 GtkTextExtendSelection  granularity,
+@@ -1978,6 +1980,8 @@ _gtk_text_view_ensure_text_handles (GtkTextView *text_view)
+                         G_CALLBACK (gtk_text_view_handle_dragged), text_view);
+       g_signal_connect (priv->text_handles[i], "drag-finished",
+                         G_CALLBACK (gtk_text_view_handle_drag_finished), text_view);
++      g_signal_connect (priv->text_handles[i], "side-changed",
++                        G_CALLBACK (gtk_text_view_handle_side_changed), text_view);
+     }
+ }
+ 
+@@ -5416,6 +5420,19 @@ gtk_text_view_show_magnifier (GtkTextView *text_view,
+   rect.x = CLAMP (rect.x, 0, gtk_widget_get_width (GTK_WIDGET (text_view)));
+   rect.y += rect.height / 4;
+   rect.height -= rect.height / 4;
++
++  /* Not over a dragged handle that is above the line */
++  for (int i = 0; i < TEXT_HANDLE_N_HANDLES; i++)
++    {
++      GtkTextHandle *handle = priv->text_handles[i];
++
++      if (handle && gtk_text_handle_get_is_dragged (handle) && gtk_text_handle_get_above (handle))
++        {
++          rect.y -= gtk_widget_get_height (GTK_WIDGET (handle));
++          rect.height += gtk_widget_get_height (GTK_WIDGET (handle));
++        }
++    }
++
+   gtk_popover_set_pointing_to (GTK_POPOVER (priv->magnifier_popover), &rect);
+ 
+   gtk_popover_popup (GTK_POPOVER (priv->magnifier_popover));
+@@ -9551,12 +9568,68 @@ append_bubble_item (GtkTextView *text_view,
+   gtk_box_append (GTK_BOX (toolbar), item);
+ }
+ 
++static void
++gtk_text_view_selection_bubble_update_position (GtkTextView *text_view)
++{
++  GtkTextViewPrivate *priv = text_view->priv;
++  cairo_rectangle_int_t rect;
++
++  gtk_text_view_get_selection_rect (text_view, &rect);
++  rect.x -= priv->xoffset;
++  rect.y -= priv->yoffset;
++
++  _text_window_to_widget_coords (text_view, &rect.x, &rect.y);
++
++  rect.x -= 5;
++  rect.y -= 5;
++  rect.width += 10;
++  rect.height += 10;
++
++  /* Stay clear of the handles, they are below the selection, or above it */
++  if (gtk_text_buffer_get_has_selection (get_buffer (text_view)))
++    {
++      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
++
++      for (int i = 0; i < TEXT_HANDLE_N_HANDLES; i++)
++        {
++          int height;
++
++          if (!priv->text_handles[i])
++            continue;
++
++          height = gtk_widget_get_height (GTK_WIDGET (priv->text_handles[i]));
++
++          if (!gtk_text_handle_get_above (priv->text_handles[i]))
++            {
++              if (gtk_text_handle_get_role (priv->text_handles[i]) == GTK_TEXT_HANDLE_ROLE_SELECTION_END)
++                rect.height += height;
++            }
++          else if (gtk_text_handle_get_role (priv->text_handles[i]) == GTK_TEXT_HANDLE_ROLE_SELECTION_START)
++            {
++              rect.y -= height;
++              rect.height += height;
++            }
++        }
++    }
++
++  gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
++}
++
++static void
++gtk_text_view_handle_side_changed (GtkTextHandle *handle,
++                                   GtkTextView   *text_view)
++{
++  GtkTextViewPrivate *priv = text_view->priv;
++
++  if (priv->selection_bubble && gtk_widget_get_visible (priv->selection_bubble))
++    gtk_text_view_selection_bubble_update_position (text_view);
++}
++
+ static void
+ gtk_text_view_selection_bubble_popup_show (gpointer user_data)
+ {
+   GtkTextView *text_view = user_data;
+   GtkTextViewPrivate *priv = text_view->priv;
+-  cairo_rectangle_int_t rect;
+   GtkWidget *box;
+   GtkWidget *toolbar;
+   GMenuModel *model;
+@@ -9593,26 +9666,7 @@ gtk_text_view_selection_bubble_popup_show (gpointer user_data)
+ 
+   g_object_unref (model);
+ 
+-  gtk_text_view_get_selection_rect (text_view, &rect);
+-  rect.x -= priv->xoffset;
+-  rect.y -= priv->yoffset;
+-
+-  _text_window_to_widget_coords (text_view, &rect.x, &rect.y);
+-
+-  rect.x -= 5;
+-  rect.y -= 5;
+-  rect.width += 10;
+-  rect.height += 10;
+-
+-  /* Stay clear of the handles, they are below the selection */
+-  if (gtk_text_buffer_get_has_selection (get_buffer (text_view)))
+-    {
+-      gtk_popover_set_position (GTK_POPOVER (priv->selection_bubble), GTK_POS_TOP);
+-      if (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND])
+-        rect.height += gtk_widget_get_height (GTK_WIDGET (priv->text_handles[TEXT_HANDLE_SELECTION_BOUND]));
+-    }
+-
+-  gtk_popover_set_pointing_to (GTK_POPOVER (priv->selection_bubble), &rect);
++  gtk_text_view_selection_bubble_update_position (text_view);
+   gtk_widget_set_visible (priv->selection_bubble, TRUE);
+ }
+ 

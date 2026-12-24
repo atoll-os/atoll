@@ -3,3 +3,5 @@
 0003-text-keep-the-handles-in-order-of-the-text.patch
 0004-text-keep-the-handles-while-the-bubble-is-open.patch
 0005-textview-keep-a-word-selected-by-a-double-tap.patch
+0006-texthandle-go-above-the-line-without-room-below.patch
+0007-text-put-the-handles-at-the-ends-of-rtl-text.patch
