@@ -47,7 +47,7 @@ clear=false
 ROWS=
 HIDE=
 if ! $clear && [ -f "$TABLE" ]; then
-	ROWS=$(sed 's/#.*//' "$TABLE" | awk '$2 == "switch" && NF >= 6')
+	ROWS=$(sed 's/#.*//' "$TABLE" | awk '($2 == "switch" || $2 == "viewer") && NF >= 6')
 	HIDE=$(sed 's/#.*//' "$TABLE" | awk '$1 == "hide" && NF == 2 { print $2 }')
 fi
 # PLAN: "plain NAME" lines; MIMES: the default-app lines

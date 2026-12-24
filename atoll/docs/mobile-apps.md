@@ -157,6 +157,30 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
 - **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries.
 - **Loupe** (Rust): good, but for the crop page.
 
+### What opens a file
+
+Asked of GLib on 2026-12-24 with the desktop files of that day's phone image and of the packages `image/desktop.sh` installs:
+
+| File | Phone, before | Computer, before | Now |
+| --- | --- | --- | --- |
+| Picture (JPEG, HEIC, SVG) | Loupe | Loupe | Loupe |
+| PDF | Papers | Papers | Papers |
+| Video | VibeOS's Video Player | Showtime | Showtime |
+| Sound | VibeOS's Video Player | nothing | Gapless |
+| Text | nothing (`vim.desktop` without a `vim`) | Text Editor | Text Editor |
+| Office (.odt, .docx) | Files, as an archive | Files, as an archive | the same |
+
+`atoll-apps` recommends them (state `viewer` in `atoll/session/apps`), and `atoll/tests/viewers.sh` checks it.
+
+- **Decibels** is not in Debian. **Amberol** needs 448 px with large text, and sideways its buttons are below the window.
+  **Gapless** fits upright at both text sizes; sideways its player's buttons are below the window too, the button in the
+  list is not.
+- **Codecs**: Showtime plays H.264, H.265 in 8 bits, VP8, VP9 and AV1 with what it and Camera depend on. 10-bit H.265
+  (HDR videos of other phones) and old .3gp need `gstreamer1.0-libav`, 75 MB installed.
+- **Start and memory**, on a computer (amd64, software rendering, 360x780; median of five starts, PSS): Papers 0.6 s and
+  240 MB, Text Editor 0.6 s and 200 MB, Gapless 0.7 s and 230 MB, Loupe 0.9 s and 345 MB with 12 megapixels, Showtime
+  1.4 s and 510 MB with 1080p. Not yet measured on a phone.
+
 ## Building blocks for Priel
 
 | Block | Needed by | State |

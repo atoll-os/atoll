@@ -177,6 +177,8 @@ jobs:
         run: sh atoll/tests/software-center.sh --apt
       - name: "apps.sh (GNOME's apps in the Atoll session: role table, kit, hide script, profile.d, apt's resolver)"
         run: sh atoll/tests/apps.sh --apt
+      - name: viewers.sh (the app that opens a picture, a PDF, a text, a video and a sound in the Atoll session)
+        run: sh atoll/tests/viewers.sh
       - name: Which builds the system image accepts
         run: sh atoll/tests/own-build.sh
       - name: leave-out.sh (VibeOS's packages the image leaves out)
