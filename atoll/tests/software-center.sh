@@ -36,8 +36,8 @@ done
 for p in gnome-software-plugin-deb gnome-software-plugin-fwupd gnome-software-plugin-snap gnome-core baobab; do
 	grep -qx "$p" "$l" && ok "$p is still removed" || fail "$p is no longer removed"
 done
-# the packages of the role table's switched rows (session/apps; tests/apps.sh checks the table itself)
-want=$(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" { n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] }' | grep -cxFf - "$root/image/kit/ourapps-remove" || true)
+# the packages of the role table's switched and viewer rows (session/apps; tests/apps.sh checks the table itself)
+want=$(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" || $2 == "viewer" { n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] }' | grep -cxFf - "$root/image/kit/ourapps-remove" || true)
 n=$(diff "$root/image/kit/ourapps-remove" "$l" | grep -c '^<' || true)
 [ "$n" -eq "$want" ] && ok "$n lines fewer than VibeOS's list: the table's packages" || fail "$n lines differ, the table names $want"
 sed 's/"vibeos.Software.desktop"/"org.gnome.Software.desktop"/' "$root/image/kit/home-layout.json" | cmp -s - "$t/kit/home-layout.json" &&

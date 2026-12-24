@@ -1,6 +1,6 @@
 #!/bin/sh
 # make-kit.sh DIR: Atoll's KIT for image/build-system.sh (KIT=DIR): VibeOS's image/kit, except that the GNOME apps of
-# the roles session/apps switches stay in the image (the table's "switch" rows, with their companion packages).
+# the roles session/apps switches stay in the image (the table's "switch" and "viewer" rows, with their companion packages).
 # VibeOS's list removes them because VibeOS's own apps replace them; in Atoll's session GNOME's take the place of those
 # (atoll-apps), and GNOME Software is the software center for Flatpaks (atoll-flatpak-defaults). gnome-software-plugin-deb
 # (PackageKit, apt's packages and updates: the System update's job), -fwupd and -snap stay on the list. The list is
@@ -13,7 +13,7 @@ mkdir -p "$dir"
 cp "$here"/../../image/kit/* "$dir/"
 kept=$(mktemp)
 trap 'rm -f "$kept"' EXIT
-sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" { n = split($3, p, ","); for (i = 1; i <= n; i++) if (p[i] != "-") print p[i] }' >"$kept"
+sed 's/#.*//' "$here/../session/apps" | awk '$2 == "switch" || $2 == "viewer" { n = split($3, p, ","); for (i = 1; i <= n; i++) if (p[i] != "-") print p[i] }' >"$kept"
 grep -vxFf "$kept" "$here/../../image/kit/ourapps-remove" >"$dir/ourapps-remove" || true
 # The home screen of VibeOS's session names apps by their desktop file, and build-system.sh wants each of them in the
 # image. A package Atoll's image leaves out (left-out.atoll, vibeos-software) has its place there taken by the GNOME app

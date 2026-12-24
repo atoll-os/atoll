@@ -7,6 +7,8 @@
 #   shows GNOME's app and opens the role's file types with it (atoll-hide-replaced-apps). The VibeOS app stays shown
 #   next to it until it is removed, so that what is left of VibeOS can be seen. A role switches when GNOME's app reads
 #   the data VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
+# state "viewer": the same, for an app that opens files: atoll-apps recommends the first package, so that it can be removed
+#   alone. The VibeOS column is - where VibeOS has no app of the role.
 # state "later": stays VibeOS's for now; nothing reads these rows but people and tests/apps.sh.
 # "hide ROLE" (two columns): the role's VibeOS app is hidden in the Atoll session (atoll-hide-replaced-apps writes a
 # NoDisplay copy of its entry there; VibeOS's own session still shows it). Only for a role whose GNOME app is meant to
@@ -59,3 +61,14 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        x-scheme-handler/geo
 # later: SMS is the phone's own (ModemManager)
 messaging  later   -                 -                             vibeos.Messaging.desktop   -
+# The viewers: what opens a file tapped in Files. The types are the names GLib gives real files (a .heic is image/heif, a
+# .wav audio/vnd.wave), and only those that need a line: for pictures, PDFs and text Debian's own list
+# (gnome-session-common's gnome-mimeapps.list) names these apps already. For videos and sound VibeOS's
+# /etc/xdg/mimeapps.list comes first with its Video Player, and Debian's list names GNOME's Decibels, which Debian does
+# not have. tests/viewers.sh asks GLib. Music is Gapless, not Amberol, which is wider than the phone with large text.
+# An office document has no app: LibreOffice is 330 MB and made for a desktop.
+images     viewer  loupe              org.gnome.Loupe.desktop       -                          -
+documents  viewer  papers             org.gnome.Papers.desktop      -                          -
+text       viewer  gnome-text-editor  org.gnome.TextEditor.desktop  -                          -
+video      viewer  showtime           org.gnome.Showtime.desktop    vibeos.Video.desktop       video/3gpp,video/3gpp2,video/dv,video/mp2t,video/mp4,video/mpeg,video/ogg,video/quicktime,video/vnd.avi,video/webm,video/x-flv,video/x-matroska,video/x-ms-wmv,video/x-ogm+ogg,video/x-theora+ogg
+music      viewer  gapless            com.github.neithern.g4music.desktop  vibeos.Video.desktop  audio/aac,audio/flac,audio/mp4,audio/mpeg,audio/ogg,audio/vnd.wave,audio/x-aiff,audio/x-m4b,audio/x-matroska,audio/x-ms-wma,audio/x-opus+ogg,audio/x-vorbis+ogg

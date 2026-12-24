@@ -20,12 +20,13 @@ trap 'rm -rf "$t"' EXIT
 
 rows() { sed 's/#.*//' "$table" | awk -v s="$1" '$2 == s'; }
 # the table: one line per package of a "switch" row (the first is the app's, the rest companions)
-rows switch | awk '{ n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] }' | sort -u > "$t/switched"
+{ rows switch; rows viewer; } | awk '{ n = split($3, p, ","); for (i = 1; i <= n; i++) print p[i] }' | sort -u > "$t/switched"
+rows viewer | awk '{ print $3 }' | sort -u > "$t/viewers"
 rows switch | awk '{ n = split($3, p, ","); print p[1] }' | sort -u > "$t/apps"
 
 echo "the role table:"
-bad=$(sed 's/#.*//' "$table" | awk 'NF && $1 != "hide" && (NF != 6 || ($2 != "switch" && $2 != "later"))')
-[ -z "$bad" ] && ok "every row has six columns and the state switch or later" || fail "malformed rows: $bad"
+bad=$(sed 's/#.*//' "$table" | awk 'NF && $1 != "hide" && (NF != 6 || ($2 != "switch" && $2 != "viewer" && $2 != "later"))')
+[ -z "$bad" ] && ok "every row has six columns and the state switch, viewer or later" || fail "malformed rows: $bad"
 bad=$(sed 's/#.*//' "$table" | awk '$1 == "hide" && NF != 2')
 [ -z "$bad" ] && ok "every hide line names one role" || fail "malformed hide lines: $bad"
 for r in $(sed 's/#.*//' "$table" | awk '$1 == "hide" { print $2 }'); do
@@ -79,6 +80,13 @@ extra=$(echo "$d" | grep -vxF -f "$t/apps" | tr '\n' ' ')
 for p in $(rows later | awk '{print $3}'); do
 	echo "$d" | grep -qx "$p" && fail "atoll-apps depends on $p, a later role's app" || true
 done
+r=$(field atoll-apps Recommends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | sed '/^$/d' | sort -u)
+for p in $(cat "$t/viewers"); do
+	echo "$r" | grep -qx "$p" && ok "atoll-apps recommends $p" || fail "atoll-apps does not recommend $p (viewer row)"
+	grep -q "^pkg $p " "$here/../image/system-packages.atoll" && ok "the image installs $p" || fail "system-packages.atoll lacks $p: system.sh installs no Recommends"
+done
+extra=$(echo "$r" | grep -vxF -f "$t/viewers" | tr '\n' ' ')
+[ "$extra" = "gstreamer1.0-libav " ] && ok "besides the viewers: gstreamer1.0-libav" || fail "other Recommends: $extra"
 n=$(grep -E '^(Depends|Recommends|Suggests|Pre-Depends):' -A8 "$ctl" | grep -c 'atoll-apps' || true)
 [ "$n" -eq 0 ] && ok "nothing depends on atoll-apps" || fail "something names atoll-apps in a relation"
 case "$(field atoll-session Depends)" in *atoll-apps*) fail "atoll-session depends on atoll-apps" ;; *) ok "atoll-session does not depend on it" ;; esac
