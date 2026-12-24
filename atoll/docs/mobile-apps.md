@@ -146,8 +146,12 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
   row with Tab, Ctrl, Alt and arrows in every terminal, so Console needs no row of its own. Esc was missing there, and Ctrl
   with an arrow was sent as the arrow alone; both are fixed in the shell (atoll-os/gnome-shell-mobile#26). What a finger could not do is
   scroll, open the menu or select: VTE took every touch for itself (`patches/vte2.91`). The rest is in `atoll-os/console`.
-- **Software** (C, Atoll's next build): good. The translation banner is tall, and screenshots do not open large.
-  `MediaViewer` fits; !1952 upstream is an old draft.
+- **Software** (C, Atoll's next build): good. Corrected on 2026-12-24: the first look said that screenshots do not open
+  large. They do, in a viewer of its own with swiping and zooming, so `MediaViewer` is not needed; its buttons were cut
+  off sideways. That, the tall translation banner, the search out of reach and text that was cut off are fixed in the fork
+  ([gnome-software#2](https://github.com/atoll-os/gnome-software/pull/2)), and
+  [gnome-software#3](https://github.com/atoll-os/gnome-software/pull/3) makes the menu a sheet and lets Updates be pulled
+  down. !1952 upstream is an old draft.
 - **Settings** (C, Atoll's fork): good. The main list is long, and its search is at the top.
 
 ### Text Editor, Calculator, Papers, Loupe
@@ -190,9 +194,9 @@ Asked of GLib on 2026-12-24 with the desktop files of that day's phone image and
 | Selection by touch | Files | exists: `SelectionGesture`, `SelectionCheck` |
 | Pull to refresh | Weather, Web | exists: `RefreshView` |
 | Pages to swipe | Calendar, Weather | exists: `ViewPager` |
-| Large pictures | Software | exists: `MediaViewer` |
+| Large pictures | none so far (Software has its own) | exists: `MediaViewer` |
 | Letters that stay | Calls | exists: `PinnedHeader` |
-| Menu as a sheet | Web, Files, Papers | missing: [priel#20](https://github.com/atoll-os/priel/issues/20) |
+| Menu as a sheet | Web, Files, Papers, Software | exists since 0.0.7: `MenuSheet` |
 | Popover that becomes a sheet | Weather, Calendar | missing: [priel#21](https://github.com/atoll-os/priel/issues/21) |
 | Time picker | Clocks, Calendar | planned as P101 and P102: [priel#22](https://github.com/atoll-os/priel/issues/22) |
 | Vala bindings | Clocks, Calculator, Contacts | the option builds nothing: [priel#23](https://github.com/atoll-os/priel/issues/23) |
