@@ -1,8 +1,8 @@
 #!/bin/sh
 # atoll-wakeup.service and Atoll's drop-ins for units of other packages: vibeos-wakeup.service is skipped beside
-# atoll-wakeup's and does not take its bus name, and the three desktop portals restart after a failure. The portals'
-# units here are stand-ins with the lines the drop-ins change. Not checked: a portal restarted in a running session, and
-# the installation, update and removal on a running systemd.
+# atoll-wakeup's and does not take its bus name, the three desktop portals restart after a failure, and cups-browsed
+# does not run. The portals' units here are stand-ins with the lines the drop-ins change. Not checked: a portal
+# restarted in a running session, and the installation, update and removal on a running systemd.
 #
 # unit-dropins.sh SESSION.deb WAKEUP.deb
 set -eu
@@ -55,6 +55,22 @@ for u in xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk; do
 	if [ "$v" = "on-failure 20" ]; then ok "$u restarts on failure, a start ends after 20 s"; else fail "$u: $v"; fi
 	if m=$(systemd-analyze --user --man=no verify "$t/usr/lib/systemd/user/$u.service" 2>&1 | grep -F "$t"); then fail "$u: $m"; else ok "$u: systemd reads the drop-in without a complaint"; fi
 done
+# cups-browsed is skipped unless the file is there, and stopped at the update
+printf '[Unit]\nRequires=cups.service\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n' > "$sys/cups-browsed.service"
+printf '[Service]\nExecStart=/bin/true\n' > "$sys/cups.service"
+v=$(cat "$sys/cups-browsed.service.d/"*.conf 2> /dev/null | awk -F= '$1 == "ConditionPathExists" { print $2 }')
+if [ "$v" = /etc/atoll/cups-browsed ] && [ ! -e "$t$v" ] && [ -d "$t${v%/*}" ]; then ok "cups-browsed.service is skipped until $v is there"; else fail "cups-browsed.service has the condition: $v"; fi
+m=$(SYSTEMD_UNIT_PATH="$sys:/usr/lib/systemd/system" systemd-analyze --man=no verify "$sys/cups-browsed.service" 2>&1 | grep 'cups-browsed.service' || true)
+if [ -z "$m" ]; then ok "systemd reads that drop-in without a complaint"; else fail "$m"; fi
+# the postinst's own part with stand-ins: a running systemd, and with and without the file
+dpkg-deb -e "$1" "$t/SESSION"; mkdir -p "$t/bin" "$t/run" "$t/on"
+printf '#!/bin/sh\necho "$*" >> %s/invoked\n' "$t" > "$t/bin/deb-systemd-invoke"; chmod 755 "$t/bin/deb-systemd-invoke"
+sed -n '/^if .*cups-browsed/,/^fi/p' "$t/SESSION/postinst" | sed "s,/run/systemd/system,$t/run,; s,/etc/atoll/,$t/on/," > "$t/part"
+stops() { : > "$t/invoked"; PATH="$t/bin:$PATH" sh "$t/part" "$1"; cat "$t/invoked"; }
+if [ "$(stops configure)" = "stop cups-browsed.service" ]; then ok "an update stops the running one"; else fail "the postinst does not stop cups-browsed"; fi
+touch "$t/on/cups-browsed"
+if [ -z "$(stops configure)" ]; then ok "but not one that was turned on again"; else fail "the postinst stops cups-browsed although the file is there"; fi
+
 # a recommendation: the session runs without it, and up to Atoll 0.1.31 atoll-wakeup could be installed on arm64 only
 if dpkg-deb -f "$1" Depends | grep -qw atoll-wakeup; then fail "atoll-session depends on atoll-wakeup"; else ok "atoll-session does not depend on atoll-wakeup"; fi
 if dpkg-deb -f "$1" Recommends | grep -qw atoll-wakeup; then ok "it recommends atoll-wakeup"; else fail "atoll-session does not recommend atoll-wakeup"; fi

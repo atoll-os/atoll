@@ -1,6 +1,8 @@
 #!/bin/sh
 # On every configure, and whenever a package changes /usr/share/applications (the trigger), the Atoll session's app
 # lists are made again (atoll-hide-replaced-apps).
+# cups-browsed, which the drop-in keeps from starting from now on (session/cups-browsed.conf), is stopped where it still
+# runs: it takes its print queues with it.
 set -e
 
 case "$1" in
@@ -8,6 +10,10 @@ configure|triggered)
     /usr/libexec/atoll-hide-replaced-apps || echo "could not make the Atoll session's app lists" >&2
     ;;
 esac
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ ! -e /etc/atoll/cups-browsed ]; then
+    deb-systemd-invoke stop cups-browsed.service > /dev/null 2>&1 || true
+fi
 
 #DEBHELPER#
 
