@@ -34,7 +34,11 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
 9. **Long press**: the row's menu, as a sheet with 48 px rows. Selecting several starts with a long press only where that is the main
    use (Files); elsewhere there is a "Select" button.
 10. **Deleting**: at once, with a toast that says what went, and "Undo". The toast is above the bottom bar and the keyboard. Ask first
-    only for what cannot be undone.
+    only for what cannot be undone. As long as something can be brought back, an "Undo" that works is on the screen, and nothing is
+    gone for good before the toast is off the screen. Toasts are shown one after the other, so never give each deletion its own toast
+    and clock: what is deleted while the toast shows shares it ("2 calls deleted"), its time starts again, and "Undo" brings
+    back all. `Adw.Toast` priority high; delete on `dismissed` plus the time it takes to go away, as its button still works then.
+    Closing the window deletes what is waiting, all of it, before the app ends (Clocks, Contacts, Calls).
 11. **Adding**: at the bottom, in the thumb's reach, with the word where there is room.
 12. **Empty page**: `Adw.StatusPage` with an icon, a sentence, and a button for the first step if there is one. A page that is
     loading shows a spinner, never nothing.
@@ -114,7 +118,8 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 | 7 | Cancel and Done, Cancel and Save, close button and wide "Add" | Calendar | Clocks and Contacts. The top right is out of the thumb's reach, but the keyboard is open in an editor and covers the bottom. Priel's time picker still confirms at the bottom | small |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 8 | Alarms sideways and world clocks still have a delete button in the row | Weather | Clocks | small |
-| 10 | "Cancel" in Contacts' toast, "Undo" elsewhere | Calls | Contacts | small |
+| 10 | "Cancel" in Contacts' toast, "Undo" elsewhere. In atoll-os/gnome-contacts#7 | Calls | Contacts | done, once that is merged and built |
+| 10 | A second deletion takes away the first one's "Undo" (read in the code) | Clocks | Weather, Calendar; Calls has a branch, `shared-undo` | small each |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details get a title; Maps' place drops one of the two | small |
 | 11 | "+" of 34 px in Contacts, a wide button in Clocks, a round-cornered one in Calendar | Calendar | Contacts | small |
 | 1, 15 | "Menü" in Web, "Hauptmenü" elsewhere; three German words for keyboard shortcuts in wide windows; "Info zu Calls" where the window says "Anrufe" | most apps | Web; translations of Calculator, Console, Calls | small |
