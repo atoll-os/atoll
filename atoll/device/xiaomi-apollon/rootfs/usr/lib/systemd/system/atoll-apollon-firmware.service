@@ -4,7 +4,6 @@
 Description=Copy the Mi 10T Pro's own firmware from its Android partitions
 After=local-fs.target systemd-udev-trigger.service
 Before=vibeos-device-setup.service display-manager.service bluetooth.service hexagonrpcd.service atoll-apollon-speakers.service
-ConditionPathExists=!/run/atoll-apollon/no-firmware-copy
 
 [Service]
 Type=oneshot
