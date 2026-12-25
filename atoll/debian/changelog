@@ -33,6 +33,10 @@ atoll (0.1.39) unstable; urgency=medium
   * An app in front can ask for the volume keys, as a camera does for its
     shutter. They stay the volume's on the lock screen, during a call and
     while a call or an alarm rings.
+  * OnePlus 6T: no app can use the chip's video encoder any more. Its firmware
+    could stall the phone's storage when a recording ended, and only a hard
+    switch-off helped. Videos are recorded in software. Playing them is
+    unchanged.
 
  -- Pascal Garber <pascal@artandcode.studio>  Thu, 24 Dec 2026 13:30:00 +0100
 
