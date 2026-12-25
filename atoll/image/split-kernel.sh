@@ -10,7 +10,9 @@
 # kernel took the modules of the one in the boot partition, which no package writes: the next start had no modem and
 # no Wi-Fi. Now it holds no modules and depends on the kernel's package. As an upgrade it is unpacked only after that
 # one: else dpkg would remove the old modules and stop there, unconfigured. Old modules that no kernel package has taken
-# over are kept as hard links by its preinst, and its postinst puts them back.
+# over are kept as hard links by its preinst, and its postinst puts them back
+# (kept-modules.sh). So does the kernel package's: after a cut, "dpkg --configure -a" passes over a package that was being
+# unpacked.
 # (Pre-Depends would say the first half, but fails in a single dpkg -i, which is how the first start installs.)
 # payload.tar stays as it is: the first start needs the modules before any package is installed, and dpkg takes the same
 # files over afterwards.
@@ -50,7 +52,7 @@ sed -i "s/^Version: .*/Version: $V/; /^Provides: /i Depends: atoll-kernel-$KV" "
 [ "$(grep -c "^Depends: atoll-kernel-$KV\$" "$C/control")" = 1 ] && [ "$(grep -c '^Depends:' "$C/control")" = 1 ] || die "the device package's control is not as expected"
 [ "$(grep -c '^	depmod -a ' "$C/postinst")" = 1 ] && [ "$(sed -n 2p "$C/postinst")" = 'set -e' ] || die "the device package's postinst is not as expected"
 [ ! -e "$C/preinst" ] || die "the device package has a preinst already"
-printf '#!/bin/sh\nset -e\nK=%s\n' "$KV" > "$C/preinst"
+{ printf '#!/bin/sh\nset -e\nK=%s\n' "$KV"; cat "$here/kept-modules.sh"; } > "$C/preinst"
 cat >> "$C/preinst" <<'EOF'
 # the modules this package had until now and no kernel package has taken over: dpkg is about to remove them
 if [ "$1" = upgrade ]; then
@@ -58,6 +60,8 @@ if [ "$1" = upgrade ]; then
 		echo "$DPKG_MAINTSCRIPT_PACKAGE: atoll-kernel-$K has to be there first. Nothing was changed: run the same command again, with that package in it" >&2
 		exit 1
 	fi
+	# dpkg cut off while it removed them: the kept copy is the whole one, the folder in its place is not
+	back
 	cd /usr/lib/modules 2> /dev/null || exit 0
 	for k in $(dpkg-query -L "$DPKG_MAINTSCRIPT_PACKAGE" | sed -n 's|^/usr/lib/modules/\([^/]*\)/modules\.dep$|\1|p'); do
 		[ -s "$k/modules.dep" ] || continue
@@ -70,27 +74,11 @@ if [ "$1" = upgrade ]; then
 fi
 exit 0
 EOF
-cat > "$W/back" <<'EOF'
-# the modules that preinst kept
-back() {
-	for d in /usr/lib/modules/.atoll-kept-*; do
-		[ -d "$d" ] || continue
-		k=${d##*/.atoll-kept-}
-		mkdir -p "/usr/lib/modules/$k"
-		(cd "$d" && find . -type d -exec mkdir -p "/usr/lib/modules/$k/{}" \; &&
-			find . ! -type d -exec sh -c 'for f; do [ -e "$0/$f" ] || ln "$f" "$0/$f"; done' "/usr/lib/modules/$k" {} +)
-		depmod -a "$k" || true
-		sync
-		rm -rf "$d"
-		echo "kept the modules of $k, which no package has"
-	done
-}
-EOF
-sed -i -e "2r $W/back" -e 's/^	depmod -a .*/	back/' "$C/postinst"
+sed -i -e "2r $here/kept-modules.sh" -e 's/^	depmod -a .*/	back/' "$C/postinst"
 [ -e "$C/postrm" ] || printf '#!/bin/sh\nset -e\nexit 0\n' > "$C/postrm"
 [ "$(sed -n 2p "$C/postrm")" = 'set -e' ] || die "the device package's postrm is not as expected"
 # an unpacking that failed (no space): nothing was removed, or dpkg has put it back
-sed -i -e "2r $W/back" "$C/postrm"
+sed -i -e "2r $here/kept-modules.sh" "$C/postrm"
 sed -i 's/^exit 0$/[ "$1" != abort-upgrade ] || back\nexit 0/' "$C/postrm"
 chmod 755 "$C/preinst" "$C/postinst" "$C/postrm"
 for s in preinst postinst postrm; do sh -n "$C/$s"; done

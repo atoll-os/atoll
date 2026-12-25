@@ -29,9 +29,9 @@ O=7.4.0-rc2-t-gold N=7.4.0-rc2-t-gnew H=7.4.0-rc2-t-ghand
 # kernel DIR KVER SEED: made-up modules in DIR/KVER and DIR/boot.img
 kernel() {
 	mkdir -p "$1/$2/kernel/drivers"
-	for i in $(seq 40); do echo "$2 module $i $3" > "$1/$2/kernel/drivers/m$i.ko.zst"; done
+	for i in $(seq 300); do echo "$2 module $i $3" > "$1/$2/kernel/drivers/m$i.ko.zst"; done
 	head -c 3000000 /dev/urandom > "$1/$2/kernel/drivers/big.ko.zst"
-	for i in $(seq 41); do echo "kernel/drivers/m$i.ko.zst:"; done > "$1/$2/modules.dep"
+	for i in $(seq 301); do echo "kernel/drivers/m$i.ko.zst:"; done > "$1/$2/modules.dep"
 	python3 -I - "$1/boot.img" "$2" "$3" <<'PY'
 import gzip, struct, sys
 k = gzip.compress(b'\0' * 5000 + b'Linux version %s (x@y) #1 %s\n' % (sys.argv[2].encode(), sys.argv[3].encode())) + b'DTB' * 900
@@ -163,6 +163,17 @@ install_() {
 whole() { [ -s "$1/modules.dep" ] && (cd "$t/o/$O" && find kernel -type f -exec sha256sum {} +) | (cd "$1" && sha256sum --quiet -c) > /dev/null 2>&1; }
 
 broken() {
+	echo "dpkg cut off while it removes the old modules: a whole kept copy, half a folder, the list still there"
+	reset; dpkg -i "$t/today.deb" > "$t/log" 2>&1
+	cp -al /usr/lib/modules/$O /usr/lib/modules/.atoll-kept-$O
+	rm /usr/lib/modules/$O/kernel/drivers/m[1-3]*
+	dpkg --unpack "$kn" > "$t/log" 2>&1; cp -al /usr/lib/modules "$t/cut"
+	dpkg --configure -a > "$t/log" 2>&1 || true
+	if whole /usr/lib/modules/$O; then ok "dpkg --configure -a brings them back"; else fail "dpkg --configure -a leaves half a folder"; fi
+	rm -rf /usr/lib/modules/$O; cp -al "$t/cut/$O" "$t/cut/.atoll-kept-$O" /usr/lib/modules/
+	dpkg -i "$dev" > "$t/log" 2>&1 || fail "dpkg -i: $(tail -n 5 "$t/log")"
+	if whole /usr/lib/modules/$O; then ok "so does the installation, run again"; else fail "the installation, run again, lost them"; fi
+
 	echo "dpkg killed at any moment"
 	for order in "$ko $kn $dev" "$kn $dev"; do
 		reset; dpkg -i "$t/today.deb" > "$t/log" 2>&1

@@ -104,7 +104,7 @@ A new kernel on a phone that runs Atoll already (not yet tried on a phone)
 Each kernel is a package of its own, atoll-kernel-..., with its modules and its boot image. Kernels stand side by side,
 so the old one stays complete. No package writes the boot partition; you do that, in the last step.
   mkdir packages && tar -xf atoll-VERSION-device-fajita-packages.tar -C packages
-  sudo dpkg -i packages/*.deb     all of them in one command; if it was cut off, run it again
+  sudo dpkg -i packages/*.deb     all of them in one command; if it was cut off, run the same command again
   sudo atoll-kernel list          the installed kernels, the running one, and the one in boot_a
   sudo atoll-kernel write KERNEL  a name from that list
 "write" checks the image, the phone and the modules, keeps a copy of what boot_a held unless a package has it, reads
