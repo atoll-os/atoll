@@ -20,7 +20,7 @@ t=$(mktemp -d)
 chmod 755 "$t"
 BY=/dev/disk/by-partlabel
 [ ! -e $BY/boot_a ] || { echo "kernel-packages.sh: there is a real boot_a here" >&2; exit 2; }
-trap 'umount "$t/small" 2> /dev/null || true; rm -rf "${t:?}" $BY/boot_a $BY/boot_b /usr/local/bin/uname' EXIT
+trap 'mountpoint -q /usr/lib/modules && umount /usr/lib/modules; umount "$t/small" 2> /dev/null || true; rm -rf "${t:?}" $BY/boot_a $BY/boot_b /usr/local/bin/uname' EXIT
 [ "$(dpkg --print-architecture)" = arm64 ] || dpkg --add-architecture arm64
 export DEBIAN_FRONTEND=noninteractive
 DEV=vibeos-device-nura-oneplus-fajita
@@ -136,7 +136,7 @@ install_() {
 	dpkg -i "$ko" > "$t/log" 2>&1; dpkg --force-downgrade -i "$t/today.deb" > "$t/log" 2>&1 || true
 	has "the old device package again: the old modules are there" "$(mods)" "old"
 
-	echo "modules that were copied by hand, their kernel in boot_a (Pascal's 6T)"
+	echo "modules that were copied by hand, their kernel in boot_a"
 	reset; dpkg -i "$t/today.deb" > "$t/log" 2>&1
 	cp -a "$t/h/$H" /usr/lib/modules/; part boot_a "$t/h/boot.img"; part boot_b "$t/o/boot.img"; running $H
 	a=$(psum) b=$(psum boot_b)
@@ -200,7 +200,7 @@ space() {
 	if ! mount -t tmpfs -o size=30m tmpfs "$t/small" 2> "$t/log"; then
 		fail "cannot mount a small file system: $(cat "$t/log")"; reset; return 0
 	fi
-	cp -a /usr/lib/modules/. "$t/small/"
+	cp -a /usr/lib/modules/*-t-g* "$t/small/"
 	# df asks for /usr: the small file system answers. The files go to the big one, so nothing is unpacked if it works
 	printf '#!/bin/sh\nexec /usr/bin/df -Pk %s\n' "$t/small" > /usr/local/bin/df; chmod 755 /usr/local/bin/df
 	if dpkg -i "$kn" > "$t/log" 2>&1; then fail "it installs"; else has "the kernel package says so" "$(cat "$t/log")" "MiB of free space"; fi
@@ -208,7 +208,7 @@ space() {
 	rm /usr/local/bin/df
 	# the disk full in the middle: /usr/lib/modules is the small one, and what df said before was wrong
 	umount "$t/small"
-	mount -t tmpfs -o size=8m tmpfs "$t/small"; cp -a /usr/lib/modules/. "$t/small/"; mount --bind "$t/small" /usr/lib/modules
+	mount -t tmpfs -o size=8m tmpfs "$t/small"; cp -a /usr/lib/modules/*-t-g* "$t/small/"; mount --bind "$t/small" /usr/lib/modules
 	head -c 3500000 /dev/zero > /usr/lib/modules/fill
 	if dpkg -i "$kn" "$dev" > "$t/log" 2>&1; then fail "it installs on a full disk"; else has "dpkg fails on a full disk" "$(cat "$t/log")" "No space left"; fi
 	case " $(mods) " in *" old "*) ok "the old modules are there" ;; *) fail "the old modules are gone: $(mods), $(ls -A /usr/lib/modules)" ;; esac
@@ -250,6 +250,20 @@ write_() {
 	is "back to the saved image, byte for byte" "$(psum)" "$was"
 	"$t/ak" write $N > /dev/null 2>&1; is "saved once only" "$(ls /var/lib/atoll-kernel/*.img | wc -l)" 1
 	echo x >> "$s"; refused "a damaged saved image" "$s" "damaged"
+
+	echo "from a kernel copied by hand to a packaged one, and back (a phone with a trial kernel, from start to end)"
+	reset; dpkg -i "$t/today.deb" > "$t/log" 2>&1; good
+	cp -a "$t/h/$H" /usr/lib/modules/; part boot_a "$t/h/boot.img"; running $H; was=$(psum)
+	dpkg -i "$ko" "$kn" "$dev" > "$t/log" 2>&1 || fail "dpkg -i: $(tail -n 5 "$t/log")"
+	is "after the packages: its modules and boot_a as before" "$(mods) $(psum)" "old new hand $was"
+	m=$("$t/ak" write $N 2>&1) || fail "write: $m"
+	is "the packaged kernel is in boot_a" "$(holds "$t/n/boot.img")" yes
+	s=$(ls /var/lib/atoll-kernel/boot_a-*.img)
+	has "it names the saved image as the way back" "$m" "back: sudo atoll-kernel write $s"
+	is "the saved image is what boot_a held" "$(sha256sum < "$s")" "$was"
+	running $N; m=$("$t/ak" write "$s" 2>&1) || fail "back: $m"
+	is "back: boot_a byte for byte, all modules in place" "$(mods) $(psum)" "old new hand $was"
+	reset; dpkg -i "$ko" "$kn" > "$t/log" 2>&1
 
 	good; i=/usr/lib/atoll-kernel/$N
 	cp "$i/boot.img" "$t/keep"; printf X | dd of="$i/boot.img" bs=1 seek=9000 conv=notrunc status=none
