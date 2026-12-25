@@ -17,6 +17,10 @@ Debian's version plus `+atollN`.
 A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll3`. `gnome-snapshot` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
 
+The package breaks `atoll-phone` before 0.1.40, whose udev rule closes the encoder on the OnePlus 6T only. apt upgrades both
+together, or keeps the old Camera until the new `atoll-phone` is there. A computer without `atoll-phone` is not concerned.
+`upgrade-test.sh DEB` tries that with apt in made-up roots.
+
 The camera role in `atoll/session/apps` names `gnome-snapshot` without a version, so an image takes Debian's until
 `atoll-apps` asks for this one.
 

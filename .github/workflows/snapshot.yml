@@ -66,6 +66,7 @@ jobs:
           - arch: amd64
             runner: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: snapshot-${{ matrix.arch }}
@@ -77,6 +78,10 @@ jobs:
           dpkg -l gnome-snapshot | grep -q '^ii.*+atoll'
           # x264enc, or a phone's videos stutter
           dpkg -l gstreamer1.0-plugins-ugly | grep -q '^ii'
+      - name: apt upgrades it together with atoll-phone
+        run: |
+          apt-get install -y -qq --no-install-recommends apt-utils
+          sh atoll/snapshot/upgrade-test.sh out/gnome-snapshot_*.deb
       - name: The program starts
         # it has no --version; --help loads every library
         run: snapshot --help | grep -e --debug

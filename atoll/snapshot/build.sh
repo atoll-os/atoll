@@ -66,6 +66,11 @@ grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0
 sed -i 's/^ gstreamer1\.0-pipewire,$/&\n gstreamer1.0-plugins-ugly,/' debian/control
 grep -q '^ gstreamer1.0-plugins-ugly,$' debian/control || { echo "Debian's control changed: look" >&2; exit 1; }
 
+# the app uses the encoder of the phone's chip as soon as the user may open it. The udev rule of atoll-phone closes it where
+# the kernel is not safe, on every phone since 0.1.40. Breaks and not Depends: a computer needs no atoll-phone
+sed -i 's/^Recommends: libcamera-ipa, libspa-0\.2-libcamera$/&\nBreaks: atoll-phone (<< 0.1.40)/' debian/control
+grep -q '^Breaks: atoll-phone (<< 0.1.40)$' debian/control || { echo "Debian's control changed: look" >&2; exit 1; }
+
 # Atoll's changelog entry
 {
 	printf 'gnome-snapshot (%s) unstable; urgency=medium\n\n' "$VERSION"
