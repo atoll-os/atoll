@@ -76,6 +76,20 @@ class Firmware(unittest.TestCase):
             self.assertEqual(text(t + '/a/b'), 'two')
             self.assertEqual(os.listdir(t + '/a'), ['b'])
 
+    def test_no_link_of_a_partition_is_followed(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = os.path.realpath(t)
+            F.write(t + '/system/secret', b'secret')
+            F.write(t + '/persist/good', b'good')
+            os.symlink('../system/secret', t + '/persist/file')
+            os.symlink('../system', t + '/persist/folder')
+            os.mkfifo(t + '/persist/pipe')
+            F.install(t + '/persist/good', t + '/out/good')
+            for src in ('file', 'folder/secret', 'pipe'):
+                with self.assertRaises((OSError, RuntimeError)):
+                    F.install(t + '/persist/' + src, t + '/out/bad')
+            self.assertEqual(os.listdir(t + '/out'), ['good'])
+
     def test_nothing_on_the_phone_is_opened_for_writing(self):
         code = text(loader.path)
         self.assertIn('"create", "--readonly"', code)

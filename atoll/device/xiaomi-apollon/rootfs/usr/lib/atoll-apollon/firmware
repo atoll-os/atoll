@@ -18,7 +18,7 @@ Firmware goes to /usr/lib/firmware/updates, which the kernel searches first, the
 --boot: nothing to do once complete. After the first copy the phone restarts once, so that every driver starts with
 its firmware; not when vibeos-device-setup is about to run, which ends with a restart of its own.
 """
-import argparse, glob, hashlib, os, shutil, struct, subprocess, sys, tempfile, time, zlib
+import argparse, glob, hashlib, os, shutil, stat, struct, subprocess, sys, tempfile, time, zlib
 
 VERSION = "1"
 FW = "/usr/lib/firmware/updates"
@@ -57,7 +57,7 @@ class Mount:
         self.dev, self.types = dev, types
 
     def __enter__(self):
-        self.dir = tempfile.mkdtemp(prefix="atoll-fw-")
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="atoll-fw-"))
         errors = []
         for t in self.types:
             opts = "ro,nodev,nosuid,noexec" + (",noload" if t == "ext4" else "")
@@ -83,7 +83,13 @@ def write(dst, data):
 
 
 def install(src, dst):
-    with open(src, "rb") as f:
+    """Copy a file of a partition. Never through a link: one there could lead to a file of this system"""
+    folder = os.path.dirname(src)
+    if os.path.realpath(folder) != folder:
+        raise RuntimeError("a link on the way to " + src)
+    with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise RuntimeError("not a file: " + src)
         write(dst, f.read())
 
 
@@ -211,7 +217,7 @@ def from_kernel():
 
 def from_persist():
     dev = part("persist")
-    tmp = tempfile.mkdtemp(prefix="atoll-persist-")
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="atoll-persist-"))
     try:
         for d in ("audio", "sensors"):
             subprocess.run(["debugfs", "-R", "rdump /%s %s" % (d, tmp), dev], stdout=subprocess.DEVNULL,
@@ -220,9 +226,9 @@ def from_persist():
             install(p, os.path.join(STATE, "audio", os.path.basename(p)))
         reg = tmp + "/sensors/registry"
         for p in glob.glob(reg + "/registry/*"):
-            if os.path.isfile(p):
+            if not os.path.isdir(p):
                 install(p, os.path.join(STATE, "sensors/sensors/registry", os.path.basename(p)))
-        if os.path.isfile(reg + "/sns_reg_version"):
+        if os.path.exists(reg + "/sns_reg_version"):
             install(reg + "/sns_reg_version", STATE + "/sensors/sensors/sns_reg_version")
     finally:
         shutil.rmtree(tmp)
