@@ -9,9 +9,10 @@ the fork's `docs/atoll-mobile.md`; how another app takes in Priel the same way, 
 `build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none. Then it takes the fork at a
 pinned commit and Debian's own `debian/` directory of the same upstream release (checked against a sha256), adds a
 changelog entry, the build dependency `libpriel-0-dev` and `-Dpriel=enabled`, builds with the fork's tests and checks
-that the deb depends on `libpriel-0-0`. The package has Debian's name at Debian's version plus `+atollN`.
+that the deb depends on `libpriel-0-0`. The package has Debian's name at Debian's version plus `+b1+atollN`
+(`+b1` is sid's rebuild).
 
-Debian's rebuild `51.0-1+b1` sorts after `51.0-1+atoll2`. `gnome-contacts` is therefore in Atoll's apt pin
+A next rebuild of Debian's, `51.0-1+b2`, would sort after `51.0-1+b1+atoll3`. `gnome-contacts` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-calls`.
 
 The contacts role in `atoll/session/apps` names `gnome-contacts` without a version, so an image takes Debian's until

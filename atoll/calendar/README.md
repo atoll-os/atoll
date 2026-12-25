@@ -13,7 +13,7 @@ against a sha256), adds a changelog entry, builds with `-Dpriel=enabled` and the
 does, and checks that the deb depends on `libpriel-0-0`. The package has Debian's name, at Debian's version plus
 `+atollN`.
 
-Debian's rebuild `51.0-1+b1` sorts after `51.0-1+atoll3`. `gnome-calendar` is therefore in Atoll's apt pin
+A next rebuild of Debian's, `51.0-1+b2`, would sort after `51.0-1+b1+atoll4`. `gnome-calendar` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-calls`.
 
 `atoll-apps` names `gnome-calendar` without a version, so an image takes this one as soon as it is in Atoll's archive.

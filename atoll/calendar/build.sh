@@ -8,12 +8,12 @@
 set -eu
 
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
-# whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
+# whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-calendar.git
-COMMIT=675c8dc7cda4d4fa99bc48affbe86773299a7fa3
+COMMIT=666f689143c7d9022b6fa820c695d8ba4d240758
 DEBIAN=51.0-1
 DEBIAN_SHA=6e0f8ffd3d44f45b240f46527187eb4ba3b53cd5f74e00b986f0a352fee9414c
-VERSION=51.0-1+atoll3
+VERSION=51.0-1+b1+atoll4
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -67,7 +67,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Today and New Event at the bottom edge of a narrow window.\n'
 	printf '  * The map opens for places with a space in their name.\n'
 	printf '  * Times are set with the time picker of Priel, in 12 or 24 hours.\n'
-	printf '  * The end of an event moves along with its start.\n\n'
+	printf '  * The end of an event moves along with its start.\n'
+	printf '  * One toast undoes all events, or calendars, that were removed in a row.\n'
+	printf '  * The main menu is a sheet, and the search a row of its own, in a narrow window.\n'
+	printf '  * Buttons are 44 px to touch; the month is short with large text.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

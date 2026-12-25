@@ -17,7 +17,7 @@ name at Debian's version plus `+atollN`.
 Weather is JavaScript: one package for all architectures. `gnome-weather` is in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), so that a new Debian revision does not replace it.
 
-`+atoll3` is not yet tested on a phone.
+`+atoll4` is not yet tested on a phone.
 
 `test.sh` installs the package in a fresh container and starts it with one place.
 
