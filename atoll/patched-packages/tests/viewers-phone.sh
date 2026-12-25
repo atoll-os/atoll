@@ -70,6 +70,13 @@ lower() {
 	y=$(ui names | awk -F'\t' -v n="$1" '$1 == n { split($2, b, " "); if (b[2] >= 680 && b[1] >= 0 && b[1] + b[3] <= 360) y = b[2] } END { print y }')
 	[ -n "$y" ] && echo "ok: \"$1\" is at the bottom" || echo "FAIL: \"$1\" is not at the bottom"
 }
+# finger NAME...: each is large enough for a finger, 44 x 44 px
+finger() {
+	for n in "$@"; do
+		b=$(ui names | awk -F'\t' -v n="$n" '$1 == n { split($2, b, " "); if (b[3] * b[4] > a) { a = b[3] * b[4]; w = b[3]; h = b[4] } } END { print w + 0, h + 0 }')
+		[ "${b% *}" -ge 44 ] && [ "${b#* }" -ge 44 ] && echo "ok: \"$n\" is $b px" || echo "FAIL: \"$n\" is $b px, not 44"
+	done
+}
 # keys: the ten digits are on the screen, 310 px high
 keys() {
 	sleep 0.7
@@ -94,6 +101,7 @@ loupe)
 	fits 'the picture'
 	lower Teilen
 	lower 'In den Papierkorb verschieben'
+	finger Hauptmenü Schließen 'Bild bearbeiten' Bildeigenschaften Teilen 'In den Papierkorb verschieben' 'Vergrößerung umschalten'
 	ui press 'Bild bearbeiten' && until_ shown Abbrechen || echo "FAIL: no crop page"
 	fits 'the crop page'
 	;;
@@ -113,6 +121,11 @@ papers)
 	fits 'the document'
 	for n in Suche Verkleinern Vergrößern; do lower "$n"; done
 	[ "$(ui names | cut -f1 | grep -cxF Verkleinern)" = 1 ] && echo "ok: zoom buttons only in the bar" || echo "FAIL: zoom buttons over the text too"
+	finger Dokumentenmenü Schließen 'Seitenleiste ein-/ausblenden' 'Dokument bearbeiten'
+	kill $app; until_ gone Dokumentenmenü
+	papers > app.log 2>&1 & app=$!
+	until_ shown Hauptmenü || echo "FAIL: no start page"
+	finger Hauptmenü Schließen
 	;;
 gnome-text-editor)
 	printf 'Eine Zeile\n' > notiz.txt
