@@ -1,2 +1,2 @@
 # The rule takes the device away from the person logged in (TAG-="uaccess"); it does not announce hardware support.
-atoll-phone: appstream-metadata-missing-modalias-provide *72-atoll-fajita-no-venus-encoder.rules*
+atoll-phone: appstream-metadata-missing-modalias-provide *72-atoll-venus-encoder.rules*

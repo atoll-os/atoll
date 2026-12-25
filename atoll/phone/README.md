@@ -16,7 +16,7 @@
 | `60-atoll-no-v4l2.conf` | One video node that does not open can leave the phone without sound |
 | `60-atoll-web-volume.conf` | A web page starts at the volume an earlier page left |
 | `zz-atoll-lid.conf` | Closing a cover suspends a tablet |
-| `72-atoll-fajita-no-venus-encoder.rules` | OnePlus 6T: an app that records video with the chip's encoder can stall the storage until the phone is switched off hard. A kernel with the fixes says so (`/sys/module/venus_enc/parameters/enc_safe`), and the encoder stays open there |
+| `72-atoll-venus-encoder.rules` | Phones with Qualcomm's Venus: on the OnePlus 6T an app that recorded video with the chip's encoder could stall the storage until the phone was switched off hard. The encoder is closed on all of them. A kernel with the fixes says so (`/sys/module/venus_enc/parameters/enc_safe`), and the encoder stays open there |
 | `90-atoll-internal-storage.rules` | The phone's own partitions show up as drives in Files |
 | `user-dirs.conf`, `user-dirs-gtk.conf` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
 | `96_atoll-dark-style.gschema.override` | The style is light until somebody changes it |

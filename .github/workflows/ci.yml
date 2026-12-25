@@ -112,7 +112,7 @@ jobs:
         run: sh atoll/tests/bluetooth-dropins.sh "$(ls atoll-phone_*.deb)"
       - name: phone-files.sh on the package (own partitions are no drives, folder names, dark style; beside VibeOS's and alone)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/phone-files.sh "$(ls atoll-phone_*.deb)"
-      - name: venus-encoder.sh on the package (no app opens the 6T's video encoder, the decoder stays; real udev)
+      - name: venus-encoder.sh on the package (no app opens Venus's encoder unless the kernel calls it safe, the decoder stays; real udev)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/venus-encoder.sh "$(ls atoll-phone_*.deb)"
       - name: min-quantum.sh on the package (no app gets audio blocks the 6T's sound card hangs on, real PipeWire)
         run: sh atoll/tests/min-quantum.sh "$(ls atoll-phone_*.deb)"
