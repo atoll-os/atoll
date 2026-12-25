@@ -35,8 +35,9 @@ linux-firmware.
 - It takes a header v2 image. The kernel must be uncompressed and its first word a `nop`, else it stops
   (`boot_kernel()` in `device-zip.py`).
 - It lays the overlay of Android's `dtbo` partition over the device tree. The one of LineageOS 24 fits.
-- Not tried: a start from the `recovery` partition, which would leave Android in `boot`. LineageOS's recovery image
-  carries its own dtbo, so ours probably has to as well.
+- Not tried: a start from the `recovery` partition, which would leave Android in `boot`. By the public source of this
+  bootloader (`LoadAndValidateDtboImg`; this phone's has the same messages) a v2 image without a dtbo of its own then
+  starts with its device tree alone, with no overlay. Until a phone has shown that, the zip's `boot_target` is `none`.
 - LineageOS's kernel shows the log of the start before in `/sys/fs/pstore/console-ramoops-0`.
 
 ## Making and testing it
