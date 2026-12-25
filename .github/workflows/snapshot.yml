@@ -97,7 +97,7 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends xz-utils ./out/gnome-snapshot_*.deb \
-            mutter gjs gir1.2-gtk-4.0 dbus-daemon dconf-gsettings-backend python3-gi gir1.2-gstreamer-1.0 pipewire pipewire-bin wireplumber \
+            mutter gjs gir1.2-gtk-4.0 dbus-daemon dconf-gsettings-backend python3-gi gir1.2-gstreamer-1.0 gstreamer1.0-python3-plugin-loader pipewire pipewire-bin wireplumber \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-x ffmpeg procps fonts-dejavu-core \
             adwaita-icon-theme gsettings-desktop-schemas
           tar -xf out/gnome-snapshot_*.orig.tar.xz
