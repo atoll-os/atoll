@@ -17,6 +17,9 @@ On one phone, 2026-12-25, with Atoll 0.2.0-preview1-rc3 from memory:
 | accelerometer, light sensor | the four cameras give raw pictures; no app shows them | real sleep: only the kernel's test levels |
 | battery reading, hardware watchdog | | video decoder, vibration, NFC, fingerprint, infrared |
 
+In an emulator the whole system with this zip's files went through its first start on 2026-12-25: the root grew, the packages
+were set up, the phone restarted once, and the login screen's service ran.
+
 What is off is off in the device tree or in `rootfs/usr/lib/modprobe.d/atoll-apollon.conf`.
 
 ## Firmware

@@ -26,6 +26,7 @@ cat > s/usr/sbin/init <<'I'
 #!/bin/busybox sh
 /bin/busybox --install -s /bin
 echo "=== ROOT REACHED: pid $$, $(grep ' / ' /proc/mounts | head -n1)"
+echo "=== NULL $(ls -l /dev/null)"
 poweroff -f
 I
 chmod 755 s/usr/sbin/init
@@ -46,5 +47,6 @@ run linux 100 & run other 100 & wait
 rc=0
 check() { if grep -a -q "$2" "$1.log"; then echo "  ok: $3"; else echo "  FAIL: $3"; tail -n 25 "$1.log"; rc=1; fi; }
 check linux '=== ROOT REACHED: pid 1, /dev/vda2 / ext4 ro' "the root on the partition linux starts, read-only"
+check linux '=== NULL crw-rw-rw-' "every user may open /dev/null before udev runs"
 check other 'no VibeOS root' "without such a partition the phone says so"
 exit $rc

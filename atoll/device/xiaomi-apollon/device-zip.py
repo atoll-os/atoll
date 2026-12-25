@@ -16,7 +16,7 @@ first start. What linux-firmware may give away (GPU, WLAN) comes from Debian's p
 OUT gets atoll-V-device-apollon.zip, atoll-V-device-apollon-boot.img (for "fastboot boot") and device-report.txt.
 Needs python3, dpkg-deb, zip, zstd, gpgv, openssl and debian-archive-keyring. No root.
 """
-import argparse, hashlib, importlib.machinery, importlib.util, lzma, os, re, shutil, stat, struct, subprocess, sys
+import argparse, gzip, hashlib, importlib.machinery, importlib.util, lzma, os, re, shutil, stat, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, '../../..'))
@@ -48,6 +48,10 @@ FIRMWARE = {
     'firmware-qcom-soc': re.compile(r'usr/lib/firmware/qcom/(a650_sqe\.fw|a650_gmu\.bin)$'),
     'firmware-atheros': re.compile(r'usr/lib/firmware/ath11k/QCA6390/hw2\.0/[^/]+$'),
 }
+# VibeOS's initramfs calls "mdev -s", and mdev gives every device 0660. Until udev has set them right, no service with a
+# user of its own can open /dev/null: D-Bus failed six times in a slow start. The first rule that fits counts.
+MDEV_CONF = (b'(null|zero|full|random|urandom|tty|ptmx)\t0:0 0666\n'
+             b'$MODALIAS=.*\t0:0 0660 @modprobe -q -b "$MODALIAS"\n')
 NOP = struct.pack('<I', 0xd503201f)
 # where rootfs/ must put its programs, so that dpkg carries them as such
 PROGRAMS = re.compile(r'usr/lib/(atoll-apollon|systemd/system-sleep)/')
@@ -178,6 +182,9 @@ def boot_image(kernel, busybox):
         bootdir, notes = os.devnull, []
     conf = 'NAME="%s"\nCODENAME=%s\nKVER=%s\nVERSION=%s\n' % (NAME, DEVICE, kernel['kver'], C.VERSION)
     ramdisk, info = C.initramfs(Plain, kernel['kver'], kernel['moddir'], busybox, conf, 'gzip')
+    over = C.cpio.Writer()  # unpacked after the first archive, so its file stays
+    over.file('etc/mdev.conf', MDEV_CONF)
+    ramdisk += gzip.compress(over.bytes(), 9, mtime=0)
     img = C.bootimg.build(dict(HEADER, os_version=OS_VERSION, dtb=kernel['dtb']), boot_kernel(kernel['image']), ramdisk,
                           CMDLINE.encode())
     if len(img) > BOOT_PARTITION:
