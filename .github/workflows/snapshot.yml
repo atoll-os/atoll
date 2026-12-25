@@ -75,6 +75,8 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates ./out/gnome-snapshot_*.deb
           dpkg -l gnome-snapshot | grep -q '^ii.*+atoll'
+          # x264enc, or a phone's videos stutter
+          dpkg -l gstreamer1.0-plugins-ugly | grep -q '^ii'
       - name: The program starts
         # it has no --version; --help loads every library
         run: snapshot --help | grep -e --debug
