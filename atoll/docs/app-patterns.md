@@ -78,7 +78,7 @@ their forks have now, which may be ahead of the packages. "From" a branch: writt
 | Settings | none seen | 34 px | none | top | none seen | ? |
 | Camera | popover, 44 px rows, from `finger-buttons` | yes, from `finger-buttons`; the modes 34 px | shutter 64 px, others 44 to 48 px | - | between the modes | undo |
 | Loupe, Papers | popover, 44 px rows, from `viewers-buttons` | yes, from `viewers-buttons` | Loupe 3 groups, 44 px, from `viewers-buttons`; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
-| Sound Recorder | yes, from #335 | 34 px | Record | none | none seen | undo |
+| Sound Recorder | yes, from #335 | yes, from #335 | Record | none | none seen | undo |
 | Text Editor, Calculator, Showtime | popover, 32 px, shortcuts | 34 px | none | ? | - | ? |
 
 | App | Editor or sheet | Long press | Row height | Empty page |
