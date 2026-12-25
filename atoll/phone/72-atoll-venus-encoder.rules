@@ -1,0 +1,15 @@
+# Venus, the video encoder of Qualcomm chips, stays closed unless the kernel says that a failed encode does no harm. On
+# the OnePlus 6T its firmware crashed as a stream ended, and then the storage stalled until the phone was switched off
+# hard (atoll-os/linux-fajita#3). Other phones with this driver were not tried, so they are closed, too. An app needs no
+# permission of its own to get there: GStreamer ranks v4l2h264enc above the software encoders, and Snapshot tries the
+# encoder as it starts. With no permission on the device GStreamer, FFmpeg and Flatpaks do not offer it at all. The
+# decoder is a device of its own and stays as it is.
+# Between 70-uaccess.rules, which would give the device to the person logged in, and 73-seat-late.rules, which does it.
+# A kernel with the fixes says so in /sys/module/venus_enc/parameters/enc_safe (atoll-os/linux-fajita#33). Not the
+# kernel's version: the kernel and this package are updated apart from each other, and its release name ends in a commit
+# hash. A kernel that says nothing counts as unsafe. ATTR never matches a missing file, not even with !=, hence the jump.
+# To close the encoder there, too: venus_enc.enc_safe=0 on the kernel's command line.
+# To open it on another kernel: sudo ln -s /dev/null /etc/udev/rules.d/72-atoll-venus-encoder.rules, and a restart.
+SUBSYSTEM=="video4linux", ATTR{[module/venus_enc]parameters/enc_safe}=="Y", GOTO="atoll_venus_encoder_end"
+SUBSYSTEM=="video4linux", ATTR{name}=="qcom-venus-encoder", OWNER="root", GROUP="root", MODE="0000", TAG-="uaccess"
+LABEL="atoll_venus_encoder_end"
