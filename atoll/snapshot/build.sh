@@ -9,7 +9,7 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/snapshot.git
-COMMIT=07d38e12f389e82b4e76cd03b0acfaade7440b2a
+COMMIT=e7777a5061836c3197d21b3f1e7f2dd91f3e947f
 DEBIAN=51.0-2
 DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
 VERSION=51.0-2+atoll2
@@ -26,9 +26,10 @@ t0=$(date +%s)
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# the GStreamer plugins are for the unit test of the zoom
+# the GStreamer plugins are for the unit tests: the zoom, and the choice of the video encoder, which is skipped without
+# camerabin, openh264enc (bad) and x264enc (ugly)
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper \
-	gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+	gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
 
 W=$(mktemp -d /var/tmp/atoll-snapshot.XXXXXX)
 src=$W/src
@@ -60,6 +61,11 @@ line=$(grep '^ashpd = ' Cargo.toml)
 grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0.13+open-uri-dev,$' debian/control ||
 	{ echo "Debian's patches or control changed, or the fork's ashpd line: look" >&2; exit 1; }
 
+# x264enc, which the fork records with on ARM. Not only recommended: without it the app takes openh264enc, and a video on
+# a OnePlus 6T stutters
+sed -i 's/^ gstreamer1\.0-pipewire,$/&\n gstreamer1.0-plugins-ugly,/' debian/control
+grep -q '^ gstreamer1.0-plugins-ugly,$' debian/control || { echo "Debian's control changed: look" >&2; exit 1; }
+
 # Atoll's changelog entry
 {
 	printf 'gnome-snapshot (%s) unstable; urgency=medium\n\n' "$VERSION"
@@ -69,7 +75,8 @@ grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0
 	printf '  * Share and delete at the bottom of the gallery; a deletion can be undone.\n'
 	printf '  * Swipe between photo, video and QR code.\n'
 	printf '  * The camera is off behind the lock screen and the gallery.\n'
-	printf '  * Buttons and menus are 44 px to touch in a narrow window.\n\n'
+	printf '  * Buttons and menus are 44 px to touch in a narrow window.\n'
+	printf '  * Videos are recorded with x264enc on ARM, which a phone keeps up with.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
