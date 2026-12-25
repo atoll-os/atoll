@@ -39,6 +39,7 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
     and clock: what is deleted while the toast shows shares it ("2 calls deleted"), its time starts again, and "Undo" brings
     back all. `Adw.Toast` priority high; delete on `dismissed` plus the time it takes to go away, as its button still works then.
     Closing the window deletes what is waiting, all of it, before the app ends (Clocks, Contacts, Calls).
+    With text at 150 % a phone has room for one word beside "Undo" ("Removed"), so the toast has a short form for it. Longer ones are cut.
 11. **Adding**: at the bottom, in the thumb's reach, with the word where there is room.
 12. **Empty page**: `Adw.StatusPage` with an icon, a sentence, and a button for the first step if there is one. A page that is
     loading shows a spinner, never nothing.
@@ -69,7 +70,7 @@ their forks have now, which may be ahead of the packages.
 | Calendar | yes | yes | Today, New Event | button at the top, full width | none | undo |
 | Weather | yes | yes | refresh, dots, places | in the sheet, top | left | undo |
 | Maps | yes, at the bottom | 44 to 54 px | search 54 px, actions 44 px | bottom | ? | ? |
-| Web | yes, at the bottom (title: branch `one-style`) | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
+| Web | yes, at the bottom (title: atoll-os/epiphany#15) | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
 | Software | yes | 34 px | 4 tabs, one cut | a tab, entry on top | none seen | ? |
 | Files | yes, in the sidebar | yes (atoll-os/nautilus#7); the path 34 px | 6 icons | top, replaces the path | none seen | undo |
 | Console | yes, at the bottom | 48 px | header bar | button at the bottom, entry on top | - | - |
