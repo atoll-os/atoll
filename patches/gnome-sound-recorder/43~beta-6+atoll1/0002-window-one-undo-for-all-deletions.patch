@@ -1,0 +1,211 @@
+Description: one "Undo" for all recordings just deleted
+ Each deletion had a toast of its own, but all shared one "Undo" action, which
+ always belonged to the last deletion. Now deletions share one toast, and "Undo"
+ brings back all of them. A recording goes to the trash once the toast is off the
+ screen, or when the window is closed. On a phone the toast has no name of the
+ recording, so that "Undo" fits, also with text at 150 %. A recording that came
+ back also had no duration.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/data/style.css b/data/style.css
+index 607822a..aaa69b2 100644
+--- a/data/style.css
++++ b/data/style.css
+@@ -36,3 +36,9 @@ button.circular:not(.large) {
+ .recording-row {
+   padding: 0;
+ }
++
++/* At 150 % text "Gelöscht" and "Rückgängig" fit beside each other in 360 px */
++toast button.text-button {
++  padding-left: 8px;
++  padding-right: 8px;
++}
+diff --git a/po/de.po b/po/de.po
+index 0f17f9b..8ecdcf2 100644
+--- a/po/de.po
++++ b/po/de.po
+@@ -391,6 +391,18 @@ msgid_plural "%d years ago"
+ msgstr[0] "Vor %d Jahr"
+ msgstr[1] "Vor %d Jahren"
+ 
++#: src/window.js
++#, javascript-format
++msgid "%d recording deleted"
++msgid_plural "%d recordings deleted"
++msgstr[0] "%d gelöscht"
++msgstr[1] "%d gelöscht"
++
++#. Translators: Something was deleted. One short word
++#: src/window.js
++msgid "Deleted"
++msgstr "Gelöscht"
++
+ #: data/ui/window.ui
+ msgid "Main Menu"
+ msgstr "Hauptmenü"
+@@ -398,7 +410,7 @@ msgstr "Hauptmenü"
+ #: src/window.js:71
+ #, javascript-format
+ msgid "\"%s\" deleted"
+-msgstr "»%s« wurde gelöscht"
++msgstr "»%s« gelöscht"
+ 
+ #~| msgid "Recordings"
+ #~ msgid "Cancel Recording"
+diff --git a/src/recording.js b/src/recording.js
+index 9a05f2c..2e9fecb 100644
+--- a/src/recording.js
++++ b/src/recording.js
+@@ -110,8 +110,15 @@ var Recording = new GObject.registerClass({
+     }
+ 
+     delete() {
+-        this._file.trash_async(GLib.PRIORITY_HIGH, null, null);
+-        this.waveformCache.trash_async(GLib.PRIORITY_DEFAULT, null, null);
++        // Not later: the app may end right after this
++        for (const file of [this._file, this.waveformCache]) {
++            try {
++                file.trash(null);
++            } catch (e) {
++                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
++                    log(`Failed to delete a recording: ${e.message}`);
++            }
++        }
+     }
+ 
+     save(dest) {
+diff --git a/src/row.js b/src/row.js
+index 425a3c8..47cdf93 100644
+--- a/src/row.js
++++ b/src/row.js
+@@ -155,7 +155,7 @@ var Row = GObject.registerClass({
+ 
+         // Force LTR, we don't want reverse hh:mm::ss
+         this._duration.direction = Gtk.TextDirection.LTR;
+-        this._duration.markup = formatTime(recording.duration);
++        this._duration.label = formatTime(recording.duration);
+         recording.connect('notify::duration', () => {
+             this._duration.label = formatTime(recording.duration);
+         });
+diff --git a/src/window.js b/src/window.js
+index 8d2d054..fc7849e 100644
+--- a/src/window.js
++++ b/src/window.js
+@@ -19,6 +19,7 @@
+ */
+ 
+ const { Adw, Gio, GLib, GObject, Gst, GstPlayer, Gtk } = imports.gi;
++const { ngettext } = imports.gettext;
+ 
+ const { Recorder } = imports.recorder;
+ const { RecordingList } = imports.recordingList;
+@@ -66,17 +67,16 @@ var Window = GObject.registerClass({
+ 
+         this._recordingListWidget.connect('row-deleted', (_listBox, recording, index) => {
+             this._recordingList.remove(index);
+-            this.sendNotification(_('"%s" deleted').format(recording.name), recording, index);
++            this.addDeleted(recording, index);
+         });
+ 
+         const builder = Gtk.Builder.new_from_resource('/org/gnome/SoundRecorder/gtk/help-overlay.ui');
+         const dialog = builder.get_object('help_overlay');
+         this.set_help_overlay(dialog);
+ 
+-        this.toastUndo = false;
+-        this.undoSignalID = null;
+-        this.undoAction = new Gio.SimpleAction({ name: 'undo' });
+-        this.add_action(this.undoAction);
++        this.deleted = [];
++        this.deletedToast = null;
++        this.deleteTimeout = 0;
+ 
+         let openMenuAction = new Gio.SimpleAction({ name: 'open-primary-menu', state: new GLib.Variant('b', true) });
+         openMenuAction.connect('activate', action => {
+@@ -105,6 +105,9 @@ var Window = GObject.registerClass({
+         }
+ 
+         this.recorder.stop();
++        if (this.deleteTimeout)
++            GLib.source_remove(this.deleteTimeout);
++        this.finishDeleted();
+         this.application.quit();
+     }
+ 
+@@ -131,26 +134,58 @@ var Window = GObject.registerClass({
+         this.state = WindowState.LIST;
+     }
+ 
+-    sendNotification(message, recording, index) {
+-        const toast = Adw.Toast.new(message);
+-        toast.connect('dismissed', () => {
+-            if (!this.toastUndo)
+-                recording.delete();
+-
+-            this.toastUndo = false;
+-        });
++    /* What is deleted while the toast shows shares it, and "Undo" brings back
++     * all. Nothing is gone before the toast is off the screen: its button still
++     * works while it goes away. */
++    addDeleted(recording, index) {
++        if (this.deleteTimeout)
++            GLib.source_remove(this.deleteTimeout);
++        this.deleteTimeout = 0;
++        this.deleted.push({ recording, index });
++
++        if (!this.deletedToast) {
++            const toast = new Adw.Toast({
++                button_label: _('Undo'),
++                priority: Adw.ToastPriority.HIGH,
++            });
++            toast.connect('button-clicked', this.undoDeleted.bind(this));
++            toast.connect('dismissed', () => {
++                this.deletedToast = null;
++                this.deleteTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
++                    this.deleteTimeout = 0;
++                    this.finishDeleted();
++                    return GLib.SOURCE_REMOVE;
++                });
++            });
++            this.deletedToast = toast;
++        }
+ 
+-        if (this.undoSignalID !== null)
+-            this.undoAction.disconnect(this.undoSignalID);
++        // A phone has no room for a name next to "Undo", and with large text
++        // for one word only
++        const count = this.deleted.length;
++        const fits = sp => this.get_width() >= Adw.length_unit_to_px(Adw.LengthUnit.SP, sp, this.get_settings());
++        if (count === 1 && fits(500))
++            this.deletedToast.title = _('"%s" deleted').format(GLib.markup_escape_text(recording.name, -1));
++        else if (count === 1 || !fits(300))
++            /* Translators: Something was deleted. One short word */
++            this.deletedToast.title = _('Deleted');
++        else
++            this.deletedToast.title = ngettext('%d recording deleted', '%d recordings deleted', count).format(count);
++        // Showing it again starts its time again
++        this._toastOverlay.add_toast(this.deletedToast);
++    }
+ 
+-        this.undoSignalID = this.undoAction.connect('activate', () => {
+-            this._recordingList.insert(index, recording);
+-            this.toastUndo = true;
+-        });
++    undoDeleted() {
++        // The last one first: each index is from before it was removed
++        for (const { recording, index } of this.deleted.reverse())
++            this._recordingList.insert(Math.min(index, this._recordingList.get_n_items()), recording);
++        this.deleted = [];
++    }
+ 
+-        toast.set_action_name('win.undo');
+-        toast.set_button_label(_('Undo'));
+-        this._toastOverlay.add_toast(toast);
++    finishDeleted() {
++        for (const { recording } of this.deleted)
++            recording.delete();
++        this.deleted = [];
+     }
+ 
+     set state(state) {
