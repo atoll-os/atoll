@@ -148,7 +148,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Clocks | `atoll-51` fca2d0c8 | 51.0-1+atoll9 |
 | Files | `atoll-51` 967244dc | 51.0.1-3+atoll4 |
 | Weather | `atoll-50` f32171f8 | 50.0-3+atoll4 |
-| Console | `atoll-51` e041af28, with Priel from now on | 51.0-2+atoll2 |
+| Console | `atoll-51` 5755803f, with Priel from now on | 51.0-2+atoll2 |
 | Web | `atoll-51` 5847d354 | 51.3-1+atoll6 |
 | Camera | `atoll-51` e7777a50 | 51.0-2+atoll2 |
 | Loupe | `patches/loupe/51.2-1+atoll2` | 51.2-1+atoll2 |
