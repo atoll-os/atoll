@@ -15,8 +15,8 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=a47d24481c06815774de093f13973b7283ffcc69
-SHELL_COMMIT=a47d24481c06815774de093f13973b7283ffcc69
+SHELL_REF=5e07ffca14f1bfec08b0255491d1f927a1289633
+SHELL_COMMIT=5e07ffca14f1bfec08b0255491d1f927a1289633
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
 CHANGES="  * The shell no longer crashes now and then when an entry of its own goes away, as after a password (#38).
