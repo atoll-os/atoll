@@ -1,0 +1,108 @@
+Description: window: buttons and menus for a finger
+ In a narrow window the buttons at the top and the edit button are 44 px to touch; those at the
+ top look as before. The rows of the menus are 44 px high, without the keyboard shortcuts, and
+ the entry that lists those is gone.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/shell/resources/papers.css b/shell/resources/papers.css
+index e1c3e36..3a9473a 100644
+--- a/shell/resources/papers.css
++++ b/shell/resources/papers.css
+@@ -312,3 +312,47 @@ window.pps-annotation-window textview {
+ .nobold-label {
+     font-weight: normal;
+ }
++
++/* A phone's header bar: 44 px to touch, 34 px to see. The border is a part of
++ * the button, but not painted. The same in all of Atoll's apps
++ * (https://github.com/atoll-os/priel/issues/50). The name comes from the window's
++ * breakpoint. */
++#narrow headerbar button {
++  min-height: 34px;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++#narrow headerbar button.image-button,
++#narrow headerbar menubutton > button {
++  min-width: 34px;
++  padding: 0;
++}
++
++#narrow headerbar windowcontrols > button.image-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++}
++
++/* Menus for a finger, without the shortcuts of a keyboard */
++#narrow popover.menu modelbutton {
++  min-height: 44px;
++}
++
++#narrow popover.menu modelbutton accelerator {
++  font-size: 0;
++  margin: 0;
++}
++
++/* Edit the document, on top of it */
++#narrow .box-circular > button {
++  min-width: 38px;
++  min-height: 38px;
++}
+diff --git a/shell/resources/pps-window.blp b/shell/resources/pps-window.blp
+index 20a67d4..8c5723c 100644
+--- a/shell/resources/pps-window.blp
++++ b/shell/resources/pps-window.blp
+@@ -16,6 +16,16 @@ template $PpsWindow: Adw.ApplicationWindow {
+   default-height: 600;
+   width-request: 360;
+   height-request: 360;
++
++  Adw.Breakpoint {
++    condition ("max-width: 540sp")
++
++    setters {
++      toast_overlay.name: "narrow";
++      main_menu_button.menu-model: phone_menu;
++    }
++  }
++
+   notify::fullscreened => $window_fullscreened() swapped;
+ 
+   content: Adw.ToastOverlay toast_overlay {
+@@ -30,7 +40,7 @@ template $PpsWindow: Adw.ApplicationWindow {
+           [top]
+           Adw.HeaderBar {
+             [end]
+-            MenuButton {
++            MenuButton main_menu_button {
+               icon-name: "open-menu-symbolic";
+               tooltip-text: _("Main Menu");
+               menu-model: app_menu;
+@@ -157,3 +167,18 @@ menu app_menu {
+     }
+   }
+ }
++
++// The same without the keyboard shortcuts
++menu phone_menu {
++  section {
++    item {
++      label: _("_Help");
++      action: "app.help";
++    }
++
++    item {
++      label: _("_About Document Viewer");
++      action: "app.about";
++    }
++  }
++}
