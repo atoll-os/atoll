@@ -255,4 +255,8 @@ CC0-1.0, as `uncalibrated.yaml`.
 source tree: it applies the patches one at a time and runs each step's check before and after the patch that changes
 it, so the check sees the gap the patch closes. For `apollon-0001` it checks the four helpers, the properties and that
 the soft ISP reads every key of the four tuning files.
-The eleven patches before it are those of +atoll1; its README has the results of libcamera's own test suite with them.
+
+Built on 2026-12-25 from Debian's source with this series for arm64, as a cross build on amd64 (`dpkg-buildpackage -B
+-aarm64`, profiles `nocheck cross`). libcamera's own test suite ran on amd64 with the soft ISP and vimc: of 71 tests 40
+pass, one fails as it should, 30 are skipped (no camera or test device), none fails. `softisp_tuning`, which loads all
+seven tuning files, and `pdaf-pixels` are among those that pass. The package was not on a phone yet.
