@@ -1,0 +1,46 @@
+From 77110c5dc7298f9f7a4060a30afaf6213d3ca71f Mon Sep 17 00:00:00 2001
+From: Sophie Herold <sophie@hemio.de>
+Date: Mon, 16 Nov 2026 15:13:48 +0100
+Subject: [PATCH] edit/crop: Ellipsize mobile design reset button
+
+For languages where the "_Reset" string is too long, ellipsize. Didn't
+found a way to dynamically get a centered design only as long as the
+text is small enough.
+
+Fixes #625
+---
+ src/widgets/edit/crop.ui | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/widgets/edit/crop.ui b/src/widgets/edit/crop.ui
+index 731784d..d35602a 100644
+--- a/src/widgets/edit/crop.ui
++++ b/src/widgets/edit/crop.ui
+@@ -425,8 +425,7 @@
+                     <property name="halign">end</property>
+                     <property name="hexpand">true</property>
+                     <child>
+-                      <object class="GtkButton">
+-                        <property name="label" translatable="yes">_Reset</property>
++                      <object class="GtkButton" id="reset-button">
+                         <property name="use-underline">true</property>
+                         <property name="tooltip-text" translatable="yes">Undo Changes in this View</property>
+                         <property name="action-name">edit-crop.reset</property>
+@@ -434,6 +433,14 @@
+                         <style>
+                           <class name="flat" />
+                         </style>
++                        <child>
++                          <object class="GtkLabel">
++                            <property name="label" translatable="yes">_Reset</property>
++                            <property name="use-underline">true</property>
++                            <property name="mnemonic-widget">reset-button</property>
++                            <property name="ellipsize">end</property>
++                          </object>
++                        </child>
+                       </object>
+                     </child>
+                   </object>
+-- 
+2.56.1
+

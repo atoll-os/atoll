@@ -1,0 +1,75 @@
+Description: window: buttons and menu for a finger
+ In a narrow window the buttons at the top and at the bottom are 44 px to touch; those at the
+ top look as before. The rows of the menu are 44 px high, without the keyboard shortcuts.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/data/resources/style.css b/data/resources/style.css
+index 29f0f21..e8d9c2f 100644
+--- a/data/resources/style.css
++++ b/data/resources/style.css
+@@ -117,3 +117,52 @@ menubutton.suggested-action button {
+   padding-left: 17px;
+   padding-right: 17px;
+ }
++
++/* A phone's header bar: 44 px to touch, 34 px to see. The border is a part of
++ * the button, but not painted. The same in all of Atoll's apps
++ * (https://github.com/atoll-os/priel/issues/50). */
++.narrow headerbar button {
++  min-height: 34px;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++.narrow headerbar button.image-button,
++.narrow headerbar menubutton > button {
++  min-width: 34px;
++  padding: 0;
++}
++
++.narrow headerbar windowcontrols > button.image-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++}
++
++/* Menus for a finger, without the shortcuts of a keyboard */
++.narrow popover.menu modelbutton {
++  min-height: 44px;
++}
++
++.narrow popover.menu modelbutton accelerator {
++  font-size: 0;
++  margin: 0;
++}
++
++/* Three groups in 360 px */
++.narrow .osd-box {
++  margin: 18px 6px;
++  padding: 6px 4px;
++}
++
++.narrow .osd-box button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++}
+diff --git a/src/widgets/window.ui b/src/widgets/window.ui
+index f524bea..d59563c 100644
+--- a/src/widgets/window.ui
++++ b/src/widgets/window.ui
+@@ -22,6 +22,7 @@
+         <condition>max-width: 590sp</condition>
+         <setter object="LpWindow" property="layout-name">narrow</setter>
+         <setter object="LpWindow" property="narrow-layout">true</setter>
++        <setter object="toast_overlay" property="css-classes">narrow</setter>
+       </object>
+     </child>
+     <property name="content">
