@@ -9,6 +9,7 @@
 # No maintainer script writes a boot partition; that is "atoll-kernel write", which a person calls.
 # The package Replaces the device package's files: until now that one had the modules (split-kernel.sh).
 set -eu
+here=$(cd "$(dirname "$0")" && pwd)
 M=${1:?usage: kernel-package.sh MODULES_DIR BOOT_IMG RELEASE OUT}
 IMG=${2:?} REL=${3:?} OUT=${4:?}
 M=$(cd "$M" && pwd)
@@ -82,13 +83,10 @@ free=$(df -Pk /usr | awk 'NR == 2 { print $4 }')
 [ "$free" -gt $((NEED + 32768)) ] || no "it needs $(((NEED + 32768) / 1024)) MiB of free space, there are $((free / 1024))"
 exit 0
 EOF
-cat > "$D/DEBIAN/postinst" <<EOF
-#!/bin/sh
-set -e
-K=$KV
-EOF
+{ printf '#!/bin/sh\nset -e\nK=%s\n' "$KV"; cat "$here/kept-modules.sh"; } > "$D/DEBIAN/postinst"
 cat >> "$D/DEBIAN/postinst" <<'EOF'
 if [ "$1" = configure ]; then
+	back
 	depmod -a "$K" || true
 	echo "atoll-kernel-$K: installed. What the phone starts is unchanged (atoll-kernel list)"
 fi
