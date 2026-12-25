@@ -84,7 +84,8 @@ grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: P
 apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
-dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
+# a session bus: tests that open a window or ask for the settings end without one
+dbus-run-session -- dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
 ls "$W"/gnome-calendar_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-calendar_$VERSION deb" >&2; exit 1; }
