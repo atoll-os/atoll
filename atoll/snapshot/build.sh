@@ -9,7 +9,7 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/snapshot.git
-COMMIT=41200b4dc7888e2847554009f0425afbf809a0d5
+COMMIT=2d54c605d7ae14ea3f2060b241ee39ec9de372bb
 DEBIAN=51.0-2
 DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
 VERSION=51.0-2+atoll3
