@@ -1,0 +1,65 @@
+Description: keep "Add" on a phone's screen, and scanning in the page
+ With text at 150 % the header bar of the form for a new account was wider than
+ a phone, so that "Add" was cut off. "Scan QR Code" was a small icon there. It is
+ now a button with its name at the top of the page, and a window up to 500 sp
+ wide shows no title between "Cancel" and "Add", where it was cut anyway.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/data/resources/ui/account_add.ui b/data/resources/ui/account_add.ui
+index a06ebdf..d489189 100644
+--- a/data/resources/ui/account_add.ui
++++ b/data/resources/ui/account_add.ui
+@@ -28,6 +28,12 @@
+     <property name="width-request">360</property>
+     <property name="height-request">294</property>
+     <property name="title" translatable="yes">Add a New Account</property>
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 500sp</condition>
++        <setter object="header_bar" property="show-title">False</setter>
++      </object>
++    </child>
+     <child>
+       <object class="AdwNavigationView" id="navigation_view">
+         <child>
+@@ -48,7 +54,7 @@
+             <property name="child">
+               <object class="AdwToolbarView">
+                 <child type="top">
+-                  <object class="AdwHeaderBar">
++                  <object class="AdwHeaderBar" id="header_bar">
+                     <property name="show-end-title-buttons">False</property>
+                     <property name="show-start-title-buttons">False</property>
+                     <child>
+@@ -70,13 +76,6 @@
+                         </style>
+                       </object>
+                     </child>
+-                    <child type="end">
+-                      <object class="GtkMenuButton" id="scan_btn">
+-                        <property name="tooltip-text" translatable="yes">Scan QR Code</property>
+-                        <property name="menu-model">scan_menu</property>
+-                        <property name="icon-name">qrscanner-symbolic</property>
+-                      </object>
+-                    </child>
+                   </object>
+                 </child>
+                 <child>
+@@ -99,6 +98,16 @@
+                                 <property name="size">96</property>
+                               </object>
+                             </child>
++                            <child>
++                              <object class="GtkMenuButton" id="scan_btn">
++                                <property name="label" translatable="yes">Scan QR Code</property>
++                                <property name="menu-model">scan_menu</property>
++                                <property name="halign">center</property>
++                                <style>
++                                  <class name="pill"/>
++                                </style>
++                              </object>
++                            </child>
+                             <child>
+                               <object class="ErrorRevealer" id="error_revealer">
+                                 <property name="margin-top">12</property>
