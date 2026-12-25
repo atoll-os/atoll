@@ -60,23 +60,25 @@ the switcher of a narrow window at the bottom.
 ## What each app does today
 
 Yes means: follows the rule. "?" means: not seen. The pictures are from 2026-12-24; rows of apps changed since then say what
-their forks have now, which may be ahead of the packages.
+their forks have now, which may be ahead of the packages. "From" a branch: written and tested, not merged; see
+[Ready to build](#ready-to-build).
 
 | App | Main menu | Header buttons | Bottom | Search | Swipe | Delete |
 | --- | --- | --- | --- | --- | --- | --- |
-| Calls | yes | 34 px | 3 tabs | bottom, on Contacts | both sides | undo |
-| Contacts | yes | 34 px | search 34 px, "+" | bottom | both sides | undo |
-| Clocks | yes (atoll-os/gnome-clocks#12) | yes | "Add", 4 tabs | in the sheet for a place | left | undo |
+| Calls | yes | yes, from `buttons` | 3 tabs | bottom, on Contacts | both sides | undo |
+| Contacts | yes | yes, from `words` | search and "+" 44 px, from `words` | bottom | both sides | undo |
+| Clocks | yes | yes | "Add", 4 tabs | in the sheet for a place | left | undo |
 | Calendar | yes | yes | Today, New Event | button at the top, full width | none | undo |
 | Weather | yes | yes | refresh, dots, places | in the sheet, top | left | undo |
 | Maps | yes, at the bottom | 44 to 54 px | search 54 px, actions 44 px | bottom | ? | ? |
-| Web | yes, at the bottom (title: atoll-os/epiphany#15) | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
+| Web | yes, at the bottom | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
 | Software | yes | 34 px | 4 tabs, one cut | a tab, entry on top | none seen | ? |
-| Files | yes, in the sidebar | yes (atoll-os/nautilus#7); the path 34 px | 6 icons | top, replaces the path | none seen | undo |
+| Files | yes, in the sidebar | yes; the path 34 px | 6 icons | top, replaces the path | none seen | undo |
 | Console | yes, at the bottom | 48 px | header bar | button at the bottom, entry on top | - | - |
 | Settings | none seen | 34 px | none | top | none seen | ? |
-| Camera | popover, 32 px, shortcuts | ? | ? (no camera) | - | - | ? |
-| Loupe, Papers | popover, 32 px, shortcuts | 34 px | Loupe 3 groups, 34 px; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
+| Camera | popover, 44 px rows, from `finger-buttons` | yes, from `finger-buttons`; the modes 34 px | shutter 64 px, others 44 to 48 px | - | between the modes | undo |
+| Loupe, Papers | popover, 44 px rows, from `viewers-buttons` | yes, from `viewers-buttons` | Loupe 3 groups, 44 px, from `viewers-buttons`; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
+| Sound Recorder | yes, from #335 | 34 px | Record | none | none seen | undo |
 | Text Editor, Calculator, Showtime | popover, 32 px, shortcuts | 34 px | none | ? | - | ? |
 
 | App | Editor or sheet | Long press | Row height | Empty page |
@@ -104,15 +106,16 @@ Seen in the container, sorted by how much they are in the way.
 | B1 | The keyboard stays open after the search is left: Software to another tab or into an app, Contacts from a result to its page. The same without Atoll's extension. Cause, traced in Contacts: `gtk_search_entry_set_key_capture_widget ()` ("just type to search"). GTK's text field then listens on the whole page with its own input context, so text input counts as on wherever the focus is on that page. Without that call the keyboard closes. Software was not traced | GTK, once for all apps: atoll-os/atoll#328 | done, once that is merged and built |
 | B2 | The keyboard opens although nobody tapped a field: Contacts after deleting (2 of 2; the toast then lies over the search entry), Weather's places, Calls' Contacts (3 of 3), Settings going back to the list, Web's tab overview. In Contacts the cause is that of B1. Calls and Weather make the same call, but were not tried without it; Settings and Web were not looked at | GTK, as B1 | look again after B1 |
 | B3 | Contacts: a swipe to the left opens the contact, as a tap would (3 of 3). Calls did the same towards a side that had no action | Priel: `SwipeBin` does not claim a touch towards a side without an action (`prepare_directions`), so the row takes it for a tap. [priel#49](https://github.com/atoll-os/priel/issues/49) | small |
-| B4 | Calculator sideways: the keypad is outside the window. Patch: `patches/gnome-calculator/`, in no build yet | Calculator (Debian's) | done, once it is built |
+| B4 | Calculator sideways: the keypad is outside the window. Patch: `patches/gnome-calculator/`, built from #335 on | Calculator (Debian's) | done, once that is merged and built |
 | B5 | The camera question of the desktop portal is in English on a German system, and stays above all other apps when the app that asked is gone. Seen with Camera and Decoder, both killed by the test | shell or portal | small to medium |
 | B6 | Calendar's undo toast covers "New Event" and "Today" | Calendar | done, once it is built |
-| B7 | A white strip around the home bar under dark apps in the light style: Console, Loupe, Camera, Showtime. The strip had the color of the system's style; it takes that of the app in atoll-os/gnome-shell-mobile#44 | shell | done, once that is merged and built |
+| B7 | A white strip around the home bar under dark apps in the light style: Console, Loupe, Camera, Showtime. The strip had the color of the system's style; it takes that of the app since atoll-os/gnome-shell-mobile#44 | shell | done, once it is built |
 | B8 | Calls: the main menu button has no accessible name. Fixed in atoll-os/calls#17 | Calls | done, once it is built |
 | B9 | Not translated: "Close" in Calendar's event sheet. "Search shortcuts", seen in Web, is libadwaita's window for shortcuts, which a narrow window no longer offers | Calendar | small |
-| B10 | Files: pulling down with a finger draws a selection rectangle. In atoll-os/nautilus#7 | Files | done, once that is merged and built |
+| B10 | Files: pulling down with a finger draws a selection rectangle. Since atoll-os/nautilus#7 it scrolls | Files | done, once it is built |
 | B11 | A text cursor in the contact's name, sometimes in the event's title | Contacts, Calendar | small |
 | B12 | Cut at normal size: "Aktualisier..." (Software), the path in Files. Calendar has "Dez 2026" now | the apps | small |
+| B13 | The shell's top bar at 150 % text: the clock and the accessibility icon lie on each other when several dots for workspaces are shown | shell | small |
 
 ## Deviations
 
@@ -120,18 +123,40 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 
 | Rule | What differs | Take it from | Where to change it | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Loupe, Papers, Camera, Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Maps and Software still have the "Keyboard Shortcuts" entry | Files, Web | Maps, Software: leave the entry out. The others have no Priel (Loupe, Papers and Camera are Rust): larger rows from a libadwaita style | small, medium for the style |
-| 2 | Header buttons of 34 px in Calls, Contacts, Software, Settings and the apps without a fork | Clocks, Calendar, Weather, Files | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes | small |
+| 1 | Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Camera, Loupe and Papers keep the popover, with larger rows and no shortcuts; Loupe's still has the "Keyboard Shortcuts" entry. Maps and Software still have the "Keyboard Shortcuts" entry | Files, Web | Maps, Software: leave the entry out. The others have no Priel: the style of Papers' second patch | small |
+| 2 | Header buttons of 34 px in Software, Settings and the apps without a fork or patch | Clocks, Calendar, Weather, Files | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes | small |
 | 4 | Five places for the search | Contacts, Maps, Web | Settings; Software and Files may stay | medium |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details get a title; Maps' place drops one of the two | small |
-| 10 | At 150 % text Weather's toast is cut, also "Undo". Branch `short-toast` of atoll-os/gnome-weather | Calendar | Weather | done, once that is merged and built |
-| 11 | "+" of 34 px in Contacts, a wide button in Clocks, a round-cornered one in Calendar | Calendar | Contacts | small |
+| 10 | At 150 % text Weather's toast is cut, also "Undo". In atoll-os/gnome-weather#5 | Calendar | Weather | done, once that is merged and built |
+| 11 | A square "+" in Contacts, a wide button in Clocks, a round-cornered one in Calendar | Calendar | Contacts | small |
 | 15 | Three German words for keyboard shortcuts in wide windows; "Info zu Calls" where the window says "Anrufe" | most apps | translations of Calculator, Console, Calls | small |
 | 12 | Software's Installed page was blank in the container, where nothing is installed | Weather | Software; look at it on a phone first | small |
 | - | The same contacts look different in Calls (36 px pictures, black letters, numbers) and Contacts (48 px, grey letters) | Contacts | Calls | small |
 
 Next: rule 9 and the shared style for rule 2, both in Priel.
+
+## Ready to build
+
+As of 2026-12-25, for the next round of packages. Merged and not in a package yet, by the head of the fork's branch:
+
+| App | Branch, head | Waiting on top of it |
+| --- | --- | --- |
+| Calls | `atoll-51` dd0fb760 | branch `buttons` b875dda7: 44 px header buttons, one word in the toast at large text |
+| Contacts | `atoll-51` 422c05a6 | branch `words` 31d393f2: the same, search and "+" of 44 px, "Save" in GTK's languages |
+| Calendar | `atoll-51` a2bee0ab | branch `words` a0b9244e: "Save" in GTK's languages, small close circle in sheets |
+| Clocks | `atoll-51` 09aad575 | branch `sheet-close` 07ae15fb: small close circle in sheets |
+| Files | `atoll-51` 7ac904c6 | branch `sheet-close` 6044a662: the same |
+| Weather | `atoll-50` 4c4b2386 | atoll-os/gnome-weather#5, 99cf852f: short toast, small close circle in the sheet |
+| Console | `atoll-51` e041af28 | - |
+| Web | `atoll-51` 5847d354 | - |
+| Camera | `atoll-51` 062416c5 | branch `finger-buttons` 9656bf5e: buttons and menus for a finger |
+| Loupe, Papers | built as `+atoll1` | branch `viewers-buttons` of this repository, 31adeaa4: `patches/loupe/51.2-1+atoll2` and `patches/papers/51.1-2+atoll2`. The version and folder of both lines in `sets.list` have to change to `+atoll2`, and `+atoll1` can go |
+| Sound Recorder, Calculator | #335 | both build and pass their phone test in CI |
+| Authenticator | #335, patch only | Debian's own source does not build in sid at the moment |
+
+The close circle: the first version of rule 2 painted the button that closes a sheet as large as its touch target. Weather, Clocks,
+Calendar and Files have that in their merged state.
 
 ## How this was looked at
 
