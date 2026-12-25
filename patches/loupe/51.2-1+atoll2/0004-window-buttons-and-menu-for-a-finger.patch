@@ -5,10 +5,10 @@ Author: The Atoll authors
 Forwarded: no
 ---
 diff --git a/data/resources/style.css b/data/resources/style.css
-index 29f0f21..e8d9c2f 100644
+index 29f0f21..8abf5f0 100644
 --- a/data/resources/style.css
 +++ b/data/resources/style.css
-@@ -117,3 +117,52 @@ menubutton.suggested-action button {
+@@ -117,3 +117,60 @@ menubutton.suggested-action button {
    padding-left: 17px;
    padding-right: 17px;
  }
@@ -38,6 +38,14 @@ index 29f0f21..e8d9c2f 100644
 +  min-height: 44px;
 +  padding: 0;
 +  border: none;
++}
++
++/* libadwaita calls its own sheets "narrow" too. There a least width would make
++ * the circle as large as the button. */
++dialog.narrow headerbar windowcontrols > button.image-button {
++  min-width: 24px;
++  min-height: 24px;
++  padding: 10px;
 +}
 +
 +/* Menus for a finger, without the shortcuts of a keyboard */
