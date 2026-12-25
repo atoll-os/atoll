@@ -11,10 +11,10 @@ set -eu
 # the libraries). DEBIAN is the Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is
 # used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-weather.git
-COMMIT=a67fc8fd7adcfb4dbba26e345ddc4ce410397ab8
+COMMIT=f32171f8ee6013b17342e1d9cc85fc30e8bfd1c2
 DEBIAN=50.0-3
 DEBIAN_SHA=7ce70a7a828fcfdaf3df4a52362d383814dbc7ac76184dc88aec9998a7c1cade
-VERSION=50.0-3+atoll3
+VERSION=50.0-3+atoll4
 # the oldest Priel that has all of what the fork uses (AdaptivePane:initial-focus)
 PRIEL=0.0.7
 
@@ -73,7 +73,9 @@ rm -r debian/patches
 	printf '    ordered, and removing one can be undone.\n'
 	printf '  * Pull down to refresh.\n'
 	printf '  * Without a connection it says so, instead of 0 degrees.\n'
-	printf '  * The search shows a city once, without the weather station of the same name.\n\n'
+	printf '  * The search shows a city once, without the weather station of the same name.\n'
+	printf '  * The main menu is a sheet in a narrow window; buttons are 44 px to touch.\n'
+	printf '  * One toast undoes all places removed in a row, short enough for large text.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

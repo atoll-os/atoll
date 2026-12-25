@@ -11,11 +11,11 @@ set -eu
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN. ORIG_SHA is Debian's upstream
 # tarball: it has the subproject libgxdp, which the git tree only names, and a build must not fetch
 URL=https://github.com/atoll-os/nautilus.git
-COMMIT=347981c6589772e2e9b7a9142f9a5662cf724a78
+COMMIT=967244dc60a4d3cd9f2c25f2ec8412429c196330
 DEBIAN=51.0.1-3
 DEBIAN_SHA=adaa0bb216a9690a2d5347e5c55a9672002b58902777669a9dec704a97307168
 ORIG_SHA=a00db908fd65026cbd5dc634e12d189de8eba2b03f105d2425341768a5ee92fb
-VERSION=51.0.1-3+atoll3
+VERSION=51.0.1-3+atoll4
 PACKAGES="nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1"
 # Debian's patches we know: this one switches off the file chooser's test, which aborts under Xvfb
 PATCHES=debian/test-Disable-portal-file-chooser-test.patch
@@ -83,7 +83,9 @@ rm debian/patches/series
 	printf '  * The file chooser fits a screen of 360 px (atoll-os/nautilus#2).\n'
 	printf '  * Swiping from the edge goes back; recent files are in the bottom bar; files\n    are dimmed when choosing a folder (atoll-os/nautilus#4).\n'
 	printf '  * Renaming opens a sheet; messages are short in a narrow window (#4).\n'
-	printf '  * Menus are sheets in a narrow window, with Priel (atoll-os/nautilus#5).\n\n'
+	printf '  * Menus are sheets in a narrow window, with Priel (atoll-os/nautilus#5).\n'
+	printf '  * A finger scrolls on empty space, too; buttons are 44 px to touch.\n'
+	printf '  * The main menu in its sheet is shorter.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

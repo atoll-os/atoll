@@ -11,7 +11,7 @@ against a sha256), with Debian's three patches, which fit it to Debian's crates.
 dependencies: the features `email` and `open_uri` of `ashpd`, for sharing a picture. The fork's unit tests run in the
 build. The package has Debian's name at Debian's version plus `+atollN`.
 
-A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll1`. `gnome-snapshot` is therefore in Atoll's apt pin
+A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll2`. `gnome-snapshot` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
 
 The camera role in `atoll/session/apps` names `gnome-snapshot` without a version, so an image takes Debian's until
