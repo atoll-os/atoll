@@ -7,7 +7,8 @@ system zip, as the OnePlus 6T's.
 There is no Nura build for this phone, so nothing is converted: the settings are rootfs/ beside this script. VibeOS's
 converter (image/nura/nura-to-vibeos) is loaded for what both need: its initramfs, the zip and its install script.
 
---kernel DIR: Image, sm8250-xiaomi-apollon.dtb, SOURCE, SHA256SUMS, config-RELEASE and the modules (RELEASE/).
+--kernel DIR: Image, sm8250-xiaomi-apollon.dtb, SOURCE, SHA256SUMS and config-RELEASE
+of a release of linux-apollon, and its modules unpacked (RELEASE/).
 --update-binary: LineageOS's updater, META-INF/com/google/android/update-binary of its build for this phone.
 
 The zip carries NO firmware of Xiaomi: /usr/lib/atoll-apollon/firmware copies it from the phone's own partitions at the
@@ -64,6 +65,8 @@ def kernel_input(d):
         if n not in sums:
             C.die('--kernel: SHA256SUMS does not name %s' % n)
     for n, s in sums.items():
+        if n.startswith('modules-') and not os.path.exists(os.path.join(d, n)):
+            continue  # checked before it was unpacked
         if '/' in n or C.sha256f(os.path.join(d, n)) != s:
             C.die('--kernel: %s does not match SHA256SUMS' % n)
     read = lambda n: C.extract.read_nofollow(os.path.join(d, n))
