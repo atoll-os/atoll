@@ -97,10 +97,14 @@ export async function run() {
         }
     };
     const shellOwns = () => owner() === Gio.DBus.session.get_unique_name();
-    await until(() => keyring() && !keyring()._enabled && shellOwns(), 10000);
+    // GNOME Shell Mobile keeps shell@atoll on while locked (lock-keeps-extension.sh). Debian's shell turns it off as
+    // the session locks, now and then before the bus has said who owns the name: there it is checked after the unlock
+    const keepsExtension = !!Main.layoutManager.holdStartup;
+    await until(() => keyring() && !keyring()._enabled && (shellOwns() || !keepsExtension), 10000);
     check("locked: the keyring's prompter is loaded and off", keyring() && !keyring()._enabled,
         keyring() ? `enabled ${keyring()._enabled}` : 'not loaded');
-    check('locked: the shell owns org.gnome.keyring.SystemPrompter', shellOwns(), `owner ${owner()}`);
+    if (keepsExtension)
+        check('locked: the shell owns org.gnome.keyring.SystemPrompter', shellOwns(), `owner ${owner()}`);
     check("locked: the components are the lock screen's",
         JSON.stringify(Main.componentManager._enabledComponents) === JSON.stringify(Main.sessionMode.components),
         `${JSON.stringify(Main.componentManager._enabledComponents)} for ${JSON.stringify(Main.sessionMode.components)}`);
@@ -111,6 +115,8 @@ export async function run() {
         Main.sessionMode.currentMode);
     await until(() => keyring()?._enabled, 10000);
     check("unlocked: the keyring's prompter is on", keyring()?._enabled === true);
+    await until(shellOwns, 10000);
+    check('unlocked: the shell owns org.gnome.keyring.SystemPrompter', shellOwns(), `owner ${owner()}`);
     // a held startup has no startup animation, the step that opens the overview: the first unlock came to an empty
     // desktop with no app grid (the 6T, 0.2.0-preview1-rc1, 2026-12-13). Only GNOME Shell Mobile holds the startup
     if (Main.layoutManager.holdStartup) {
