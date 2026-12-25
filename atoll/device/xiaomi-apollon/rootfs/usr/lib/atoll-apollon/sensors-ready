@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# iio-sensor-proxy looks for the sensor service once, when it starts; the sensor DSP offers it later (QRTR service 400)
+i=0
+until qrtr-lookup 400 2>/dev/null | grep -q '^ *400 '; do
+	i=$((i + 1))
+	[ $i -le 60 ] || { echo "the sensor DSP offers no sensors" >&2; exit 0; }
+	sleep 0.5
+done
+sleep 1
+exec systemctl try-restart iio-sensor-proxy.service

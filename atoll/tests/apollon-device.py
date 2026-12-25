@@ -1,0 +1,120 @@
+#!/usr/bin/python3 -I
+"""apollon-device.py: the Mi 10T Pro's device folder, without a phone. The firmware script reads made-up partitions
+(a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
+ones; every program, unit and link the settings name is in the folder."""
+import gzip, hashlib, importlib.machinery, importlib.util, io, os, re, struct, sys, tempfile, unittest
+
+sys.dont_write_bytecode = True
+D = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../device/xiaomi-apollon/rootfs')
+loader = importlib.machinery.SourceFileLoader('firmware', os.path.join(D, 'usr/lib/atoll-apollon/firmware'))
+F = importlib.util.module_from_spec(importlib.util.spec_from_loader('firmware', loader))
+loader.exec_module(F)
+
+
+def super_image(extents, kind=0):
+    """liblp's layout: geometry at 4096, the first slot's metadata at 12288"""
+    ext = b''.join(struct.pack('<QIQI', n, kind, at, 0) for n, at in extents)
+    part = b'vendor'.ljust(36, b'\0') + struct.pack('<IIII', 1, 0, len(extents), 0)
+    tables = part + ext
+    h = bytearray(256)
+    struct.pack_into('<I', h, 0, 0x414C5030)
+    struct.pack_into('<I', h, 8, len(h))
+    struct.pack_into('<I', h, 44, len(tables))
+    h[48:80] = hashlib.sha256(tables).digest()
+    struct.pack_into('<6I', h, 80, 0, 1, len(part), len(part), len(extents), 24)
+    img = bytearray(32768)
+    struct.pack_into('<I', img, 4096, 0x616C4467)
+    img[12288:12288 + len(h) + len(tables)] = h + tables
+    return img
+
+
+def boot_image(kernel, version=2):
+    h = bytearray(4096)
+    h[:8] = b'ANDROID!'
+    struct.pack_into('<I', h, 8, len(kernel))
+    struct.pack_into('<I', h, 36, 4096 if version < 3 else 0)
+    struct.pack_into('<I', h, 40, version)
+    return bytes(h) + kernel
+
+
+class Firmware(unittest.TestCase):
+    def test_a_partition_in_two_pieces(self):
+        img = super_image([(100, 2048), (50, 9000)])
+        self.assertEqual(F.lp_table(io.BytesIO(img), ('vendor',)), [(0, 100, 2048), (100, 50, 9000)])
+
+    def test_a_damaged_super(self):
+        whole = super_image([(100, 2048)])
+        for at in (4096, 12288, 12288 + 256 + 40):
+            img = bytearray(whole)
+            img[at] ^= 1
+            with self.assertRaises(RuntimeError):
+                F.lp_table(io.BytesIO(img), ('vendor',))
+        for img, want in ((whole, ('odm',)), (whole[:5000], ('vendor',)), (super_image([(1, 0)], 1), ('vendor',))):
+            with self.assertRaises(RuntimeError):
+                F.lp_table(io.BytesIO(img), want)
+
+    def test_the_touch_firmware_in_a_kernel(self):
+        head = F.TOUCH[0][2]
+        blob = head + bytes(range(256)) * 4
+        known, F.TOUCH = F.TOUCH, [(len(blob), hashlib.sha256(blob).hexdigest(), head)]
+        try:
+            # its first bytes once more in front, as in a kernel that holds another version too
+            kernel = b'x' * 77 + head + b'other' * 9 + blob + b'y' * 33
+            for packed in (kernel, gzip.compress(kernel) + b'device trees'):
+                for version in (2, 3):
+                    self.assertEqual(F.find_touch(F.boot_kernel(boot_image(packed, version))), blob)
+            self.assertIsNone(F.find_touch(kernel.replace(blob, blob[:-1] + b'!')))
+        finally:
+            F.TOUCH = known
+        with self.assertRaises(RuntimeError):
+            F.boot_kernel(b'\0' * 4096)
+
+    def test_a_file_is_whole_or_not_there(self):
+        with tempfile.TemporaryDirectory() as t:
+            F.write(t + '/a/b', b'one')
+            F.write(t + '/a/b', b'two')
+            self.assertEqual(text(t + '/a/b'), 'two')
+            self.assertEqual(os.listdir(t + '/a'), ['b'])
+
+    def test_nothing_on_the_phone_is_opened_for_writing(self):
+        code = text(loader.path)
+        self.assertIn('"create", "--readonly"', code)
+        self.assertIn('"ro,nodev', code)
+        modes = re.findall(r'open\((?:dev|part\(name\)), "(\w+)"', code)
+        self.assertEqual(modes, ['rb', 'rb'])
+
+
+def text(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+class Settings(unittest.TestCase):
+    files = [os.path.join(r, n) for r, _, fs in os.walk(D) for n in fs]
+
+    def test_every_link_leads_somewhere(self):
+        links = [f for f in self.files if os.path.islink(f)]
+        self.assertTrue(links)
+        for f in links:
+            self.assertFalse(os.path.isabs(os.readlink(f)), f)
+            self.assertTrue(os.path.exists(f), f)
+
+    def test_every_program_is_there(self):
+        named = set()
+        for f in self.files:
+            if not os.path.islink(f):
+                named |= set(re.findall(r'/usr/lib/atoll-apollon/[a-z-]+', text(f)))
+        self.assertGreater(len(named), 7)
+        for n in named:
+            self.assertTrue(os.path.isfile(D + n), n)
+
+    def test_every_unit_is_there(self):
+        units = os.path.join(D, 'usr/lib/systemd/system')
+        for f in self.files:
+            if f.startswith(units) or '/udev/' in f:
+                for u in re.findall(r'\b(?:atoll-apollon|apollo)-[a-z-]+@?(?=(?:%k)?\.(?:service|timer|path))', text(f)):
+                    self.assertTrue([n for n in os.listdir(units) if n.startswith(u + '.')], '%s in %s' % (u, f))
+
+
+if __name__ == '__main__':
+    unittest.main()

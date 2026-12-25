@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Start the sensor proxy again once the sensor DSP answers
+After=hexagonrpcd.service iio-sensor-proxy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/atoll-apollon/sensors-ready
