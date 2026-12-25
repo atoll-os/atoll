@@ -1,0 +1,12 @@
+#!/bin/sh
+# The 6T's video encoder is closed at once (72-atoll-fajita-no-venus-encoder.rules), not only after the next start.
+set -e
+
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    udevadm control --reload || true
+    udevadm trigger --action=change --subsystem-match=video4linux --attr-match=name=qcom-venus-encoder || true
+fi
+
+#DEBHELPER#
+
+exit 0
