@@ -84,7 +84,8 @@ grep -q '^ libpriel-0-dev,$' debian/control && grep -q -e '-Dpriel=enabled' debi
 apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
-GDK_BACKEND=x11 GTK_A11Y=none xvfb-run -a dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
+# a session bus: the app of the tests asks it for the address books, and without one they end
+GDK_BACKEND=x11 GTK_A11Y=none dbus-run-session -- xvfb-run -a dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
 grep -E '^(Ok|Fail):' "$W/build.txt" || { echo "the fork's tests did not run" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
