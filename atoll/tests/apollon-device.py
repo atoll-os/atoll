@@ -129,6 +129,15 @@ class Settings(unittest.TestCase):
                 for u in re.findall(r'\b(?:atoll-apollon|apollo)-[a-z-]+@?(?=(?:%k)?\.(?:service|timer|path))', text(f)):
                     self.assertTrue([n for n in os.listdir(units) if n.startswith(u + '.')], '%s in %s' % (u, f))
 
+    def test_what_writes_for_good_stays_off(self):
+        off = re.findall(r'^blacklist (\w+)$', text(D + '/usr/lib/modprobe.d/atoll-apollon.conf'), re.M)
+        # the modem writes to its partitions, the secure world to the storage chip; the charge pump needs its own test
+        for m in ('sdx55m_pon', 'mhi_sahara', 'qseecom_user', 'fpc1020_tee', 'bq25970_charger'):
+            self.assertIn(m, off)
+        # tried on the phone, 2026-12-25
+        for m in ('ir_spi', 'nxp_nci_i2c', 'aw8695_haptics', 'leds_qcom_flash', 'qcom_camss'):
+            self.assertNotIn(m, off)
+
 
 if __name__ == '__main__':
     unittest.main()
