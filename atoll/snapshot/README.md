@@ -8,8 +8,9 @@ phone, is in the fork's `docs/atoll-mobile.md`.
 
 `build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), with Debian's three patches, which fit it to Debian's crates. It adds a changelog entry and two build
-dependencies: the features `email` and `open_uri` of `ashpd`, for sharing a picture. The fork's unit tests run in the
-build. The package has Debian's name at Debian's version plus `+atollN`.
+dependencies: the features `email` and `open_uri` of `ashpd`, for sharing a picture. The package also depends on
+`gstreamer1.0-plugins-ugly`: the fork records with its `x264enc` on ARM, and without it a video on a OnePlus 6T
+stutters. The fork's unit tests run in the build. The package has Debian's name at Debian's version plus `+atollN`.
 
 A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll2`. `gnome-snapshot` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
