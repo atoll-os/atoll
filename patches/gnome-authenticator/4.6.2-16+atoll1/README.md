@@ -21,8 +21,7 @@ Ours (upstream, file by hand). Drop this set once Debian's package passes the te
 
 [`atoll/patched-packages/tests/viewers-phone.sh`](../../../atoll/patched-packages/tests/viewers-phone.sh) `gnome-authenticator`
 opens the form in a headless sway with a screen of 360x780, in German, at normal and at 150 % text. It needs `gnome-keyring`.
-Debian's package fails it at 150 %. The patch was tried by putting the changed resource file into Debian's package; the package
-itself was not built. Scanning needs a camera and was not tried. Not yet tested on a phone.
+Debian's package fails it at 150 %. Scanning needs a camera and was not tried. Not yet tested on a phone.
 
 ## Licence
 

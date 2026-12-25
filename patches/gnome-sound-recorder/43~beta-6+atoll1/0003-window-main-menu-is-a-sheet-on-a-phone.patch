@@ -1,0 +1,131 @@
+Description: the main menu is a sheet on a phone
+ With Priel (https://github.com/atoll-os/priel) the menu opens at the bottom, with
+ rows for a finger and without the keyboard shortcuts, as in Atoll's other apps.
+ Without Priel, and in a window wider than 500 sp, it stays a popover. The buttons
+ in a phone's header bar are 44 px to touch and look as before.
+Author: The Atoll authors
+Forwarded: not-needed
+---
+diff --git a/data/style.css b/data/style.css
+index 558afe4..36b5d0d 100644
+--- a/data/style.css
++++ b/data/style.css
+@@ -37,6 +37,26 @@ stack button.circular:not(.large) {
+   padding: 0;
+ }
+ 
++/* In the header bar 44 px to touch that look as large as in any other window:
++   the border is part of the button and cannot be seen. As in Atoll's other apps.
++   Not ".narrow", which libadwaita gives its dialogs. */
++.phone headerbar button {
++  min-width: 34px;
++  min-height: 34px;
++  padding: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++.phone headerbar windowcontrols > button {
++  min-width: 44px;
++  min-height: 44px;
++  border: none;
++}
++
+ /* At 150 % text "Gelöscht" and "Rückgängig" fit beside each other in 360 px */
+ toast button.text-button {
+   padding-left: 8px;
+diff --git a/data/ui/window.ui b/data/ui/window.ui
+index df59ee4..a019d5d 100644
+--- a/data/ui/window.ui
++++ b/data/ui/window.ui
+@@ -13,6 +13,7 @@
+         <condition>max-width: 500sp</condition>
+         <setter object="headerRecordBtn" property="visible">False</setter>
+         <setter object="recordBar" property="visible">True</setter>
++        <setter object="headerRevealer" property="css-classes">phone</setter>
+       </object>
+     </child>
+     <child>
+@@ -41,7 +42,7 @@
+                   </object>
+                 </child>
+                 <child type="end">
+-                  <object class="GtkMenuButton">
++                  <object class="GtkMenuButton" id="menuButton">
+                     <property name="receives_default">False</property>
+                     <property name="menu_model">primaryMenu</property>
+                     <property name="tooltip_text" translatable="yes">Main Menu</property>
+@@ -172,6 +173,7 @@
+       <item>
+         <attribute name="label" translatable="yes">_Keyboard Shortcuts</attribute>
+         <attribute name="action">win.show-help-overlay</attribute>
++        <attribute name="hidden-when">action-disabled</attribute>
+       </item>
+       <item>
+         <attribute name="action">app.about</attribute>
+diff --git a/src/window.js b/src/window.js
+index fc7849e..96cce20 100644
+--- a/src/window.js
++++ b/src/window.js
+@@ -36,6 +36,7 @@ var Window = GObject.registerClass({
+     Template: 'resource:///org/gnome/SoundRecorder/ui/window.ui',
+     InternalChildren: [
+         'mainStack', 'emptyPage', 'column', 'headerRevealer', 'toastOverlay',
++        'menuButton',
+     ],
+ }, class Window extends Adw.ApplicationWindow {
+ 
+@@ -84,6 +85,7 @@ var Window = GObject.registerClass({
+             action.state = new GLib.Variant('b', !state);
+         });
+         this.add_action(openMenuAction);
++        this.useMenuSheet();
+         this._column.set_child(this._recordingListWidget);
+ 
+         this.recorderWidget.connect('started', this.onRecorderStarted.bind(this));
+@@ -111,6 +113,42 @@ var Window = GObject.registerClass({
+         this.application.quit();
+     }
+ 
++    /* On a phone the menu is a sheet at the bottom with rows for a finger, from
++     * Priel (https://github.com/atoll-os/priel). Without Priel, and in a wider
++     * window, it stays a popover. */
++    useMenuSheet() {
++        let Priel;
++        try {
++            imports.gi.versions.Priel = '0';
++            Priel = imports.gi.Priel;
++        } catch (e) {
++            return;
++        }
++
++        const button = this._menuButton;
++        const model = button.menu_model;
++        // GTK calls this before each opening. Without a menu the button leaves
++        // it to us.
++        button.set_create_popup_func(() => {
++            if (this.get_width() > Adw.length_unit_to_px(Adw.LengthUnit.SP, 500, this.get_settings())) {
++                if (button.menu_model !== model)
++                    button.menu_model = model;
++                return;
++            }
++
++            button.menu_model = null;
++            // Hides its entry, there is no use for it here
++            const shortcuts = this.lookup_action('show-help-overlay');
++            shortcuts.enabled = false;
++            const sheet = new Priel.MenuSheet({ menu_model: model, title: _('Main Menu') });
++            sheet.connect('closed', () => {
++                shortcuts.enabled = true;
++                button.popdown();
++            });
++            sheet.present(this);
++        });
++    }
++
+     onRecorderStarted() {
+         this.player.stop();
+ 
