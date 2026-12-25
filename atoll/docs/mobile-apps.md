@@ -222,7 +222,7 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 
 | For | Candidate in Debian sid | Licence | Download | Fits 360 px |
 | --- | --- | --- | --- | --- |
-| Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | the list, yes; in "+" at 150 % "Add" is cut off. Patch: `patches/gnome-authenticator/` |
+| Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | the list, yes; in "+" at 150 % "Add" is cut off. Patch: `patches/gnome-authenticator/`, not built: Debian's source fails to build in sid |
 | Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both; "Record" is at the top, stop and pause at the bottom. Patches: `patches/gnome-sound-recorder/` |
 | Notes | iotas 2026.10 | GPL-3+ | 99 MB | yes, and the editor has its keys above the keyboard; at 150 % the menu and close buttons are outside the window |
 | Passwords (KeePass) | secrets 13.0.1 | GPL-3 | 5.7 MB | yes, both |
