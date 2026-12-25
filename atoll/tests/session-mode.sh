@@ -10,7 +10,8 @@
 # VibeOS's is installed for it: shell@atoll carries what it needs.
 # GNOME's standalone keyring prompter (a stand-in) owns its name on the session bus before the shell starts, as on the
 # 6T after the automatic login. session-mode.js, its automation script, checks that the session starts on the lock
-# screen, that the shell's own prompter, off, has the name then, that the mode enables
+# screen, that the shell's own prompter, off, has the name then (GNOME Shell Mobile) or after the unlock (Debian's
+# shell, which turns extensions off while locked), that the mode enables
 # shell@atoll, and that after an unlock every part of shell@atoll runs.
 #
 # Everything the shell uses is the test's own (headless-shell.sh): it never touches a session that is running.
