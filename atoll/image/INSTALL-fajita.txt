@@ -99,6 +99,20 @@ From the PC instead (not yet tried): bootloader mode (step 1, or "fastboot reboo
   fastboot flash boot_a atoll-VERSION-device-fajita-boot.img
   fastboot reboot
 
+A new kernel on a phone that runs Atoll already (not yet tried on a phone)
+-------------------------------------------------------------------------
+Each kernel is a package of its own, atoll-kernel-..., with its modules and its boot image. Kernels stand side by side,
+so the old one stays complete. No package writes the boot partition; you do that, in the last step.
+  mkdir packages && tar -xf atoll-VERSION-device-fajita-packages.tar -C packages
+  sudo dpkg -i packages/*.deb     all of them in one command; if it was cut off, run it again
+  sudo atoll-kernel list          the installed kernels, the running one, and the one in boot_a
+  sudo atoll-kernel write KERNEL  a name from that list
+"write" checks the image, the phone and the modules, keeps a copy of what boot_a held unless a package has it, reads
+back what it wrote and prints the command for the way back. If something does not fit, it changes nothing and says so.
+Then restart. If the new kernel does not start: "fastboot boot" with the boot image of the release you came from, then
+the command for the way back. Its modules are still there.
+A kernel you copied to the phone by hand stays as it is: no package touches its modules or boot_a.
+
 First login
 -----------
 The phone logs in by itself as "user" and starts on the lock screen. On the first start the lock screen asks you

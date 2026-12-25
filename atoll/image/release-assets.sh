@@ -1,6 +1,7 @@
 #!/bin/sh
 # release-assets.sh SYSTEM_ZIP DEVICE_DIR SYSTEM_INPUTS OUT TAG: what the GitHub release of an image/fajita/ tag gets, in
-# OUT (new): the system zip as atoll-VERSION-system.zip, the files of DEVICE_DIR (device-zip.sh's output), INSTALL-fajita.txt,
+# OUT (new): the system zip as atoll-VERSION-system.zip, the files of DEVICE_DIR (device-zip.sh's output; its
+# packages/ as atoll-VERSION-device-fajita-packages.tar), INSTALL-fajita.txt,
 # SHA256SUMS and release-notes.md (release-notes-fajita.md with the inputs filled in). VERSION is TAG without
 # "image/fajita/". SYSTEM_INPUTS is the system image's inputs.txt (fetch.sh).
 # GitHub takes assets of less than 2 GiB. A system zip over that limit is cut in parts of 1900 MiB
@@ -16,7 +17,7 @@ OUT=${4:?}
 TAG=${5:?}
 V=${TAG#image/fajita/}
 [ "$V" != "$TAG" ] && [ -n "$V" ] || { echo "release-assets: the tag is image/fajita/VERSION, not $TAG" >&2; exit 1; }
-for f in "$SYS" "$SIN" "$DEV/atoll-$V-device-fajita.zip" "$DEV/atoll-$V-device-fajita-boot.img" "$DEV/device-inputs.txt"; do
+for f in "$SYS" "$SIN" "$DEV/atoll-$V-device-fajita.zip" "$DEV/atoll-$V-device-fajita-boot.img" "$DEV/device-inputs.txt" "$DEV/packages"; do
 	[ -s "$f" ] || { echo "release-assets: no $f" >&2; exit 1; }
 done
 [ ! -e "$OUT" ] || { echo "release-assets: $OUT exists" >&2; exit 1; }
@@ -27,6 +28,8 @@ LIMIT=2147483647
 mv "$SYS" "$OUT/atoll-$V-system.zip"
 cp "$DEV/atoll-$V-device-fajita.zip" "$DEV/atoll-$V-device-fajita-boot.img" "$OUT/"
 cp "$here/INSTALL-fajita.txt" "$OUT/"
+# for a phone that runs Atoll already: the device package and the kernels' (split-kernel.sh)
+tar -C "$DEV/packages" --owner=0 --group=0 --sort=name -cf "$OUT/atoll-$V-device-fajita-packages.tar" .
 size=$(stat -c %s "$OUT/atoll-$V-system.zip")
 {
 	echo "system zip: $size bytes (GitHub's limit per asset: 2 GiB = 2147483648)"
@@ -45,7 +48,7 @@ size=$(stat -c %s "$OUT/atoll-$V-system.zip")
 		SPLIT="The system zip fits in one file."
 	fi
 	echo "$SPLIT" > split.txt
-	sha256sum "atoll-$V-device-fajita.zip" "atoll-$V-device-fajita-boot.img" INSTALL-fajita.txt >> SHA256SUMS
+	sha256sum "atoll-$V-device-fajita.zip" "atoll-$V-device-fajita-boot.img" "atoll-$V-device-fajita-packages.tar" INSTALL-fajita.txt >> SHA256SUMS
 )
 
 # the notes: the template with its @PLACEHOLDERS@ replaced (a placeholder alone on its line is replaced by a file)

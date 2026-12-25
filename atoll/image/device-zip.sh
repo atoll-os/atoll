@@ -4,6 +4,8 @@
 # named for Atoll's release:
 #   atoll-VERSION-device-fajita.zip        the device zip (LineageOS recovery installs it after the system zip)
 #   atoll-VERSION-device-fajita-boot.img   its boot image, for "fastboot boot" (writes nothing to the phone)
+#   packages/                              the device package and the kernels' packages (split-kernel.sh), for a phone
+#                                          that runs Atoll already
 #   device-report.txt                      the converter's report (inputs with sha256, what was carried over)
 #   device-inputs.txt                      device-fetch.sh's list of inputs
 # Builds the initramfs helper first (image/nura/initramfs). Needs the converter's own needs (image/nura/README.md,
@@ -45,5 +47,14 @@ mv "$base-boot.img" "$OUT/atoll-$V-device-fajita-boot.img"
 mv "$base.txt" "$OUT/device-report.txt"
 cp "$IN/device-inputs.txt" "$OUT/device-inputs.txt"
 rm -rf "$OUT/conv"
+# the kernel in a package of its own, with the previous one's beside it
+previous=
+[ ! -d "$IN/previous" ] || previous=$IN/previous
+"$here/split-kernel.sh" "$OUT/atoll-$V-device-fajita.zip" "$IN/kernel" "$FAJITA_KERNEL_RELEASE" "$OUT/packages" ${previous:+"$previous"}
+{
+	echo
+	echo "after the conversion (atoll/image/split-kernel.sh), the kernel is in packages of its own:"
+	(cd "$OUT/packages" && sha256sum -- *.deb | sed 's/^/  /')
+} >> "$OUT/device-report.txt"
 rm "$OUT/system-packages.txt"
 ls -l "$OUT"
