@@ -1,8 +1,8 @@
 #!/bin/sh
-# libcamera-fajita-08-test.sh: patches/libcamera/0.8.0-4+atoll1 applies to Debian's libcamera 0.8.0-4 and its eleven
+# libcamera-fajita-08-test.sh: patches/libcamera/0.8.0-4+atoll2 applies to Debian's libcamera 0.8.0-4 and its twelve
 # patches do what the README says. One tree is built: Debian's own series, then the folder's series one patch at a
-# time. Just before the first patch of each of seven steps the step's check runs and must FAIL (the tree is then what
-# the series was without that step); after the whole series is applied all seven checks run and must PASS. The seven
+# time. Just before the first patch of each of eight steps the step's check runs and must FAIL (the tree is then what
+# the series was without that step); after the whole series is applied all eight checks run and must PASS. The eight
 # checks, in series order:
 #   sensors          0001-0004  imx371, imx376, imx519 get a camera sensor helper (Sony gain model 1024 / (1024 - code),
 #                               10-bit black level 64); imx371 and imx376 get sensor properties
@@ -12,6 +12,8 @@
 #   pdaf pixels      0017       the IMX376's phase-detection pixels are replaced by their neighbours' mean
 #   tuning files     0020       imx371/imx376/imx519.yaml are installed and the soft ISP reads every key they hold
 #   low bits         0021       the packed raw shader reads all 10 or 12 bits of each pixel
+#   apollon          a0001      the Xiaomi Mi 10T Pro's four sensors have a helper, properties and a tuning file whose
+#                               every key the soft ISP reads
 #
 # The checks of the 0.7.2 series that are gone, and why:
 #   awb dark (0005)      0.8's libipa clamps the white balance's gains to the range the platform reports; the code it
@@ -36,7 +38,7 @@
 # only the cache and a temporary directory.
 set -u
 T=$(cd "$(dirname "$0")/../.." && pwd)
-P=$T/patches/libcamera/0.8.0-4+atoll1
+P=$T/patches/libcamera/0.8.0-4+atoll2
 C=${LC_SRC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/atoll-test/libcamera-0.8.0-4}
 DSC=libcamera_0.8.0-4.dsc DSC_SHA256=76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
 CXX=${CXX:-c++}
@@ -44,7 +46,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 FAILS=0
 # the steps: FIRST-PATCH:CHECK:MINIMUM-MISSES (the misses the check must show on the tree before the step)
 STEPS="0001:check_sensors:4 0006:check_stats_window:1 0007:check_adjust:1 0010:check_contrast:1
-0017:check_pdaf:1 0020:check_tuning:1 0021:check_lowbits:1"
+0017:check_pdaf:1 0020:check_tuning:1 0021:check_lowbits:1 a0001:check_apollon:12"
 command -v "$CXX" >/dev/null || { echo "FAIL: no C++ compiler ($CXX)"; exit 1; }
 mkdir -p "$C"
 # get NAME SHA1: the file as snapshot.debian.org stores it, by its sha1
@@ -60,15 +62,18 @@ echo "$DSC_SHA256  $C/$DSC" | sha256sum -c --quiet - || { echo "FAIL: $DSC is no
 awk '/^Checksums-Sha256:/ { s = 1; next } /^[^ ]/ { s = 0 } s { print $1 "  " C "/" $3 }' C="$C" "$C/$DSC" |
 	sha256sum -c --quiet - || { echo "FAIL: the source tarballs do not match $DSC"; exit 1; }
 
-# the series: the GStreamer patch, then the OnePlus 6T patches numbered 0001 to 0021
+# the series: the GStreamer patch, the OnePlus 6T patches numbered 0001 to 0021, then the Mi 10T Pro's one
 [ "$(sed -n '1p' "$P/series")" = "gst-disconnect-request-completed.patch" ] &&
 	echo "  ok: series starts with the GStreamer patch" ||
 	{ echo "  FAIL: series does not start with the GStreamer patch"; FAILS=$((FAILS + 1)); }
-sed -n '2,$p' "$P/series" | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
+sed -n '2,$p' "$P/series" | grep -v '^apollon-' | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
 	if (length(n) != 4 || (prev != "" && n + 0 <= prev)) bad = 1; prev = n + 0 }
 	END { exit bad || NR != 10 }' &&
 	echo "  ok: then 10 patches, fajita-0001 to fajita-0021, in order" ||
 	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0021"; FAILS=$((FAILS + 1)); }
+[ "$(grep -n '^apollon-' "$P/series" | cut -c1-16)" = "12:apollon-0001-" ] && [ "$(wc -l < "$P/series")" = 12 ] &&
+	echo "  ok: apollon-0001 is the last one" ||
+	{ echo "  FAIL: apollon-0001 is not the last patch"; FAILS=$((FAILS + 1)); }
 [ "$(LC_ALL=C ls "$P" | grep '\.patch$' | sort)" = "$(sort "$P/series")" ] &&
 	echo "  ok: series and the patch files match" ||
 	{ echo "  FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
@@ -505,33 +510,38 @@ EOF
 	return $n
 }
 
-# tuning files: the three tuning files in the tree $1 (default $S), against that tree's soft ISP. Every algorithm the
+# tuning_file NAME [TREE]: NAME.yaml in TREE (default $S), against that tree's soft ISP. Every algorithm the
 # file names must be one the soft ISP has, every key it sets must be one that algorithm reads (the soft ISP's
 # algorithms delegate to the shared libipa ones, so the key is looked for in the whole ipa source tree), the lens
 # shading grids must be 17x17 per channel and the exposure target must be a relative luminance the AGC can steer to
-check_tuning() {
-	n=0 d=${1:-$S}/src/ipa/softisp/data a=${1:-$S}/src/ipa/softisp/algorithms i=${1:-$S}/src/ipa
-	for f in imx371 imx376 imx519; do
-		y=$d/$f.yaml
-		[ -f "$y" ] || { echo "  FAIL: no $f.yaml"; n=$((n + 1)); continue; }
-		grep -q "'$f.yaml'" "$d/meson.build" || { echo "  FAIL: $f.yaml is not installed"; n=$((n + 1)); }
-		for algo in $(sed -n 's/^  - \([A-Za-z]*\):.*/\1/p' "$y"); do
-			src=$(grep -l "REGISTER_IPA_ALGORITHM([A-Za-z]*, \"$algo\")" "$a"/*.cpp)
-			[ -n "$src" ] || { echo "  FAIL: $f.yaml: the soft ISP has no $algo"; n=$((n + 1)); continue; }
-			for k in $(awk -v A="$algo" '/^  - / { on = ($0 ~ "^  - " A ":") }
-			    on && /^      [A-Za-z]+:/ { sub(/^ +/, ""); sub(/:.*/, ""); print }' "$y"); do
-				grep -rq "tuningData\[\"$k\"\]" "$i" ||
-					{ echo "  FAIL: $f.yaml: $algo does not read $k"; n=$((n + 1)); }
-			done
+tuning_file() {
+	tf=$1 tn=0
+	d=${2:-$S}/src/ipa/softisp/data a=${2:-$S}/src/ipa/softisp/algorithms i=${2:-$S}/src/ipa
+	y=$d/$tf.yaml
+	[ -f "$y" ] || { echo "  FAIL: no $tf.yaml"; return 1; }
+	grep -q "'$tf.yaml'" "$d/meson.build" || { echo "  FAIL: $tf.yaml is not installed"; tn=$((tn + 1)); }
+	for algo in $(sed -n 's/^  - \([A-Za-z]*\):.*/\1/p' "$y"); do
+		src=$(grep -l "REGISTER_IPA_ALGORITHM([A-Za-z]*, \"$algo\")" "$a"/*.cpp)
+		[ -n "$src" ] || { echo "  FAIL: $tf.yaml: the soft ISP has no $algo"; tn=$((tn + 1)); continue; }
+		for k in $(awk -v A="$algo" '/^  - / { on = ($0 ~ "^  - " A ":") }
+		    on && /^      [A-Za-z]+:/ { sub(/^ +/, ""); sub(/:.*/, ""); print }' "$y"); do
+			grep -rq "tuningData\[\"$k\"\]" "$i" ||
+				{ echo "  FAIL: $tf.yaml: $algo does not read $k"; tn=$((tn + 1)); }
 		done
-		g=$(awk '/^          [rgb]: \[/ { on = 1; c = 0; next } on && /\]/ { print c; on = 0; next }
-		    on { c += gsub(/[0-9]+/, "&") }' "$y")
-		[ -n "$g" ] && [ $(($(echo "$g" | wc -l) % 3)) = 0 ] && ! echo "$g" | grep -qv '^289$' ||
-			{ echo "  FAIL: $f.yaml: the lens shading grids are not 17x17 per channel"; n=$((n + 1)); }
-		awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      relativeLuminanceTarget:/ { t = $2 }
-		    END { exit !(t > 0 && t <= 1) }' "$y" ||
-			{ echo "  FAIL: $f.yaml: no relative luminance target in (0, 1]"; n=$((n + 1)); }
 	done
+	g=$(awk '/^          [rgb]: \[/ { on = 1; c = 0; next } on && /\]/ { print c; on = 0; next }
+	    on { c += gsub(/[0-9]+/, "&") }' "$y")
+	[ -n "$g" ] && [ $(($(echo "$g" | wc -l) % 3)) = 0 ] && ! echo "$g" | grep -qv '^289$' ||
+		{ echo "  FAIL: $tf.yaml: the lens shading grids are not 17x17 per channel"; tn=$((tn + 1)); }
+	awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      relativeLuminanceTarget:/ { t = $2 }
+	    END { exit !(t > 0 && t <= 1) }' "$y" ||
+		{ echo "  FAIL: $tf.yaml: no relative luminance target in (0, 1]"; tn=$((tn + 1)); }
+	return $tn
+}
+# tuning files: the OnePlus 6T's three, and the IPA module has the algorithms
+check_tuning() {
+	n=0
+	for f in imx371 imx376 imx519; do tuning_file "$f" "$@" || n=$((n + $?)); done
 	# the algorithms register themselves from static constructors that nothing references: linked from a static
 	# library with link_with the linker drops them, and the installed IPA knows no algorithm at all
 	awk '/^mod = shared_module\(/ { on = 1 } on && /link_whole *: *softisp_algo_lib/ { w = 1 } on && /\)$/ { on = 0 }
@@ -629,6 +639,27 @@ check_lowbits() {
 	return $n
 }
 
+# apollon: the Mi 10T Pro's four sensors. The gain of the Samsung ones is code / 32, of the OmniVision one code / 128
+check_apollon() {
+	n=0
+	H=$S/src/ipa/libipa/camera_sensor_helper.cpp PR=$S/src/libcamera/sensor/camera_sensor_properties.cpp
+	while read -r s c k; do
+		grep -q "^REGISTER_CAMERA_SENSOR_HELPER(\"$s\", $c)\$" "$H" &&
+			awk -v c="class $c :" 'index($0, c) == 1 { s = 1 } s { print } s && /^};/ { exit }' "$H" > "$W/h" &&
+			grep -q "gain_ = AnalogueGainLinear{ 1, 0, 0, $k };" "$W/h" && grep -q 'blackLevel_ = 4096;' "$W/h" &&
+			echo "  ok: $s has a helper: gain code / $k, black level 64" ||
+			{ echo "  FAIL: $s has no helper with gain code / $k"; n=$((n + 1)); }
+		props "$s" && echo "  ok: $s has sensor properties" || { echo "  FAIL: $s has no sensor properties"; n=$((n + 1)); }
+		tuning_file "$s" && echo "  ok: the soft ISP reads every key of $s.yaml" || n=$((n + $?))
+	done <<'EOF'
+s5khmx CameraSensorHelperS5khmx 32
+ov13b10 CameraSensorHelperOv13b10 128
+s5k5e9 CameraSensorHelperS5k5e9 32
+s5k3t2 CameraSensorHelperS5k3t2 32
+EOF
+	return $n
+}
+
 # the tree -----------------------------------------------------------------------------------------------------------
 S=$W/libcamera-0.8.0
 mkdir "$S" && tar -C "$S" --strip-components=1 -xzf "$C/libcamera_0.8.0.orig.tar.gz" &&
@@ -652,7 +683,10 @@ before() {
 # the series one patch at a time
 while read -r PATCH <&3; do
 	NUM=
-	case $PATCH in fajita-*) NUM=${PATCH#fajita-}; NUM=${NUM%%-*};; esac
+	case $PATCH in
+	fajita-*) NUM=${PATCH#fajita-}; NUM=${NUM%%-*} ;;
+	apollon-*) NUM=${PATCH#apollon-}; NUM=a${NUM%%-*} ;;
+	esac
 	if [ -n "$NUM" ]; then
 		for STEP in $STEPS; do
 			[ "${STEP%%:*}" = "$NUM" ] && before "$STEP"
