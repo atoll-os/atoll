@@ -3,6 +3,11 @@
 # software encoders, so any app can pick it, and an app can set the rank itself. With no permission on the device
 # GStreamer, FFmpeg and Flatpaks do not offer the encoder at all. The decoder is a device of its own and stays as it is.
 # Between 70-uaccess.rules, which would give the device to the person logged in, and 73-seat-late.rules, which does it.
-# To go once the 6T's kernel has the fix (atoll-os/linux-fajita#26) and it is measured. To open the encoder before that:
-#   sudo ln -s /dev/null /etc/udev/rules.d/72-atoll-fajita-no-venus-encoder.rules, and a restart.
+# A kernel with the fixes says so in /sys/module/venus_enc/parameters/enc_safe (atoll-os/linux-fajita, fajita kernels after
+# 7.4.0-rc2-3), and there the rule leaves the encoder alone. Not the kernel's version: the kernel and this package are
+# updated apart from each other, and its release name ends in a commit hash. A kernel that says nothing counts as unsafe.
+# To close the encoder there, too: venus_enc.enc_safe=0 on the kernel's command line.
+# To open it on an older kernel: sudo ln -s /dev/null /etc/udev/rules.d/72-atoll-fajita-no-venus-encoder.rules, and a restart.
+SUBSYSTEM=="video4linux", ATTR{[module/venus_enc]parameters/enc_safe}=="Y", GOTO="atoll_venus_encoder_end"
 SUBSYSTEM=="video4linux", ATTR{name}=="qcom-venus-encoder", PROGRAM=="/usr/bin/grep -qsa oneplus,fajita /proc/device-tree/compatible", OWNER="root", GROUP="root", MODE="0000", TAG-="uaccess"
+LABEL="atoll_venus_encoder_end"

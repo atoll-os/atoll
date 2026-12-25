@@ -1,6 +1,6 @@
 #!/bin/sh
-# atoll-phone's rule for the OnePlus 6T's video encoder: no user can open it, and the decoder, the cameras and other
-# phones are as before. The real udev with all of Debian's rules, on made-up devices (umockdev) and a made-up device tree.
+# atoll-phone's rule for the OnePlus 6T's video encoder: no user can open it unless the kernel says that it is safe, and
+# the decoder, the cameras and other phones are as before. The real udev with all of Debian's rules, on made-up devices (umockdev) and a made-up device tree.
 # Not here: the encoder itself, and GStreamer, which leaves out a device that it cannot open (gstv4l2.c).
 #
 # venus-encoder.sh PHONE.deb
@@ -34,8 +34,15 @@ video() { # NUMBER PARENT NAME
 } > "$t/devices"
 # access PATH: "MODE GROUP" that udev gives the device, "user" if the person logged in gets it too. An unset mode is 660,
 # the kernel's with a group. udevadm test does not run PROGRAM and takes it as true, so the phone is asked further down.
+# SAFE is what the kernel's enc_safe reads, empty for a kernel without it.
+SAFE=
 access() {
-	umockdev-run --device "$t/devices" -- udevadm test "/sys$1" > "$t/out" 2>&1 || true
+	# shellcheck disable=SC2016 # expanded inside, where umockdev has set its own /sys
+	SAFE=$SAFE umockdev-run --device "$t/devices" -- sh -c '
+		m=$UMOCKDEV_DIR/sys/module/venus_enc/parameters
+		mkdir -p "$m"
+		[ -z "$SAFE" ] || echo "$SAFE" > "$m/enc_safe"
+		udevadm test "/sys$1"' sh "$1" > "$t/out" 2>&1 || true
 	awk '
 		/^Device node permission:/ { getline; mode = $1 }
 		/^Device node owner group:/ { getline; group = $1 }
@@ -57,6 +64,12 @@ cp "$r" "$rules/$name"
 expect "the encoder" $encoder "0000 root"
 expect "the decoder" $decoder "0660 video user"
 expect "the camera" $camera "0660 video user"
+SAFE=N
+expect "the encoder, enc_safe=0 on the command line" $encoder "0000 root"
+SAFE=Y
+expect "the encoder of a kernel with the fixes" $encoder "0660 video user"
+expect "its decoder" $decoder "0660 video user"
+SAFE=
 
 # the rule's PROGRAM, with the device tree's compatible file swapped for a made-up one
 prog=$(sed -n '/^#/d;s/.*PROGRAM=="\([^"]*\)".*/\1/p' "$r")
