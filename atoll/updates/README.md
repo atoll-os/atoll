@@ -37,7 +37,7 @@ Debian's `unattended-upgrades` chooses, downloads and installs, set up by `52ato
   source of updates.
 - **A hold (`apt-mark hold`) or a pin stays**, and there is no list of its own beside them. The log names each such
   package with the newer version there is, and the notification counts those that miss a security fix by it.
-- `atoll-device-*` and `vibeos-device-*` are never touched (below).
+- `atoll-device-*`, `vibeos-device-*` and `atoll-kernel-*` are never touched (below).
 
 `atoll-updates` (root, from systemd) adds what it does not have: when to look, the three groups, a phone's battery and
 charger, dpkg's repair at the next start. It takes no package name and no option from anybody. The notification's button
@@ -61,9 +61,9 @@ Why not something else:
 ## What does not come this way
 
 - **The kernel of the OnePlus 6T, its device tree and initramfs.** They are one Android boot image in the partition
-  `boot_a`, which no package writes. The kernel's modules and the firmware, the modem's too, are in the package
-  `vibeos-device-nura-oneplus-fajita` out of the device zip; it is in no apt archive, and `unattended-upgrades` is told
-  to leave it alone, because modules without their kernel would leave the phone without modem and Wi-Fi. So the updates
+  `boot_a`, which no package writes; `sudo atoll-kernel write` does. The firmware, the modem's too, is in the package
+  `vibeos-device-nura-oneplus-fajita` out of the device zip, each kernel's modules and boot image in an `atoll-kernel-*`
+  beside it. They are in no apt archive, and `unattended-upgrades` is told to leave them alone, because modules without their kernel would leave the phone without modem and Wi-Fi. So the updates
   here cannot break them, **and kernel security fixes need a new device zip**. The programs for the modem (`qrtr`,
   `rmtfs`, `tqftpserv` and others) are held by the phone's first boot; ModemManager and NetworkManager are Atoll's builds.
 - **Debian's versions of a package with a pinned build** (`atoll-builds.pref`: Atoll's libcamera, ModemManager,

@@ -15,6 +15,8 @@ account has VibeOS's published default password.
   by VibeOS's `nura-to-vibeos`. The 6T's builds of libcamera, ModemManager and NetworkManager are in the system image,
   from Atoll's archive.
 - `atoll-@VERSION@-device-fajita-boot.img`: the same boot image for `fastboot boot`, which writes nothing.
+- `atoll-@VERSION@-device-fajita-packages.tar`: for a 6T that runs Atoll already: the device package and the kernel's
+  package (INSTALL-fajita.txt, "A new kernel on a phone that runs Atoll already"; not tried on a phone yet).
 - `SHA256SUMS`, `INSTALL-fajita.txt`.
 
 @SPLIT@

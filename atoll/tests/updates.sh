@@ -73,7 +73,7 @@ printf 'VERSION 1\nCVE-1,,a hole\n\nt-sec,0,S  F,1.1,\nt-hold,0,S  F,1.1,\nt-pin
 base() {
 	mkdir -p "$t/tree/etc" "$t/tree/DEBIAN"; echo 1 > "$t/tree/etc/t-conf"; echo /etc/t-conf > "$t/tree/DEBIAN/conffiles"
 	pkg old t-conf 1.0
-	for p in t-lib t-sec t-abi1 t-hold t-other t-pinned atoll-device-t gnome-shell-extension-t; do pkg old $p 1.0; done
+	for p in t-lib t-sec t-abi1 t-hold t-other t-pinned atoll-device-t atoll-kernel-t gnome-shell-extension-t; do pkg old $p 1.0; done
 	pkg old t-app 1.0 'Depends: t-lib'
 	pkg old t-gnome 1.0 'Depends: t-abi1'
 	pkg old t-shell 1.0 'Depends: t-abi1'
@@ -92,7 +92,7 @@ pkg debian t-conf 1.1
 pkg debian t-lib 1.1; pkg debian t-new 1.0; pkg debian t-app 1.1 'Depends: t-lib (>= 1.1), t-new'
 pkg debian t-sec 1.1; pkg debian t-hold 1.1; pkg debian t-pinned 3.0
 pkg debian t-abi2 2.0 'Conflicts: t-abi1' 'Replaces: t-abi1'; pkg debian t-gnome 2.0 'Depends: t-abi2'
-pkg atoll gnome-shell-extension-t 1.1; pkg atoll atoll-device-t 1.1
+pkg atoll gnome-shell-extension-t 1.1; pkg atoll atoll-device-t 1.1; pkg atoll atoll-kernel-t 1.1
 pkg other t-other 1.1; pkg debian t-gp 1.2; pkg vibeos t-gp 1.0+gp2; pkg vibeos t-lib 9.9
 release debian Debian sid; release atoll Atoll atoll; release other Somebody x; release vibeos VibeOS y
 { source debian; source atoll; source other; source vibeos; } > /etc/apt/sources.list
@@ -142,7 +142,7 @@ updates check
 is "security" "$(state waiting.security)" "t-sec"
 is "Atoll" "$(state waiting.atoll)" "gnome-shell-extension-t"
 is "Debian" "$(state waiting.debian)" "t-app t-conf t-lib"
-is "held back" "$(state held)" "atoll-device-t t-gnome"
+is "held back" "$(state held)" "atoll-device-t atoll-kernel-t t-gnome"
 is "nothing else is without its file" "$(state undownloaded)" ""
 is "without its fix, by a hold and by a pin" "$(state unfixed)" "t-hold t-pinned"
 is "the log names both with the version there is" "$(grep -o 'held or pinned.*' "$t/log" | tail -n 1)" \
@@ -158,7 +158,7 @@ is "result" "$(state last.result) $(state last.count)" "done 5"
 is "versions" "$(v t-lib) $(v t-app) $(v t-new) $(v t-sec) $(v gnome-shell-extension-t) $(v t-conf)" "1.1 1.1 1.0 1.1 1.1 1.1"
 is "a changed configuration file" "$(cat /etc/t-conf)" mine
 is "held: a removal" "$(v t-gnome) $(v t-shell) $(v t-abi1) $(v t-abi2)" "1.0 1.0 1.0 "
-is "a hold, a device package, a pin, another origin" "$(dpkg-query -W -f '${Version} ' t-hold atoll-device-t t-pinned t-other)" "1.0 1.0 1.0 1.0 "
+is "a hold, a device package, a pin, another origin" "$(dpkg-query -W -f '${Version} ' t-hold atoll-device-t atoll-kernel-t t-pinned t-other)" "1.0 1.0 1.0 1.0 1.0 "
 is "nothing of VibeOS's, and a build pinned over Debian's stays" "$(v t-gp) $(v t-lib)" "1.0+gp1 1.1"
 is "nothing is waiting" "$(state waiting.security)$(state waiting.atoll)$(state waiting.debian)" ""
 is "a restart is asked for (the extension)" "$(state restart)" "$(cat /proc/sys/kernel/random/boot_id)"
@@ -183,7 +183,7 @@ echo "a package that is not the one that was signed"
 release debian Debian sid; sed -i 's/1[.]2$/6.6/' "$t/www/debian/t-lib_1.2_all.deb"
 due; updates check
 is "not offered" "$(state waiting.debian)" ""
-is "nor called held back: its download failed" "$(state undownloaded)" "atoll-device-t t-gnome t-lib"
+is "nor called held back: its download failed" "$(state undownloaded)" "atoll-device-t atoll-kernel-t t-gnome t-lib"
 updates install
 is "installed" "$(v t-lib)" 1.1
 rm "$t/www/debian/t-lib_1.2_all.deb"
@@ -328,11 +328,11 @@ rm /var/lib/atoll-updates/state.json; updates count
 echo "in the lists, but not downloaded"
 due; updates check
 is "nothing is" "$(state undownloaded)" ""
-is "left out by unattended-upgrades" "$(state held)" "atoll-device-t t-gnome"
+is "left out by unattended-upgrades" "$(state held)" "atoll-device-t atoll-kernel-t t-gnome"
 pkg debian t-lib 1.4; pkg debian t-sec 1.2; pkg debian t-gnome 2.1 'Depends: t-abi2'; release debian Debian sid
 apt-get -qq update; touch /var/lib/dpkg/status; updates count
 is "somebody else's apt-get update holds nothing back" "$(state undownloaded)" "t-gnome t-lib t-sec"
-is "what was left out in the same version is still held" "$(state held)" atoll-device-t
+is "what was left out in the same version is still held" "$(state held)" "atoll-device-t atoll-kernel-t"
 is "nothing is waiting" "$(state waiting.security)$(state waiting.debian)" ""
 updates install
 is "an installation without them is no failure" "$(state last.result) $(state last.count) $(v t-lib)" "done 0 1.3"
@@ -349,9 +349,9 @@ echo 1 > "$t/bus/metered"; n=$(grep -c GET "$t/requests"); updates look
 is "on a metered network: the reason, and nothing fetched" "$(state problem) $(grep -c GET "$t/requests")" "metered $n"
 echo 4 > "$t/bus/metered"; updates check
 is "the timer makes up for it the same day" "$(state problem) $(state waiting.debian)" "None t-lib t-sec"
-is "the one unattended-upgrades leaves out is held again" "$(state undownloaded)/$(state held)" "/atoll-device-t t-gnome"
+is "the one unattended-upgrades leaves out is held again" "$(state undownloaded)/$(state held)" "/atoll-device-t atoll-kernel-t t-gnome"
 pkg debian t-lib 1.5; release debian Debian sid; updates check
-is "the timer alone: not the same day" "$(state undownloaded)$(state held)" "atoll-device-t t-gnome"
+is "the timer alone: not the same day" "$(state undownloaded)$(state held)" "atoll-device-t atoll-kernel-t t-gnome"
 updates look; dpkg-deb -f /var/cache/apt/archives/t-lib_1.5_all.deb Version > "$t/v" 2> /dev/null || true
 is "asked: fetched the same day" "$(cat "$t/v")" 1.5
 python3 -c 'import fcntl, time; f = open("/var/lib/dpkg/lock-frontend", "a"); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(30)' & g=$!

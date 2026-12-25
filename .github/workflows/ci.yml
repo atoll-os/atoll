@@ -114,6 +114,10 @@ jobs:
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/phone-files.sh "$(ls atoll-phone_*.deb)"
       - name: venus-encoder.sh on the package (no app opens Venus's encoder unless the kernel calls it safe, the decoder stays; real udev)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/venus-encoder.sh "$(ls atoll-phone_*.deb)"
+      - name: kernel-packages.sh (the 6T's kernels in packages of their own, atoll-kernel writes boot_a; made-up kernels, real dpkg)
+        run: |
+          apt-get install -y -qq --no-install-recommends python3 zip unzip kmod
+          ATOLL_TEST_THROWAWAY=1 sh atoll/tests/kernel-packages.sh install broken write
       - name: min-quantum.sh on the package (no app gets audio blocks the 6T's sound card hangs on, real PipeWire)
         run: sh atoll/tests/min-quantum.sh "$(ls atoll-phone_*.deb)"
       - name: call-routing.sh on the packages (an app's call on the car, real WirePlumber)
