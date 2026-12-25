@@ -1,0 +1,141 @@
+Description: put "Record" at the bottom of a phone
+ The button was in the header bar, the place that a thumb reaches worst, while
+ "Stop" and "Pause" are at the bottom. In a window up to 500 sp wide it is now
+ in a bar at the bottom; a wider window keeps it in the header bar. The round
+ buttons are 44 px, recording fits a phone on its side, and the main menu has a
+ name for screen readers.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/data/style.css b/data/style.css
+index 41b8499..607822a 100644
+--- a/data/style.css
++++ b/data/style.css
+@@ -26,6 +26,13 @@ button.large {
+   padding: 12px;
+ }
+ 
++/* For a finger */
++button.circular:not(.large) {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++}
++
+ .recording-row {
+   padding: 0;
+ }
+diff --git a/data/ui/recorder.ui b/data/ui/recorder.ui
+index cea7e6f..7f91ba0 100644
+--- a/data/ui/recorder.ui
++++ b/data/ui/recorder.ui
+@@ -6,12 +6,12 @@
+         <property name="hexpand">True</property>
+         <child>
+           <object class="GtkBox">
+-            <property name="margin_top">24</property>
+-            <property name="margin_bottom">24</property>
++            <property name="margin_top">12</property>
++            <property name="margin_bottom">12</property>
+             <property name="orientation">vertical</property>
+             <child>
+               <object class="GtkBox" id="recorderBox">
+-                <property name="height_request">230</property>
++                <property name="height_request">200</property>
+                 <property name="valign">center</property>
+                 <property name="orientation">vertical</property>
+                 <child>
+diff --git a/data/ui/window.ui b/data/ui/window.ui
+index af9cfe4..df59ee4 100644
+--- a/data/ui/window.ui
++++ b/data/ui/window.ui
+@@ -2,12 +2,19 @@
+ <interface>
+   <template class="Gjs_Window" parent="AdwApplicationWindow">
+     <property name="width_request">350</property>
+-    <property name="height_request">480</property>
++    <property name="height_request">300</property>
+     <property name="hexpand">True</property>
+     <property name="vexpand">True</property>
+     <property name="default_width">780</property>
+     <property name="default_height">480</property>
+     <property name="title" translatable="yes">Sound Recorder</property>
++    <child>
++      <object class="AdwBreakpoint">
++        <condition>max-width: 500sp</condition>
++        <setter object="headerRecordBtn" property="visible">False</setter>
++        <setter object="recordBar" property="visible">True</setter>
++      </object>
++    </child>
+     <child>
+       <object class="GtkBox">
+         <property name="orientation">vertical</property>
+@@ -17,7 +24,7 @@
+             <child>
+               <object class="AdwHeaderBar">
+                 <child>
+-                  <object class="GtkButton">
++                  <object class="GtkButton" id="headerRecordBtn">
+                     <property name="receives_default">False</property>
+                     <property name="halign">center</property>
+                     <property name="valign">center</property>
+@@ -37,6 +44,7 @@
+                   <object class="GtkMenuButton">
+                     <property name="receives_default">False</property>
+                     <property name="menu_model">primaryMenu</property>
++                    <property name="tooltip_text" translatable="yes">Main Menu</property>
+                     <property name="icon_name">open-menu-symbolic</property>
+                     <style>
+                       <class name="image-button"/>
+@@ -90,6 +98,36 @@
+             </property>
+           </object>
+         </child>
++        <child>
++          <object class="GtkBox" id="recordBar">
++            <property name="visible">False</property>
++            <child>
++              <object class="GtkRevealer">
++                <property name="hexpand">True</property>
++                <property name="transition_type">slide-up</property>
++                <property name="reveal_child" bind-source="headerRevealer" bind-property="reveal-child" bind-flags="sync-create"/>
++                <child>
++                  <object class="GtkButton">
++                    <property name="halign">center</property>
++                    <property name="margin_top">12</property>
++                    <property name="margin_bottom">12</property>
++                    <property name="action_name">recorder.start</property>
++                    <child>
++                      <object class="AdwButtonContent">
++                        <property name="icon_name">media-record-symbolic</property>
++                        <property name="label" translatable="yes">Record</property>
++                      </object>
++                    </child>
++                    <style>
++                      <class name="pill"/>
++                      <class name="suggested-action"/>
++                    </style>
++                  </object>
++                </child>
++              </object>
++            </child>
++          </object>
++        </child>
+       </object>
+     </child>
+   </template>
+diff --git a/po/de.po b/po/de.po
+index ace5094..0f17f9b 100644
+--- a/po/de.po
++++ b/po/de.po
+@@ -391,6 +391,10 @@ msgid_plural "%d years ago"
+ msgstr[0] "Vor %d Jahr"
+ msgstr[1] "Vor %d Jahren"
+ 
++#: data/ui/window.ui
++msgid "Main Menu"
++msgstr "Hauptmenü"
++
+ #: src/window.js:71
+ #, javascript-format
+ msgid "\"%s\" deleted"

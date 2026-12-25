@@ -1,7 +1,9 @@
 #!/bin/sh
-# viewers-phone.sh SOURCE: does the installed loupe, papers, gnome-text-editor or gnome-calculator fit a phone, in German,
-# and are its actions at the bottom? A headless sway with a screen of 360x780 opens a file in it, at normal and at 150 %
-# text.
+# viewers-phone.sh SOURCE: does the installed loupe, papers, gnome-text-editor, gnome-calculator, gnome-sound-recorder or
+# gnome-authenticator fit a phone, in German, and are its actions at the bottom? A headless sway with a screen of 360x780
+# opens it, with a file where it has one, at normal and at 150 % text.
+# For gnome-sound-recorder: does "Undo" bring back all that was deleted? It has empty files, nothing is recorded.
+# gnome-authenticator needs gnome-keyring too; its keyring here is empty.
 # For gnome-calculator the phone is on its side, 780x310 without the shell's bars: are all keys on the screen?
 #   EXPECT=broken  passes if something is wrong: run it so against Debian's package first, or a pass says nothing.
 # Needs sway, dbus-daemon, at-spi2-core, python3-gi, gir1.2-atspi-2.0, locales, adwaita-icon-theme and
@@ -10,7 +12,7 @@ set -eu
 ulimit -c 0
 
 here=$(cd "$(dirname "$0")" && pwd)
-src=${1:?usage: viewers-phone.sh loupe|papers|gnome-text-editor|gnome-calculator}
+src=${1:?usage: viewers-phone.sh loupe|papers|gnome-text-editor|gnome-calculator|gnome-sound-recorder|gnome-authenticator}
 if [ "${2:-}" != inside ]; then
 	locale -a | grep -qi '^de_DE.utf-\?8$' || localedef -i de_DE -f UTF-8 de_DE.UTF-8 || true
 	mode=720x1560
@@ -119,6 +121,36 @@ gnome-text-editor)
 	ui press 'Zuletzt verwendete Dokumente' || echo "FAIL: no Open button"
 	fits 'the Open popover'
 	;;
+gnome-sound-recorder)
+	d=$HOME/.local/share/org.gnome.SoundRecorder
+	mkdir -p "$d"
+	for n in 1 2 3; do touch -d "2026-01-0$n" "$d/Aufnahme $n"; done
+	rows() { [ "$(ui rows recording.delete)" = "$1" ]; }
+	files() { ls "$d" | wc -l; }
+	gnome-sound-recorder > app.log 2>&1 & app=$!
+	until_ rows 3 || echo "FAIL: no list of recordings"
+	fits 'the list'
+	lower Aufnehmen
+	ui row recording.delete && until_ rows 2 && ui row recording.delete && until_ rows 1 || echo "FAIL: cannot delete"
+	fits 'the message'
+	ui press Rückgängig
+	until_ rows 3 && echo "ok: one Undo brings back both" || echo "FAIL: Undo brings back $(($(ui rows recording.delete) - 1)) of 2"
+	sleep 12
+	[ "$(files)" = 3 ] && echo "ok: and their files stay" || echo "FAIL: $(files) of 3 files left after Undo"
+	ui row recording.delete && until_ rows 2 && ui press Schließen
+	sleep 2
+	[ "$(files)" = 2 ] && echo "ok: closing the window deletes what waits" || echo "FAIL: $(files) files after closing, not 2"
+	;;
+gnome-authenticator)
+	printf test | gnome-keyring-daemon --daemonize --unlock --components=secrets > /dev/null 2>&1
+	authenticator > app.log 2>&1 & app=$!
+	until_ shown 'Neues Konto' || echo "FAIL: no list of accounts"
+	fits 'the list'
+	ui press 'Neues Konto'
+	until_ shown 'QR-Code scannen' || echo "FAIL: no form for an account"
+	fits 'a new account'
+	shown Hinzufügen && echo "ok: \"Hinzufügen\" is there" || echo "FAIL: no \"Hinzufügen\""
+	;;
 gnome-calculator)
 	for m in basic advanced financial programming conversion; do
 		gnome-calculator --mode=$m > app.log 2>&1 & app=$!
@@ -130,5 +162,5 @@ gnome-calculator)
 esac
 echo "label height $height"
 echo done
-kill $app
+kill $app 2> /dev/null || true
 swaymsg exit > /dev/null 2>&1
