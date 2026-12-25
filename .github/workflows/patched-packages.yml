@@ -20,6 +20,9 @@ on:
       - "patches/loupe/**"
       - "patches/papers/**"
       - "patches/gnome-text-editor/**"
+      - "patches/gnome-authenticator/**"
+      - "patches/gnome-calculator/**"
+      - "patches/gnome-sound-recorder/**"
       - "patches/xdg-desktop-portal-gnome/**"
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
@@ -61,11 +64,13 @@ jobs:
         id: pick
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            # pkg/<source>/<version>: the tag names one set, and its version is the one sets.list has
+            # pkg/<source>/<version>: the tag names one set, and its version is the one sets.list has, without an
+            # epoch and with "_" for "~", which git does not take in a tag (DEP-14)
             t=${GITHUB_REF_NAME#pkg/}; s=${t%%/*}; v=${t#*/}
             line=$(awk -v s="$s" '$1 == s' atoll/patched-packages/sets.list)
             [ -n "$line" ] || { echo "$s is not in sets.list"; exit 1; }
-            [ "$(echo "$line" | cut -d' ' -f3)" = "$v" ] || { echo "tag $v, sets.list $(echo "$line" | cut -d' ' -f3)"; exit 1; }
+            w=$(echo "$line" | cut -d' ' -f3 | sed 's/^[0-9]*://; s/~/_/g')
+            [ "$w" = "$v" ] || { echo "tag $v, sets.list $w"; exit 1; }
           else
             s=
           fi
@@ -138,13 +143,13 @@ jobs:
           else
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
-      - name: Debian's viewers do not fit a phone
-        if: matrix.source == 'loupe' || matrix.source == 'papers' || matrix.source == 'gnome-text-editor'
+      - name: Debian's small apps do not fit a phone
+        if: contains(fromJSON('["loupe", "papers", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder"]'), matrix.source)
         env:
           SOURCE: ${{ matrix.source }}
         run: |
           # as for gjs: a newer version in sid says nothing about the patches
-          apt-get install -y -qq --no-install-recommends sway dbus-daemon at-spi2-core python3-gi gir1.2-atspi-2.0 locales adwaita-icon-theme fonts-adwaita-sans "$SOURCE"
+          apt-get install -y -qq --no-install-recommends sway dbus-daemon at-spi2-core python3-gi gir1.2-atspi-2.0 locales adwaita-icon-theme fonts-adwaita-sans gnome-keyring "$SOURCE"
           v=$(awk -v s="$SOURCE" '$1 == s { print $2 }' atoll/patched-packages/sets.list)
           if [ "$(dpkg-query -W -f '${source:Version}' "$SOURCE")" = "$v" ]; then
             EXPECT=broken sh atoll/patched-packages/tests/viewers-phone.sh "$SOURCE"
@@ -192,8 +197,10 @@ jobs:
           sh atoll/patched-packages/tests/texthandle.sh
           sh atoll/patched-packages/tests/textselection.sh
           sh atoll/patched-packages/tests/textintercept.sh
-      - name: The viewer fits a phone, with its actions at the bottom
-        if: matrix.source == 'loupe' || (matrix.source == 'papers' && matrix.arch == 'arm64') || matrix.source == 'gnome-text-editor'
+      - name: The app fits a phone, with its actions at the bottom
+        if: >-
+          contains(fromJSON('["loupe", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder"]'), matrix.source)
+          || (matrix.source == 'papers' && matrix.arch == 'arm64')
         env:
           SOURCE: ${{ matrix.source }}
         run: |

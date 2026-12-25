@@ -9,10 +9,10 @@ Author: The Atoll authors
 Forwarded: no
 ---
 diff --git a/data/style.css b/data/style.css
-index 607822a..aaa69b2 100644
+index a562e85..558afe4 100644
 --- a/data/style.css
 +++ b/data/style.css
-@@ -36,3 +36,9 @@ button.circular:not(.large) {
+@@ -36,3 +36,9 @@ stack button.circular:not(.large) {
  .recording-row {
    padding: 0;
  }

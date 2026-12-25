@@ -21,7 +21,8 @@ lib?*) pre=$(echo "$src" | cut -c1-4) ;;
 *) pre=$(echo "$src" | cut -c1-1) ;;
 esac
 base=${DEBIAN_MIRROR:-http://deb.debian.org/debian}/pool/main/$pre/$src
-dsc=${src}_$dver.dsc
+# a file name has the version without its epoch
+dsc=${src}_${dver#*:}.dsc
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -64,7 +65,7 @@ cd ..
 cp ./*.deb "$out/"
 [ -n "${ARCH_ONLY:-}" ] || cp ./*.dsc ./*.orig.tar.* ./*.debian.tar.* "$out/" 2> /dev/null || true
 rm -f "$out"/*-dbgsym_*.deb "$out"/*-dbgsym_*.ddeb
-[ -n "${ARCH_ONLY:-}" ] || for f in "${src}_$bver.dsc" "${src}_$bver.debian.tar.xz"; do
+[ -n "${ARCH_ONLY:-}" ] || for f in "${src}_${bver#*:}.dsc" "${src}_${bver#*:}.debian.tar.xz"; do
 	[ -f "$out/$f" ] || { echo "build.sh: $f is missing from the build" >&2; exit 1; }
 done
 ls "$out"

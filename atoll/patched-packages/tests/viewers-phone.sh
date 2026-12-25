@@ -3,6 +3,7 @@
 # gnome-authenticator fit a phone, in German, and are its actions at the bottom? A headless sway with a screen of 360x780
 # opens it, with a file where it has one, at normal and at 150 % text.
 # For gnome-sound-recorder: does "Undo" bring back all that was deleted? It has empty files, nothing is recorded.
+# Its menu is only looked at where Priel is installed.
 # gnome-authenticator needs gnome-keyring too; its keyring here is empty.
 # For gnome-calculator the phone is on its side, 780x310 without the shell's bars: are all keys on the screen?
 #   EXPECT=broken  passes if something is wrong: run it so against Debian's package first, or a pass says nothing.
@@ -140,6 +141,16 @@ gnome-sound-recorder)
 	ui row recording.delete && until_ rows 2 && ui press Schließen
 	sleep 2
 	[ "$(files)" = 2 ] && echo "ok: closing the window deletes what waits" || echo "FAIL: $(files) files after closing, not 2"
+	# the menu is a sheet at the bottom, with a button to close it
+	if python3 -c 'import gi; gi.require_version("Priel", "0")' 2> /dev/null; then
+		gnome-sound-recorder > app.log 2>&1 & app=$!
+		until_ shown Hauptmenü && ui press Hauptmenü
+		sheet() { ui names | awk -F'\t' '$1 == "Schließen" { split($2, b, " "); if (b[2] >= 390) y = b[2] } END { exit !y }'; }
+		until_ sheet && echo "ok: the menu is a sheet" || echo "FAIL: the menu is no sheet"
+		fits 'the menu'
+	else
+		echo "skipped: no Priel here, the menu is a popover"
+	fi
 	;;
 gnome-authenticator)
 	printf test | gnome-keyring-daemon --daemonize --unlock --components=secrets > /dev/null 2>&1

@@ -8,7 +8,7 @@ Author: The Atoll authors
 Forwarded: no
 ---
 diff --git a/data/style.css b/data/style.css
-index 41b8499..607822a 100644
+index 41b8499..a562e85 100644
 --- a/data/style.css
 +++ b/data/style.css
 @@ -26,6 +26,13 @@ button.large {
@@ -16,7 +16,7 @@ index 41b8499..607822a 100644
  }
  
 +/* For a finger */
-+button.circular:not(.large) {
++stack button.circular:not(.large) {
 +  min-width: 44px;
 +  min-height: 44px;
 +  padding: 0;

@@ -222,8 +222,8 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 
 | For | Candidate in Debian sid | Licence | Download | Fits 360 px |
 | --- | --- | --- | --- | --- |
-| Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | the list, yes; in "+" at 150 % "Add" is cut off. Patch: `patches/gnome-authenticator/`, in no build yet |
-| Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both; "Record" is at the top, stop and pause at the bottom. Patches: `patches/gnome-sound-recorder/`, in no build yet |
+| Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | the list, yes; in "+" at 150 % "Add" is cut off. Patch: `patches/gnome-authenticator/` |
+| Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both; "Record" is at the top, stop and pause at the bottom. Patches: `patches/gnome-sound-recorder/` |
 | Notes | iotas 2026.10 | GPL-3+ | 99 MB | yes, and the editor has its keys above the keyboard; at 150 % the menu and close buttons are outside the window |
 | Passwords (KeePass) | secrets 13.0.1 | GPL-3 | 5.7 MB | yes, both |
 | To-do lists | errands 46.2.10 | MIT (Expat) | 4.4 MB | yes, both |
@@ -241,7 +241,7 @@ The three most worthwhile, in this order:
 
 1. **Authenticator**: sign-in codes are one of the things that keep people on their old phone, and one small patch
    makes it fit. An account typed in by hand gave the right code. Scanning needs the camera, so try that on a phone.
-2. **Sound Recorder**: 0.1 MB. Two patches put "Record" at the bottom and make "Undo" bring back all that was deleted.
+2. **Sound Recorder**: 0.1 MB. Patches put "Record" at the bottom, make "Undo" bring back all that was deleted, and the menu a sheet.
 3. **Iotas**: notes are used daily, and these synchronise with Nextcloud. Third because it takes 234 MB installed and
    the large-text overflow has to be fixed first.
 

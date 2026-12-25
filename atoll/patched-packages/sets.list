@@ -3,9 +3,13 @@
 # build.sh downloads Debian's source at DEBIAN-VERSION, checks every file against the .dsc and the .dsc against the
 # hash here, puts the patch folder's series after Debian's own, and builds BUILD-VERSION.
 # BUILD-VERSION is DEBIAN-VERSION plus +atollN, or plus +bN+atollN where sid has a rebuild +bN of it (AGENTS.md).
-# Every set is built for arm64; "amd64" at the end: for amd64 too.
+# Every set is built for arm64; "amd64" at the end: for amd64 too. A set of Architecture: all has no "amd64": its package
+# from the arm64 build is for both.
 gjs 1.90.1-1 1.90.1-1+atoll2 gjs/1.90.1-1+atoll2 36db2bd20e579c0029cd98d6e5483ea23e779266b0bddfdd077304bc631ae68b
 gtk4 4.24.1+ds-1 4.24.1+ds-1+atoll3 gtk4/4.24.1+ds-1+atoll3 43ca7e4305ba039a28451b818c5f2f0027ea998f3279fa2a18087e7a8146a640 amd64
+gnome-authenticator 4.6.2-16 4.6.2-16+atoll1 gnome-authenticator/4.6.2-16+atoll1 a45f5b0dd19396d035d3a3214bdc446e932f1c0c1abd0963a9b09495a9b3f836 amd64
+gnome-calculator 1:51.1-1 1:51.1-1+atoll1 gnome-calculator/51.1-1+atoll1 6197a8aa8eec27157a6afa9228d1a10216cdeac740d6f7ab22972ad8f40d7c64 amd64
+gnome-sound-recorder 43~beta-6 43~beta-6+atoll1 gnome-sound-recorder/43~beta-6+atoll1 0620c94e95b4cae5eaad2565f2838f0a8274297705fe49181e65f25dddf36ca9
 gnome-text-editor 51.0-1 51.0-1+atoll1 gnome-text-editor/51.0-1+atoll1 3a422a007a3480321676d8104d6608d75b19ac8026037b7a756b697e2e9d56b0 amd64
 libcamera 0.8.0-4 0.8.0-4+atoll1 libcamera/0.8.0-4+atoll1 76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
 loupe 51.2-1 51.2-1+atoll1 loupe/51.2-1+atoll1 198e25f1419f03d0444c86b62687c866d3f4b1629acac9a19bf0689fc328ae22 amd64

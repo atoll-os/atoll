@@ -62,8 +62,11 @@ FORKS="gnome-clocks=51.0-1+atoll8=51.0-1+b1 gnome-weather=50.0-3+atoll3=50.0-4 g
 	gnome-software=51.1-1+next202612241955=51.1-2
 	gnome-control-center=1:51.1-2+atoll8=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll8=1:51.1-3"
-FORKS="$FORKS gnome-snapshot=51.0-2+atoll1=51.0-2+b1"
+FORKS="$FORKS gnome-snapshot=51.0-2+atoll1=51.0-2+b1
+	gnome-calculator=1:51.1-1+atoll1=1:51.1-1+b1 gnome-sound-recorder=43~beta-6+atoll1=43~beta-7"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
+AU=4.6.2-16+atoll1
+repo debian Debian gnome-authenticator=4.6.2-16+b1
 repo debian Debian xdg-desktop-portal-gnome=51.0-2+b1 xdg-desktop-portal-gnome=51.1-1
 # a version after Debian's rebuild, as AGENTS.md has it for new builds (gjs-tests stands for any pinned package)
 RB=51.0-1+b1+atoll3
@@ -84,6 +87,7 @@ repo atoll Atoll gnome-console="$KG"
 for f in $FORKS; do repo atoll Atoll "${f%=*}"; done
 repo atoll Atoll xdg-desktop-portal-gnome="$PG"
 repo atoll Atoll gjs-tests="$RB"
+repo atoll Atoll gnome-authenticator="$AU"
 mkdir -p "$t/lists/partial"
 for n in debian experimental atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -187,6 +191,9 @@ for f in $FORKS; do
 	root "$p-nopref"; status "$p-nopref" install "$p" "$our"
 	want "$p without the file: Debian's $deb (why the pin)" "$(upgrade "$p-nopref")" "$p $deb;"
 done
+
+root au "$PREF"; status au install gnome-authenticator "$AU"
+want "gnome-authenticator has no pin on purpose: a rebuild of Debian's comes" "$(upgrade au)" "gnome-authenticator 4.6.2-16+b1;"
 
 for v in 51.0-1+b1 51.0-1+atoll2; do
 	root "rb-$v" "$PREF"; status "rb-$v" install gjs-tests "$v"
