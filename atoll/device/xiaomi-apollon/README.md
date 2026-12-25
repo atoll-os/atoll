@@ -20,6 +20,11 @@ On one phone, 2026-12-25, with Atoll 0.2.0-preview1-rc3 from memory:
 In an emulator the whole system with this zip's files went through its first start on 2026-12-25: the root grew, the packages
 were set up, the phone restarted once, and the login screen's service ran.
 
+The zip was installed in a virtual machine on 2026-12-25 with `image/nura/test/zip-test.sh`, the updater program of
+LineageOS 24 for this phone and its recovery's tools, on an imitated disk with one slot: with `boot_target` `none`, `ask`
+and `auto` into a partition, and with `ask` into an image file. It wrote what it should and left `efs`, `modem`, `persist`,
+`metadata` and `boot` alone.
+
 What is off is off in the device tree or in `rootfs/usr/lib/modprobe.d/atoll-apollon.conf`.
 
 ## Firmware
@@ -38,6 +43,8 @@ linux-firmware.
 - Not tried: a start from the `recovery` partition, which would leave Android in `boot`. By the public source of this
   bootloader (`LoadAndValidateDtboImg`; this phone's has the same messages) a v2 image without a dtbo of its own then
   starts with its device tree alone, with no overlay. Until a phone has shown that, the zip's `boot_target` is `none`.
+- An image file inside Android's data (VibeOS's other way) does not work beside LineageOS 24: its `userdata` is f2fs and
+  encrypted below the file system, so Linux cannot reach the file. Beside Android the system needs its own partition.
 - LineageOS's kernel shows the log of the start before in `/sys/fs/pstore/console-ramoops-0`.
 
 ## Making and testing it
