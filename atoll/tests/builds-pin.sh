@@ -24,14 +24,14 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll2
-GC=51.1-1+atoll7
-CA=51.0-1+atoll3
+GC=51.1-1+b1+atoll8
+CA=51.0-1+b1+atoll4
 JS=1.90.1-1+atoll2
-CO=51.0-1+atoll2
-EP=51.3-1+atoll5
-NA=51.0.1-3+atoll3
+CO=51.0-1+b1+atoll3
+EP=51.3-1+atoll6
+NA=51.0.1-3+atoll4
 VT=0.84.3-2+atoll1
-KG=51.0-2+atoll1
+KG=51.0-2+atoll2
 PG=51.0-2+atoll2
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
@@ -48,21 +48,21 @@ repo() {
 }
 SUITE=unstable
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
-	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 gnome-calendar=51.0-1+b1 gjs=1.90.2-1 libgjs0=1.90.2-1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
+	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 gnome-calls=51.1-1 gnome-calls=51.1-1+b1 gnome-calls=51.1-1+b2 gnome-calendar=51.0-1+b1 gnome-calendar=51.0-1+b2 gjs=1.90.2-1 libgjs0=1.90.2-1 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4 \
 	libwebkitgtk-6.0-4="$WK" libjavascriptcoregtk-6.0-1="$WK"
-repo debian Debian gnome-contacts=51.0-1+b1
+repo debian Debian gnome-contacts=51.0-1+b1 gnome-contacts=51.0-1+b2
 repo debian Debian epiphany-browser=51.3-1+b1 epiphany-browser-data=51.3-1
 repo debian Debian nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-extension4=51.0.1-3+b1
 repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
 repo debian Debian gnome-console=51.0-2+b1
 # the forks whose version has nothing special: Debian's next rebuild (+b1), or its next version for Architecture: all
-FORKS="gnome-clocks=51.0-1+atoll8=51.0-1+b1 gnome-weather=50.0-3+atoll3=50.0-4 gnome-maps=51.2-1+atoll2=51.2-1+b1
-	loupe=51.2-1+atoll1=51.2-1+b1 gnome-text-editor=51.0-1+atoll1=51.1-1 papers=51.1-2+atoll1=51.1-2+b1
-	papers-common=51.1-2+atoll1=51.1-3 libppsdocument-4.0-6=51.1-2+atoll1=51.1-2+b1 libppsview-4.0-5=51.1-2+atoll1=51.1-2+b1
+FORKS="gnome-clocks=51.0-1+atoll9=51.0-1+b1 gnome-weather=50.0-3+atoll4=50.0-4 gnome-maps=51.2-1+atoll2=51.2-1+b1
+	loupe=51.2-1+atoll2=51.2-1+b1 gnome-text-editor=51.0-1+atoll1=51.1-1 papers=51.1-2+atoll2=51.1-2+b1
+	papers-common=51.1-2+atoll2=51.1-3 libppsdocument-4.0-6=51.1-2+atoll2=51.1-2+b1 libppsview-4.0-5=51.1-2+atoll2=51.1-2+b1
 	gnome-software=51.1-1+next202612241955=51.1-2
 	gnome-control-center=1:51.1-2+atoll8=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll8=1:51.1-3"
-FORKS="$FORKS gnome-snapshot=51.0-2+atoll1=51.0-2+b1
+FORKS="$FORKS gnome-snapshot=51.0-2+atoll2=51.0-2+b1
 	gnome-calculator=1:51.1-1+atoll1=1:51.1-1+b1 gnome-sound-recorder=43~beta-6+atoll1=43~beta-7"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
 AU=4.6.2-16+atoll1
@@ -145,13 +145,13 @@ want "Debian's newer modemmanager installed: back to Atoll's" "$(upgrade mm-new)
 root mm-nopref; status mm-nopref install modemmanager 1.24.2-2
 want "modemmanager without the file: Debian's newer 1.24.2-3" "$(upgrade mm-nopref)" "modemmanager 1.24.2-3;"
 root gc-deb "$PREF"; status gc-deb install gnome-calls 51.1-1+b1
-want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): back to Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
-root gc-nopref; status gc-nopref install gnome-calls 51.1-1
-want "gnome-calls without the file: Debian's +b1 sorts after +atoll7 (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b1;"
+want "Debian's binNMU gnome-calls 51.1-1+b1 installed (the rc3 image): Atoll's" "$(upgrade gc-deb)" "gnome-calls $GC;"
+root gc-nopref; status gc-nopref install gnome-calls "$GC"
+want "gnome-calls without the file: a +b2 of Debian's would replace Atoll's (why the pin)" "$(upgrade gc-nopref)" "gnome-calls 51.1-1+b2;"
 root ca-deb "$PREF"; status ca-deb install gnome-calendar 51.0-1+b1
 want "Debian's binNMU gnome-calendar 51.0-1+b1 installed: Atoll's" "$(upgrade ca-deb)" "gnome-calendar $CA;"
 root ca-nopref; status ca-nopref install gnome-calendar "$CA"
-want "gnome-calendar without the file: Debian's +b1 replaces Atoll's (why the pin)" "$(upgrade ca-nopref)" "gnome-calendar 51.0-1+b1;"
+want "gnome-calendar without the file: a +b2 of Debian's would replace Atoll's (why the pin)" "$(upgrade ca-nopref)" "gnome-calendar 51.0-1+b2;"
 root js-new "$PREF"; status js-new install gjs 1.90.2-1; status js-new install libgjs0 1.90.2-1
 want "Debian's newer gjs, without the deadlock's fix, installed: back to Atoll's" "$(upgrade js-new)" "gjs $JS;libgjs0 $JS;"
 root js-nopref; status js-nopref install gjs "$JS"; status js-nopref install libgjs0 "$JS"
@@ -159,7 +159,7 @@ want "gjs without the file: Debian's 1.90.2-1 (why the pin)" "$(upgrade js-nopre
 root co-deb "$PREF"; status co-deb install gnome-contacts 51.0-1+b1
 want "Debian's binNMU gnome-contacts 51.0-1+b1 installed: Atoll's" "$(upgrade co-deb)" "gnome-contacts $CO;"
 root co-nopref; status co-nopref install gnome-contacts "$CO"
-want "gnome-contacts without the file: Debian's +b1 replaces Atoll's (why the pin)" "$(upgrade co-nopref)" "gnome-contacts 51.0-1+b1;"
+want "gnome-contacts without the file: a +b2 of Debian's would replace Atoll's (why the pin)" "$(upgrade co-nopref)" "gnome-contacts 51.0-1+b2;"
 root ep-deb "$PREF"; status ep-deb install epiphany-browser 51.3-1; status ep-deb install epiphany-browser-data 51.3-1
 want "Debian's epiphany-browser 51.3-1 installed: Atoll's, with its data" "$(upgrade ep-deb)" "epiphany-browser $EP;epiphany-browser-data $EP;"
 root ep-nopref; status ep-nopref install epiphany-browser "$EP"; status ep-nopref install epiphany-browser-data "$EP"
