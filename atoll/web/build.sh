@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=ec413edf4d6bf3058c8a21ef2380b1ee65f137a3
+COMMIT=5847d3540257bcdade50f65080a35fa10786d5fd
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
-VERSION=51.3-1+atoll5
+VERSION=51.3-1+atoll6
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -88,7 +88,8 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Both menus are one sheet, and the history fits in 360 px.\n'
 	printf '  * A long press on a link or a picture opens a sheet.\n'
 	printf '  * The search in the page is at the bottom; suggestions show only the term.\n'
-	printf '  * Back and Forward are right after the bookmarks or the tabs were closed.\n\n'
+	printf '  * Back and Forward are right after the bookmarks or the tabs were closed.\n'
+	printf '  * The sheets are named after their menus and leave out the keyboard shortcuts.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

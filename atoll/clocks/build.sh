@@ -10,10 +10,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-clocks.git
-COMMIT=7880d3e7d64cb40b06c5597a13f85e6dfda2e7c1
+COMMIT=fca2d0c800e38b896bd5985de51af7cfd99969ff
 DEBIAN=51.0-1
 DEBIAN_SHA=f4a97ee74faef93013a41ba4a65dd47e304a348b9cee7af28efb2604804ae245
-VERSION=51.0-1+atoll8
+VERSION=51.0-1+atoll9
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -71,14 +71,16 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * What rings has a window of its own with large buttons; a timer rings until stopped.\n'
 	printf '  * Clocks fits a phone, also with large text; deleting can be undone.\n'
 	printf '  * An alarm whose time passed before Undo does not ring late.\n'
-	printf '  * Swipe an alarm, a location or a timer to delete it, or long press for a menu.\n\n'
+	printf '  * Swipe an alarm, a location or a timer to delete it, or long press for a menu.\n'
+	printf '  * The main menu is a sheet in a narrow window; buttons are 44 px to touch.\n'
+	printf '  * Cancel and Save are at the top of the dialogs; Back closes the one for a place.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
 printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dautostart=true -Dpriel=enabled\n' >> debian/rules
 echo etc/xdg/autostart >> debian/gnome-clocks.install
-sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.6),/' debian/control
+sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.8),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file

@@ -9,10 +9,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/snapshot.git
-COMMIT=062416c5d4dd298c9ab57dfd90fd3d5fc0a5bda2
+COMMIT=07d38e12f389e82b4e76cd03b0acfaade7440b2a
 DEBIAN=51.0-2
 DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
-VERSION=51.0-2+atoll1
+VERSION=51.0-2+atoll2
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
@@ -68,7 +68,8 @@ grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0
 	printf '  * Zoom with two fingers, in the viewfinder and in pictures.\n'
 	printf '  * Share and delete at the bottom of the gallery; a deletion can be undone.\n'
 	printf '  * Swipe between photo, video and QR code.\n'
-	printf '  * The camera is off behind the lock screen and the gallery.\n\n'
+	printf '  * The camera is off behind the lock screen and the gallery.\n'
+	printf '  * Buttons and menus are 44 px to touch in a narrow window.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

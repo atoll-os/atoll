@@ -8,12 +8,12 @@
 set -eu
 
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
-# whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
+# whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-contacts.git
-COMMIT=03d80d289bad82629466415d1f86a0dddfcbcdf2
+COMMIT=b6bb6feff198ff1866da62c321fb0a9c97df037b
 DEBIAN=51.0-1
 DEBIAN_SHA=0d4d9daabe13363bde750410ca1d8b267f79739ab9977564a6c86bae2162de33
-VERSION=51.0-1+atoll2
+VERSION=51.0-1+b1+atoll3
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -67,7 +67,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Pull the list down to sync online address books.\n'
 	printf '  * Labels of numbers and addresses show in every language.\n'
 	printf '  * Invisible characters no longer get into phone numbers.\n'
-	printf '  * Calls can hand over a number to save, and open the first contact, too.\n\n'
+	printf '  * Calls can hand over a number to save, and open the first contact, too.\n'
+	printf '  * Swipe a row to the left to delete; one toast undoes all deletions in a row.\n'
+	printf '  * The main menu is a sheet in a narrow window; buttons are 44 px to touch.\n'
+	printf '  * Cancel and Save (Add for a new contact) are at the top.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

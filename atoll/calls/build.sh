@@ -10,12 +10,13 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits (the call window's own app ID, the
 # emergency numbers, a call window and a history made for a phone, and a libcall-ui wrap that points to
 # atoll-os/libcall-ui, whose WirePlumber audio handler is what the speaker button needs on the 6T). DEBIAN is the
-# Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
+# Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is
+# DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=f62fec3383a75d2774b84e5d34fef54a663faffa
+COMMIT=ab212a1df6bf9f40da28cf0eeb0c706799df0828
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+atoll7
+VERSION=51.1-1+b1+atoll8
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -104,12 +105,16 @@ done < debian/patches/series
 	printf '    numbers at the bottom edge, and tap a letter to jump.\n'
 	printf '  * Recent shows how many calls you have missed.\n'
 	printf '  * The details of a call have Message, Copy Number and Add Contact.\n'
-	printf '  * A finger that slides over a call button in a list no longer calls.\n\n'
+	printf '  * A finger that slides over a call button in a list no longer calls.\n'
+	printf '  * The main menu is a sheet in a narrow window, and the buttons at the top\n'
+	printf '    are 44 px to touch.\n'
+	printf '  * One toast undoes all deletions in a row; nothing is gone before it is.\n'
+	printf '  * A call right after the start is in the history once.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
-sed -i 's/^ libpeas-2-dev,$/&\n libpriel-0-dev (>= 0.0.3),/' debian/control
+sed -i 's/^ libpeas-2-dev,$/&\n libpriel-0-dev (>= 0.0.7),/' debian/control
 sed -i 's/dh_auto_configure -- /&-Dpriel=enabled /' debian/rules
 grep -q '^ libpriel-0-dev' debian/control && grep -q -e '-Dpriel=enabled' debian/rules ||
 	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
