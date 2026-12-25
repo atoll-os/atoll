@@ -20,7 +20,7 @@
 # GNOME Console (51.0-2+atoll2, Atoll's fork): a binNMU of Debian's (+b1) would sort after it.
 # GNOME Clocks, Weather, Maps and Settings, Atoll's forks too: a rebuild (+b1) or a next version of Debian's would
 # replace them, and with Clocks the alarms that wake the phone.
-# GNOME Camera (51.0-2+atoll2, Atoll's fork) as Console.
+# GNOME Camera (51.0-2+atoll3, Atoll's fork) as Console.
 # xdg-desktop-portal-gnome, the dialogs apps ask for (Open With, Share Screen): +atoll1 makes them fit a phone
 # (patches/xdg-desktop-portal-gnome/). A rebuild or a newer version of Debian's without that must not replace it.
 # Loupe, Papers and Text Editor: +atoll1 makes them fit a phone and puts what the thumb needs at the bottom (patches/loupe/,
