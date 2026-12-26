@@ -14,7 +14,7 @@ stutters. Where `atoll-phone`'s udev rule leaves the encoder of the phone's chip
 is safe), it records with that one instead. The fork's unit tests run in the build. The package has Debian's name at
 Debian's version plus `+atollN`.
 
-A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll3`. `gnome-snapshot` is therefore in Atoll's apt pin
+A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll4`. `gnome-snapshot` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
 
 The package breaks `atoll-phone` before 0.1.40, whose udev rule closes the encoder on the OnePlus 6T only. apt upgrades both
@@ -24,7 +24,10 @@ together, or keeps the old Camera until the new `atoll-phone` is there. A comput
 The camera role in `atoll/session/apps` names `gnome-snapshot` without a version, so an image takes Debian's until
 `atoll-apps` asks for this one.
 
-Not yet tested on a phone.
+Photos can have the camera's largest size instead of 1080 lines: the key `large-pictures`, off here and turned on by a device
+that was measured with it.
+
+Tried on a phone, a Xiaomi Mi 10T Pro: photos, videos and changing between them. The rest not yet.
 
 ## Build locally
 
