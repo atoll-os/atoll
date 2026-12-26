@@ -34,7 +34,7 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 | - | Papers | medium | small | Patched: search, page number and zoom at the bottom (`patches/papers`) |
 | - | Loupe | medium | small | Patched: the crop page fits, share and trash at the bottom (`patches/loupe`) |
 | - | Calculator | - | - | Upright it is good; sideways the keypad is outside the window (seen 2026-12-24) |
-| - | Camera | unknown | unknown | Built in 51.0-2+atoll3 (`atoll/snapshot`); the viewfinder has to be judged on a phone |
+| - | Camera | unknown | unknown | Built in 51.0-2+atoll4 (`atoll/snapshot`); the viewfinder has to be judged on a phone |
 
 ## How this was looked at
 
