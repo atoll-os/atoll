@@ -22,7 +22,7 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
 | 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll9 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
-| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll9 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
+| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll10 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
 | 3 | Calendar | high | medium | Built in 51.0-1+b1+atoll4 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
 | 4 | Weather | medium | small | Built in 50.0-3+atoll4 (`atoll/weather`) |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, handles for selected text |

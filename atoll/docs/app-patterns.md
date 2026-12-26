@@ -145,7 +145,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Calls | `atoll-51` aa9246db | 51.1-1+b1+atoll9 |
 | Contacts | `atoll-51` 3c10f06c | 51.0-1+b1+atoll4 |
 | Calendar | `atoll-51` 666f6891 | 51.0-1+b1+atoll4 |
-| Clocks | `atoll-51` fca2d0c8 | 51.0-1+atoll9 |
+| Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
 | Files | `atoll-51` 967244dc | 51.0.1-3+atoll4 |
 | Weather | `atoll-50` f32171f8 | 50.0-3+atoll4 |
 | Console | `atoll-51` 5755803f, with Priel from now on | 51.0-2+atoll2 |
@@ -158,8 +158,8 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Sound Recorder, Calculator | `patches/` | `+atoll1`, new |
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
-`+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Clocks and Console need Priel 0.0.8,
-Calls, Contacts, Settings and Software 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
+`+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Console needs Priel 0.0.8,
+Calendar, Calls, Clocks, Contacts, Settings and Software 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
 `+atoll20`.
 
 ## How this was looked at
