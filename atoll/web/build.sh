@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=5847d3540257bcdade50f65080a35fa10786d5fd
+COMMIT=b63833a6308a19a12721ab8318ea8c5c6c9c83b5
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
-VERSION=51.3-1+atoll6
+VERSION=51.3-1+atoll7
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -89,14 +89,15 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * A long press on a link or a picture opens a sheet.\n'
 	printf '  * The search in the page is at the bottom; suggestions show only the term.\n'
 	printf '  * Back and Forward are right after the bookmarks or the tabs were closed.\n'
-	printf '  * The sheets are named after their menus and leave out the keyboard shortcuts.\n\n'
+	printf '  * The sheets are named after their menus and leave out the keyboard shortcuts.\n'
+	printf '  * Buttons in the header bars of a narrow window are 44 px to touch.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
-sed -i 's/^ libportal-gtk4-dev.*/&\n libpriel-0-dev,/' debian/control
+sed -i 's/^ libportal-gtk4-dev.*/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
 printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n' >> debian/rules
-grep -q '^ libpriel-0-dev,$' debian/control && [ "$(grep -c '^override_dh_auto_configure:' debian/rules)" = 1 ] ||
+grep -q '^ libpriel-0-dev (>= 0.0.9),$' debian/control && [ "$(grep -c '^override_dh_auto_configure:' debian/rules)" = 1 ] ||
 	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
 # WebKit puts its processes in a sandbox that needs user namespaces, which a container on GitHub's runners may not make:

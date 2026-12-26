@@ -12,7 +12,7 @@ sheet, and the start page has two columns. A wide window keeps its layout. What 
 `build.sh` takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), adds a changelog entry and builds with the fork's tests, under Xvfb as Debian does and not as root.
 Debian's own patches apply on top. The packages, `epiphany-browser` and `epiphany-browser-data`, have Debian's names and
-dependencies, at Debian's version plus `+atollN`. Pulling a page down and the menus are Priel's (`../priel`, 0.0.7 or
+dependencies, at Debian's version plus `+atollN`. Pulling a page down and the menus are Priel's (`../priel`, 0.0.9 or
 newer), so `epiphany-browser` also needs `libpriel-0-0`; `build.sh` builds Priel first. WebKitGTK is Debian's.
 
 A rebuild of Debian's (`51.3-1+b1`) would sort after `51.3-1+atollN`. Both packages are therefore in Atoll's apt pin
