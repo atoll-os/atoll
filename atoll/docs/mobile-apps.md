@@ -160,7 +160,8 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
   ([gnome-software#2](https://github.com/atoll-os/gnome-software/pull/2)), and
   [gnome-software#3](https://github.com/atoll-os/gnome-software/pull/3) makes the menu a sheet and lets Updates be pulled
   down. !1952 upstream is an old draft.
-- **Settings** (C, Atoll's fork): good. The main list is long, and its search is at the top.
+- **Settings** (C, Atoll's fork): good. The main list is long; its search is below it since
+  [gnome-control-center#20](https://github.com/atoll-os/gnome-control-center/pull/20).
 
 ### Text Editor, Calculator, Papers, Loupe
 
