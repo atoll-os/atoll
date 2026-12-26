@@ -144,12 +144,12 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | --- | --- | --- |
 | Calls | `atoll-51` 768892ab | 51.1-1+b1+atoll10 |
 | Contacts | `atoll-51` 3c10f06c | 51.0-1+b1+atoll4 |
-| Calendar | `atoll-51` 9cdf7593 | 51.0-1+b1+atoll5 |
+| Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
 | Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
 | Files | `atoll-51` fb3c4e14 | 51.0.1-3+atoll5 |
 | Weather | `atoll-50` f32171f8 | 50.0-3+atoll4 |
 | Console | `atoll-51` 5755803f, with Priel from now on | 51.0-2+atoll2 |
-| Web | `atoll-51` b63833a6 | 51.3-1+atoll7 |
+| Web | `atoll-51` 88ffe5cf | 51.3-1+atoll7 |
 | Camera | `atoll-51` 98354e84 | 51.0-2+atoll3 |
 | Settings | `atoll-51` f6582649 | 51.1-2+atoll10 |
 | Software | `atoll-51` 1fb5bb97 | 51.1-1+next202612261413 |

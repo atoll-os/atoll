@@ -10,7 +10,7 @@ set -eu
 # the fork at COMMIT: upstream 51.3 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/epiphany.git
-COMMIT=b63833a6308a19a12721ab8318ea8c5c6c9c83b5
+COMMIT=88ffe5cf3ee28896264d55220a9eb1d0fccdba33
 DEBIAN=51.3-1
 DEBIAN_SHA=4295723395a5837f787e99287df61865b216dd0fc3d038e21135be264f32824f
 VERSION=51.3-1+atoll7
