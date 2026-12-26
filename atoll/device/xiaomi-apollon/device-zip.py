@@ -198,6 +198,27 @@ def boot_image(kernel, busybox):
     return img, info
 
 
+def avb_footer(img, name, size):
+    """img filled up to a partition of size bytes, with AVB's description of it at the end (avbtool's add_hash_footer
+    with the algorithm NONE). From recovery this bootloader starts nothing without one; unlocked, it does not ask who
+    signed. In boot the footer changes nothing, so one image serves both."""
+    digest = hashlib.sha256(img).digest()
+    n = name.encode()
+    body = struct.pack('>Q32s4I60x', len(img), b'sha256', len(n), 0, len(digest), 0) + n + digest
+    body += bytes(-len(body) % 8)
+    desc = struct.pack('>QQ', 2, len(body)) + body
+    aux = desc + bytes(-len(desc) % 64)
+    head = struct.pack('>4sII2QI10QQII48s80x', b'AVB0', 1, 0, 0, len(aux), 0, *[0] * 6, len(desc), 0, 0, len(desc), 0, 0, 0,
+                       b'device-zip.py')
+    at = len(img) + -len(img) % 4096
+    foot = struct.pack('>4sIIQQQ28x', b'AVBf', 1, 0, len(img), at, len(head + aux))
+    if at + len(head + aux) > size - 4096:
+        C.die('no room for the AVB footer: the image has %d bytes, the partition %d' % (len(img), size))
+    out = bytearray(size)
+    out[:len(img)], out[at:at + len(head + aux)], out[-len(foot):] = img, head + aux, foot
+    return bytes(out)
+
+
 def built_in(kernel, names):
     have = {C.mod_name(l.strip()) for l in open(os.path.join(kernel['moddir'], 'modules.builtin')) if l.strip()}
     gone = [n for n in names if n not in have]
@@ -230,7 +251,7 @@ def debian_debs(cache, dest):
 
 def zip_tree(Z, deb, debs, kernel, img, update_binary, version, work):
     put(Z, 'META-INF/com/google/android/update-binary', C.extract.read_nofollow(update_binary), 0o755)
-    script = C.updater_script(NAME, ', '.join(ANDROID), ANDROID, 'none')
+    script = C.updater_script(NAME, ', '.join(ANDROID), ANDROID, 'ask')
     said = 'VibeOS device layer for the %s, from Nura: kernel, firmware, settings.' % NAME
     if said not in script:
         C.die('the converter\'s updater-script greets in other words now')
@@ -240,9 +261,9 @@ def zip_tree(Z, deb, debs, kernel, img, update_binary, version, work):
         put(Z, name, C.extract.read_nofollow(os.path.join(ROOT, src)), 0o755)
     shutil.copytree(debs, os.path.join(Z, 'debs'))
     C.payload_tar([deb], os.path.join(work, 'x'), os.path.join(Z, 'payload.tar'))
-    put(Z, 'boot.img', img)
-    # boot_target none: that the bootloader starts this image from the recovery partition is not tried yet
-    put(Z, 'nura-device.prop', ('device=%s\nname=%s\nkver=%s\nboot_target=none\nheader=2\nsource=%s\n' % (
+    put(Z, 'boot.img', avb_footer(img, 'recovery', BOOT_PARTITION))
+    # ask: into recovery, with Android's start left as it is, or nowhere
+    put(Z, 'nura-device.prop', ('device=%s\nname=%s\nkver=%s\nboot_target=ask\nheader=2\nsource=%s\n' % (
         DEVICE, NAME, kernel['kver'], kernel['source'].splitlines()[0])).encode())
     line = lambda k, n: '%s %d %s\n' % (k, os.path.getsize(os.path.join(Z, n)), C.sha256f(os.path.join(Z, n)))
     put(Z, 'device-sums.txt', (line('payload', 'payload.tar') + line('bootimg', 'boot.img') + ''.join(
@@ -283,7 +304,10 @@ def main():
     Z = os.path.join(work, 'zip')
     zip_tree(Z, deb, debs, kernel, img, a.update_binary, a.version, work)
     base = os.path.join(a.out, 'atoll-%s-device-apollon' % a.version)
-    C.make_zip(Z, os.path.abspath(base + '.zip'), sorted(os.listdir(Z), key=lambda f: (f != 'META-INF', f)))
+    out = os.path.abspath(base + '.zip')
+    C.make_zip(Z, out, sorted(set(os.listdir(Z)) - {'boot.img'}, key=lambda f: (f != 'META-INF', f)))
+    # this one packed: two thirds of it are the empty rest of the partition
+    C.run(['zip', '-q', '-6', '-X', out, 'boot.img'], cwd=Z)
     with open(base + '-boot.img', 'wb') as f:
         f.write(img)
     report = ['Atoll %s for the %s (%s)' % (a.version, NAME, DEVICE),

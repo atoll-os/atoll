@@ -1,7 +1,8 @@
 # Xiaomi Mi 10T Pro (`apollon`, arm64)
 
 Early port, on mainline Linux 7.2. On one phone it is installed in a partition of its own beside LineageOS and starts from
-`boot`. The zip writes no boot partition; the boot image was flashed by hand.
+`boot` or from `recovery`. The boot images were flashed by hand; the zip that writes `recovery` itself has only been
+through the virtual machine.
 
 `device-zip.py` makes the device zip and the boot image, `rootfs/` is what the phone adds to the system. There is no
 Nura build for this phone, so unlike the OnePlus 6T's zip nothing is converted.
@@ -28,7 +29,7 @@ version file changes nothing (both tried). What it needs is a `hexagonrpcd` that
 In an emulator the whole system with this zip's files went through its first start on 2026-12-25: the root grew, the packages
 were set up, the phone restarted once, and the login screen's service ran.
 
-The zip was installed in a virtual machine on 2026-12-25 with `image/nura/test/zip-test.sh`, the updater program of
+The zip was installed in a virtual machine on 2026-12-25, and with the footer on 2026-12-26, with `image/nura/test/zip-test.sh`, the updater program of
 LineageOS 24 for this phone and its recovery's tools, on an imitated disk with one slot: with `boot_target` `none`, `ask`
 and `auto` into a partition, and with `ask` into an image file. It wrote what it should and left `efs`, `modem`, `persist`,
 `metadata` and `boot` alone.
@@ -48,9 +49,13 @@ linux-firmware.
 - It takes a header v2 image. The kernel must be uncompressed and its first word a `nop`, else it stops
   (`boot_kernel()` in `device-zip.py`).
 - It lays the overlay of Android's `dtbo` partition over the device tree. The one of LineageOS 24 fits.
-- Not tried: a start from the `recovery` partition, which would leave Android in `boot`. By the public source of this
-  bootloader (`LoadAndValidateDtboImg`; this phone's has the same messages) a v2 image without a dtbo of its own then
-  starts with its device tree alone, with no overlay. Until a phone has shown that, the zip's `boot_target` is `none`.
+- From the `recovery` partition it starts the same image, tried on 2026-12-26: Android keeps `boot`, and a restart to
+  recovery (`systemctl reboot --reboot-argument=recovery`) starts Atoll. The image needs an
+  AVB footer there, unsigned will do; without one the phone stops in fastboot. `avb_footer()` in `device-zip.py` writes it.
+  No overlay is laid over the device tree then; display, GPU, touch, cameras, sound card, NFC and both DSPs came up all
+  the same.
+- A plain restart starts `boot` again, from Atoll too.
+- Its own log is in the `logfs` partition (FAT, `UefiLog0.txt` is the newest): what it loaded, and why it refused.
 - An image file inside Android's data (VibeOS's other way) does not work beside LineageOS 24: its `userdata` is f2fs and
   encrypted below the file system, so Linux cannot reach the file. Beside Android the system needs its own partition.
 - LineageOS's kernel shows the log of the start before in `/sys/fs/pstore/console-ramoops-0`.

@@ -1,14 +1,20 @@
 #!/usr/bin/python3 -I
 """apollon-device.py: the Mi 10T Pro's device folder, without a phone. The firmware script reads made-up partitions
 (a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
-ones; every program, unit and link the settings name is in the folder."""
-import gzip, hashlib, importlib.machinery, importlib.util, io, os, re, struct, sys, tempfile, unittest
+ones; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
+wants in the recovery partition."""
+import gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True
 D = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../device/xiaomi-apollon/rootfs')
 loader = importlib.machinery.SourceFileLoader('firmware', os.path.join(D, 'usr/lib/atoll-apollon/firmware'))
 F = importlib.util.module_from_spec(importlib.util.spec_from_loader('firmware', loader))
 loader.exec_module(F)
+
+
+loader = importlib.machinery.SourceFileLoader('device_zip', os.path.join(D, '../device-zip.py'))
+Z = importlib.util.module_from_spec(importlib.util.spec_from_loader('device_zip', loader))
+loader.exec_module(Z)
 
 
 def super_image(extents, kind=0):
@@ -91,11 +97,38 @@ class Firmware(unittest.TestCase):
             self.assertEqual(os.listdir(t + '/out'), ['good'])
 
     def test_nothing_on_the_phone_is_opened_for_writing(self):
-        code = text(loader.path)
+        code = text(F.__loader__.path)
         self.assertIn('"create", "--readonly"', code)
         self.assertIn('"ro,nodev', code)
         modes = re.findall(r'open\((?:dev|part\(name\)), "(\w+)"', code)
         self.assertEqual(modes, ['rb', 'rb'])
+
+
+class Footer(unittest.TestCase):
+    img, size = b'ANDROID!' + bytes(range(256)) * 40, 1 << 20
+
+    def test_it_describes_the_image(self):
+        out = Z.avb_footer(self.img, 'recovery', self.size)
+        self.assertEqual((len(out), out[:len(self.img)]), (self.size, self.img))
+        magic, _, _, length, at, n = struct.unpack_from('>4sIIQQQ', out, self.size - 64)
+        self.assertEqual((magic, length, at % 4096, out[at:at + 4]), (b'AVBf', len(self.img), 0, b'AVB0'))
+        meta = out[at:at + n]
+        self.assertIn(b'recovery' + hashlib.sha256(self.img).digest(), meta)
+        self.assertFalse(any(out[len(self.img):at]) or any(out[at + n:self.size - 64]))
+
+    @unittest.skipUnless(shutil.which('avbtool'), 'no avbtool')
+    def test_androids_tool_agrees(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = t + '/recovery.img'
+            F.write(f, Z.avb_footer(self.img, 'recovery', self.size))
+            subprocess.run(['avbtool', 'verify_image', '--image', f], check=True, stdout=subprocess.DEVNULL)
+            F.write(f, bytes(4) + Z.avb_footer(self.img, 'recovery', self.size)[4:])
+            bad = subprocess.run(['avbtool', 'verify_image', '--image', f], capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+
+    def test_an_image_without_room_is_refused(self):
+        with self.assertRaises(SystemExit):
+            Z.avb_footer(bytes(self.size - 4096), 'recovery', self.size)
 
 
 def text(path):
