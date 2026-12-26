@@ -3,7 +3,8 @@
 # atoll-os/gnome-control-center fork) as Debian packages, built from a pinned commit with Debian's own packaging of the
 # same upstream release, against Debian sid. Runs as root INSIDE a debian:sid container, for the container's
 # architecture (arm64 or amd64); see README.md. OUTDIR (./out by default) gets the .debs and the source tarball (the GPL
-# asks for the corresponding source).
+# asks for the corresponding source), and in OUTDIR/priel the packages of Priel it was built with: Priel is not in
+# Debian, ../priel/build.sh builds them first.
 # Settings: JOBS (the container's cores).
 set -eu
 
@@ -13,14 +14,14 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus
 # +atollN without Debian's epoch (a git tag cannot hold a colon), CHANGELOG_VERSION is the same with the epoch
 URL=https://github.com/atoll-os/gnome-control-center.git
-COMMIT=001ff3ee474959dc868c51fad709bfc87240f158
+COMMIT=b18ebae5c372ee1c97ccee3a12483b516c694b8b
 GVC_URL=https://gitlab.gnome.org/GNOME/libgnome-volume-control.git
 GVC=d2442f455844e5292cb4a74ffc66ecc8d7595a9f
 GXDP_URL=https://gitlab.gnome.org/GNOME/libgxdp.git
 GXDP=df896e3412b749947bc6f62a91a1aac8e6b6d19b
 DEBIAN=51.1-2
 DEBIAN_SHA=733998db45ac52dbf1cac82fc45349148847a6a9d072e4e38fca7e8ab3a838da
-VERSION=51.1-2+atoll8
+VERSION=51.1-2+atoll9
 CHANGELOG_VERSION=1:$VERSION
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +37,11 @@ t0=$(date +%s)
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential ca-certificates git curl xz-utils dpkg-dev debhelper
+
+# Priel, in a shell of its own: its build has other settings
+sh "$here/../priel/build.sh" "$out/priel"
+apt-get install -y -qq --no-install-recommends "$out"/priel/libpriel-0-0_*.deb "$out"/priel/gir1.2-priel-0_*.deb \
+	"$out"/priel/libpriel-0-dev_*.deb
 
 W=$(mktemp -d /var/tmp/atoll-settings.XXXXXX)
 src=$W/src
@@ -113,11 +119,19 @@ fi
 	printf '    shell extension schema.\n'
 	printf '  * Atoll: with large text a dialog with a button on each side of its title\n'
 	printf '    leaves the title out, so the buttons fit a phone'"'"'s width.\n'
+	printf '  * Atoll: in a narrow window the search is at the bottom, below the list, and\n'
+	printf '    the buttons in the header bars take a finger on 44 px (with Priel).\n'
 	printf '  * Debian'"'"'s patches are applied to the fork'"'"'s tree, with upstream'"'"'s gvc and libgxdp subprojects.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
+
+# Priel: "enabled", so that a build without it fails instead of leaving the larger buttons out
+sed -i 's/^ libpolkit-gobject-1-dev,$/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
+sed -i 's/^\tdh_auto_configure -- \\$/&\n\t\t-Dpriel=enabled \\/' debian/rules
+grep -q '^ libpriel-0-dev (>= 0.0.9),$' debian/control && grep -q '^		-Dpriel=enabled \\$' debian/rules ||
+	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
@@ -131,6 +145,10 @@ ls "$W"/gnome-control-center_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-
 mkdir "$W/x"
 dpkg-deb -x "$W"/gnome-control-center_"${VERSION}"_*.deb "$W/x"
 grep -rlq 'atoll-set-own-password' "$W/x" || { echo "the Atoll password code is not in the deb" >&2; exit 1; }
+# the version with the style for the header bars (the fork's meson.build asks for it too)
+v=$(dpkg-deb -f "$W"/gnome-control-center_"${VERSION}_$arch".deb Depends | sed -n 's/.*libpriel-0-0 (>= \([^)]*\)).*/\1/p')
+[ -n "$v" ] || { echo "the deb does not depend on libpriel-0-0" >&2; exit 1; }
+log "gnome-control-center depends on libpriel-0-0 (>= $v)"
 cp "$W"/*.deb "$out/"
 log "debs ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"
