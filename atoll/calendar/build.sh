@@ -10,7 +10,7 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-calendar.git
-COMMIT=9cdf7593f05e7e40215cfcf6f1c5f7fbab688461
+COMMIT=8da060384c4263363d081e07a960b55d4ef8429c
 DEBIAN=51.0-1
 DEBIAN_SHA=6e0f8ffd3d44f45b240f46527187eb4ba3b53cd5f74e00b986f0a352fee9414c
 VERSION=51.0-1+b1+atoll5
