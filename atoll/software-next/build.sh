@@ -12,9 +12,9 @@ set -eu
 # COMMIT_DATE); VERSION is what its build-deb.sh then makes of it: Debian's version from build-aux/debian/changelog
 # plus +next<commit time>, in the time zone the commit was made in
 URL=https://github.com/atoll-os/gnome-software.git
-COMMIT=2572608d012ccfedc6316f9f48c54de5db4a1068
+COMMIT=1fb5bb9766897b6f47b6b032bd7c3e4bc1cffa15
 COMMIT_DATE=2026-12-26
-VERSION=51.1-1+next202612261025
+VERSION=51.1-1+next202612261413
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }

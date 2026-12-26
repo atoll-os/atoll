@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-calendar.git
-COMMIT=666f689143c7d9022b6fa820c695d8ba4d240758
+COMMIT=9cdf7593f05e7e40215cfcf6f1c5f7fbab688461
 DEBIAN=51.0-1
 DEBIAN_SHA=6e0f8ffd3d44f45b240f46527187eb4ba3b53cd5f74e00b986f0a352fee9414c
-VERSION=51.0-1+b1+atoll4
+VERSION=51.0-1+b1+atoll5
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -58,7 +58,7 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 [ -z "$(cat debian/patches/series 2> /dev/null)" ] || { echo "Debian patches $DEBIAN: they may clash with ours, look" >&2; exit 1; }
 
 # Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the time picker
-# out. 0.0.7 is the first whose picker can hand Enter to its dialog (activates-default)
+# out. 0.0.9 is the first with the style priel-touch
 {
 	printf 'gnome-calendar (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Calendar for a phone (atoll-os/gnome-calendar, PATCHES.md).\n'
@@ -70,14 +70,15 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * The end of an event moves along with its start.\n'
 	printf '  * One toast undoes all events, or calendars, that were removed in a row.\n'
 	printf '  * The main menu is a sheet, and the search a row of its own, in a narrow window.\n'
-	printf '  * Buttons are 44 px to touch; the month is short with large text.\n\n'
+	printf '  * Buttons are 44 px to touch; the month is short with large text.\n'
+	printf '  * The title of an event has no text cursor, its close button a German name.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
 grep -q '^override_dh_auto_configure' debian/rules && { echo "Debian's rules changed: they configure themselves" >&2; exit 1; }
 printf '\noverride_dh_auto_configure:\n\tdh_auto_configure -- -Dpriel=enabled\n' >> debian/rules
-sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.7),/' debian/control
+sed -i 's/^ libgweather-4-dev,$/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file
