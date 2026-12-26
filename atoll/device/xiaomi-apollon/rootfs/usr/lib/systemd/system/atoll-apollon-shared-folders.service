@@ -4,7 +4,8 @@ Description=Folders shared with the Android beside this system
 ConditionPathExists=/dev/disk/by-partlabel/shared
 Wants=systemd-fsck@dev-disk-by\x2dpartlabel-shared.service
 After=local-fs.target systemd-fsck@dev-disk-by\x2dpartlabel-shared.service
-Before=display-manager.service
+# before the first process of the user, see the script
+Before=systemd-user-sessions.service display-manager.service cron.service ssh.service
 
 [Service]
 Type=oneshot

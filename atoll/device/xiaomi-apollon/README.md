@@ -49,6 +49,8 @@ same. Tried on 2026-12-26 with LineageOS 24: photos, new, changed, renamed and d
   mount what mkfs switches on by itself.
 - Files that lay in a folder before move into the shared one, and a file of the same name is kept beside. A folder taken
   out of the list keeps its files on the partition.
+- Root mounts only onto real folders of the user below their home, before the user's first process runs, and only a
+  partition of the disk the system runs from. Links on the partition are not followed.
 - An update of Atoll does not touch the partition; the script belongs to the device's package.
 
 ## Firmware
@@ -73,7 +75,11 @@ linux-firmware.
 - The other way round works too, tried on 2026-12-26: Atoll in `boot`, LineageOS 24 in `recovery`, each with its own data.
   LineageOS's boot image needs the footer and the `dtbo` inside (`recovery_dtbo` of the header; its own recovery image has
   it): from `recovery` the bootloader does not look at the `dtbo` partition and stops with "Device Tree blob not found".
-  Then there is no recovery left, so LineageOS cannot install its updates; an update would also put its kernel into `boot`.
+  Then there is no recovery left, so LineageOS cannot install its updates itself. From a computer it works, tried with
+  the build of 2026-12-26 over the one of 2026-12-19: its zip in a recovery started from memory, which writes `boot`, `dtbo`
+  and `recovery`, then Atoll's image back into `boot` and the new Android's into `recovery`. Data and shared folders stayed.
+- "Restart to recovery" in Android leaves a note in `misc` that only a recovery takes away; after it every restart leads
+  to `recovery`. The Android beside Atoll has to clear it after its start.
 - Its own log is in the `logfs` partition (FAT, `UefiLog0.txt` is the newest): what it loaded, and why it refused.
 - An image file inside Android's data (VibeOS's other way) does not work beside LineageOS 24: its `userdata` is f2fs and
   encrypted below the file system, so Linux cannot reach the file. Beside Android the system needs its own partition.

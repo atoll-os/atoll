@@ -218,6 +218,32 @@ class Settings(unittest.TestCase):
             self.assertEqual([text(os.path.join(there, n)) for n in kept], ['mine'])
             self.assertEqual([n for _, _, fs in os.walk(home) for n in fs], [])
 
+    def test_only_real_folders_of_the_user_are_shared(self):
+        script = text(D + '/usr/lib/atoll-apollon/shared-folders')
+        parts = ''.join(re.search(r'^%s\(\) \{.*?^\}\n' % n, script, re.M | re.S).group(0) for n in ('is_own', 'xdg'))
+        parts = parts.replace('= 1000 ]', '= %d ]' % os.getuid())
+        self.assertIn('= %d ]' % os.getuid(), parts)
+        with tempfile.TemporaryDirectory() as t:
+            t = os.path.realpath(t)
+            home = t + '/home'
+            os.makedirs(home + '/.config')
+            os.mkdir(home + '/Bilder')
+            os.mkdir(t + '/etc')
+            os.symlink(t + '/etc', home + '/Link')
+
+            def ask(what):
+                return subprocess.run(['sh', '-c', 'home=$1\nas_user() { "$@"; }\n' + parts + what, 'sh', home],
+                                      stdout=subprocess.PIPE, text=True)
+            for line, want in (('$HOME/Bilder', '/Bilder'), ('$HOME/a/b/', '/a/b'), ('$HOME/', '/Pictures'),
+                               ('/etc', '/Pictures'), ('$HOME/$(touch %s/ran)' % t, '/$(touch %s/ran)' % t)):
+                with open(home + '/.config/user-dirs.dirs', 'w') as f:
+                    f.write('XDG_MUSIC_DIR="$HOME/x"\nXDG_PICTURES_DIR="%s"\n' % line)
+                self.assertEqual(ask('xdg PICTURES Pictures').stdout, home + want + '\n')
+            self.assertFalse(os.path.exists(t + '/ran'))
+            self.assertEqual(ask('is_own "$home/Bilder"').returncode, 0)
+            for bad in ('$home', '$home/', '$home/Link', '$home/../etc', '/etc', '$home/none'):
+                self.assertNotEqual(ask('is_own "%s"' % bad).returncode, 0, bad)
+
     def test_what_writes_for_good_stays_off(self):
         off = re.findall(r'^blacklist (\w+)$', text(D + '/usr/lib/modprobe.d/atoll-apollon.conf'), re.M)
         # the modem writes to its partitions, the secure world to the storage chip; the charge pump needs its own test

@@ -8,12 +8,15 @@
 set -eu
 D=/dev/disk/by-partlabel/shared M=/var/lib/shared-folders ANDROID=1023 KINDS=1055
 [ -b "$D" ] || exit 0
-user=$(getent passwd 1000 | cut -d: -f1)
+# only of the disk this system runs from, not of one that somebody plugged in
+disk() { lsblk -ndo PKNAME "$1"; }
+[ "$(disk "$D")" = "$(disk "$(findmnt -nvo SOURCE /)")" ] || { echo "\"shared\" is on another disk" >&2; exit 1; }
+user=$(getent passwd 1000 | cut -d: -f1) home=$(getent passwd 1000 | cut -d: -f6)
 [ -n "$user" ] || { echo "no user yet" >&2; exit 0; }
 as_user() { runuser -u "$user" -- "$@"; }
 
 mkdir -p "$M"
-mountpoint -q "$M" || mount -t ext4 -o "nosuid,nodev,noatime,X-mount.idmap=b:$ANDROID:1000:1 b:0:0:1 g:$KINDS:$KINDS:5" "$D" "$M"
+mountpoint -q "$M" || mount -t ext4 -o "nosuid,nodev,nosymfollow,noatime,X-mount.idmap=b:$ANDROID:1000:1 b:0:0:1 g:$KINDS:$KINDS:5" "$D" "$M"
 
 # what was in the folder before moves into the shared one; nothing is overwritten
 gather() {
@@ -24,21 +27,31 @@ gather() {
 	done' sh "$1" "$2"
 }
 
+# The user names the folders, and root mounts there: only real folders of theirs below home, reached over no link. The
+# unit runs before the user's first process, so nobody changes one after the look; and xdg-user-dir is not asked, because
+# it runs the user's file as a program.
+is_own() {
+	case $1 in "$home"/?*) ;; *) return 1 ;; esac
+	[ "$(realpath -e -- "$1")" = "$1" ] && [ "$(stat -c %u -- "$1")" = 1000 ]
+}
+xdg() { # NAME DEFAULT
+	set -- "$2" "$(as_user sed -n "s|^XDG_$1_DIR=\"\$HOME/\(.*[^/]\)/*\"\$|\1|p" "$home/.config/user-dirs.dirs" 2>/dev/null | tail -n 1)"
+	echo "$home/${2:-$1}"
+}
+
 share() { # NAME FOLDER
-	# xdg-user-dir answers with the home folder for one that is switched off
-	[ "$2" != "$(as_user xdg-user-dir)" ] || return 0
 	mountpoint -q "$2" && return
 	as_user mkdir -p "$M/$1" "$2"
+	is_own "$2" || { echo "$2 is no folder of the user" >&2; return; }
 	gather "$2" "$M/$1"
 	# hide: no drive of its own in Files; trash: GLib has none for a part of a file system unless told so
 	mount -o bind,x-gvfs-hide,x-gvfs-trash "$M/$1" "$2"
 }
 
-xdg() { as_user xdg-user-dir "$1"; }
 wanted() { grep -qx "$1" "$M/shared-folders" 2>/dev/null; }
 # the camera's folder Camera lies inside; Android's camera writes there too
-if wanted pictures; then share pictures "$(xdg PICTURES)"; fi
-if wanted videos; then share videos "$(xdg VIDEOS)"; fi
-if wanted music; then share music "$(xdg MUSIC)"; fi
-if wanted downloads; then share downloads "$(xdg DOWNLOAD)"; fi
-if wanted documents; then share documents "$(xdg DOCUMENTS)"; fi
+if wanted pictures; then share pictures "$(xdg PICTURES Pictures)"; fi
+if wanted videos; then share videos "$(xdg VIDEOS Videos)"; fi
+if wanted music; then share music "$(xdg MUSIC Music)"; fi
+if wanted downloads; then share downloads "$(xdg DOWNLOAD Downloads)"; fi
+if wanted documents; then share documents "$(xdg DOCUMENTS Documents)"; fi
