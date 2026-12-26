@@ -75,7 +75,7 @@ their forks have now, which may be ahead of the packages. What is built from whi
 | Software | yes | yes | 4 tabs | a tab, entry on top | none seen | ? |
 | Files | yes, in the sidebar | yes; the path 34 px | 6 icons | top, replaces the path | none seen | undo |
 | Console | yes, at the bottom | 48 px | header bar | button at the bottom, entry on top | - | - |
-| Settings | popover, 32 px, shortcuts | yes | search | bottom | none seen | ? |
+| Settings | yes | yes, also in dialogs; three printer dialogs, the mouse test and the one for global shortcuts 34 px | search | bottom | none seen | ? |
 | Camera | popover, 44 px rows | yes; the modes 34 px | shutter 64 px, others 44 to 48 px | - | between the modes | undo |
 | Loupe, Papers | popover, 44 px rows | yes | Loupe 3 groups, 44 px; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
 | Sound Recorder | yes | yes | Record | none | none seen | undo |
@@ -123,8 +123,8 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 
 | Rule | What differs | Take it from | Where to change it | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Settings, Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Camera, Loupe and Papers keep the popover, with larger rows and no shortcuts; Loupe's still has the "Keyboard Shortcuts" entry. Maps still has the "Keyboard Shortcuts" entry | Files, Web | Maps: leave the entry out. Settings has Priel now and can take `MenuSheet`. The others have no Priel: the style of Papers' second patch | small |
-| 2 | Header buttons of 34 px in the apps without a fork or patch, and in the dialogs of Software and Settings | Clocks, Calendar, Weather, Files | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calls, Contacts, Settings and Software use it | small |
+| 1 | Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Camera, Loupe and Papers keep the popover, with larger rows and no shortcuts; Loupe's still has the "Keyboard Shortcuts" entry. Maps still has the "Keyboard Shortcuts" entry | Files, Web, Settings | Maps: leave the entry out. The others have no Priel: the style of Papers' second patch | small |
+| 2 | Header buttons of 34 px in the apps without a fork or patch, in the dialogs of Software, and in five dialogs of Settings that are windows of their own: three of the printers (`PpNewPrinterDialog`, `PpOptionsDialog`, `PpPPDSelectionDialog`), the mouse test and the one for global shortcuts | Clocks, Calendar, Weather, Files; for dialogs Settings | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calls, Contacts, Settings and Software use it. A dialog needs the class itself: Settings' window gives it to every `AdwDialog` open in it, since atoll-os/gnome-control-center#21. Open: turn the three printer dialogs into `AdwDialog`, then they get it by themselves | small |
 | 4 | Four places for the search | Contacts, Maps, Web, Settings | Software and Files may stay | - |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details have a title since atoll-os/calls#21; Maps' place drops one of the two | small |
@@ -151,7 +151,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Console | `atoll-51` 5755803f, with Priel from now on | 51.0-2+atoll2 |
 | Web | `atoll-51` 5847d354 | 51.3-1+atoll6 |
 | Camera | `atoll-51` 98354e84 | 51.0-2+atoll3 |
-| Settings | `atoll-51` b18ebae5 | 51.1-2+atoll9 |
+| Settings | `atoll-51` f6582649 | 51.1-2+atoll10 |
 | Software | `atoll-51` 2572608d | 51.1-1+next202612261025 |
 | Loupe | `patches/loupe/51.2-1+atoll2` | 51.2-1+atoll2 |
 | Papers | `patches/papers/51.1-2+atoll2` | 51.1-2+atoll2 |
