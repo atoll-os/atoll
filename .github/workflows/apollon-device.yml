@@ -1,0 +1,60 @@
+name: Mi 10T Pro device zip
+
+# The Xiaomi Mi 10T Pro's device zip and boot image from the kernel release in atoll/device/xiaomi-apollon/pins.env. The
+# boot image starts in qemu; the zip itself is not run here (image/nura/test/zip-test.sh has no disk that fits this
+# phone's 128 MiB boot partition). Nothing is published: the two files are an artifact of the run.
+on:
+  pull_request:
+    paths:
+      - "atoll/device/xiaomi-apollon/**"
+      - "atoll/tests/apollon-boot.sh"
+      - "image/nura/**"
+      - "patches/hexagonrpc/**"
+      - ".github/workflows/apollon-device.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apollon-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    name: Device zip for the Mi 10T Pro
+    runs-on: ubuntu-24.04
+    # its apt brings the keys that Debian's packages in the zip are checked with
+    container: debian:trixie
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates curl git gh python3 \
+            dpkg-dev zip unzip xz-utils zstd gpgv openssl debian-archive-keyring meson ninja-build gcc libc6-dev \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross make e2fsprogs gdisk qemu-system-arm > /dev/null
+      - uses: actions/checkout@v4
+      - name: Inputs (kernel, LineageOS's updater, the sensor DSP's file server)
+        run: sh atoll/device/xiaomi-apollon/fetch.sh "$RUNNER_TEMP/in"
+      - name: Device zip
+        run: |
+          make -s -C image/nura/initramfs
+          python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel "$RUNNER_TEMP/in/kernel" \
+            --hexagonrpc "$RUNNER_TEMP/in/hexagonrpc" --update-binary "$RUNNER_TEMP/in/update-binary" \
+            --version "0.0.${{ github.run_number }}-ci" --out out
+          cat out/device-report.txt
+      - name: The boot image starts in qemu and finds its root
+        run: |
+          dpkg --add-architecture arm64
+          apt-get update -qq
+          (cd "$RUNNER_TEMP" && apt-get download busybox-static:arm64)
+          bash atoll/tests/apollon-boot.sh out/atoll-*-device-apollon-boot.img "$RUNNER_TEMP"/busybox-static_*_arm64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apollon-device-zip
+          retention-days: 14
+          compression-level: 0
+          path: out/

@@ -1,0 +1,258 @@
+#!/usr/bin/python3 -I
+"""apollon-device.py: the Mi 10T Pro's device folder, without a phone. The firmware script reads made-up partitions
+(a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
+ones; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
+wants in the recovery partition."""
+import contextlib, gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
+
+sys.dont_write_bytecode = True
+D = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../device/xiaomi-apollon/rootfs')
+loader = importlib.machinery.SourceFileLoader('firmware', os.path.join(D, 'usr/lib/atoll-apollon/firmware'))
+F = importlib.util.module_from_spec(importlib.util.spec_from_loader('firmware', loader))
+loader.exec_module(F)
+
+
+loader = importlib.machinery.SourceFileLoader('device_zip', os.path.join(D, '../device-zip.py'))
+Z = importlib.util.module_from_spec(importlib.util.spec_from_loader('device_zip', loader))
+loader.exec_module(Z)
+
+
+def super_image(extents, kind=0):
+    """liblp's layout: geometry at 4096, the first slot's metadata at 12288"""
+    ext = b''.join(struct.pack('<QIQI', n, kind, at, 0) for n, at in extents)
+    part = b'vendor'.ljust(36, b'\0') + struct.pack('<IIII', 1, 0, len(extents), 0)
+    tables = part + ext
+    h = bytearray(256)
+    struct.pack_into('<I', h, 0, 0x414C5030)
+    struct.pack_into('<I', h, 8, len(h))
+    struct.pack_into('<I', h, 44, len(tables))
+    h[48:80] = hashlib.sha256(tables).digest()
+    struct.pack_into('<6I', h, 80, 0, 1, len(part), len(part), len(extents), 24)
+    img = bytearray(32768)
+    struct.pack_into('<I', img, 4096, 0x616C4467)
+    img[12288:12288 + len(h) + len(tables)] = h + tables
+    return img
+
+
+def boot_image(kernel, version=2):
+    h = bytearray(4096)
+    h[:8] = b'ANDROID!'
+    struct.pack_into('<I', h, 8, len(kernel))
+    struct.pack_into('<I', h, 36, 4096 if version < 3 else 0)
+    struct.pack_into('<I', h, 40, version)
+    return bytes(h) + kernel
+
+
+class Firmware(unittest.TestCase):
+    def test_a_partition_in_two_pieces(self):
+        img = super_image([(100, 2048), (50, 9000)])
+        self.assertEqual(F.lp_table(io.BytesIO(img), ('vendor',)), [(0, 100, 2048), (100, 50, 9000)])
+
+    def test_a_damaged_super(self):
+        whole = super_image([(100, 2048)])
+        for at in (4096, 12288, 12288 + 256 + 40):
+            img = bytearray(whole)
+            img[at] ^= 1
+            with self.assertRaises(RuntimeError):
+                F.lp_table(io.BytesIO(img), ('vendor',))
+        for img, want in ((whole, ('odm',)), (whole[:5000], ('vendor',)), (super_image([(1, 0)], 1), ('vendor',))):
+            with self.assertRaises(RuntimeError):
+                F.lp_table(io.BytesIO(img), want)
+
+    def test_the_touch_firmware_in_a_kernel(self):
+        head = F.TOUCH[0][2]
+        blob = head + bytes(range(256)) * 4
+        known, F.TOUCH = F.TOUCH, [(len(blob), hashlib.sha256(blob).hexdigest(), head)]
+        try:
+            # its first bytes once more in front, as in a kernel that holds another version too
+            kernel = b'x' * 77 + head + b'other' * 9 + blob + b'y' * 33
+            for packed in (kernel, gzip.compress(kernel) + b'device trees'):
+                for version in (2, 3):
+                    self.assertEqual(F.find_touch(F.boot_kernel(boot_image(packed, version))), blob)
+            self.assertIsNone(F.find_touch(kernel.replace(blob, blob[:-1] + b'!')))
+        finally:
+            F.TOUCH = known
+        with self.assertRaises(RuntimeError):
+            F.boot_kernel(b'\0' * 4096)
+
+    def test_a_file_is_whole_or_not_there(self):
+        with tempfile.TemporaryDirectory() as t:
+            F.write(t + '/a/b', b'one')
+            F.write(t + '/a/b', b'two')
+            self.assertEqual(text(t + '/a/b'), 'two')
+            self.assertEqual(os.listdir(t + '/a'), ['b'])
+
+    def test_no_link_of_a_partition_is_followed(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = os.path.realpath(t)
+            F.write(t + '/system/secret', b'secret')
+            F.write(t + '/persist/good', b'good')
+            os.symlink('../system/secret', t + '/persist/file')
+            os.symlink('../system', t + '/persist/folder')
+            os.mkfifo(t + '/persist/pipe')
+            F.install(t + '/persist/good', t + '/out/good')
+            for src in ('file', 'folder/secret', 'pipe'):
+                with self.assertRaises((OSError, RuntimeError)):
+                    F.install(t + '/persist/' + src, t + '/out/bad')
+            self.assertEqual(os.listdir(t + '/out'), ['good'])
+
+    def test_nothing_on_the_phone_is_opened_for_writing(self):
+        code = text(F.__loader__.path)
+        self.assertIn('"create", "--readonly"', code)
+        self.assertIn('"ro,nodev', code)
+        modes = re.findall(r'open\((?:dev|part\(name\)), "(\w+)"', code)
+        self.assertEqual(modes, ['rb', 'rb'])
+
+
+class Footer(unittest.TestCase):
+    img, size = b'ANDROID!' + bytes(range(256)) * 40, 1 << 20
+
+    def test_it_describes_the_image(self):
+        out = Z.avb_footer(self.img, 'recovery', self.size)
+        self.assertEqual((len(out), out[:len(self.img)]), (self.size, self.img))
+        magic, _, _, length, at, n = struct.unpack_from('>4sIIQQQ', out, self.size - 64)
+        self.assertEqual((magic, length, at % 4096, out[at:at + 4]), (b'AVBf', len(self.img), 0, b'AVB0'))
+        meta = out[at:at + n]
+        self.assertIn(b'recovery' + hashlib.sha256(self.img).digest(), meta)
+        self.assertFalse(any(out[len(self.img):at]) or any(out[at + n:self.size - 64]))
+
+    @unittest.skipUnless(shutil.which('avbtool'), 'no avbtool')
+    def test_androids_tool_agrees(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = t + '/recovery.img'
+            F.write(f, Z.avb_footer(self.img, 'recovery', self.size))
+            subprocess.run(['avbtool', 'verify_image', '--image', f], check=True, stdout=subprocess.DEVNULL)
+            F.write(f, bytes(4) + Z.avb_footer(self.img, 'recovery', self.size)[4:])
+            bad = subprocess.run(['avbtool', 'verify_image', '--image', f], capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+
+    def test_an_image_without_room_is_refused(self):
+        with self.assertRaises(SystemExit):
+            Z.avb_footer(bytes(self.size - 4096), 'recovery', self.size)
+
+
+class Sensors(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d, self.P = (os.path.join(self.tmp.name, n) for n in 'dP')
+        os.mkdir(self.d)
+        self.elf = b'\x7fELF\x02\x01' + bytes(12) + b'\xb7\0' + bytes(44)
+        for n, body in (('hexagonrpcd', self.elf), ('libhexagonrpc.so.0.5', self.elf), ('SOURCE', b's\n'), ('COPYING', b'c')):
+            self.write(n, body)
+
+    def write(self, n, body):
+        with open(os.path.join(self.d, n), 'wb') as f:
+            f.write(body)
+
+    def test_the_server_and_its_library_are_carried(self):
+        self.assertEqual(Z.sensor_server(self.P, self.d), 's')
+        for n in Z.HEXAGONRPC:
+            self.assertTrue(os.access(os.path.join(self.P, 'usr/lib/atoll-apollon', n), os.X_OK), n)
+
+    def test_one_for_another_machine_is_refused(self):
+        self.write('hexagonrpcd', self.elf[:18] + b'\x3e\0' + bytes(44))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            Z.sensor_server(self.P, self.d)
+
+    def test_the_registry_lies_where_the_server_lets_it_be_written(self):
+        S, R, C = (os.path.join(self.tmp.name, n) for n in 'SRC')
+        for d in (S + '/sensors/registry', S + '/sensors/config', C):
+            os.makedirs(d)
+        for f in (S + '/sensors/registry/a', S + '/sensors/sns_reg_version', *(C + '/' + n for n in ('soc_id', 'revision', 'machine', 'family'))):
+            open(f, 'w').close()
+        script = re.sub(r'^S=.*$', 'S=%s R=%s C=%s' % (S, R, C), text(D + '/usr/lib/atoll-apollon/sensors'), flags=re.M)
+        for _ in range(2):  # a second start begins anew
+            subprocess.run(['sh', '-c', script], check=True)
+            self.assertEqual(sorted(os.listdir(R + '/sensors/persist')), ['registry', 'sns_reg_version'])
+            self.assertEqual(os.listdir(R + '/sensors/persist/registry'), ['a'])
+
+
+def text(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+class Settings(unittest.TestCase):
+    files = [os.path.join(r, n) for r, _, fs in os.walk(D) for n in fs]
+
+    def test_every_link_leads_somewhere(self):
+        links = [f for f in self.files if os.path.islink(f)]
+        self.assertTrue(links)
+        for f in links:
+            self.assertFalse(os.path.isabs(os.readlink(f)), f)
+            self.assertTrue(os.path.exists(f), f)
+
+    def test_every_program_is_there(self):
+        named = set()
+        for f in self.files:
+            if not os.path.islink(f):
+                named |= set(re.findall(r'/usr/lib/atoll-apollon/[a-z-]+', text(f)))
+        self.assertGreater(len(named), 7)
+        # built, not in rootfs/
+        built = {'/usr/lib/atoll-apollon/' + n for n in Z.HEXAGONRPC}
+        self.assertIn('/usr/lib/atoll-apollon/hexagonrpcd', named & built)
+        for n in named - built:
+            self.assertTrue(os.path.isfile(D + n), n)
+
+    def test_every_unit_is_there(self):
+        units = os.path.join(D, 'usr/lib/systemd/system')
+        for f in self.files:
+            if f.startswith(units) or '/udev/' in f:
+                for u in re.findall(r'\b(?:atoll-apollon|apollo)-[a-z-]+@?(?=(?:%k)?\.(?:service|timer|path))', text(f)):
+                    self.assertTrue([n for n in os.listdir(units) if n.startswith(u + '.')], '%s in %s' % (u, f))
+
+    def test_shared_folders_move_nothing_over_another(self):
+        with tempfile.TemporaryDirectory() as t:
+            home, there = t + '/home', t + '/there'
+            for p, body in ((home + '/a b.txt', 'mine'), (home + '/in/x', 'x'), (there + '/a b.txt', 'theirs')):
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, 'w') as f:
+                    f.write(body)
+            script = text(D + '/usr/lib/atoll-apollon/shared-folders')
+            gather = re.search(r'^gather\(\) \{\n.*?^\}\n', script, re.M | re.S).group(0)
+            subprocess.run(['sh', '-euc', 'as_user() { "$@"; }\n' + gather + 'gather "$1" "$2"', 'sh', home, there], check=True)
+            self.assertEqual(text(there + '/a b.txt'), 'theirs')
+            self.assertEqual(text(there + '/in/x'), 'x')
+            kept = [n for n in os.listdir(there) if n.endswith('-a b.txt')]
+            self.assertEqual([text(os.path.join(there, n)) for n in kept], ['mine'])
+            self.assertEqual([n for _, _, fs in os.walk(home) for n in fs], [])
+
+    def test_only_real_folders_of_the_user_are_shared(self):
+        script = text(D + '/usr/lib/atoll-apollon/shared-folders')
+        parts = ''.join(re.search(r'^%s\(\) \{.*?^\}\n' % n, script, re.M | re.S).group(0) for n in ('is_own', 'xdg'))
+        parts = parts.replace('= 1000 ]', '= %d ]' % os.getuid())
+        self.assertIn('= %d ]' % os.getuid(), parts)
+        with tempfile.TemporaryDirectory() as t:
+            t = os.path.realpath(t)
+            home = t + '/home'
+            os.makedirs(home + '/.config')
+            os.mkdir(home + '/Bilder')
+            os.mkdir(t + '/etc')
+            os.symlink(t + '/etc', home + '/Link')
+
+            def ask(what):
+                return subprocess.run(['sh', '-c', 'home=$1\nas_user() { "$@"; }\n' + parts + what, 'sh', home],
+                                      stdout=subprocess.PIPE, text=True)
+            for line, want in (('$HOME/Bilder', '/Bilder'), ('$HOME/a/b/', '/a/b'), ('$HOME/', '/Pictures'),
+                               ('/etc', '/Pictures'), ('$HOME/$(touch %s/ran)' % t, '/$(touch %s/ran)' % t)):
+                with open(home + '/.config/user-dirs.dirs', 'w') as f:
+                    f.write('XDG_MUSIC_DIR="$HOME/x"\nXDG_PICTURES_DIR="%s"\n' % line)
+                self.assertEqual(ask('xdg PICTURES Pictures').stdout, home + want + '\n')
+            self.assertFalse(os.path.exists(t + '/ran'))
+            self.assertEqual(ask('is_own "$home/Bilder"').returncode, 0)
+            for bad in ('$home', '$home/', '$home/Link', '$home/../etc', '/etc', '$home/none'):
+                self.assertNotEqual(ask('is_own "%s"' % bad).returncode, 0, bad)
+
+    def test_what_writes_for_good_stays_off(self):
+        off = re.findall(r'^blacklist (\w+)$', text(D + '/usr/lib/modprobe.d/atoll-apollon.conf'), re.M)
+        # the modem writes to its partitions, the secure world to the storage chip; the charge pump needs its own test
+        for m in ('sdx55m_pon', 'mhi_sahara', 'qseecom_user', 'fpc1020_tee', 'bq25970_charger'):
+            self.assertIn(m, off)
+        # tried on the phone, 2026-12-25
+        for m in ('ir_spi', 'nxp_nci_i2c', 'aw8695_haptics', 'leds_qcom_flash', 'qcom_camss'):
+            self.assertNotIn(m, off)
+
+
+if __name__ == '__main__':
+    unittest.main()

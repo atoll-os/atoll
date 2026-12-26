@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Folders that this system and the Android beside it share. They lie in an ext4 partition named "shared"; its file
+# "shared-folders" names them, one per line. Android does the same with its own folders, so both show the same files.
+# Android owns every shared file as media_rw (1023). An ID-mapped mount shows them as the user's, with nothing
+# changed on disk; root stays root. Pictures, films and music have groups of their own there (1055 to 1059): without a
+# name for them here, nobody could move such a file.
+set -eu
+D=/dev/disk/by-partlabel/shared M=/var/lib/shared-folders ANDROID=1023 KINDS=1055
+[ -b "$D" ] || exit 0
+# only of the disk this system runs from, not of one that somebody plugged in
+disk() { lsblk -ndo PKNAME "$1"; }
+[ "$(disk "$D")" = "$(disk "$(findmnt -nvo SOURCE /)")" ] || { echo "\"shared\" is on another disk" >&2; exit 1; }
+user=$(getent passwd 1000 | cut -d: -f1) home=$(getent passwd 1000 | cut -d: -f6)
+[ -n "$user" ] || { echo "no user yet" >&2; exit 0; }
+as_user() { runuser -u "$user" -- "$@"; }
+
+mkdir -p "$M"
+mountpoint -q "$M" || mount -t ext4 -o "nosuid,nodev,nosymfollow,noatime,X-mount.idmap=b:$ANDROID:1000:1 b:0:0:1 g:$KINDS:$KINDS:5" "$D" "$M"
+
+# what was in the folder before moves into the shared one; nothing is overwritten
+gather() {
+	as_user sh -c 'cd "$1" && find . -xdev -type f | while IFS= read -r f; do
+		f=${f#./} to=$2/${f}
+		[ ! -e "$to" ] || to=$(dirname "$to")/$(hostname)-$(basename "$to")
+		mkdir -p "$(dirname "$to")" && mv -n -- "$f" "$to"
+	done' sh "$1" "$2"
+}
+
+# The user names the folders, and root mounts there: only real folders of theirs below home, reached over no link. The
+# unit runs before the user's first process, so nobody changes one after the look; and xdg-user-dir is not asked, because
+# it runs the user's file as a program.
+is_own() {
+	case $1 in "$home"/?*) ;; *) return 1 ;; esac
+	[ "$(realpath -e -- "$1")" = "$1" ] && [ "$(stat -c %u -- "$1")" = 1000 ]
+}
+xdg() { # NAME DEFAULT
+	set -- "$2" "$(as_user sed -n "s|^XDG_$1_DIR=\"\$HOME/\(.*[^/]\)/*\"\$|\1|p" "$home/.config/user-dirs.dirs" 2>/dev/null | tail -n 1)"
+	echo "$home/${2:-$1}"
+}
+
+share() { # NAME FOLDER
+	mountpoint -q "$2" && return
+	as_user mkdir -p "$M/$1" "$2"
+	is_own "$2" || { echo "$2 is no folder of the user" >&2; return; }
+	gather "$2" "$M/$1"
+	# hide: no drive of its own in Files; trash: GLib has none for a part of a file system unless told so
+	mount -o bind,x-gvfs-hide,x-gvfs-trash "$M/$1" "$2"
+}
+
+wanted() { grep -qx "$1" "$M/shared-folders" 2>/dev/null; }
+# the camera's folder Camera lies inside; Android's camera writes there too
+if wanted pictures; then share pictures "$(xdg PICTURES Pictures)"; fi
+if wanted videos; then share videos "$(xdg VIDEOS Videos)"; fi
+if wanted music; then share music "$(xdg MUSIC Music)"; fi
+if wanted downloads; then share downloads "$(xdg DOWNLOAD Downloads)"; fi
+if wanted documents; then share documents "$(xdg DOCUMENTS Documents)"; fi

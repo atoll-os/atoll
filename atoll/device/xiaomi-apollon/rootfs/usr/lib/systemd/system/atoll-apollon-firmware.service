@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Before vibeos-device-setup: that restarts the phone after a first start, and the drivers find their firmware then.
+[Unit]
+Description=Copy the Mi 10T Pro's own firmware from its Android partitions
+After=local-fs.target systemd-udev-trigger.service
+Before=vibeos-device-setup.service display-manager.service bluetooth.service hexagonrpcd.service atoll-apollon-speakers.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/atoll-apollon/firmware --boot
+RemainAfterExit=yes
+TimeoutStartSec=180

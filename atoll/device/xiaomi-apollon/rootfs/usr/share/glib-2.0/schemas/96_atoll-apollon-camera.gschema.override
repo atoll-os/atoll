@@ -1,0 +1,4 @@
+# Photos in the cameras' largest size, videos in 1080p as before: measured on this phone, see docs/atoll-mobile.md of
+# atoll-os/snapshot. A camera app without this key ignores it.
+[org.gnome.Snapshot]
+large-pictures=true

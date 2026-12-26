@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Protection firmware and calibration of the Mi 10T Pro's speaker amplifiers
+After=sound.target atoll-apollon-firmware.service
+Before=display-manager.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/atoll-apollon/speaker-cal
