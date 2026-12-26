@@ -1,8 +1,10 @@
 #!/bin/sh
-# shell-own.sh SHELL TEST...: tests from gnome-shell-mobile's own tests/shell, on the installed GNOME Shell Mobile.
+# shell-own.sh SHELL TEST[:WxH]...: tests from gnome-shell-mobile's own tests/shell, on the installed GNOME Shell Mobile.
 # The package is built without them (-Dtests=false: they need mutter's test library, which a phone has no use for), so
 # they are taken from the commit that build.sh pins. MetaTest, that library, only gives them a monitor here: the shell
-# starts with a virtual one of the same size instead. SHELL_TESTS, if set, is a directory with the tests: no download.
+# starts with a virtual one of the same size instead. WxH is that size where the test does not have it in numbers. A
+# later monitor of WxH or HxW is that one, turned with gdctl; another size is an error.
+# SHELL_TESTS, if set, is a directory with the tests: no download. Needs curl, python3 and, to turn, python3-gi.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 bin=$(dirname "$(command -v "$1")"); shift
@@ -24,7 +26,8 @@ until [ -S "$t/system_bus" ]; do
 	sleep 0.1
 done
 
-for name; do
+for test; do
+	name=${test%%:*}
 	d=$t/$name
 	mkdir -p "$d/bin"; mkdir -m 700 "$d/run"
 	if [ -n "${SHELL_TESTS:-}" ]; then
@@ -32,10 +35,14 @@ for name; do
 	else
 		curl -fsSL --retry 5 --retry-delay 5 -o "$d/orig.js" "https://raw.githubusercontent.com/${url#https://github.com/}/$commit/tests/shell/$name.js"
 	fi
-	size=$(sed -n 's/.*MetaTest\.TestMonitor\.new(global\.context, \([0-9]*\), \([0-9]*\),.*/\1x\2/p' "$d/orig.js")
-	case $size in *[0-9]x[0-9]*) ;; *) echo "$name: not one TestMonitor: '$size'" >&2; exit 1 ;; esac
-	sed -e '/gi:\/\/MetaTest/d' -e 's/MetaTest\.TestMonitor\.new([^;]*;/({destroy() {}});/' "$d/orig.js" > "$d/$name.js"
-	! grep -q MetaTest "$d/$name.js" || { echo "$name: needs more of MetaTest than a monitor" >&2; exit 1; }
+	size=
+	[ "$name" = "$test" ] || size=${test#*:}
+	[ -n "$size" ] || size=$(sed -n 's/.*MetaTest\.TestMonitor\.new(global\.context, \([0-9]*\), \([0-9]*\),.*/\1x\2/p' "$d/orig.js")
+	echo "$size" | grep -qx '[0-9]*x[0-9]*' || { echo "$name: not one TestMonitor: '$size', give $name:WxH" >&2; exit 1; }
+	! grep -v 'gi://MetaTest' "$d/orig.js" | sed 's/MetaTest\.TestMonitor\.new(//g' | grep -q MetaTest ||
+		{ echo "$name: needs more of MetaTest than a monitor" >&2; exit 1; }
+	sed "s#^import MetaTest from .*#import * as MetaTest from 'file://$d/metatest.js';#" "$d/orig.js" > "$d/$name.js"
+	sed -e "s#@GDCTL@#$bin/gdctl#" -e "s/@WIDTH@/${size%x*}/" -e "s/@HEIGHT@/${size#*x}/" "$here/shell-own-metatest.js" > "$d/metatest.js"
 	# the shell's own tool to run them, with that size instead of its own; it looks for the shell beside itself
 	sed "s/1280x720/$size/" "$bin/gnome-shell-test-tool" > "$d/bin/tool"
 	grep -q "$size" "$d/bin/tool" || { echo "gnome-shell-test-tool has no 1280x720 any more" >&2; exit 1; }
