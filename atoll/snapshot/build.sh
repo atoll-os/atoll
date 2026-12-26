@@ -9,10 +9,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/snapshot.git
-COMMIT=e7777a5061836c3197d21b3f1e7f2dd91f3e947f
+COMMIT=98354e84fbbac6e5406687e7844002e3a4a38cb0
 DEBIAN=51.0-2
 DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
-VERSION=51.0-2+atoll2
+VERSION=51.0-2+atoll3
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
@@ -65,6 +65,11 @@ grep -qxF " $line" debian/patches/relax-deps.patch && grep -q '^ librust-ashpd-0
 # a OnePlus 6T stutters
 sed -i 's/^ gstreamer1\.0-pipewire,$/&\n gstreamer1.0-plugins-ugly,/' debian/control
 grep -q '^ gstreamer1.0-plugins-ugly,$' debian/control || { echo "Debian's control changed: look" >&2; exit 1; }
+
+# the app uses the encoder of the phone's chip as soon as the user may open it. The udev rule of atoll-phone closes it where
+# the kernel is not safe, on every phone since 0.1.40. Breaks and not Depends: a computer needs no atoll-phone
+sed -i 's/^Recommends: libcamera-ipa, libspa-0\.2-libcamera$/&\nBreaks: atoll-phone (<< 0.1.40)/' debian/control
+grep -q '^Breaks: atoll-phone (<< 0.1.40)$' debian/control || { echo "Debian's control changed: look" >&2; exit 1; }
 
 # Atoll's changelog entry
 {

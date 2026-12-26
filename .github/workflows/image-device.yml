@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - "atoll/image/device-*.sh"
+      - "atoll/image/*kernel*.sh"
+      - "atoll/tests/kernel-packages.sh"
       - "atoll/image/lineage-fetch.sh"
       - "atoll/image/fajita-pins.env"
       - "atoll/image/archive-builds.atoll"
@@ -68,6 +70,8 @@ jobs:
           curl -fsSLo "$RUNNER_TEMP/k.deb" "$p/$f"
           sudo dpkg-deb -x "$RUNNER_TEMP/k.deb" /
           test -s /usr/share/keyrings/debian-archive-keyring.gpg
+      - name: The kernels' packages on a full disk (kernel-packages.sh; its other parts are in ci.yml)
+        run: sudo ATOLL_TEST_THROWAWAY=1 sh atoll/tests/kernel-packages.sh space
       - name: Inputs (kernel release, LineageOS updater)
         run: sh atoll/image/device-fetch.sh "$OUT/in"
       - name: Device zip (nura-to-vibeos)
@@ -110,5 +114,6 @@ jobs:
           path: |
             device-out/zip/atoll-*-device-fajita.zip
             device-out/zip/atoll-*-device-fajita-boot.img
+            device-out/zip/packages/
             device-out/zip/device-report.txt
             device-out/zip/device-inputs.txt

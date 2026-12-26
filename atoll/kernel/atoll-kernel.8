@@ -1,0 +1,43 @@
+.TH ATOLL-KERNEL 8 "2026-12-25" "atoll" "System Administration"
+.SH NAME
+atoll-kernel \- list a phone's kernels and put one into the boot partition
+.SH SYNOPSIS
+.B atoll-kernel list
+.br
+.B atoll-kernel write
+.IR KERNEL | FILE
+.SH DESCRIPTION
+For a phone that starts from an Android boot image, the OnePlus 6T.
+Each kernel is a package of its own,
+.BR atoll-kernel- \fIKERNEL\fR,
+with its modules and its boot image.
+No package writes the boot partition.
+.TP
+.B list
+shows the installed kernels, the running one, the one that boot_a holds, and the saved boot images.
+.TP
+.B write
+puts the boot image of an installed
+.IR KERNEL ,
+or a saved
+.IR FILE ,
+into boot_a.
+It needs root.
+The next start uses that kernel.
+.PP
+.B write
+changes nothing, and says why, unless the image has the recorded sha256, the kernel is for this phone, its modules are
+installed, the phone started from slot a, and the image fits.
+It saves what boot_a held unless a package has that image, reads back what it wrote, and restores the old image if that
+differs.
+It prints the command for the way back.
+Slot b is never written and the slot never switched.
+.SH FILES
+.TP
+.I /usr/lib/atoll-kernel/KERNEL
+a kernel's boot image, with its size, its sha256 and the phone it is for
+.TP
+.I /var/lib/atoll-kernel
+the saved boot images
+.SH EXIT STATUS
+0 if boot_a holds the kernel asked for, 1 if not, 2 for a wrong call.

@@ -1,0 +1,133 @@
+#!/bin/sh
+# atoll-kernel list | write KERNEL|FILE: the kernels of a phone that starts from an Android boot image (OnePlus 6T).
+#
+#   list    the installed kernels, which one runs, which one boot_a holds, and the saved boot images
+#   write   puts a kernel's boot image into boot_a: that of an atoll-kernel-KERNEL package, or a FILE from "saved"
+#
+# Nothing but "write", called by a person, writes boot_a: no package does. It writes only if all of this holds, and
+# otherwise changes nothing and says why: the image has the sha256 its package (or the saved copy) names, the kernel is
+# for this phone, its modules are installed, the phone started from slot a, the image fits. What boot_a held is saved
+# first unless a package has it. After writing it reads boot_a back, and puts the old image back if that differs.
+# Slot b is never touched and the slot never switched (atoll-os/linux-fajita#5).
+set -u
+LIB=/usr/lib/atoll-kernel
+MOD=/usr/lib/modules
+VAR=/var/lib/atoll-kernel
+B=/dev/disk/by-partlabel/boot_a
+COMPAT=/proc/device-tree/compatible
+CMDLINE=/proc/cmdline
+no() { echo "atoll-kernel: $*. Nothing was changed" >&2; exit 1; }
+info() { sed -n "s/^$2=//p" "$LIB/$1/info" 2> /dev/null; }
+sum() { sha256sum < "$1" | cut -d' ' -f1; }
+sumn() { head -c "$2" "$1" | sha256sum | cut -d' ' -f1; }
+# kver IMAGE: the kernel release in an Android boot image with a gzipped kernel
+kver() {
+	[ "$(head -c 8 "$1" | tr -d '\0')" = 'ANDROID!' ] || return 0
+	ks=$(od -An -tu4 -j 8 -N 4 "$1" | tr -d ' ') ps=$(od -An -tu4 -j 36 -N 4 "$1" | tr -d ' ')
+	case $ps in 2048 | 4096) ;; *) return 0 ;; esac
+	tail -c +$((ps + 1)) "$1" | head -c "$ks" | gzip -dc 2> /dev/null | tr -c '[:print:]' '\n' |
+		sed -n 's/^Linux version \([^ ]*\).*/\1/p' | head -n 1
+}
+# in_boot: the installed kernel whose image boot_a holds byte for byte, or nothing
+in_boot() {
+	for i in "$LIB"/*/info; do
+		[ -s "$i" ] || continue
+		k=$(basename "$(dirname "$i")")
+		[ "$(sumn "$B" "$(info "$k" size)")" != "$(info "$k" sha256)" ] || { echo "$k"; return; }
+	done
+}
+
+list() {
+	run=$(uname -r) at=
+	if [ -r "$B" ]; then
+		at=$(in_boot); in=${at:-$(kver "$B")}
+		echo "boot_a: ${in:-not a kernel that can be named}$([ -n "$at" ] || echo ' (no installed package has this image)')"
+	else
+		echo "boot_a: cannot be read (as root it can)"
+	fi
+	for d in "$MOD"/*/; do
+		k=$(basename "$d")
+		[ -s "$d/modules.dep" ] || continue
+		echo "$k$([ -s "$LIB/$k/info" ] || echo ' (modules only, no package)')$([ "$k" != "$run" ] || echo ' (running)')$([ "$k" != "$at" ] || echo ' (in boot_a)')"
+	done
+	for f in "$VAR"/*.img; do [ ! -s "$f" ] || echo "saved: $f, $(kver "$f")"; done
+}
+
+# put IMAGE SIZE SHA: write and read back from the storage, not from memory
+put() {
+	head -c "$2" "$1" | dd of="$B" bs=1M conv=fsync,notrunc status=none || return 1
+	sync
+	blockdev --flushbufs "$B" 2> /dev/null
+	{ echo 3 > /proc/sys/vm/drop_caches; } 2> /dev/null
+	[ "$(sumn "$B" "$2")" = "$3" ]
+}
+
+write() {
+	what=${1:?usage: atoll-kernel write KERNEL|FILE}
+	[ "$(id -u)" = 0 ] || no "run it as root (sudo)"
+	case $what in
+	"$VAR"/*.img)
+		img=$what want=$(cat "$what.sha256" 2> /dev/null) size=$(stat -c %s "$what" 2> /dev/null)
+		[ -n "$want" ] && [ -n "$size" ] || no "$what: no such saved image, or no sha256 with it"
+		compat=oneplus,fajita ;;
+	*[!A-Za-z0-9.+_-]* | .*) no "$what: neither a kernel's name nor a saved image (atoll-kernel list)" ;;
+	*)
+		img=$LIB/$what/boot.img want=$(info "$what" sha256) size=$(info "$what" size) compat=$(info "$what" compatible)
+		[ -n "$want" ] && [ -n "$size" ] && [ -n "$compat" ] || no "no package has a boot image for $what (atoll-kernel list)"
+		[ "$(dpkg-query -W -f '${db:Status-Status}' "atoll-kernel-$what" 2> /dev/null)" = installed ] ||
+			no "atoll-kernel-$what is not completely installed (sudo dpkg --configure -a)" ;;
+	esac
+	tr '\0' '\n' < "$COMPAT" 2> /dev/null | grep -qxF "$compat" || no "the image is for $compat, this device is not one"
+	grep -q 'androidboot.slot_suffix=_a\( \|$\)' "$CMDLINE" || no "the phone did not start from slot a"
+	[ -e "$B" ] || no "there is no partition boot_a"
+	mkdir -p "$VAR" && chmod 700 "$VAR" || no "cannot create $VAR"
+	exec 9> "$VAR/lock"
+	flock -n 9 || no "another atoll-kernel is at work"
+	[ "$(stat -c %s "$img")" = "$size" ] && [ "$(sum "$img")" = "$want" ] || no "$img is damaged: its sha256 is not the one recorded"
+	k=$(kver "$img")
+	[ -n "$k" ] || no "$img holds no kernel that can be named"
+	case $what in /*) ;; *) [ "$k" = "$what" ] || no "the image holds kernel $k, not $what" ;; esac
+	[ -s "$MOD/$k/modules.dep" ] && [ -d "$MOD/$k/kernel" ] || no "the modules of $k are not installed: it would start without modem and Wi-Fi"
+	room=$(blockdev --getsize64 "$B" 2> /dev/null || stat -L -c %s "$B")
+	[ "$room" -ge "$size" ] || no "the image ($size bytes) does not fit into boot_a ($room bytes)"
+	[ "$(sumn "$B" "$size")" != "$want" ] || { echo "boot_a holds $k already. Nothing to do"; return 0; }
+
+	# the way back: the package of what is there now, or a copy of the partition
+	was=$(in_boot)
+	if [ -n "$was" ]; then
+		old=$LIB/$was/boot.img osize=$(info "$was" size) osum=$(info "$was" sha256)
+		[ "$(sum "$old")" = "$osum" ] || was=
+	fi
+	if [ -z "$was" ]; then
+		osize=$room osum=$(sum "$B") old=
+		for f in "$VAR"/*.img; do [ "$(cat "$f.sha256" 2> /dev/null)" != "$osum" ] || [ "$(sum "$f")" != "$osum" ] || old=$f; done
+		if [ -z "$old" ]; then
+			[ "$(df -Pk "$VAR" | awk 'NR == 2 { print $4 }')" -gt $((room / 1024 + 65536)) ] || no "no space to save what boot_a holds ($((room / 1048576)) MiB and some spare)"
+			old=$VAR/boot_a-$(echo "$osum" | cut -c1-12).img
+			cp "$B" "$old.part" && sync "$old.part" && [ "$(sum "$old.part")" = "$osum" ] || { rm -f "$old.part"; no "cannot save what boot_a holds"; }
+			echo "$osum" > "$old.sha256" && mv "$old.part" "$old" || no "cannot save what boot_a holds"
+		fi
+		echo "what boot_a held is saved: $old"
+	fi
+
+	trap '' INT TERM HUP
+	echo "writing $k to boot_a ..."
+	if put "$img" "$size" "$want"; then
+		echo "boot_a holds $k, read back and compared. The next start uses it."
+		echo "back: sudo atoll-kernel write ${was:-$old}"
+		return 0
+	fi
+	echo "atoll-kernel: boot_a does not read back as written. Putting the old image back ..." >&2
+	if put "$old" "$osize" "$osum"; then
+		echo "atoll-kernel: the old image is back in boot_a, read back and compared. The kernel was NOT changed" >&2
+	else
+		echo "atoll-kernel: BOOT_A IS DAMAGED. Do not restart. Copy $old to a PC first: \"fastboot boot\" starts it from there" >&2
+	fi
+	exit 1
+}
+
+case ${1:-} in
+list) list ;;
+write) write "${2:-}" ;;
+*) sed -n '2,5s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

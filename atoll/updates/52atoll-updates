@@ -21,6 +21,7 @@ Unattended-Upgrade::Origins-Pattern {
 // modules alone would leave the phone without modem and WLAN
 Unattended-Upgrade::Package-Blacklist {
 	"(atoll|vibeos)-device-";
+	"atoll-kernel-";
 };
 
 // nothing is ever removed, not even what nothing needs any more

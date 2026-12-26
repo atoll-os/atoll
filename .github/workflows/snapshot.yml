@@ -66,6 +66,7 @@ jobs:
           - arch: amd64
             runner: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: snapshot-${{ matrix.arch }}
@@ -77,6 +78,10 @@ jobs:
           dpkg -l gnome-snapshot | grep -q '^ii.*+atoll'
           # x264enc, or a phone's videos stutter
           dpkg -l gstreamer1.0-plugins-ugly | grep -q '^ii'
+      - name: apt upgrades it together with atoll-phone
+        run: |
+          apt-get install -y -qq --no-install-recommends apt-utils
+          sh atoll/snapshot/upgrade-test.sh out/gnome-snapshot_*.deb
       - name: The program starts
         # it has no --version; --help loads every library
         run: snapshot --help | grep -e --debug
@@ -87,7 +92,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     container: debian:sid
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -97,7 +102,7 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends xz-utils ./out/gnome-snapshot_*.deb \
-            mutter gjs gir1.2-gtk-4.0 dbus-daemon dconf-gsettings-backend python3-gi gir1.2-gstreamer-1.0 pipewire pipewire-bin wireplumber \
+            mutter gjs gir1.2-gtk-4.0 dbus-daemon dconf-gsettings-backend python3-gi gir1.2-gstreamer-1.0 gstreamer1.0-python3-plugin-loader libpython3-dev pipewire pipewire-bin wireplumber \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-x ffmpeg procps fonts-dejavu-core \
             adwaita-icon-theme gsettings-desktop-schemas
           tar -xf out/gnome-snapshot_*.orig.tar.xz

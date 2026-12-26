@@ -10,10 +10,16 @@ phone, is in the fork's `docs/atoll-mobile.md`.
 against a sha256), with Debian's three patches, which fit it to Debian's crates. It adds a changelog entry and two build
 dependencies: the features `email` and `open_uri` of `ashpd`, for sharing a picture. The package also depends on
 `gstreamer1.0-plugins-ugly`: the fork records with its `x264enc` on ARM, and without it a video on a OnePlus 6T
-stutters. The fork's unit tests run in the build. The package has Debian's name at Debian's version plus `+atollN`.
+stutters. Where `atoll-phone`'s udev rule leaves the encoder of the phone's chip open (0.1.40, on a kernel that says it
+is safe), it records with that one instead. The fork's unit tests run in the build. The package has Debian's name at
+Debian's version plus `+atollN`.
 
-A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll2`. `gnome-snapshot` is therefore in Atoll's apt pin
+A rebuild of Debian's, `51.0-2+b1`, would sort after `51.0-2+atoll3`. `gnome-snapshot` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-contacts`.
+
+The package breaks `atoll-phone` before 0.1.40, whose udev rule closes the encoder on the OnePlus 6T only. apt upgrades both
+together, or keeps the old Camera until the new `atoll-phone` is there. A computer without `atoll-phone` is not concerned.
+`upgrade-test.sh DEB` tries that with apt in made-up roots.
 
 The camera role in `atoll/session/apps` names `gnome-snapshot` without a version, so an image takes Debian's until
 `atoll-apps` asks for this one.
