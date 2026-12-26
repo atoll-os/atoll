@@ -1,21 +1,29 @@
 # Xiaomi Mi 10T Pro (`apollon`, arm64)
 
-Early port, on mainline Linux 7.2. It was started from the phone's memory so far ("fastboot boot"); nothing was installed
-on a phone yet, and the zip writes no boot partition.
+Early port, on mainline Linux 7.2. On one phone it is installed in a partition of its own beside LineageOS and starts from
+`boot`. The zip writes no boot partition; the boot image was flashed by hand.
 
 `device-zip.py` makes the device zip and the boot image, `rootfs/` is what the phone adds to the system. There is no
 Nura build for this phone, so unlike the OnePlus 6T's zip nothing is converted.
 
 ## What was measured
 
-On one phone, 2026-12-25, with Atoll 0.2.0-preview1-rc3 from memory:
+On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archive, libcamera 0.8.0-4+atoll2:
 
 | Works | Found, not used yet | Off or not tried |
 | --- | --- | --- |
-| the session on the display (1080x2400), the GPU | touch: the driver loads its firmware, no finger was on it | charging: stays as the bootloader left it |
-| speakers, bottom microphone | WLAN finds networks, Bluetooth devices; not connected | modem: starting it writes to its partitions |
-| accelerometer, light sensor | the four cameras give raw pictures; no app shows them | real sleep: only the kernel's test levels |
-| battery reading, hardware watchdog | | video decoder, vibration, NFC, fingerprint, infrared |
+| first start, the restart after it, two more; no service failed | touch: the driver loads its firmware, nobody noted a finger yet | charging: stays as the bootloader left it |
+| the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem: starting it writes to its partitions |
+| both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth is on; not connected | real sleep: only the kernel's test levels |
+| all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
+| camera light, video decoder (2026-12-25), battery reading, hardware watchdog | the camera app: not opened yet | proximity |
+| accelerometer, light sensor, compass, from about 57 seconds after the start on | | |
+
+Of the cameras only the front one had something to look at; the three at the back lay on a table and saw their light.
+
+The sensors are late because the sensor DSP writes its registry anew at each start, as under Android. `hexagonrpcd` 0.4.0
+refuses every write, and the DSP tries each of the 178 files ten times. Giving the files their old dates or the DSP its
+version file changes nothing (both tried). What it needs is a `hexagonrpcd` that can write.
 
 In an emulator the whole system with this zip's files went through its first start on 2026-12-25: the root grew, the packages
 were set up, the phone restarted once, and the login screen's service ran.
