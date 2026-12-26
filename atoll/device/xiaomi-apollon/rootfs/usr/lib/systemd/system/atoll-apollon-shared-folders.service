@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Folders shared with the Android beside this system
+ConditionPathExists=/dev/disk/by-partlabel/shared
+Wants=systemd-fsck@dev-disk-by\x2dpartlabel-shared.service
+After=local-fs.target systemd-fsck@dev-disk-by\x2dpartlabel-shared.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/atoll-apollon/shared-folders

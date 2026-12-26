@@ -202,6 +202,22 @@ class Settings(unittest.TestCase):
                 for u in re.findall(r'\b(?:atoll-apollon|apollo)-[a-z-]+@?(?=(?:%k)?\.(?:service|timer|path))', text(f)):
                     self.assertTrue([n for n in os.listdir(units) if n.startswith(u + '.')], '%s in %s' % (u, f))
 
+    def test_shared_folders_move_nothing_over_another(self):
+        with tempfile.TemporaryDirectory() as t:
+            home, there = t + '/home', t + '/there'
+            for p, body in ((home + '/a b.txt', 'mine'), (home + '/in/x', 'x'), (there + '/a b.txt', 'theirs')):
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, 'w') as f:
+                    f.write(body)
+            script = text(D + '/usr/lib/atoll-apollon/shared-folders')
+            gather = re.search(r'^gather\(\) \{\n.*?^\}\n', script, re.M | re.S).group(0)
+            subprocess.run(['sh', '-euc', 'as_user() { "$@"; }\n' + gather + 'gather "$1" "$2"', 'sh', home, there], check=True)
+            self.assertEqual(text(there + '/a b.txt'), 'theirs')
+            self.assertEqual(text(there + '/in/x'), 'x')
+            kept = [n for n in os.listdir(there) if n.endswith('-a b.txt')]
+            self.assertEqual([text(os.path.join(there, n)) for n in kept], ['mine'])
+            self.assertEqual([n for _, _, fs in os.walk(home) for n in fs], [])
+
     def test_what_writes_for_good_stays_off(self):
         off = re.findall(r'^blacklist (\w+)$', text(D + '/usr/lib/modprobe.d/atoll-apollon.conf'), re.M)
         # the modem writes to its partitions, the secure world to the storage chip; the charge pump needs its own test

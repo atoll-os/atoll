@@ -37,6 +37,20 @@ and `auto` into a partition, and with `ask` into an image file. It wrote what it
 
 What is off is off in the device tree or in `rootfs/usr/lib/modprobe.d/atoll-apollon.conf`.
 
+## Folders shared with Android
+
+An ext4 partition named `shared` holds folders both systems show as their own; its file `shared-folders` names them, one
+per line: `pictures` (with the camera's), `videos`, `music`, `downloads`, `documents`. Without the partition nothing
+happens. `usr/lib/atoll-apollon/shared-folders` mounts them here; Android needs a start file in its system that does the
+same. Tried on 2026-12-26 with LineageOS 24: photos, new, changed, renamed and deleted files arrive on both sides.
+
+- The partition is not encrypted, Android's own data is. That is why `documents` is a choice and not the default.
+- Make it with `mkfs.ext4 -O ^orphan_file,^metadata_csum_seed -E root_owner=1023:1023`: Android's kernel 4.19 cannot
+  mount what mkfs switches on by itself.
+- Files that lay in a folder before move into the shared one, and a file of the same name is kept beside. A folder taken
+  out of the list keeps its files on the partition.
+- An update of Atoll does not touch the partition; the script belongs to the device's package.
+
 ## Firmware
 
 The zip holds none of Xiaomi's. At the first start `usr/lib/atoll-apollon/firmware` copies it from the phone's own
