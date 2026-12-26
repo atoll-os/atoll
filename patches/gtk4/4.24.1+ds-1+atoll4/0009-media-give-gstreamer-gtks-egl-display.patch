@@ -1,0 +1,51 @@
+Description: media: Give GStreamer GTK's EGL display on Wayland
+ The sink gave GStreamer the wl_display. GStreamer gets an EGLDisplay for
+ it, which is the very one GTK draws with, takes it for its own, and calls
+ eglTerminate() on it when the last frame of a video is freed. From then on
+ GTK cannot draw with OpenGL: the window stands still, or the app crashes
+ when the next popover looks for a renderer (gl_supported_platform()).
+ .
+ Give it the EGLDisplay, as on X11 and Windows. GStreamer does not terminate
+ one that it is given.
+ .
+ Upstream (GTK, file by hand): https://github.com/atoll-os/atoll/issues/357
+Author: The Atoll authors
+Forwarded: no
+Last-Update: 2026-12-26
+---
+This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+--- a/gtk/media/gtkgstsink.c
++++ b/gtk/media/gtkgstsink.c
+@@ -37,7 +37,6 @@
+ #if GST_GL_HAVE_WINDOW_WAYLAND && GST_GL_HAVE_PLATFORM_EGL && defined (GDK_WINDOWING_WAYLAND)
+ #define HAVE_GST_WAYLAND_SUPPORT
+ #include <gdk/wayland/gdkwayland.h>
+-#include <gst/gl/wayland/gstgldisplay_wayland.h>
+ #endif
+ 
+ #ifdef GDK_WINDOWING_WIN32
+@@ -45,7 +44,7 @@
+ #include <gst/d3d12/gstd3d12.h>
+ #endif
+ 
+-#if GST_GL_HAVE_PLATFORM_EGL && (GST_GL_HAVE_WINDOW_WIN32 || GST_GL_HAVE_WINDOW_X11)
++#if GST_GL_HAVE_PLATFORM_EGL && (GST_GL_HAVE_WINDOW_WIN32 || GST_GL_HAVE_WINDOW_X11 || GST_GL_HAVE_WINDOW_WAYLAND)
+ #include <gst/gl/egl/gstgldisplay_egl.h>
+ #endif
+ 
+@@ -887,10 +886,12 @@
+ 
+       if (gl_handle)
+         {
+-          struct wl_display *wayland_display;
++          gpointer display_ptr;
+ 
+-          wayland_display = gdk_wayland_display_get_wl_display (display);
+-          self->gst_display = GST_GL_DISPLAY (gst_gl_display_wayland_new_with_display (wayland_display));
++          /* Not the wl_display: GStreamer would get this same EGLDisplay for it,
++           * take it for its own and terminate it with the last frame */
++          display_ptr = gdk_wayland_display_get_egl_display (display);
++          self->gst_display = GST_GL_DISPLAY (gst_gl_display_egl_new_with_egl_display (display_ptr));
+           self->gst_gdk_context = gst_gl_context_new_wrapped (self->gst_display, gl_handle, platform, gl_api);
+         }
+       else
