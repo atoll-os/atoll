@@ -24,8 +24,8 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
 MM=1.24.2-2+atoll2
-GC=51.1-1+b1+atoll9
-CA=51.0-1+b1+atoll4
+GC=51.1-1+b1+atoll10
+CA=51.0-1+b1+atoll5
 JS=1.90.1-1+atoll2
 CO=51.0-1+b1+atoll4
 EP=51.3-1+atoll7
@@ -59,7 +59,7 @@ repo debian Debian gnome-console=51.0-2+b1
 FORKS="gnome-clocks=51.0-1+atoll10=51.0-1+b1 gnome-weather=50.0-3+atoll4=50.0-4 gnome-maps=51.2-1+atoll2=51.2-1+b1
 	loupe=51.2-1+atoll2=51.2-1+b1 gnome-text-editor=51.0-1+atoll1=51.1-1 papers=51.1-2+atoll2=51.1-2+b1
 	papers-common=51.1-2+atoll2=51.1-3 libppsdocument-4.0-6=51.1-2+atoll2=51.1-2+b1 libppsview-4.0-5=51.1-2+atoll2=51.1-2+b1
-	gnome-software=51.1-1+next202612261025=51.1-2
+	gnome-software=51.1-1+next202612261413=51.1-2
 	gnome-control-center=1:51.1-2+atoll10=1:51.1-2+b1
 	gnome-control-center-data=1:51.1-2+atoll10=1:51.1-3"
 FORKS="$FORKS gnome-snapshot=51.0-2+atoll3=51.0-2+b1

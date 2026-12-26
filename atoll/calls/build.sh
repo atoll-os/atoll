@@ -13,10 +13,10 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is
 # DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=aa9246db2f5ba995df4e92cd8d3ec1c942b7b9be
+COMMIT=768892ab83de034eb243da2fdb1da1eee8382965
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+b1+atoll9
+VERSION=51.1-1+b1+atoll10
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -110,7 +110,8 @@ done < debian/patches/series
 	printf '    are 44 px to touch.\n'
 	printf '  * One toast undoes all deletions in a row; nothing is gone before it is.\n'
 	printf '  * A call right after the start is in the history once.\n'
-	printf '  * Contacts look as in the app Contacts, and the details have a title.\n\n'
+	printf '  * Contacts look as in the app Contacts, and the details have a title.\n'
+	printf '  * The buttons at the top stay 44 px to touch after the phone was turned.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
