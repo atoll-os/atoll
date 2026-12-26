@@ -9,7 +9,7 @@ are sheets on a narrow window. What changes and why is in the fork's `docs/atoll
 `build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none. Then it takes the fork at a
 pinned commit and Debian's own `debian/` directory of the same upstream release (checked against a sha256), adds a
 changelog entry, the tools for the tests, the dependencies on Priel and `-Dpriel=enabled`, builds with the fork's tests
-and checks that the deb depends on `gir1.2-priel-0 (>= 0.0.7)`. Maps loads Priel when it starts, so no build tool finds
+and checks that the deb depends on `gir1.2-priel-0 (>= 0.0.9)`. Maps loads Priel when it starts, so no build tool finds
 that version; it is `PRIEL` in `build.sh`. The package has
 Debian's name at Debian's version plus `+atollN`. It has a library in C, so there is one package for each architecture,
 and Debian's rebuilds (`+b1`) would replace it: `atoll/archive/atoll-builds.pref` pins it.
@@ -30,5 +30,5 @@ podman run --rm -v "$PWD":/src:Z debian:sid sh /src/atoll/maps/test.sh /src/out
 ## Release
 
 Release Priel first (`pkg/atoll-priel/<version>`, see [its README](../priel/README.md)): the package does not install
-without `gir1.2-priel-0` 0.0.7. Then the tag `pkg/atoll-maps/<version>` (`VERSION` in `build.sh`) publishes the debs,
+without `gir1.2-priel-0` 0.0.9. Then the tag `pkg/atoll-maps/<version>` (`VERSION` in `build.sh`) publishes the debs,
 `SHA256SUMS` and the source tarball as a GitHub release.

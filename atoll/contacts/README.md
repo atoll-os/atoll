@@ -12,7 +12,7 @@ changelog entry, the build dependency `libpriel-0-dev` and `-Dpriel=enabled`, bu
 that the deb depends on `libpriel-0-0`. The package has Debian's name at Debian's version plus `+b1+atollN`
 (`+b1` is sid's rebuild).
 
-A next rebuild of Debian's, `51.0-1+b2`, would sort after `51.0-1+b1+atoll4`. `gnome-contacts` is therefore in Atoll's apt pin
+A next rebuild of Debian's, `51.0-1+b2`, would sort after `51.0-1+b1+atoll5`. `gnome-contacts` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`), like `gnome-calls`.
 
 The contacts role in `atoll/session/apps` names `gnome-contacts` without a version, so an image takes Debian's until

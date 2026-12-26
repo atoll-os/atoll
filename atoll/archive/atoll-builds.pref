@@ -8,7 +8,7 @@
 # GNOME Calls (51.1-1+atoll2, Atoll's fork) too: Debian's binNMU 51.1-1+b1 sorts after +atoll2, and the rc3 image
 # came with Debian's build although atoll-apps asks for Atoll's.
 # GNOME Calendar (51.0-1+atoll1, Atoll's fork) for the same reason: Debian has 51.0-1+b1. Since 51.1-1+b1+atoll8 of Calls,
-# 51.0-1+b1+atoll5 of Calendar and 51.0-1+b1+atoll4 of Contacts the pin keeps Debian's next rebuild (+b2) away.
+# 51.0-1+b1+atoll5 of Calendar and 51.0-1+b1+atoll5 of Contacts the pin keeps Debian's next rebuild (+b2) away.
 # gjs, which runs GNOME Shell: +atoll1 fixes a deadlock that froze the shell during a call (patches/gjs/). A newer gjs of
 # Debian's without the fix must not replace it; the names go from here once Debian's has it.
 # GNOME Contacts (51.0-1+atoll1, Atoll's fork) as Calls: Debian has 51.0-1+b1.
