@@ -130,16 +130,18 @@ jobs:
           else
             echo "::warning::sid has xdg-desktop-portal-gnome $(dpkg-query -W -f '${Version}' xdg-desktop-portal-gnome), not $v: the width test runs on the build only"
           fi
-      - name: The handles of Debian's GTK jump and get lost, and intercepted keys look like a field
+      - name: The handles of Debian's GTK jump and get lost, intercepted keys look like a field, and a video ends OpenGL
         if: matrix.source == 'gtk4'
         run: |
           # as for gjs: a newer version in sid says nothing about the patch
-          apt-get install -y -qq --no-install-recommends gnome-shell gjs dbus dbus-daemon gir1.2-gtk-4.0
+          apt-get install -y -qq --no-install-recommends gnome-shell gjs dbus dbus-daemon gir1.2-gtk-4.0 \
+            gstreamer1.0-plugins-base gstreamer1.0-gl gstreamer1.0-tools mesa-vulkan-drivers
           v=$(awk '$1 == "gtk4" { print $2 }' atoll/patched-packages/sets.list)
           if [ "$(dpkg-query -W -f '${source:Version}' libgtk-4-1)" = "$v" ]; then
             EXPECT=jumps sh atoll/patched-packages/tests/texthandle.sh
             EXPECT=broken sh atoll/patched-packages/tests/textselection.sh
             EXPECT=broken sh atoll/patched-packages/tests/textintercept.sh
+            EXPECT=broken sh atoll/patched-packages/tests/video-display.sh
           else
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
@@ -188,7 +190,7 @@ jobs:
           apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/xdg-desktop-portal-gnome_*.deb
           dpkg-query -W xdg-desktop-portal-gnome
           sh atoll/patched-packages/tests/portal-width.sh
-      - name: The handles stay under the finger and adjust a selection, and intercepted keys are no field
+      - name: The handles stay under the finger and adjust a selection, intercepted keys are no field, and OpenGL outlives a video
         if: matrix.source == 'gtk4'
         run: |
           # libgtk-4-common is of Architecture: all, so the amd64 build has none; Debian's of the same version does
@@ -197,6 +199,7 @@ jobs:
           sh atoll/patched-packages/tests/texthandle.sh
           sh atoll/patched-packages/tests/textselection.sh
           sh atoll/patched-packages/tests/textintercept.sh
+          sh atoll/patched-packages/tests/video-display.sh
       - name: The app fits a phone, with its actions at the bottom
         if: >-
           contains(fromJSON('["loupe", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder"]'), matrix.source)

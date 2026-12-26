@@ -1,6 +1,6 @@
-# gtk4 4.24.1+ds-1+atoll3
+# gtk4 4.24.1+ds-1+atoll4
 
-Debian's gtk4 4.24.1+ds-1 and eight patches.
+Debian's gtk4 4.24.1+ds-1 and nine patches.
 
 | Patch | What it does |
 | --- | --- |
@@ -12,6 +12,7 @@ Debian's gtk4 4.24.1+ds-1 and eight patches.
 | `0006-texthandle-go-above-the-line-without-room-below.patch` | a handle with no room below its line is above it, upside down, and can be taken there |
 | `0007-text-put-the-handles-at-the-ends-of-rtl-text.patch` | in right-to-left text the handles are at the ends of the selection, not inside of it |
 | `0008-text-no-osk-while-keys-are-only-intercepted.patch` | a search entry that only takes what is typed elsewhere in its window asks for no on-screen keyboard (`INHIBIT_OSK`) |
+| `0009-media-give-gstreamer-gtks-egl-display.patch` | an app that draws with OpenGL can still draw after a video in it is gone |
 
 ## Why
 
@@ -34,9 +35,13 @@ row or a button has the real one, and the compositor could not tell. The on-scre
 places in Weather, the contacts in Calls), and stayed after a search (Software, Contacts). GNOME Shell keeps its keyboard away from
 a focus with the hint `INHIBIT_OSK`; `shell@atoll`'s `oskfocus.js` looks at it too.
 
+Settings stood still or crashed after its Mouse page, which plays videos, was left. GStreamer ended the EGL display that GTK
+draws with when the last frame was freed ([#357](https://github.com/atoll-os/atoll/issues/357)). It concerns every app that plays
+a video through GTK and draws with OpenGL; both phones draw with Vulkan.
+
 ## No pin
 
-Unlike the other sets, this one is not in `atoll/archive/atoll-builds.pref`. `+atoll3` sorts after Debian's 4.24.1+ds-1, so apt
+Unlike the other sets, this one is not in `atoll/archive/atoll-builds.pref`. `+atoll4` sorts after Debian's 4.24.1+ds-1, so apt
 installs it. Any newer version of Debian's replaces it, a rebuild (`+b1`) too. More than 200 packages of sid need libgtk-4-1, and
 a pin would keep back those that need a newer one, and Debian's security fixes. Without it a phone at most loses the patch for a
 while. The weekly security watch opens an issue when that has happened. For the same reason it is not in
@@ -47,7 +52,7 @@ built for arm64 and amd64.
 
 ## Upstream
 
-Not filed; [#279](https://github.com/atoll-os/atoll/issues/279) is the text for the first patch, [#299](https://github.com/atoll-os/atoll/issues/299) for the others. Whether a newer GTK has it fixed was not looked
+Not filed; [#279](https://github.com/atoll-os/atoll/issues/279) is the text for the first patch, [#299](https://github.com/atoll-os/atoll/issues/299) for 0002 to 0007. Whether a newer GTK has it fixed was not looked
 at. Drop this set once Debian's GTK passes the tests below.
 
 ### Upstream (GTK, file by hand): the on-screen keyboard is asked for without a commit
@@ -74,6 +79,17 @@ when it lifts, and the next commit is 1.2 s later, when the test takes the focus
 A `zwp_text_input_v3_commit()` after the request should be enough; not tried. `textintercept.sh` opens the keyboard itself with
 GNOME's shell for this reason.
 
+### Upstream (GTK, file by hand): a video that goes ends EGL for the whole app
+
+`gtk_gst_sink_initialize_gl()` (`gtk/media/gtkgstsink.c`) gives GStreamer the `wl_display`
+(`gst_gl_display_wayland_new_with_display()`). GStreamer makes a `GstGLDisplayEGL` from it. EGL returns the same `EGLDisplay` that
+GTK uses, but GStreamer does not mark it as foreign, and `gst_gl_display_egl_finalize()` calls `eglTerminate()` on it. 0009 gives it
+the `EGLDisplay` of GTK, as the code for X11 and Windows does already. Steps, stacks and a proof are in
+[#357](https://github.com/atoll-os/atoll/issues/357).
+
+Not in the patch: `gl_supported_platform()` (`gsk/gskrenderer.c`) does not look at the result of `gdk_gl_context_make_current()`, and
+gives `strstr()` the `NULL` of `glGetString()`. That is where the app crashes.
+
 ## Test
 
 [`atoll/patched-packages/tests/texthandle.sh`](../../../atoll/patched-packages/tests/texthandle.sh) drags the handle in a
@@ -84,8 +100,10 @@ the patches 0002 to 0005, and in four more at the lower edge of the screen, in a
 0006 and 0007. All have to fail with Debian's GTK. Two more cases, with the on-screen keyboard, need our shell and are not in the
 workflow: `GNOME_SHELL=/opt/gnome-mobile/bin/gnome-shell sh atoll/patched-packages/tests/textselection.sh`.
 [`textintercept.sh`](../../../atoll/patched-packages/tests/textintercept.sh) looks for the hint with the focus on a button, in the
-entry and on the button again, for 0008; Debian's GTK never has it. `atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the
-issue. The first patch runs on a OnePlus 6T, the others were not yet tested on a phone.
+entry and on the button again, for 0008; Debian's GTK never has it.
+[`video-display.sh`](../../../atoll/patched-packages/tests/video-display.sh) plays a video, puts a page in its place and opens a
+menu, with the renderer GTK chooses, OpenGL and Vulkan, for 0009. With Debian's GTK the first two have to fail after the video.
+`atoll/tests/builds-pin.sh` has the upgrades, `atoll/tests/security-watch.sh` the issue. The first patch runs on a OnePlus 6T, the others were not yet tested on a phone.
 
 ## Licence
 
