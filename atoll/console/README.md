@@ -15,7 +15,7 @@ Xvfb as Debian does, and checks that the deb depends on `libpriel-0-0`. The pack
 Console works without it, and has to install where Atoll's archive is not, as in this package's own workflow. On a phone apt's
 pin brings Atoll's VTE anyway, since every image has VTE's library already.
 
-A rebuild of Debian's (`51.0-2+b1`) would sort after `51.0-2+atoll2`. `gnome-console` is therefore in Atoll's apt pin
+A rebuild of Debian's (`51.0-2+b1`) would sort after `51.0-2+atoll3`. `gnome-console` is therefore in Atoll's apt pin
 (`atoll/archive/atoll-builds.pref`).
 
 The keys Esc, Tab, Ctrl, Alt and arrows are on the shell's keyboard, not here.

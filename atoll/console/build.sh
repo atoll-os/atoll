@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/console.git
-COMMIT=5755803f5ed95f04f6745bb2e3853cd927409832
+COMMIT=28795b132cdbadc9011598d7c1875723582699c1
 DEBIAN=51.0-2
 DEBIAN_SHA=9dee83b8bf92f1dde68205146d520ac39469f5db8f083c348655f3ed6eff79dc
-VERSION=51.0-2+atoll2
+VERSION=51.0-2+atoll3
 VTE=0.84.3-2+atoll1
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -62,11 +62,12 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 {
 	printf 'gnome-console (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Console for a phone (atoll-os/console, PATCHES.md).\n'
-	printf '  * The bar is at the bottom of a phone, with buttons of 48 px.\n'
+	printf '  * The bar is at the bottom of a phone, with buttons a finger can hit.\n'
 	printf '  * A pinch changes the text size.\n'
 	printf '  * A long press offers Select Text: handles, and Copy at the thumb.\n'
 	printf '  * Recommends the VTE a finger can scroll (patches/vte2.91 of atoll-os/atoll).\n'
-	printf '  * The main menu is a sheet of Priel in a narrow window.\n\n'
+	printf '  * The main menu is a sheet of Priel in a narrow window.\n'
+	printf '  * Sideways the window fits above the keyboard, and keeps its header bar.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
