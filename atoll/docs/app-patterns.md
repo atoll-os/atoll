@@ -70,7 +70,7 @@ their forks have now, which may be ahead of the packages. What is built from whi
 | Clocks | yes | yes | "Add", 4 tabs | in the sheet for a place | left | undo |
 | Calendar | yes | yes | Today, New Event | button at the top, full width | none | undo |
 | Weather | yes | yes | refresh, dots, places | in the sheet, top | left | undo |
-| Maps | yes, at the bottom | yes | search 54 px, actions 44 px | bottom | none | a star is taken back with the same button; a downloaded map asks first; a route and a layer go at once, no undo |
+| Maps | yes, at the bottom | yes | search 54 px, actions 44 px | bottom | none | at once with "Undo": a route, a layer, a downloaded map; a star is taken back with the same button |
 | Web | yes, at the bottom | yes | address, 5 icons; hides on scrolling | bottom | ? | ? |
 | Software | yes | yes, also in dialogs | 4 tabs | a tab, entry on top | none seen | ? |
 | Files | yes, in the sidebar | yes, the path too | 6 icons | top, replaces the path | none seen | undo |
@@ -129,7 +129,6 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details have a title since atoll-os/calls#21; Maps' place has the handle only since atoll-os/gnome-maps#6 | small |
 | 10 | At 150 % text Weather's toast was cut, also "Undo". Fixed in atoll-os/gnome-weather#5 | Calendar | Weather | done, once it is built |
-| 10 | Maps: clearing a route or removing a layer has no undo, and deleting a downloaded map asks first | Calendar | Maps | small |
 | 11 | A wide button in Clocks, a round-cornered "+" in Calendar. Contacts has the blue one since atoll-os/gnome-contacts#9 | Calendar | Contacts | done, once it is built |
 | 15 | Three German words for keyboard shortcuts in wide windows. Calls says "Info zu Anrufe" since atoll-os/calls#17 | most apps | translation of Calculator | small |
 | 12 | None known. Software's Installed page was blank with nothing installed; it says so since atoll-os/gnome-software#6 | Weather, Software | - | - |
@@ -145,7 +144,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | --- | --- | --- |
 | Calls | `atoll-51` d61a399c | 51.1-1+b1+atoll11 |
 | Contacts | `atoll-51` f406468d | 51.0-1+b1+atoll5 |
-| Maps | `atoll-51` 72076d61 | 51.2-1+atoll3 |
+| Maps | `atoll-51` b3d4023b | 51.2-1+atoll4 |
 | Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
 | Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
 | Files | `atoll-51` fb3c4e14 | 51.0.1-3+atoll5 |
