@@ -15,16 +15,17 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | --- | --- | --- |
 | first start, the restart after it, two more; no service failed | touch: the driver loads its firmware, nobody noted a finger yet | charging: stays as the bootloader left it |
 | the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem: starting it writes to its partitions |
-| both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth is on; not connected | real sleep: only the kernel's test levels |
+| both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth is on; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
 | all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
 | camera light, video decoder (2026-12-25), battery reading, hardware watchdog | the camera app: not opened yet | proximity |
-| accelerometer, light sensor, compass, from about 57 seconds after the start on | | |
+| accelerometer, light sensor, compass, 21 seconds after the start, 3 after their service | | |
 
 Of the cameras only the front one had something to look at; the three at the back lay on a table and saw their light.
 
-The sensors are late because the sensor DSP writes its registry anew at each start, as under Android. `hexagonrpcd` 0.4.0
-refuses every write, and the DSP tries each of the 178 files ten times. Giving the files their old dates or the DSP its
-version file changes nothing (both tried). What it needs is a `hexagonrpcd` that can write.
+The sensor DSP writes its registry anew at each start, as under Android. Debian's `hexagonrpcd` 0.4.0 refuses every
+write, the DSP tries each of the 178 files ten times, and the sensors came 40 seconds after their service. `hexagonrpc.sh`
+builds the version with VibeOS's patches ([patches/hexagonrpc](../../../patches/hexagonrpc/0.5.0-24-g40e5041/)), which the
+zip carries; it writes into `/run`, so each start begins with the factory's values.
 
 In an emulator the whole system with this zip's files went through its first start on 2026-12-25: the root grew, the packages
 were set up, the phone restarted once, and the login screen's service ran.
@@ -55,6 +56,10 @@ linux-firmware.
   No overlay is laid over the device tree then; display, GPU, touch, cameras, sound card, NFC and both DSPs came up all
   the same.
 - A plain restart starts `boot` again, from Atoll too.
+- The other way round works too, tried on 2026-12-26: Atoll in `boot`, LineageOS 24 in `recovery`, each with its own data.
+  LineageOS's boot image needs the footer and the `dtbo` inside (`recovery_dtbo` of the header; its own recovery image has
+  it): from `recovery` the bootloader does not look at the `dtbo` partition and stops with "Device Tree blob not found".
+  Then there is no recovery left, so LineageOS cannot install its updates; an update would also put its kernel into `boot`.
 - Its own log is in the `logfs` partition (FAT, `UefiLog0.txt` is the newest): what it loaded, and why it refused.
 - An image file inside Android's data (VibeOS's other way) does not work beside LineageOS 24: its `userdata` is f2fs and
   encrypted below the file system, so Linux cannot reach the file. Beside Android the system needs its own partition.
@@ -63,7 +68,8 @@ linux-firmware.
 ## Making and testing it
 
     make -C image/nura/initramfs
-    python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel RELEASE --update-binary FILE --version V --out OUT
+    sh atoll/device/xiaomi-apollon/hexagonrpc.sh HEXAGONRPC
+    python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel RELEASE --hexagonrpc HEXAGONRPC --update-binary FILE --version V --out OUT
     python3 -I atoll/tests/apollon-device.py
     bash atoll/tests/apollon-boot.sh OUT/atoll-V-device-apollon-boot.img busybox-static_V_arm64.deb
 

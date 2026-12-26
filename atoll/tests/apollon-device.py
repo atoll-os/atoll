@@ -3,7 +3,7 @@
 (a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
 ones; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
 wants in the recovery partition."""
-import gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
+import contextlib, gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True
 D = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../device/xiaomi-apollon/rootfs')
@@ -131,6 +131,43 @@ class Footer(unittest.TestCase):
             Z.avb_footer(bytes(self.size - 4096), 'recovery', self.size)
 
 
+class Sensors(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d, self.P = (os.path.join(self.tmp.name, n) for n in 'dP')
+        os.mkdir(self.d)
+        self.elf = b'\x7fELF\x02\x01' + bytes(12) + b'\xb7\0' + bytes(44)
+        for n, body in (('hexagonrpcd', self.elf), ('libhexagonrpc.so.0.5', self.elf), ('SOURCE', b's\n'), ('COPYING', b'c')):
+            self.write(n, body)
+
+    def write(self, n, body):
+        with open(os.path.join(self.d, n), 'wb') as f:
+            f.write(body)
+
+    def test_the_server_and_its_library_are_carried(self):
+        self.assertEqual(Z.sensor_server(self.P, self.d), 's')
+        for n in Z.HEXAGONRPC:
+            self.assertTrue(os.access(os.path.join(self.P, 'usr/lib/atoll-apollon', n), os.X_OK), n)
+
+    def test_one_for_another_machine_is_refused(self):
+        self.write('hexagonrpcd', self.elf[:18] + b'\x3e\0' + bytes(44))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            Z.sensor_server(self.P, self.d)
+
+    def test_the_registry_lies_where_the_server_lets_it_be_written(self):
+        S, R, C = (os.path.join(self.tmp.name, n) for n in 'SRC')
+        for d in (S + '/sensors/registry', S + '/sensors/config', C):
+            os.makedirs(d)
+        for f in (S + '/sensors/registry/a', S + '/sensors/sns_reg_version', *(C + '/' + n for n in ('soc_id', 'revision', 'machine', 'family'))):
+            open(f, 'w').close()
+        script = re.sub(r'^S=.*$', 'S=%s R=%s C=%s' % (S, R, C), text(D + '/usr/lib/atoll-apollon/sensors'), flags=re.M)
+        for _ in range(2):  # a second start begins anew
+            subprocess.run(['sh', '-c', script], check=True)
+            self.assertEqual(sorted(os.listdir(R + '/sensors/persist')), ['registry', 'sns_reg_version'])
+            self.assertEqual(os.listdir(R + '/sensors/persist/registry'), ['a'])
+
+
 def text(path):
     with open(path, encoding='utf-8') as f:
         return f.read()
@@ -152,7 +189,10 @@ class Settings(unittest.TestCase):
             if not os.path.islink(f):
                 named |= set(re.findall(r'/usr/lib/atoll-apollon/[a-z-]+', text(f)))
         self.assertGreater(len(named), 7)
-        for n in named:
+        # built, not in rootfs/
+        built = {'/usr/lib/atoll-apollon/' + n for n in Z.HEXAGONRPC}
+        self.assertIn('/usr/lib/atoll-apollon/hexagonrpcd', named & built)
+        for n in named - built:
             self.assertTrue(os.path.isfile(D + n), n)
 
     def test_every_unit_is_there(self):

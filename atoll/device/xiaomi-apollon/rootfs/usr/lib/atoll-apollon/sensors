@@ -8,6 +8,9 @@ S=/var/lib/atoll-apollon/sensors R=/run/atoll-apollon/sensors C=/sys/devices/soc
 rm -rf "$R"
 mkdir -p "$R/socinfo"
 cp -r "$S/." "$R/"
+# with this directory hexagonrpcd lets the DSP write beside its registry too (patches/hexagonrpc, 0004)
+mkdir "$R/sensors/persist"
+mv "$R/sensors/registry" "$R/sensors/sns_reg_version" "$R/sensors/persist/"
 cp "$C/soc_id" "$C/revision" "$C/machine" "$C/family" "$R/socinfo/"
 echo APOLLO > "$R/socinfo/hw_platform"
 echo Unknown > "$R/socinfo/platform_subtype"
