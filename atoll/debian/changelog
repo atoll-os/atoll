@@ -5,6 +5,10 @@ atoll (0.1.41) unstable; urgency=medium
     partition. It checks the image, the phone and the modules first, reads
     back what it wrote and names the way back. Updates leave the kernels'
     packages alone.
+  * A tap or a swipe on a list while the on-screen keyboard is open: the
+    keyboard now waits for the finger to lift, for up to two seconds. Now and
+    then it closed at once, the window moved under the finger, and a swipe on
+    a contact opened it.
 
  -- Pascal Garber <pascal@artandcode.studio>  Fri, 25 Dec 2026 22:45:00 +0100
 
