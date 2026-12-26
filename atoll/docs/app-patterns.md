@@ -83,7 +83,7 @@ their forks have now, which may be ahead of the packages. What is built from whi
 
 | App | Editor or sheet | Long press | Row height | Empty page |
 | --- | --- | --- | --- | --- |
-| Calls | details: close button, no title | menu at the finger | 64 | no button |
+| Calls | details: close button and title | menu at the finger | 64 | no button |
 | Contacts | full page, Cancel and Save on top | menu at the finger | 60 | ? |
 | Clocks | sheet, Cancel and Save on top | menu at the finger | alarm 109 | button |
 | Calendar | sheet, Cancel and Save on top | same as a tap | 48 | ? |
@@ -104,7 +104,7 @@ Seen in the container, sorted by how much they are in the way.
 | # | What | App or part | Effort |
 | --- | --- | --- | --- |
 | B1 | The keyboard stays open after the search is left: Software to another tab or into an app, Contacts from a result to its page. The same without Atoll's extension. Cause, traced in Contacts: `gtk_search_entry_set_key_capture_widget ()` ("just type to search"). GTK's text field then listens on the whole page with its own input context, so text input counts as on wherever the focus is on that page. Without that call the keyboard closes. Software was not traced | GTK, once for all apps: atoll-os/atoll#328 | done, once it is built |
-| B2 | The keyboard opens although nobody tapped a field: Contacts after deleting (2 of 2; the toast then lies over the search entry), Weather's places, Calls' Contacts (3 of 3), Settings going back to the list, Web's tab overview. In Contacts the cause is that of B1. Calls and Weather make the same call, but were not tried without it; Settings does it no longer, also with GTK +atoll2, since `shell-atoll` opens the keys for a text field only. Web was not looked at | GTK, as B1 | look again after B1 |
+| B2 | The keyboard opens although nobody tapped a field: Contacts after deleting (2 of 2; the toast then lies over the search entry), Weather's places, Calls' Contacts (3 of 3), Settings going back to the list, Web's tab overview. In Contacts and Calls the cause is that of B1. Calls with GTK +atoll3 asks for no keyboard when its tab Contacts is tapped, only when the search is (Wayland messages, 2026-12-26). Weather makes the same call, but was not tried; Settings does it no longer, also with GTK +atoll2, since `shell-atoll` opens the keys for a text field only. Web was not looked at | GTK, as B1 | look again after B1 |
 | B3 | Contacts: a swipe to the left opens the contact, as a tap would (3 of 3). Calls did the same towards a side that had no action | Priel: `SwipeBin` does not claim a touch towards a side without an action (`prepare_directions`), so the row takes it for a tap. [priel#49](https://github.com/atoll-os/priel/issues/49) | small |
 | B4 | Calculator sideways: the keypad is outside the window. Patch: `patches/gnome-calculator/`, built from #335 on | Calculator (Debian's) | done, once it is built |
 | B5 | The camera question of the desktop portal is in English on a German system, and stays above all other apps when the app that asked is gone. Seen with Camera and Decoder, both killed by the test | shell or portal | small to medium |
@@ -127,12 +127,12 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 | 2 | Header buttons of 34 px in the apps without a fork or patch, and in the dialogs of Software and Settings | Clocks, Calendar, Weather, Files | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes | small |
 | 4 | Four places for the search | Contacts, Maps, Web, Settings | Software and Files may stay | - |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
-| 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details get a title; Maps' place drops one of the two | small |
+| 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details have a title since atoll-os/calls#21; Maps' place drops one of the two | small |
 | 10 | At 150 % text Weather's toast was cut, also "Undo". Fixed in atoll-os/gnome-weather#5 | Calendar | Weather | done, once it is built |
 | 11 | A square "+" in Contacts, a wide button in Clocks, a round-cornered one in Calendar | Calendar | Contacts | small |
-| 15 | Three German words for keyboard shortcuts in wide windows; "Info zu Calls" where the window says "Anrufe" | most apps | translations of Calculator, Console, Calls | small |
+| 15 | Three German words for keyboard shortcuts in wide windows. Calls says "Info zu Anrufe" since atoll-os/calls#17 | most apps | translations of Calculator, Console | small |
 | 12 | Software's Installed page was blank in the container, where nothing is installed | Weather | Software; look at it on a phone first | small |
-| - | The same contacts look different in Calls (36 px pictures, black letters, numbers) and Contacts (48 px, grey letters) | Contacts | Calls | small |
+| - | The same contacts looked different in Calls (36 px pictures, black letters) and Contacts (48 px, grey letters). The same since atoll-os/calls#21; Calls keeps the line with the number, which its search looks at too | Contacts | Calls | done, once it is built |
 
 Next: rule 9 and the shared style for rule 2, both in Priel.
 
@@ -142,7 +142,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 
 | App | Built from | Version |
 | --- | --- | --- |
-| Calls | `atoll-51` ab212a1d | 51.1-1+b1+atoll8 |
+| Calls | `atoll-51` aa9246db | 51.1-1+b1+atoll9 |
 | Contacts | `atoll-51` b6bb6fef | 51.0-1+b1+atoll3 |
 | Calendar | `atoll-51` 666f6891 | 51.0-1+b1+atoll4 |
 | Clocks | `atoll-51` fca2d0c8 | 51.0-1+atoll9 |
@@ -159,7 +159,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
 `+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Clocks, Console and Contacts need Priel 0.0.8,
-Settings and Software 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
+Calls, Settings and Software 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
 `+atoll20`.
 
 ## How this was looked at
