@@ -15,11 +15,12 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | --- | --- | --- |
 | first start, the restart after it, two more; no service failed | touch: the driver loads its firmware, nobody noted a finger yet | charging: stays as the bootloader left it |
 | the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem: starting it writes to its partitions |
-| both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth is on; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
-| all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
-| camera light, video decoder (2026-12-25), battery reading, hardware watchdog | the camera app: not opened yet | proximity |
+| both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth finds devices around it; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
+| all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them; a photo of the front one with Atoll's camera app | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
+| camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | proximity |
 | accelerometer, light sensor, compass, 21 seconds after the start, 3 after their service | | |
 
+The kernel sets 32 MiB aside for picture buffers. That is enough for the sizes above; a full frame of 4208x3120 fails.
 Of the cameras only the front one had something to look at; the three at the back lay on a table and saw their light.
 
 The sensor DSP writes its registry anew at each start, as under Android. Debian's `hexagonrpcd` 0.4.0 refuses every
@@ -43,6 +44,7 @@ An ext4 partition named `shared` holds folders both systems show as their own; i
 per line: `pictures` (with the camera's), `videos`, `music`, `downloads`, `documents`. Without the partition nothing
 happens. `usr/lib/atoll-apollon/shared-folders` mounts them here; Android needs a start file in its system that does the
 same. Tried on 2026-12-26 with LineageOS 24: photos, new, changed, renamed and deleted files arrive on both sides.
+Atoll's camera app puts its photos into the shared `Camera` too.
 
 - The partition is not encrypted, Android's own data is. That is why `documents` is a choice and not the default.
 - Make it with `mkfs.ext4 -O ^orphan_file,^metadata_csum_seed -E root_owner=1023:1023`: Android's kernel 4.19 cannot
@@ -88,10 +90,13 @@ linux-firmware.
 ## Making and testing it
 
     make -C image/nura/initramfs
-    sh atoll/device/xiaomi-apollon/hexagonrpc.sh HEXAGONRPC
-    python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel RELEASE --hexagonrpc HEXAGONRPC --update-binary FILE --version V --out OUT
+    sh atoll/device/xiaomi-apollon/fetch.sh IN
+    python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel IN/kernel --hexagonrpc IN/hexagonrpc --update-binary IN/update-binary --version V --out OUT
     python3 -I atoll/tests/apollon-device.py
     bash atoll/tests/apollon-boot.sh OUT/atoll-V-device-apollon-boot.img busybox-static_V_arm64.deb
+
+`fetch.sh` takes the kernel release that `pins.env` names. `.github/workflows/apollon-device.yml` does all of it for a pull
+request that changes one of these files, and keeps zip and boot image as an artifact of the run.
 
 ## Origin
 
