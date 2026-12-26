@@ -10,12 +10,12 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.2 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-maps.git
-COMMIT=b3f9ddd918930d84f68cb4b1182129d81ac0fb2d
+COMMIT=72076d6143a99bd2d8892f2641b61a390d15ae32
 DEBIAN=51.2-1
 DEBIAN_SHA=119a39f083682f6193aff8cd199433d582804d0e1c7a1ea80de30f1eee44d5a0
-VERSION=51.2-1+atoll2
+VERSION=51.2-1+atoll3
 # the oldest Priel the fork's meson.build accepts
-PRIEL=0.0.7
+PRIEL=0.0.9
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -71,7 +71,9 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * The search and the buttons are at the bottom, in reach of a thumb. It\n'
 	printf '    suggests favorites and the last places.\n'
 	printf '  * Menus are sheets on a narrow window, with Priel.\n'
-	printf '  * Navigation with directions, from upstream merge request 651.\n\n'
+	printf '  * Navigation with directions, from upstream merge request 651.\n'
+	printf '  * A swipe down closes a place; the buttons in the dialogs are 44 px to touch\n'
+	printf '    in a narrow window, and the dialogs fit in 360 px.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
