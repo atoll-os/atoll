@@ -20,7 +20,8 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | proximity |
 | accelerometer, light sensor, compass, 21 seconds after the start, 3 after their service | | |
 
-The kernel sets 32 MiB aside for picture buffers. That is enough for the sizes above; a full frame of 4208x3120 fails.
+With the kernel `apollon-7.2.0-3` libcamera also gives all four cameras' full size at about 30 frames a second: 3000x2256,
+5176x3880 (front), 2584x1944 and 4200x3120. Atoll's camera app asks for 1080 lines at most.
 Of the cameras only the front one had something to look at; the three at the back lay on a table and saw their light.
 
 The sensor DSP writes its registry anew at each start, as under Android. Debian's `hexagonrpcd` 0.4.0 refuses every
