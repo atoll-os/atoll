@@ -7,7 +7,6 @@ on:
   pull_request:
     paths:
       - "atoll/device/xiaomi-apollon/**"
-      - "atoll/image/lineage-fetch.sh"
       - "atoll/tests/apollon-boot.sh"
       - "image/nura/**"
       - "patches/hexagonrpc/**"
@@ -25,37 +24,34 @@ jobs:
   device:
     name: Device zip for the Mi 10T Pro
     runs-on: ubuntu-24.04
+    # its apt brings the keys that Debian's packages in the zip are checked with
+    container: debian:trixie
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
       - name: Tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends python3 dpkg-dev zip unzip zstd gpgv openssl curl \
-            ca-certificates git meson ninja-build gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross make e2fsprogs gdisk \
-            qemu-system-arm ipxe-qemu
-          # Ubuntu's debian-archive-keyring is older than sid's signing keys, as in image-device.yml
-          p=https://deb.debian.org/debian/pool/main/d/debian-archive-keyring
-          f=$(curl -fsSL "$p/" | grep -o 'debian-archive-keyring_[0-9.]*_all\.deb' | sort -uV | tail -n 1)
-          curl -fsSLo "$RUNNER_TEMP/k.deb" "$p/$f"
-          sudo dpkg-deb -x "$RUNNER_TEMP/k.deb" /
-      - name: Inputs (kernel release, LineageOS's updater, the sensor DSP's file server)
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates curl git gh python3 \
+            dpkg-dev zip unzip xz-utils zstd gpgv openssl debian-archive-keyring meson ninja-build gcc libc6-dev \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross make e2fsprogs gdisk qemu-system-arm > /dev/null
+      - uses: actions/checkout@v4
+      - name: Inputs (kernel, LineageOS's updater, the sensor DSP's file server)
         run: sh atoll/device/xiaomi-apollon/fetch.sh "$RUNNER_TEMP/in"
       - name: Device zip
         run: |
           make -s -C image/nura/initramfs
           python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel "$RUNNER_TEMP/in/kernel" \
             --hexagonrpc "$RUNNER_TEMP/in/hexagonrpc" --update-binary "$RUNNER_TEMP/in/update-binary" \
-            --version "ci${{ github.run_number }}" --out out
+            --version "0.0.${{ github.run_number }}-ci" --out out
           cat out/device-report.txt
       - name: The boot image starts in qemu and finds its root
         run: |
-          p=https://deb.debian.org/debian/pool/main/b/busybox
-          f=$(curl -fsSL "$p/" | grep -o 'busybox-static_[^"<>]*_arm64\.deb' | sort -uV | tail -n 1)
-          curl -fsSLo "$RUNNER_TEMP/busybox.deb" "$p/$f"
-          bash atoll/tests/apollon-boot.sh out/atoll-*-device-apollon-boot.img "$RUNNER_TEMP/busybox.deb"
+          dpkg --add-architecture arm64
+          apt-get update -qq
+          (cd "$RUNNER_TEMP" && apt-get download busybox-static:arm64)
+          bash atoll/tests/apollon-boot.sh out/atoll-*-device-apollon-boot.img "$RUNNER_TEMP"/busybox-static_*_arm64.deb
       - uses: actions/upload-artifact@v4
         with:
           name: apollon-device-zip
