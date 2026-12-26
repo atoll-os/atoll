@@ -230,10 +230,17 @@ export class TouchFocusKeyboard {
     // The stage has the touch with the next frame, the app has it now. Only the finger that comes down is taken here: its
     // lift stays the stage's, which does not see it once a gesture has the touch, and with a grab (a dialog of the shell)
     // no app gets the touch and the stage may not see either of the two.
+    // A grab that came between the filter and the frame kept the finger from the stage: it is counted gone here.
     _onArrival(event) {
-        if (event.type() === Clutter.EventType.TOUCH_BEGIN && !global.stage.get_grab_actor()) {
+        const type = event.type();
+        const grabbed = !!global.stage.get_grab_actor();
+        if (type === Clutter.EventType.TOUCH_BEGIN && !grabbed) {
             this._arrived.add(event.get_event_sequence().get_slot());
             this._onDown(event);
+        } else if ((type === Clutter.EventType.TOUCH_END || type === Clutter.EventType.TOUCH_CANCEL) && grabbed &&
+            this._arrived.delete(event.get_event_sequence().get_slot())) {
+            this._tap = null;
+            this._lifted();
         }
         return Clutter.EVENT_PROPAGATE;
     }
@@ -256,6 +263,12 @@ export class TouchFocusKeyboard {
         this._hadField = this._field() !== null;
     }
 
+    _lifted() {
+        this._touches = Math.max(0, this._touches - 1);
+        if (this._touches === 0 && Main.keyboard._keyboard?.__vibeosCloseHeld)
+            this._closeLater(CLOSE_AFTER_LIFT_MS);
+    }
+
     _onEvent(event) {
         const type = event.type();
         if (type === Clutter.EventType.TOUCH_BEGIN) {
@@ -265,9 +278,7 @@ export class TouchFocusKeyboard {
             if (this._tap && this._moved(this._tap, event))
                 this._tap = null;
         } else if (type === Clutter.EventType.TOUCH_END || type === Clutter.EventType.TOUCH_CANCEL) {
-            this._touches = Math.max(0, this._touches - 1);
-            if (this._touches === 0 && Main.keyboard._keyboard?.__vibeosCloseHeld)
-                this._closeLater(CLOSE_AFTER_LIFT_MS);
+            this._lifted();
             const tap = this._tap;
             this._tap = null;
             if (type === Clutter.EventType.TOUCH_END) {

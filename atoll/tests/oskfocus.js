@@ -25,6 +25,7 @@
 //   S  the same with a second finger that comes down as the first one lifts: until that one lifts
 //   T  the lift never comes: the keys go nonetheless
 //   U  the finger is on a dialog of the shell, which has the stage's grab: no close after it is held
+//   V  the shell takes that grab after the finger came down and before the stage has it: the same
 // E, F and L with GNOME Shell Mobile only, whose keyboard can be swiped away, as can its apps
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -315,11 +316,16 @@ export async function run() {
 
     // the app's answer, before the stage has the touch that comes down
     let answers = false;
+    let arrived = null;
     const filter = Clutter.Event.add_filter(null, event => {
         if (answers && event.type() === Clutter.EventType.TOUCH_BEGIN) {
             answers = false;
             proc.send_signal(LOSE);
             Main.keyboard.close();
+        }
+        if (arrived && event.type() === Clutter.EventType.TOUCH_BEGIN) {
+            arrived();
+            arrived = null;
         }
         return Clutter.EVENT_PROPAGATE;
     });
@@ -384,20 +390,35 @@ export async function run() {
     keys('T: the lift never comes: the keys go nonetheless', false, ...steps);
     up();
 
-    const dialog = new St.Widget({reactive: true, width: 40, height: 40});
-    Main.uiGroup.add_child(dialog);
-    const grab = global.stage.grab(dialog);
-    down();
-    await sleep(100);
-    up();
-    await sleep(100);
-    grab.dismiss();
-    dialog.destroy();
-    // the grab took the focus, and the keys went
-    await sleep(500);
-    steps = [await ready()];
-    Main.keyboard.close();
-    keys('U: after a touch with the stage grabbed, a close is not held', false, ...steps);
+    // GNOME's own keyboard goes 300 ms after its close, so whether that is held is asked for itself
+    for (const [name, when] of [
+        ['U: after a touch with the stage grabbed', 'before'],
+        ['V: after a touch with a grab before the stage had it', 'after'],
+    ]) {
+        const dialog = new St.Widget({reactive: true, width: 40, height: 40});
+        Main.uiGroup.add_child(dialog);
+        let grab = null;
+        const take = () => {
+            grab = global.stage.grab(dialog);
+        };
+        if (when === 'before')
+            take();
+        else
+            arrived = take;
+        down();
+        await until(() => grab, 2000);
+        await sleep(100);
+        up();
+        await sleep(100);
+        grab?.dismiss();
+        dialog.destroy();
+        // a grab can take the focus, and the keys with it
+        await sleep(500);
+        steps = [grab, await ready()];
+        Main.keyboard.close();
+        steps.push(!held(), await gone());
+        keys(`${name}, a close is not held`, false, ...steps);
+    }
     Clutter.Event.remove_filter(filter);
 
     proc.force_exit();
