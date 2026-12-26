@@ -19,11 +19,18 @@
 //   O  the field: the keys come up
 //   P  after M or N the field gets it, and the focus is never gone between: the keys come up
 //   Q  from the field to M's focus: the keys go; and back to the field before the finger lifts: they stay
+// And the app is faster than the shell: it has a touch at once, the stage has it with the next frame (atoll-os/priel#57).
+// The close for the lost focus is made in between, by an event filter, so that it comes in that order every time:
+//   R  ten taps and ten swipes: the keys and the window stay as they are until the finger lifts, and then the keys go
+//   S  the same with a second finger that comes down as the first one lifts: until that one lifts
+//   T  the lift never comes: the keys go nonetheless
+//   U  the finger is on a dialog of the shell, which has the stage's grab: no close after it is held
 // E, F and L with GNOME Shell Mobile only, whose keyboard can be swiped away, as can its apps
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -305,6 +312,93 @@ export async function run() {
     lift();
     await sleep(900);
     keys('Q: and back before the finger lifts: the keys stay', true, ...steps);
+
+    // the app's answer, before the stage has the touch that comes down
+    let answers = false;
+    const filter = Clutter.Event.add_filter(null, event => {
+        if (answers && event.type() === Clutter.EventType.TOUCH_BEGIN) {
+            answers = false;
+            proc.send_signal(LOSE);
+            Main.keyboard.close();
+        }
+        return Clutter.EVENT_PROPAGATE;
+    });
+    const rect = () => {
+        const {x: left, y: top, width, height} = window().get_frame_rect();
+        return [left, top, width, height].join();
+    };
+    const down = (slot = 0) => device.notify_touch_down(GLib.get_monotonic_time(), slot, x + 60 * slot, line + 300);
+    const up = (slot = 0) => device.notify_touch_up(GLib.get_monotonic_time(), slot);
+    // the keys up and the window at rest above them
+    const ready = async () => {
+        if (!focused())
+            proc.send_signal(GET);
+        await until(focused, 5000);
+        if (!Main.keyboard.visible)
+            await tap(x, line);
+        await sleep(300);
+        return Main.keyboard.visible;
+    };
+    const gone = () => until(() => !Main.keyboard.visible, 1000);
+
+    for (const kind of ['tap', 'swipe']) {
+        const wrong = [];
+        for (let i = 1; i <= 10; i++) {
+            const isReady = await ready();
+            const before = rect();
+            answers = true;
+            down();
+            for (let step = 1; step <= (kind === 'tap' ? 4 : 15); step++) {
+                await sleep(16);
+                if (kind === 'swipe')
+                    device.notify_touch_motion(GLib.get_monotonic_time(), 0, x - 12 * step, line + 300);
+            }
+            const stayed = Main.keyboard.visible && rect() === before;
+            up();
+            if (!isReady || !stayed || !await gone())
+                wrong.push(`${i} (${isReady ? stayed ? 'the keys stay' : 'closed under the finger' : 'no keys'})`);
+        }
+        check(`R: ten ${kind}s, the app faster than the shell: the keys go with the lift`, !wrong.length,
+            wrong.join(', '));
+    }
+
+    steps = [await ready()];
+    const before = rect();
+    answers = true;
+    down(0);
+    await sleep(100);
+    up(0);
+    down(1);
+    await sleep(400);
+    steps.push(Main.keyboard.visible, rect() === before);
+    up(1);
+    await gone();
+    keys('S: a second finger as the first lifts: the keys go with the second', false, ...steps);
+
+    steps = [await ready()];
+    answers = true;
+    down();
+    await sleep(500);
+    steps.push(Main.keyboard.visible);
+    await sleep(2000);
+    keys('T: the lift never comes: the keys go nonetheless', false, ...steps);
+    up();
+
+    const dialog = new St.Widget({reactive: true, width: 40, height: 40});
+    Main.uiGroup.add_child(dialog);
+    const grab = global.stage.grab(dialog);
+    down();
+    await sleep(100);
+    up();
+    await sleep(100);
+    grab.dismiss();
+    dialog.destroy();
+    // the grab took the focus, and the keys went
+    await sleep(500);
+    steps = [await ready()];
+    Main.keyboard.close();
+    keys('U: after a touch with the stage grabbed, a close is not held', false, ...steps);
+    Clutter.Event.remove_filter(filter);
 
     proc.force_exit();
     say(failures ? `${failures} FAILED` : 'ALL PASSED');

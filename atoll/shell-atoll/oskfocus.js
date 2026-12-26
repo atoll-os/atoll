@@ -14,6 +14,11 @@
 //   the real focus on a row or a button, and the keys came up where nobody was to type. Such a focus has the hint
 //   INHIBIT_OSK with Atoll's GTK (patches/gtk4, 0008). With another GTK it is only told by a caret without a height,
 //   which it has as long as the entry cannot be seen;
+// - a finger is counted when it comes down, by an event filter (_onArrival), not with the stage's 'captured-event'.
+//   mutter hands a touch to the app the moment it comes, but keeps it for the stage until the next frame. An app that
+//   answered sooner (the focus left the field) had the keys closed before a finger was known here: the window grew and
+//   moved under that finger, a tap on a search result was lost and a swipe on it counted as a tap (atoll-os/priel#57);
+// - a finger that comes down while the close still waits for the one before it holds that close too (_holdAgain);
 // - the GLib sources' names say Atoll, and one comment names VibeOS's Settings in words (settings-launch.sh).
 
 // A text field that a tap gives focus opens the keyboard, as a phone's does. GTK asks for the keyboard itself when its
@@ -81,12 +86,16 @@ export class TouchFocusKeyboard {
         this._touches = 0;
         this._tap = null;
         this._closeId = 0;
+        this._heldUntil = 0;
         this._heldForFocus = false;
         this._caret = null;
         this._swipe = null;
         this._holdClose();
         this._noFullScreenPopovers();
+        this._arrived = new Set();
         global.stage.connectObject('captured-event', (_stage, event) => this._onEvent(event), this);
+        // right after mutter's own filter, which gives the event to the app: no answer of the app comes in between
+        this._filterId = Clutter.Event.add_filter(null, event => this._onArrival(event));
         // the focused field's caret, in the stage (a rect of NaNs is no caret)
         Main.inputMethod.connectObject('cursor-location-changed', (_im, rect) => {
             const y = rect.get_y(), height = rect.get_height();
@@ -128,6 +137,7 @@ export class TouchFocusKeyboard {
                 self._heldForFocus = self._field() === null &&
                     (!this.__vibeosCloseHeld || self._heldForFocus);
                 this.__vibeosCloseHeld = true;
+                self._heldUntil = GLib.get_monotonic_time() + CLOSE_HELD_MAX_MS * 1000;
                 self._closeLater(CLOSE_HELD_MAX_MS);
                 return undefined;
             }
@@ -210,23 +220,47 @@ export class TouchFocusKeyboard {
         GLib.Source.set_name_by_id(this._closeId, '[Atoll] keyboard close after the lift');
     }
 
+    // the next finger is down before the close for the last one came: it waits for that one too, but no longer than the
+    // first would have made it
+    _holdAgain() {
+        if (this._closeId && Main.keyboard._keyboard?.__vibeosCloseHeld)
+            this._closeLater(Math.max(0, Math.round((this._heldUntil - GLib.get_monotonic_time()) / 1000)));
+    }
+
+    // The stage has the touch with the next frame, the app has it now. Only the finger that comes down is taken here: its
+    // lift stays the stage's, which does not see it once a gesture has the touch, and with a grab (a dialog of the shell)
+    // no app gets the touch and the stage may not see either of the two.
+    _onArrival(event) {
+        if (event.type() === Clutter.EventType.TOUCH_BEGIN && !global.stage.get_grab_actor()) {
+            this._arrived.add(event.get_event_sequence().get_slot());
+            this._onDown(event);
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onDown(event) {
+        // a finger alone may tap, and not on the keyboard: its hide chevron puts it away on the lift, the window
+        // grows back under the spot, and the terminal check found the tap on the terminal and opened the
+        // keyboard again (owner, 11-21)
+        const [x, y] = event.get_coords();
+        const actor = global.stage.get_event_actor(event);
+        const onKeys = !!actor && Main.layoutManager.keyboardBox.contains(actor);
+        this._tap = this._touches === 0 && !onKeys
+            ? {x, y, time: event.get_time(), focus: this._field()} : null;
+        this._touches++;
+        this._holdAgain();
+        this._watchSwipe();
+        this._stop();
+        if (Main.inputMethod.currentFocus === null)
+            this._caret = null;
+        this._hadField = this._field() !== null;
+    }
+
     _onEvent(event) {
         const type = event.type();
         if (type === Clutter.EventType.TOUCH_BEGIN) {
-            // a finger alone may tap, and not on the keyboard: its hide chevron puts it away on the lift, the window
-            // grows back under the spot, and the terminal check found the tap on the terminal and opened the
-            // keyboard again (owner, 11-21)
-            const [x, y] = event.get_coords();
-            const actor = global.stage.get_event_actor(event);
-            const onKeys = !!actor && Main.layoutManager.keyboardBox.contains(actor);
-            this._tap = this._touches === 0 && !onKeys
-                ? {x, y, time: event.get_time(), focus: this._field()} : null;
-            this._touches++;
-            this._watchSwipe();
-            this._stop();
-            if (Main.inputMethod.currentFocus === null)
-                this._caret = null;
-            this._hadField = this._field() !== null;
+            if (!this._arrived.delete(event.get_event_sequence().get_slot()))
+                this._onDown(event);
         } else if (type === Clutter.EventType.TOUCH_UPDATE) {
             if (this._tap && this._moved(this._tap, event))
                 this._tap = null;
@@ -328,6 +362,7 @@ export class TouchFocusKeyboard {
         if (current === this)
             current = null;
         this._stop();
+        Clutter.Event.remove_filter(this._filterId);
         global.stage.disconnectObject(this);
         this._swipe?.disconnectObject(this);
         this._swipe = null;
