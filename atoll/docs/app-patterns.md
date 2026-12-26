@@ -71,9 +71,9 @@ their forks have now, which may be ahead of the packages. What is built from whi
 | Calendar | yes | yes | Today, New Event | button at the top, full width | none | undo |
 | Weather | yes | yes | refresh, dots, places | in the sheet, top | left | undo |
 | Maps | yes, at the bottom | 44 to 54 px | search 54 px, actions 44 px | bottom | ? | ? |
-| Web | yes, at the bottom | close 34 px | address, 5 icons; hides on scrolling | bottom | ? | ? |
+| Web | yes, at the bottom | yes | address, 5 icons; hides on scrolling | bottom | ? | ? |
 | Software | yes | yes | 4 tabs | a tab, entry on top | none seen | ? |
-| Files | yes, in the sidebar | yes; the path 34 px | 6 icons | top, replaces the path | none seen | undo |
+| Files | yes, in the sidebar | yes, the path too | 6 icons | top, replaces the path | none seen | undo |
 | Console | yes, at the bottom | 48 px | header bar | button at the bottom, entry on top | - | - |
 | Settings | yes | yes, also in dialogs; three printer dialogs, the mouse test and the one for global shortcuts 34 px | search | bottom | none seen | ? |
 | Camera | popover, 44 px rows | yes; the modes 34 px | shutter 64 px, others 44 to 48 px | - | between the modes | undo |
@@ -114,7 +114,7 @@ Seen in the container, sorted by how much they are in the way.
 | B9 | Not translated: "Close" in Calendar's event sheet. "Search shortcuts", seen in Web, is libadwaita's window for shortcuts, which a narrow window no longer offers | Calendar | small |
 | B10 | Files: pulling down with a finger draws a selection rectangle. Since atoll-os/nautilus#7 it scrolls | Files | done, once it is built |
 | B11 | A text cursor in the contact's name, sometimes in the event's title. Contacts: fixed in atoll-os/gnome-contacts#9 | Contacts, Calendar | Contacts done, once it is built; Calendar small |
-| B12 | Cut at normal size: the path in Files. Calendar has "Dez 2026" now, Software "Updates" | Files | small |
+| B12 | Cut at normal size: the path in Files, which begins with a whole name since atoll-os/nautilus#9. Calendar has "Dez 2026" now, Software "Updates" | Files | done, once it is built |
 | B13 | The shell's top bar at 150 % text: the clock and the accessibility icon lay on each other when several dots for workspaces were shown. Fixed in atoll-os/gnome-shell-mobile#45 | shell | done, once it is built |
 
 ## Deviations
@@ -124,7 +124,7 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 | Rule | What differs | Take it from | Where to change it | Effort |
 | --- | --- | --- | --- | --- |
 | 1 | Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Camera, Loupe and Papers keep the popover, with larger rows and no shortcuts; Loupe's still has the "Keyboard Shortcuts" entry. Maps still has the "Keyboard Shortcuts" entry | Files, Web, Settings | Maps: leave the entry out. The others have no Priel: the style of Papers' second patch | small |
-| 2 | Header buttons of 34 px in the apps without a fork or patch, in the dialogs of Software, and in five dialogs of Settings that are windows of their own: three of the printers (`PpNewPrinterDialog`, `PpOptionsDialog`, `PpPPDSelectionDialog`), the mouse test and the one for global shortcuts | Clocks, Calendar, Weather, Files; for dialogs Settings | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calls, Contacts, Settings and Software use it. A dialog needs the class itself: Settings' window gives it to every `AdwDialog` open in it, since atoll-os/gnome-control-center#21. Open: turn the three printer dialogs into `AdwDialog`, then they get it by themselves | small |
+| 2 | Header buttons of 34 px in the apps without a fork or patch, in the dialogs of Software, and in five dialogs of Settings that are windows of their own: three of the printers (`PpNewPrinterDialog`, `PpOptionsDialog`, `PpPPDSelectionDialog`), the mouse test and the one for global shortcuts | Clocks, Calendar, Weather, Files; for dialogs Settings | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calendar, Calls, Clocks, Contacts, Files, Settings, Software and Web use it. It does not reach a button in the middle of the bar or a bar of actions ([priel#59](https://github.com/atoll-os/priel/issues/59)): Files and Calendar have a rule of their own there, and Web takes it back for the bar with the address. In a `.ui` file the breakpoint that takes the class away comes after the widget that has it ([priel#60](https://github.com/atoll-os/priel/issues/60)). A dialog needs the class itself: Settings' window gives it to every `AdwDialog` open in it, since atoll-os/gnome-control-center#21. Open: turn the three printer dialogs into `AdwDialog`, then they get it by themselves | small |
 | 4 | Four places for the search | Contacts, Maps, Web, Settings | Software and Files may stay | - |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details have a title since atoll-os/calls#21; Maps' place drops one of the two | small |
@@ -146,10 +146,10 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Contacts | `atoll-51` 3c10f06c | 51.0-1+b1+atoll4 |
 | Calendar | `atoll-51` 666f6891 | 51.0-1+b1+atoll4 |
 | Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
-| Files | `atoll-51` 967244dc | 51.0.1-3+atoll4 |
+| Files | `atoll-51` fb3c4e14 | 51.0.1-3+atoll5 |
 | Weather | `atoll-50` f32171f8 | 50.0-3+atoll4 |
 | Console | `atoll-51` 5755803f, with Priel from now on | 51.0-2+atoll2 |
-| Web | `atoll-51` 5847d354 | 51.3-1+atoll6 |
+| Web | `atoll-51` b63833a6 | 51.3-1+atoll7 |
 | Camera | `atoll-51` 98354e84 | 51.0-2+atoll3 |
 | Settings | `atoll-51` f6582649 | 51.1-2+atoll10 |
 | Software | `atoll-51` 2572608d | 51.1-1+next202612261025 |
@@ -159,7 +159,7 @@ As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
 `+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Console needs Priel 0.0.8,
-Calendar, Calls, Clocks, Contacts, Settings and Software 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
+Calendar, Calls, Clocks, Contacts, Files, Settings, Software and Web 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
 `+atoll20`.
 
 ## How this was looked at
