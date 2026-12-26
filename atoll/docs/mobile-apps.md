@@ -24,11 +24,11 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 | 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll11 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
 | 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll10 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
 | 3 | Calendar | high | medium | Built in 51.0-1+b1+atoll5 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
-| 4 | Weather | medium | small | Built in 50.0-3+atoll4 (`atoll/weather`) |
+| 4 | Weather | medium | small | Built in 50.0-3+atoll5 (`atoll/weather`) |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, handles for selected text |
-| 6 | Maps | high in a car | large | Built in 51.2-1+atoll3 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
+| 6 | Maps | high in a car | large | Built in 51.2-1+atoll4 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
-| 8 | Console | medium | medium | Built in 51.0-2+atoll2 (`atoll/console`): scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
+| 8 | Console | medium | medium | Built in 51.0-2+atoll3 (`atoll/console`): scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
 | - | Text Editor | - | - | Patched to fit (`patches/gnome-text-editor`). Upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
 | - | Papers | medium | small | Patched: search, page number and zoom at the bottom (`patches/papers`) |

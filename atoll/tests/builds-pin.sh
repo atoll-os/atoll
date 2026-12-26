@@ -31,7 +31,7 @@ CO=51.0-1+b1+atoll5
 EP=51.3-1+atoll7
 NA=51.0.1-3+atoll5
 VT=0.84.3-2+atoll1
-KG=51.0-2+atoll2
+KG=51.0-2+atoll3
 PG=51.0-2+atoll2
 WK=2.54.5-1
 NEO=2.54.3-1+neo6
@@ -56,12 +56,12 @@ repo debian Debian nautilus=51.0.1-3+b1 nautilus-data=51.0.1-4 libnautilus-exten
 repo debian Debian libvte-2.91-gtk4-0=0.84.3-2+b1 libvte-2.91-gtk4-0=0.84.4-1
 repo debian Debian gnome-console=51.0-2+b1
 # the forks whose version has nothing special: Debian's next rebuild (+b1), or its next version for Architecture: all
-FORKS="gnome-clocks=51.0-1+atoll10=51.0-1+b1 gnome-weather=50.0-3+atoll4=50.0-4 gnome-maps=51.2-1+atoll3=51.2-1+b1
+FORKS="gnome-clocks=51.0-1+atoll10=51.0-1+b1 gnome-weather=50.0-3+atoll5=50.0-4 gnome-maps=51.2-1+atoll4=51.2-1+b1
 	loupe=51.2-1+atoll2=51.2-1+b1 gnome-text-editor=51.0-1+atoll1=51.1-1 papers=51.1-2+atoll2=51.1-2+b1
 	papers-common=51.1-2+atoll2=51.1-3 libppsdocument-4.0-6=51.1-2+atoll2=51.1-2+b1 libppsview-4.0-5=51.1-2+atoll2=51.1-2+b1
-	gnome-software=51.1-1+next202612261413=51.1-2
-	gnome-control-center=1:51.1-2+atoll10=1:51.1-2+b1
-	gnome-control-center-data=1:51.1-2+atoll10=1:51.1-3"
+	gnome-software=51.1-1+next202612262219=51.1-2
+	gnome-control-center=1:51.1-2+atoll11=1:51.1-2+b1
+	gnome-control-center-data=1:51.1-2+atoll11=1:51.1-3"
 FORKS="$FORKS gnome-snapshot=51.0-2+atoll4=51.0-2+b1
 	gnome-calculator=1:51.1-1+atoll1=1:51.1-1+b1 gnome-sound-recorder=43~beta-6+atoll1=43~beta-7"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
