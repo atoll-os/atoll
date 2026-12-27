@@ -52,6 +52,7 @@ shell-atoll/privacy.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/privacyindicator.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/proximity.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/wakescreen.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/ringscreen.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/accelerators.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/screenshotchord.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/screenshotchordkeys.js usr/share/gnome-shell/extensions/shell@atoll
