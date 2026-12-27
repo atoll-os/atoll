@@ -157,7 +157,7 @@ As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Weather | `atoll-50` d7e9562e | 50.0-3+atoll5 |
 | Console | `atoll-51` 2ece199a | 51.0-2+atoll4 |
 | Web | `atoll-51` 88ffe5cf | 51.3-1+atoll7 |
-| Camera | `atoll-51` bb38ab68 | 51.0-2+atoll4 |
+| Camera | `atoll-51` 788f193b | 51.0-2+atoll5 |
 | Settings | `atoll-51` 4fd6a727 | 51.1-2+atoll11 |
 | Software | `atoll-51` be5e935f | 51.1-1+next202612262219 |
 | Loupe | `patches/loupe/51.2-1+atoll2` | 51.2-1+atoll2 |

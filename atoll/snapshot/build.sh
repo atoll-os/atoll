@@ -9,10 +9,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/snapshot.git
-COMMIT=bb38ab6823a98bd9fa3e5aaf833fc50d9be0a4ff
+COMMIT=788f193beb76117c1f2218b6a294c5a377925cde
 DEBIAN=51.0-2
 DEBIAN_SHA=6452eb1045d7476945553ba41d7fecc6833134e879d42632f431b2604e866bdd
-VERSION=51.0-2+atoll4
+VERSION=51.0-2+atoll5
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
@@ -76,7 +76,8 @@ grep -q '^Breaks: atoll-phone (<< 0.1.40)$' debian/control || { echo "Debian's c
 	printf 'gnome-snapshot (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Camera for a phone (atoll-os/snapshot, PATCHES.md).\n'
 	printf '  * Photos and videos are upright however the phone is held.\n'
-	printf '  * Zoom with two fingers, in the viewfinder and in pictures.\n'
+	printf '  * Zoom with two fingers, in the viewfinder, while recording and in pictures.\n'
+	printf '  * Several lenses at the back are one camera, where the device says which is which.\n'
 	printf '  * Share and delete at the bottom of the gallery; a deletion can be undone.\n'
 	printf '  * Swipe between photo, video and QR code.\n'
 	printf '  * The camera is off behind the lock screen and the gallery.\n'
@@ -87,8 +88,14 @@ grep -q '^Breaks: atoll-phone (<< 0.1.40)$' debian/control || { echo "Debian's c
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
 
-# build dependencies from Debian's control file
-apt-get build-dep -y -qq --no-install-recommends ./
+# build dependencies from Debian's control file. sid can lack one for days, while a new version of a crate waits for the
+# crates that use it (rust-itertools 0.15 and rust-bindgen, 2026-12-26). testing still has the old one: apt takes a package
+# from there only where sid's does not fit
+echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian testing main' \
+	> /etc/apt/sources.list.d/testing.list
+printf 'Package: *\nPin: release a=testing\nPin-Priority: 100\n' > /etc/apt/preferences.d/testing
+apt-get update -qq
+apt-get build-dep -y -qq --no-install-recommends --no-strict-pinning ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
 dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || {
