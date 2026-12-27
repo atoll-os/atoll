@@ -15,6 +15,7 @@
 #     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at that version or a newer build of Atoll's, and not held
 #   - no WebKitGTK or mutter of VibeOS's (+neoN, +gpN): Debian's, which get the security fixes
 #   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
+#   - none of VibeOS's replaced apps (replaced.atoll); its Calendar (the reminders) and Messaging are there
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
 #     session asks for one before its lock screen takes the password the image carries
@@ -74,6 +75,12 @@ vib=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev} ${Packa
 if [ -z "$vib" ]; then ok "WebKitGTK and mutter are Debian's, no +neo or +gp build of VibeOS's"; else fail "VibeOS's builds are installed: $vib"; fi
 for p in $(sed 's/#.*//' "$here/left-out.atoll"); do
 	case "$(status "$p")" in ""|un*) ok "$p is not in the image" ;; *) fail "$p is in the image (left-out.atoll)" ;; esac
+done
+for p in $(sed 's/#.*//' "$here/replaced.atoll"); do
+	case "$(status "$p")" in ""|un*|rc*) ok "$p is not in the image" ;; *) fail "$p is in the image (replaced.atoll)" ;; esac
+done
+for p in vibeos-calendar vibeos-messaging; do
+	if [ "$(status "$p")" = "ii " ]; then ok "$p is there"; else fail "$p is missing"; fi
 done
 if [ "$(status vibeos-mobile-shell)" = "ii " ]; then fail "vibeos-mobile-shell is still installed"; else ok "vibeos-mobile-shell is not installed"; fi
 if [ "$(status gnome-software-plugin-deb)" = "ii " ]; then fail "gnome-software-plugin-deb is installed"; else ok "gnome-software-plugin-deb is not installed"; fi
