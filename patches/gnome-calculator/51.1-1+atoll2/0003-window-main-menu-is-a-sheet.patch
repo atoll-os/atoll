@@ -1,0 +1,185 @@
+Description: window: the main menu is a sheet in a small window
+ A popover beside its button does not fit a phone: a finger cannot scroll it, and
+ its rows are low. In a narrow or low window the menu button now opens the same
+ menu as a bottom sheet, with a row for each entry. It is made from the menu model
+ when it opens, so there is one list of entries. The entry for the keyboard
+ shortcuts is left out there.
+ Wide windows keep the popover.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/math-menu-sheet.vala b/src/math-menu-sheet.vala
+new file mode 100644
+index 0000000..e8fd8cb
+--- /dev/null
++++ b/src/math-menu-sheet.vala
+@@ -0,0 +1,124 @@
++/*
++ * Copyright (C) 2026 The Atoll authors
++ *
++ * This program is free software: you can redistribute it and/or modify it under
++ * the terms of the GNU General Public License as published by the Free Software
++ * Foundation, either version 3 of the License, or (at your option) any later
++ * version. See http://www.gnu.org/copyleft/gpl.html the full text of the
++ * license.
++ */
++
++/* The menu of a button as a bottom sheet, for windows too small for a popover */
++public class MathMenuSheet : Adw.Dialog
++{
++    private Gtk.MenuButton button;
++    private Gtk.Box box;
++    private string? chosen_action = null;
++    private Variant? chosen_target = null;
++
++    public MathMenuSheet (Gtk.MenuButton button, MenuModel model)
++    {
++        this.button = button;
++        title = button.tooltip_text;
++        presentation_mode = Adw.DialogPresentationMode.BOTTOM_SHEET;
++        content_width = 360;
++
++        box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
++        box.margin_top = 6;
++        box.margin_bottom = 24;
++        box.margin_start = 12;
++        box.margin_end = 12;
++        append_section (model, null);
++
++        var scrolled = new Gtk.ScrolledWindow ();
++        scrolled.hscrollbar_policy = Gtk.PolicyType.NEVER;
++        scrolled.propagate_natural_height = true;
++        scrolled.child = box;
++
++        var view = new Adw.ToolbarView ();
++        view.add_top_bar (new Adw.HeaderBar ());
++        view.content = scrolled;
++        child = view;
++
++        closed.connect (closed_cb);
++    }
++
++    private void append_section (MenuModel model, string? title)
++    {
++        var group = new Adw.PreferencesGroup ();
++        group.visible = false;
++        if (title != null)
++            group.title = title;
++        box.append (group);
++
++        for (var i = 0; i < model.get_n_items (); i++)
++        {
++            string? label = null, action = null, hidden_when = null;
++            model.get_item_attribute (i, Menu.ATTRIBUTE_LABEL, "s", out label);
++
++            var section = model.get_item_link (i, Menu.LINK_SECTION);
++            if (section != null)
++            {
++                append_section (section, label);
++                continue;
++            }
++
++            model.get_item_attribute (i, Menu.ATTRIBUTE_ACTION, "s", out action);
++            model.get_item_attribute (i, "hidden-when", "s", out hidden_when);
++            /* Nothing to press them on where the menu is a sheet */
++            if (action == "app.shortcuts")
++                continue;
++
++            var row = create_row (label, action, model.get_item_attribute_value (i, Menu.ATTRIBUTE_TARGET, null),
++                                  hidden_when == "action-disabled");
++            group.add (row);
++            if (row.visible)
++                group.visible = true;
++            row.notify["visible"].connect (() => {
++                if (row.visible)
++                    group.visible = true;
++            });
++        }
++    }
++
++    private Adw.ActionRow create_row (string label, string action, Variant? target, bool hide_disabled)
++    {
++        var row = new Adw.ActionRow ();
++        row.use_markup = false;
++        row.use_underline = true;
++        row.title = label;
++        row.activatable = true;
++
++        /* An item with a target is a choice, and the button shows whether it is the current one.
++           With any other it is not seen, it only knows whether the action is enabled. */
++        var probe = new Gtk.CheckButton ();
++        probe.action_name = action;
++        probe.action_target = target;
++        probe.visible = target != null;
++        probe.can_target = false;
++        probe.can_focus = false;
++        probe.update_relation (Gtk.AccessibleRelation.LABELLED_BY, row, null, -1);
++        if (target != null)
++            row.add_prefix (probe);
++        else
++            row.add_suffix (probe);
++        probe.bind_property ("sensitive", row, "sensitive", BindingFlags.SYNC_CREATE);
++        if (hide_disabled)
++            probe.bind_property ("sensitive", row, "visible", BindingFlags.SYNC_CREATE);
++
++        row.activated.connect (() => {
++            chosen_action = action;
++            chosen_target = target;
++            close ();
++        });
++        return row;
++    }
++
++    private void closed_cb ()
++    {
++        button.popdown ();
++        /* Only now: closing gives the focus back, and the action may move it */
++        if (chosen_action != null)
++            button.activate_action_variant (chosen_action, chosen_target);
++    }
++}
+diff --git a/src/math-window.vala b/src/math-window.vala
+index 0ab21ab..dc2c12b 100644
+--- a/src/math-window.vala
++++ b/src/math-window.vala
+@@ -33,6 +33,10 @@ public class MathWindow : Adw.ApplicationWindow
+     [GtkChild]
+     private unowned Gtk.MenuButton menu_button;
+     [GtkChild]
++    private unowned Gtk.MenuButton primary_menu_button;
++    [GtkChild]
++    private unowned Adw.ToolbarView toolbar_view;
++    [GtkChild]
+     private unowned Gtk.Button undo_button;
+     [GtkChild]
+     private unowned Gtk.Button redo_button;
+@@ -71,6 +75,17 @@ public class MathWindow : Adw.ApplicationWindow
+     construct
+     {
+         notify["equation"].connect (construct_finish);
++        var primary_menu = primary_menu_button.menu_model;
++        primary_menu_button.set_create_popup_func ((button) => {
++            /* A popover does not fit there, as on a phone */
++            if (toolbar_view.name == "narrow" || get_height () < 400)
++            {
++                button.menu_model = null;
++                new MathMenuSheet (button, primary_menu).present (this);
++            }
++            else if (button.menu_model == null)
++                button.menu_model = primary_menu;
++        });
+         close_request.connect (on_close_request);
+         Idle.add (() => { restore_history_tape (); return Source.REMOVE; });
+     }
+diff --git a/src/meson.build b/src/meson.build
+index a0b142b..f3043d5 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -9,6 +9,7 @@ gnome_calculator_vala_sources = [
+   'math-buttons.vala',
+   'math-converter.vala',
+   'math-display.vala',
++  'math-menu-sheet.vala',
+   'math-preferences.vala',
+   'math-popover.vala',
+   'math-function-popover.vala',

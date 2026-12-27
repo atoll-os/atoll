@@ -55,7 +55,14 @@ cp "$pdir"/*.patch debian/patches/
 cat "$pdir/series" >> debian/patches/series
 DEBEMAIL='Pascal Garber <pascal@artandcode.studio>' DEBFULLNAME='Pascal Garber' \
 	dch -v "$bver" -D unstable "Atoll: Debian's $dver with patches/$4 of the source tree" > /dev/null 2>&1
-mk-build-deps -i -r -t 'apt-get -y -qq --no-install-recommends' debian/control > "$work/deps.log" 2>&1 ||
+# sid can lack a build dependency for days, while a new version of a crate waits for the crates that use it (rust-itertools
+# 0.15 and rust-bindgen, 2026-12-26). testing still has the old one: apt takes a package from there only where sid's does
+# not fit
+echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian testing main' \
+	> /etc/apt/sources.list.d/testing.list
+printf 'Package: *\nPin: release a=testing\nPin-Priority: 100\n' > /etc/apt/preferences.d/testing
+apt-get update -qq
+mk-build-deps -i -r -t 'apt-get -y -qq --no-install-recommends --no-strict-pinning' debian/control > "$work/deps.log" 2>&1 ||
 	{ tail -30 "$work/deps.log"; exit 1; }
 
 # source and binaries: the patched source package is what the licences ask to be published

@@ -1,0 +1,517 @@
+Description: window: the main menu is a sheet in a small window
+ A popover beside its button does not fit a phone: a finger cannot scroll it, and
+ its rows are low. In a narrow or low window the menu button now opens the same
+ menu as a bottom sheet, with a row for each entry. It is made from the menu model
+ when it opens, so there is one list of entries. The entry for the keyboard
+ shortcuts is left out there.
+ The style and the zoom are rows of the sheet and leave it open.
+ Wide windows keep the popover.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/editor-menu-sheet-private.h b/src/editor-menu-sheet-private.h
+new file mode 100644
+index 0000000..062cc38
+--- /dev/null
++++ b/src/editor-menu-sheet-private.h
+@@ -0,0 +1,38 @@
++/* editor-menu-sheet-private.h
++ *
++ * Copyright 2026 The Atoll authors
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#pragma once
++
++#include <adwaita.h>
++
++G_BEGIN_DECLS
++
++#define EDITOR_TYPE_MENU_SHEET (editor_menu_sheet_get_type())
++
++G_DECLARE_FINAL_TYPE (EditorMenuSheet, editor_menu_sheet, EDITOR, MENU_SHEET, AdwDialog)
++
++EditorMenuSheet *_editor_menu_sheet_new       (GtkMenuButton   *button);
++void             _editor_menu_sheet_add_child (EditorMenuSheet *self,
++                                               GtkWidget       *child,
++                                               const char      *id);
++void             _editor_menu_sheet_set_menu  (EditorMenuSheet *self,
++                                               GMenuModel      *menu);
++
++G_END_DECLS
+diff --git a/src/editor-menu-sheet.c b/src/editor-menu-sheet.c
+new file mode 100644
+index 0000000..d820997
+--- /dev/null
++++ b/src/editor-menu-sheet.c
+@@ -0,0 +1,243 @@
++/* editor-menu-sheet.c
++ *
++ * Copyright 2026 The Atoll authors
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#define G_LOG_DOMAIN "editor-menu-sheet"
++
++#include "config.h"
++
++#include "editor-menu-sheet-private.h"
++
++/* The menu of a button as a bottom sheet, for windows too small for a popover. */
++struct _EditorMenuSheet
++{
++  AdwDialog      parent_instance;
++
++  GtkMenuButton *button;
++  GtkBox        *box;
++  GHashTable    *children;
++
++  char          *chosen_action;
++  GVariant      *chosen_target;
++};
++
++G_DEFINE_FINAL_TYPE (EditorMenuSheet, editor_menu_sheet, ADW_TYPE_DIALOG)
++
++static void
++row_activated_cb (EditorMenuSheet *self,
++                  AdwActionRow    *row)
++{
++  g_set_str (&self->chosen_action, g_object_get_data (G_OBJECT (row), "ACTION"));
++  g_clear_pointer (&self->chosen_target, g_variant_unref);
++  if (g_object_get_data (G_OBJECT (row), "TARGET"))
++    self->chosen_target = g_variant_ref (g_object_get_data (G_OBJECT (row), "TARGET"));
++
++  adw_dialog_close (ADW_DIALOG (self));
++}
++
++static GtkWidget *
++create_row (EditorMenuSheet *self,
++            GMenuModel      *model,
++            int              position)
++{
++  g_autoptr(GVariant) target = NULL;
++  g_autofree char *custom = NULL;
++  g_autofree char *label = NULL;
++  g_autofree char *action = NULL;
++  g_autofree char *hidden_when = NULL;
++  GtkWidget *row;
++  GtkWidget *probe;
++
++  if (g_menu_model_get_item_attribute (model, position, "custom", "s", &custom))
++    return g_object_new (GTK_TYPE_LIST_BOX_ROW,
++                         "activatable", FALSE,
++                         "focusable", FALSE,
++                         "child", g_hash_table_lookup (self->children, custom),
++                         NULL);
++
++  g_menu_model_get_item_attribute (model, position, G_MENU_ATTRIBUTE_LABEL, "s", &label);
++  g_menu_model_get_item_attribute (model, position, G_MENU_ATTRIBUTE_ACTION, "s", &action);
++  g_menu_model_get_item_attribute (model, position, "hidden-when", "s", &hidden_when);
++  target = g_menu_model_get_item_attribute_value (model, position, G_MENU_ATTRIBUTE_TARGET, NULL);
++
++  /* Nothing to press them on where the menu is a sheet */
++  if (g_strcmp0 (action, "app.shortcuts") == 0)
++    return NULL;
++
++  row = adw_action_row_new ();
++  adw_preferences_row_set_use_markup (ADW_PREFERENCES_ROW (row), FALSE);
++  adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
++  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), label);
++  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), TRUE);
++
++  /* Never seen, it only knows whether the action is enabled */
++  probe = gtk_button_new ();
++  gtk_widget_set_visible (probe, FALSE);
++  gtk_actionable_set_action_target_value (GTK_ACTIONABLE (probe), target);
++  gtk_actionable_set_action_name (GTK_ACTIONABLE (probe), action);
++  adw_action_row_add_suffix (ADW_ACTION_ROW (row), probe);
++  g_object_bind_property (probe, "sensitive", row, "sensitive", G_BINDING_SYNC_CREATE);
++  if (g_strcmp0 (hidden_when, "action-disabled") == 0)
++    g_object_bind_property (probe, "sensitive", row, "visible", G_BINDING_SYNC_CREATE);
++
++  g_object_set_data_full (G_OBJECT (row), "ACTION", g_steal_pointer (&action), g_free);
++  if (target != NULL)
++    g_object_set_data_full (G_OBJECT (row),
++                            "TARGET",
++                            g_steal_pointer (&target),
++                            (GDestroyNotify) g_variant_unref);
++  g_signal_connect_object (row,
++                           "activated",
++                           G_CALLBACK (row_activated_cb),
++                           self,
++                           G_CONNECT_SWAPPED);
++
++  return row;
++}
++
++static void
++append_section (EditorMenuSheet *self,
++                GMenuModel      *model)
++{
++  GtkWidget *group = NULL;
++  int n_items = g_menu_model_get_n_items (model);
++
++  for (int i = 0; i < n_items; i++)
++    {
++      g_autoptr(GMenuModel) section = g_menu_model_get_item_link (model, i, G_MENU_LINK_SECTION);
++      GtkWidget *row;
++
++      if (section != NULL)
++        append_section (self, section);
++      else if ((row = create_row (self, model, i)))
++        {
++          if (group == NULL)
++            {
++              group = adw_preferences_group_new ();
++              gtk_box_append (self->box, group);
++            }
++          adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
++        }
++    }
++}
++
++static void
++editor_menu_sheet_closed (AdwDialog *dialog)
++{
++  EditorMenuSheet *self = EDITOR_MENU_SHEET (dialog);
++
++  gtk_menu_button_popdown (self->button);
++
++  /* Only now: closing gives the focus back, and the action may move it */
++  if (self->chosen_action != NULL)
++    gtk_widget_activate_action_variant (GTK_WIDGET (self->button),
++                                        self->chosen_action,
++                                        self->chosen_target);
++}
++
++static void
++editor_menu_sheet_dispose (GObject *object)
++{
++  EditorMenuSheet *self = EDITOR_MENU_SHEET (object);
++
++  g_clear_object (&self->button);
++  g_clear_pointer (&self->children, g_hash_table_unref);
++  g_clear_pointer (&self->chosen_action, g_free);
++  g_clear_pointer (&self->chosen_target, g_variant_unref);
++
++  G_OBJECT_CLASS (editor_menu_sheet_parent_class)->dispose (object);
++}
++
++static void
++editor_menu_sheet_class_init (EditorMenuSheetClass *klass)
++{
++  GObjectClass *object_class = G_OBJECT_CLASS (klass);
++  AdwDialogClass *dialog_class = ADW_DIALOG_CLASS (klass);
++
++  object_class->dispose = editor_menu_sheet_dispose;
++  dialog_class->closed = editor_menu_sheet_closed;
++}
++
++static void
++editor_menu_sheet_init (EditorMenuSheet *self)
++{
++  GtkWidget *scroller;
++  GtkWidget *view;
++
++  self->children = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
++
++  self->box = g_object_new (GTK_TYPE_BOX,
++                            "orientation", GTK_ORIENTATION_VERTICAL,
++                            "spacing", 12,
++                            "margin-top", 6,
++                            "margin-bottom", 24,
++                            "margin-start", 12,
++                            "margin-end", 12,
++                            NULL);
++  scroller = g_object_new (GTK_TYPE_SCROLLED_WINDOW,
++                           "hscrollbar-policy", GTK_POLICY_NEVER,
++                           "propagate-natural-height", TRUE,
++                           "child", self->box,
++                           NULL);
++  view = adw_toolbar_view_new ();
++  adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (view), adw_header_bar_new ());
++  adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (view), scroller);
++
++  adw_dialog_set_presentation_mode (ADW_DIALOG (self), ADW_DIALOG_BOTTOM_SHEET);
++  adw_dialog_set_content_width (ADW_DIALOG (self), 360);
++  adw_dialog_set_child (ADW_DIALOG (self), view);
++}
++
++EditorMenuSheet *
++_editor_menu_sheet_new (GtkMenuButton *button)
++{
++  EditorMenuSheet *self;
++
++  g_return_val_if_fail (GTK_IS_MENU_BUTTON (button), NULL);
++
++  self = g_object_new (EDITOR_TYPE_MENU_SHEET,
++                       "title", gtk_widget_get_tooltip_text (GTK_WIDGET (button)),
++                       NULL);
++  self->button = g_object_ref (button);
++
++  return self;
++}
++
++/* The widget for the items of the menu whose attribute "custom" is ID.
++ * To call before _editor_menu_sheet_set_menu(). */
++void
++_editor_menu_sheet_add_child (EditorMenuSheet *self,
++                              GtkWidget       *child,
++                              const char      *id)
++{
++  g_return_if_fail (EDITOR_IS_MENU_SHEET (self));
++  g_return_if_fail (GTK_IS_WIDGET (child));
++
++  g_hash_table_insert (self->children, g_strdup (id), g_object_ref_sink (child));
++}
++
++void
++_editor_menu_sheet_set_menu (EditorMenuSheet *self,
++                             GMenuModel      *menu)
++{
++  g_return_if_fail (EDITOR_IS_MENU_SHEET (self));
++  g_return_if_fail (G_IS_MENU_MODEL (menu));
++
++  append_section (self, menu);
++}
+diff --git a/src/editor-window-private.h b/src/editor-window-private.h
+index d9d48cc..5d09756 100644
+--- a/src/editor-window-private.h
++++ b/src/editor-window-private.h
+@@ -47,6 +47,7 @@ struct _EditorWindow
+   GtkImage             *indicator;
+   EditorOpenPopover    *open_menu_popover;
+   GtkStack             *stack;
++  AdwMultiLayoutView   *multi_layout;
+   GtkMenuButton        *open_menu_button;
+   GtkMenuButton        *primary_menu;
+   GtkMenuButton        *options_menu;
+@@ -65,6 +66,7 @@ struct _EditorWindow
+   GSignalGroup         *page_signals;
+   GSettings            *settings;
+   GArray               *closed_items;
++  GtkPopoverMenu       *primary_popover;
+ 
+   /* Used to update "Document Type: Markdown" */
+   GMenuModel           *doc_type_menu;
+diff --git a/src/editor-window.c b/src/editor-window.c
+index 9e313db..f24316d 100644
+--- a/src/editor-window.c
++++ b/src/editor-window.c
+@@ -26,6 +26,7 @@
+ 
+ #include "editor-application.h"
+ #include "editor-document.h"
++#include "editor-menu-sheet-private.h"
+ #include "editor-open-popover-private.h"
+ #include "editor-page-private.h"
+ #include "editor-properties-panel.h"
+@@ -377,35 +378,13 @@ notify_decoration_layout_cb (EditorWindow *self,
+     adw_tab_bar_set_inverted (self->tab_bar, inverted);
+ }
+ 
+-static void
+-editor_window_constructed (GObject *object)
++static GtkWidget *
++create_zoom_controls (GtkWidget **zoom_label)
+ {
+-  EditorWindow *self = (EditorWindow *)object;
+-  EditorSession *session;
+-  GtkPopover *popover;
+   GtkWidget *zoom_box;
+   GtkWidget *zoom_out;
+   GtkWidget *zoom_in;
+-  GtkSettings *gtk_settings;
+-
+-  g_assert (EDITOR_IS_WINDOW (self));
+-
+-  G_OBJECT_CLASS (editor_window_parent_class)->constructed (object);
+-
+-  session = editor_application_get_session (EDITOR_APPLICATION_DEFAULT);
+ 
+-  /* Set the recents list for the open popover */
+-  g_object_bind_property (session, "recents",
+-                          self->open_menu_popover, "model",
+-                          G_BINDING_SYNC_CREATE);
+-
+-  /* The primary menu has some custom widgets added to it */
+-  popover = gtk_menu_button_get_popover (self->primary_menu);
+-  gtk_popover_menu_add_child (GTK_POPOVER_MENU (popover),
+-                              _editor_theme_selector_new (),
+-                              "theme");
+-
+-  /* Add zoom controls */
+   zoom_box = g_object_new (GTK_TYPE_BOX,
+                            "spacing", 12,
+                            "margin-start", 18,
+@@ -437,20 +416,90 @@ editor_window_constructed (GObject *object)
+   gtk_accessible_update_property (GTK_ACCESSIBLE (zoom_out),
+                                   GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                   _("Zoom out"), -1);
+-  self->zoom_label = g_object_new (GTK_TYPE_BUTTON,
+-                                   "css-classes", (const char * const[]) {"flat", "pill", NULL},
+-                                   "action-name", "page.zoom-one",
+-                                   "hexpand", TRUE,
+-                                   "tooltip-text", _("Reset Zoom"),
+-                                   "label", "100%",
+-                                   NULL);
++  *zoom_label = g_object_new (GTK_TYPE_BUTTON,
++                              "css-classes", (const char * const[]) {"flat", "pill", NULL},
++                              "action-name", "page.zoom-one",
++                              "hexpand", TRUE,
++                              "tooltip-text", _("Reset Zoom"),
++                              "label", "100%",
++                              NULL);
+ 
+-  g_binding_group_bind (self->page_bindings, "zoom-label", self->zoom_label, "label", 0);
+   gtk_box_append (GTK_BOX (zoom_box), zoom_out);
+-  gtk_box_append (GTK_BOX (zoom_box), self->zoom_label);
++  gtk_box_append (GTK_BOX (zoom_box), *zoom_label);
+   gtk_box_append (GTK_BOX (zoom_box), zoom_in);
++
++  return zoom_box;
++}
++
++/* A popover does not fit a small window, as on a phone */
++static void
++create_primary_menu_cb (GtkMenuButton *button,
++                        gpointer       user_data)
++{
++  EditorWindow *self = user_data;
++  EditorMenuSheet *sheet;
++  GtkWidget *zoom_controls;
++  GtkWidget *zoom_label;
++
++  g_assert (EDITOR_IS_WINDOW (self));
++
++  if (g_strcmp0 (gtk_widget_get_name (GTK_WIDGET (self->multi_layout)), "narrow") != 0 &&
++      gtk_widget_get_height (GTK_WIDGET (self)) >= 400)
++    {
++      if (gtk_menu_button_get_popover (button) == NULL)
++        gtk_menu_button_set_popover (button, GTK_WIDGET (self->primary_popover));
++      return;
++    }
++
++  gtk_menu_button_set_popover (button, NULL);
++
++  zoom_controls = create_zoom_controls (&zoom_label);
++  gtk_widget_add_css_class (zoom_controls, "zoom-controls");
++  gtk_widget_set_margin_top (zoom_controls, 6);
++  gtk_widget_set_margin_bottom (zoom_controls, 6);
++  g_object_bind_property (self->zoom_label, "label", zoom_label, "label", G_BINDING_SYNC_CREATE);
++
++  sheet = _editor_menu_sheet_new (button);
++  _editor_menu_sheet_add_child (sheet, _editor_theme_selector_new (), "theme");
++  _editor_menu_sheet_add_child (sheet, zoom_controls, "zoom");
++  _editor_menu_sheet_set_menu (sheet, gtk_popover_menu_get_menu_model (self->primary_popover));
++  adw_dialog_present (ADW_DIALOG (sheet), GTK_WIDGET (self));
++}
++
++static void
++editor_window_constructed (GObject *object)
++{
++  EditorWindow *self = (EditorWindow *)object;
++  EditorSession *session;
++  GtkPopover *popover;
++  GtkWidget *zoom_box;
++  GtkSettings *gtk_settings;
++
++  g_assert (EDITOR_IS_WINDOW (self));
++
++  G_OBJECT_CLASS (editor_window_parent_class)->constructed (object);
++
++  session = editor_application_get_session (EDITOR_APPLICATION_DEFAULT);
++
++  /* Set the recents list for the open popover */
++  g_object_bind_property (session, "recents",
++                          self->open_menu_popover, "model",
++                          G_BINDING_SYNC_CREATE);
++
++  /* The primary menu has some custom widgets added to it */
++  popover = gtk_menu_button_get_popover (self->primary_menu);
++  gtk_popover_menu_add_child (GTK_POPOVER_MENU (popover),
++                              _editor_theme_selector_new (),
++                              "theme");
++
++  /* Add zoom controls */
++  zoom_box = create_zoom_controls (&self->zoom_label);
++  g_binding_group_bind (self->page_bindings, "zoom-label", self->zoom_label, "label", 0);
+   gtk_popover_menu_add_child (GTK_POPOVER_MENU (popover), zoom_box, "zoom");
+ 
++  self->primary_popover = g_object_ref (GTK_POPOVER_MENU (popover));
++  gtk_menu_button_set_create_popup_func (self->primary_menu, create_primary_menu_cb, self, NULL);
++
+   gtk_settings = gtk_settings_get_default ();
+   g_signal_connect_object (gtk_settings,
+                            "notify::gtk-decoration-layout",
+@@ -823,6 +872,7 @@ editor_window_dispose (GObject *object)
+   _editor_session_remove_window (EDITOR_SESSION_DEFAULT, self);
+ 
+   g_clear_object (&self->settings);
++  g_clear_object (&self->primary_popover);
+ 
+   g_binding_group_set_source (self->page_bindings, NULL);
+   g_signal_group_set_target (self->page_signals, NULL);
+@@ -924,6 +974,7 @@ editor_window_class_init (EditorWindowClass *klass)
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, is_modified);
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, open_menu_button);
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, open_menu_popover);
++  gtk_widget_class_bind_template_child (widget_class, EditorWindow, multi_layout);
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, primary_menu);
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, stack);
+   gtk_widget_class_bind_template_child (widget_class, EditorWindow, subtitle);
+diff --git a/src/meson.build b/src/meson.build
+index f5f7fe5..74a5db1 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -10,6 +10,7 @@ editor_sources = [
+   'editor-encoding-row.c',
+   'editor-indent-model.c',
+   'editor-info-bar.c',
++  'editor-menu-sheet.c',
+   'editor-file-manager.c',
+   'editor-focus-chain.c',
+   'editor-frame-source.c',
+diff --git a/src/style.css b/src/style.css
+index 453adbc..1210197 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -191,3 +191,10 @@ row.location.property .subtitle {
+   padding: 0;
+   border: none;
+ }
++
++/* In the menu of a small window */
++.zoom-controls > button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++}

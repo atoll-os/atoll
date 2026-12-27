@@ -83,9 +83,12 @@ their forks have now, which may be ahead of the packages. What is built from whi
 | Console | yes, at the bottom | yes | header bar | button at the bottom, entry on top | - | - |
 | Settings | yes | yes, also in dialogs | search | bottom | none seen | ? |
 | Camera | popover, 44 px rows | yes; the modes 34 px | shutter 64 px, others 44 to 48 px | - | between the modes | undo |
-| Loupe, Papers | popover, 44 px rows | yes | Loupe 3 groups, 44 px; Papers 48 px | Papers: button at the bottom, entry on top | - | ? |
+| Loupe | yes | yes | 3 groups, 44 px | - | between the pictures | undo |
+| Papers | yes, the document menu too | yes | search, page, zoom, 48 px | button at the bottom, entry on top | - | - |
 | Sound Recorder | yes | yes | Record | none | none seen | undo |
-| Text Editor, Calculator, Showtime | popover, 32 px, shortcuts | 34 px | none | ? | - | ? |
+| Text Editor | yes | yes | none | from the menu, at the bottom | none seen | - |
+| Calculator | yes | yes | keypad | none | between the pages of keys | "Clear History" at once, without undo |
+| Showtime | yes | yes, also on a video | on a video: sound, speed, position | none | none seen | - |
 
 | App | Editor or sheet | Long press | Row height | Empty page |
 | --- | --- | --- | --- | --- |
@@ -117,7 +120,7 @@ Seen in the container, sorted by how much they are in the way.
 | B6 | Calendar's undo toast covers "New Event" and "Today" | Calendar | done, once it is built |
 | B7 | A white strip around the home bar under dark apps in the light style: Console, Loupe, Camera, Showtime. The strip had the color of the system's style; it takes that of the app since atoll-os/gnome-shell-mobile#44 | shell | done, once it is built |
 | B8 | Calls: the main menu button has no accessible name. Fixed in atoll-os/calls#17 | Calls | done, once it is built |
-| B9 | Not translated: "Close" in Calendar's event sheet, German since atoll-os/gnome-calendar#7. libadwaita 1.10 looks for the word in the app's translations; Calls, Contacts, Weather and Console missed it as well. Upstream (libadwaita, file by hand): look it up in its own. "Search shortcuts", seen in Web, is libadwaita's window for shortcuts, which a narrow window no longer offers | Calendar, Calls and Contacts done; Weather (atoll-os/gnome-weather#6) and Console (atoll-os/console#4) done, once they are built | done |
+| B9 | Not translated: "Close" in Calendar's event sheet, German since atoll-os/gnome-calendar#7. libadwaita 1.10 looks for the word in the app's translations; Calls, Contacts, Weather and Console missed it as well. Loupe, Papers, Text Editor, Calculator and Showtime do: their sheets say "Close" to a screen reader. Upstream (libadwaita, file by hand): look it up in its own. "Search shortcuts", seen in Web, is libadwaita's window for shortcuts, which a narrow window no longer offers | Calendar, Calls and Contacts done; Weather (atoll-os/gnome-weather#6) and Console (atoll-os/console#4) done, once they are built | done |
 | B10 | Files: pulling down with a finger draws a selection rectangle. Since atoll-os/nautilus#7 it scrolls | Files | done, once it is built |
 | B11 | A text cursor in the contact's name, sometimes in the event's title. Fixed in atoll-os/gnome-contacts#9 and atoll-os/gnome-calendar#7 | Contacts, Calendar | done, once it is built |
 | B12 | Cut at normal size: the path in Files, which begins with a whole name since atoll-os/nautilus#9. Calendar has "Dez 2026" now, Software "Updates" | Files | done, once it is built |
@@ -129,8 +132,8 @@ Matters of taste and habit, sorted the same way. The number of the rule says wha
 
 | Rule | What differs | Take it from | Where to change it | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Text Editor, Calculator and Showtime have a popover with narrow rows and shortcuts nobody can press. Camera, Loupe and Papers keep the popover, with larger rows and no shortcuts; Loupe's still has the "Keyboard Shortcuts" entry. | Files, Web, Settings | They have no Priel: the style of Papers' second patch | small |
-| 2 | Header buttons of 34 px in the apps without a fork or patch | Clocks, Calendar, Weather, Files; for dialogs Settings and Software | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calendar, Calls, Clocks, Console, Contacts, Files, Maps, Settings, Software, Weather and Web use it. It does not reach a button in the middle of the bar or a bar of actions ([priel#59](https://github.com/atoll-os/priel/issues/59)): Files, Calendar and Weather have a rule of their own there, and Web takes it back for the bar with the address. In a `.ui` file the breakpoint that takes the class away comes after the widget that has it ([priel#60](https://github.com/atoll-os/priel/issues/60)); Calls and Software had it the other way round, and the buttons stayed small after the phone was turned. A dialog needs the class itself: Settings' window gives it to every `AdwDialog` open in it, since atoll-os/gnome-control-center#21, and Software's does since atoll-os/gnome-software#6. The printers' dialogs and the mouse test in Settings were windows of their own and are an `AdwDialog` since atoll-os/gnome-control-center#22; the one for global shortcuts stays a window, as another app's window is its parent, and has the class itself. The button with the number of tabs needs one too ([priel#61](https://github.com/atoll-os/priel/issues/61)): Console has it. A button inside of a stack in the bar needs a rule of the app | small |
+| 1 | Camera keeps the popover, with larger rows and no shortcuts. Loupe, Papers, Text Editor, Calculator and Showtime have a sheet since their patches of 2026-12-27; they do not load Priel, so each makes it from its own menu | Files, Web, Settings | Camera | small |
+| 2 | Header buttons of 34 px in the apps without a fork or patch | Clocks, Calendar, Weather, Files; for dialogs Settings and Software | once, in Priel's stylesheet ([priel#50](https://github.com/atoll-os/priel/issues/50)); then the apps drop their own sizes. Priel 0.0.9 has it, the class `priel-touch`; Calendar, Calls, Clocks, Console, Contacts, Files, Maps, Settings, Software, Weather and Web use it. It does not reach a button in the middle of the bar or a bar of actions ([priel#59](https://github.com/atoll-os/priel/issues/59)): Files, Calendar and Weather have a rule of their own there, and Web takes it back for the bar with the address. In a `.ui` file the breakpoint that takes the class away comes after the widget that has it ([priel#60](https://github.com/atoll-os/priel/issues/60)); Calls and Software had it the other way round, and the buttons stayed small after the phone was turned. A dialog needs the class itself: Settings' window gives it to every `AdwDialog` open in it, since atoll-os/gnome-control-center#21, and Software's does since atoll-os/gnome-software#6. The printers' dialogs and the mouse test in Settings were windows of their own and are an `AdwDialog` since atoll-os/gnome-control-center#22; the one for global shortcuts stays a window, as another app's window is its parent, and has the class itself. The button with the number of tabs needs one too ([priel#61](https://github.com/atoll-os/priel/issues/61)): Console has it. A button inside of a stack in the bar needs a rule of the app. Loupe, Papers, Text Editor, Calculator and Showtime do not load Priel and have the rule in their patches | small |
 | 4 | Four places for the search | Contacts, Maps, Web, Settings | Software and Files may stay | - |
 | 9 | Menu at the finger with 32 px rows, a sheet, a selection, or nothing | Web | Priel's `ContextBin`: a sheet when narrow, then Calls, Contacts, Clocks get it at once | medium |
 | 6 | Handles, close buttons and titles in four combinations; the close button is round in some and plain in others | `MenuSheet` | Calls' details have a title since atoll-os/calls#21; Maps' place has the handle only since atoll-os/gnome-maps#6 | small |
@@ -160,9 +163,11 @@ As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Camera | `atoll-51` 788f193b | 51.0-2+atoll5 |
 | Settings | `atoll-51` 4fd6a727 | 51.1-2+atoll11 |
 | Software | `atoll-51` be5e935f | 51.1-1+next202612262219 |
-| Loupe | `patches/loupe/51.2-1+atoll2` | 51.2-1+atoll2 |
-| Papers | `patches/papers/51.1-2+atoll2` | 51.1-2+atoll2 |
-| Sound Recorder, Calculator | `patches/` | `+atoll1`, new |
+| Loupe | `patches/loupe/51.2-1+atoll3` | 51.2-1+atoll3 |
+| Papers | `patches/papers/51.1-2+atoll3` | 51.1-2+atoll3 |
+| Text Editor | `patches/gnome-text-editor/51.0-1+atoll2` | 51.0-1+atoll2 |
+| Calculator | `patches/gnome-calculator/51.1-1+atoll2` | 51.1-1+atoll2 |
+| Sound Recorder, Showtime | `patches/` | `+atoll1`, new |
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
 `+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Calendar, Calls, Clocks,

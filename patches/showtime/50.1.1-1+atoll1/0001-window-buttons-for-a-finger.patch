@@ -1,0 +1,71 @@
+Description: window: header buttons for a finger
+ In a window up to 450 sp wide the buttons at the top are 44 px to touch. They look
+ as before: what is added is a transparent border.
+ The buttons on top of a video have no background, so they are simply larger.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/showtime/gtk/style.css b/showtime/gtk/style.css
+index 2b97618..43daea9 100644
+--- a/showtime/gtk/style.css
++++ b/showtime/gtk/style.css
+@@ -120,6 +120,40 @@ scale.overlaid slider {
+   padding: 0 12px;
+ }
+ 
++/* Narrow windows: 44px to touch, 34px to see. The border is a part of the
++ * button, but it is not painted. */
++#narrow headerbar button {
++  min-height: 34px;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++#narrow headerbar button.image-button,
++#narrow headerbar menubutton > button {
++  min-width: 34px;
++  padding: 0;
++}
++
++#narrow headerbar windowcontrols > button.image-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++}
++
++#narrow button.overlaid,
++#narrow menubutton.overlaid > button,
++#narrow windowcontrols.overlaid > button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++}
++
+ /* Drag overlay, from Loupe */
+ /* https://gitlab.gnome.org/GNOME/loupe/-/blob/b59a69b2cce84aff2d43221d7b8771d2104e9e7e/data/resources/style.css#L44 */
+ .showtime-dragging-area-highlight {
+diff --git a/showtime/gtk/window.blp b/showtime/gtk/window.blp
+index 6a5c345..713661d 100644
+--- a/showtime/gtk/window.blp
++++ b/showtime/gtk/window.blp
+@@ -37,6 +37,14 @@ template $Window: Adw.ApplicationWindow {
+   title: _("Video Player");
+   gravity: center;
+ 
++  Adw.Breakpoint {
++    condition ("max-width: 450sp")
++
++    setters {
++      toast_overlay.name: "narrow";
++    }
++  }
++
+   content: Adw.ToastOverlay toast_overlay {
+     child: $DragOverlay drag_overlay {
+       styles ["drop-widget"]

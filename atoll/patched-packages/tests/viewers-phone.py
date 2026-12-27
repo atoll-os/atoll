@@ -5,6 +5,8 @@
   height       the height of the lowest label on the screen, in px
   names        the buttons and entries on the screen, one "NAME<TAB>X Y WIDTH HEIGHT" each
   press NAME   press the button NAME
+  entries      the rows of the menu sheet on the screen, one "NAME<TAB>X Y WIDTH HEIGHT<TAB>on|off" each,
+               off if it cannot be used
   row ACTION   do ACTION in the first row that has it
   rows ACTION  how many rows have it"""
 import sys
@@ -57,6 +59,10 @@ def main():
                 return 0
         print(f'no button "{sys.argv[2]}"', file=sys.stderr)
         return 1
+    elif sys.argv[1] == 'entries':
+        for node, name, box in widgets(('list item',)):
+            state = 'on' if node.get_state_set().contains(Atspi.StateType.SENSITIVE) else 'off'
+            print(f'{name}\t{box.x} {box.y} {box.width} {box.height}\t{state}')
     elif sys.argv[1] in ('row', 'rows'):
         found = {}
         for node, _, box in widgets(('list item',)):
