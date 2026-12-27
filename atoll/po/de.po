@@ -473,3 +473,7 @@ msgstr "Kindesentführung"
 #: shell-atoll/cellbroadcast.js
 msgid "Test Alert"
 msgstr "Testwarnung"
+
+#: phone/org.freedesktop.cbd.desktop
+msgid "Emergency Alerts"
+msgstr "Notfallwarnungen"

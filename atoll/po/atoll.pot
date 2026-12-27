@@ -452,3 +452,7 @@ msgstr ""
 #: shell-atoll/cellbroadcast.js
 msgid "Test Alert"
 msgstr ""
+
+#: phone/org.freedesktop.cbd.desktop
+msgid "Emergency Alerts"
+msgstr ""
