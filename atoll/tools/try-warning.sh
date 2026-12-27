@@ -1,12 +1,12 @@
 #!/bin/sh
-# try-warning.sh [CHANNEL [SECONDS]]: a made-up warning of the mobile network on a phone, after SECONDS (10: time to lock
-# it). Run it as the phone's user, over ssh too. The real cellbroadcastd gets it from a stand-in for ModemManager on a
+# try-warning.sh [CHANNEL [SECONDS [TEXT]]]: a made-up warning of the mobile network on a phone, after SECONDS (10: time to
+# lock it). Run it as the phone's user, over ssh too. The real cellbroadcastd gets it from a stand-in for ModemManager on a
 # bus of its own, so the real ModemManager, calls and mobile data are not touched; the shell, the settings and the sound
 # are the real ones. A real warning that comes while this runs is not shown. Needs python3-dbusmock.
 # CHANNEL: 4370 Emergency Alert (default), 4371 Extreme Danger, 4373 Severe Danger, 4396 Safety Information,
 # 4379 Child Abduction, 4380 Test Alert (not shown, unless switched on)
 set -eu
-channel=${1:-4370} seconds=${2:-10}
+channel=${1:-4370} seconds=${2:-10} text=${3:-Made-up warning, channel ${1:-4370}. There is no danger.}
 python3 -c 'import dbusmock' 2> /dev/null || { echo "needs python3-dbusmock: sudo apt install python3-dbusmock" >&2; exit 1; }
 t=$(mktemp -d)
 bus=unix:path=$t/bus
@@ -40,7 +40,22 @@ DBUS_SYSTEM_BUS_ADDRESS=$bus G_MESSAGES_DEBUG=all /usr/libexec/cellbroadcastd > 
 until_ grep -q SetChannels "$t/modem.log"
 echo "channel $channel in $seconds s"
 sleep "$seconds"
-gdbus call --address "$bus" --dest org.freedesktop.ModemManager1 --object-path /org/freedesktop/ModemManager1 \
-	--method org.freedesktop.DBus.Mock.AddCbm 2 "$channel" "Made-up warning, channel $channel. There is no danger." > /dev/null
-echo "sent; the stand-in ends in 15 s, the warning stays"
-sleep 15
+# python-dbusmock's own AddCbm gives every message the code 0, and cellbroadcastd drops a second one with the same channel,
+# code and text as a repetition, also in the next run: it keeps them
+python3 - "$bus" "$channel" "$text" << 'EOF'
+import sys, time, dbus
+MM = 'org.freedesktop.ModemManager1'
+BROADCAST = MM + '.Modem.CellBroadcast'
+bus = dbus.bus.BusConnection(sys.argv[1])
+mock = lambda path: dbus.Interface(bus.get_object(MM, path), 'org.freedesktop.DBus.Mock')
+cbm = dbus.ObjectPath('/org/freedesktop/ModemManager1/Cbm/1')
+mock('/org/freedesktop/ModemManager1').AddObject(cbm, MM + '.Cbm', dbus.Dictionary({
+    'State': dbus.UInt32(2), 'Channel': dbus.UInt32(int(sys.argv[2])), 'Text': sys.argv[3],
+    'MessageCode': dbus.UInt32(int(time.time()) % 65536), 'Update': dbus.UInt32(0)}, signature='sv'),
+    dbus.Array([], signature='(ssss)'))
+modem = mock('/org/freedesktop/ModemManager1/Modems/8')
+modem.UpdateProperties(BROADCAST, {'CellBroadcasts': dbus.Array([cbm], signature='o')})
+modem.EmitSignal(BROADCAST, 'Added', 'o', [cbm])
+EOF
+echo "sent; the warning stays"
+sleep 3

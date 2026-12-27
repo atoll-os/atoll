@@ -316,6 +316,8 @@ jobs:
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: cellbroadcast.sh (a warning of the mobile network, from a stand-in for ModemManager to the lock screen)
         run: sh atoll/tests/cellbroadcast.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: try-warning.sh (the made-up warning for a phone)
+        run: sh atoll/tests/try-warning.sh
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringscreen-shell.sh (the lock screen stays lit while a call rings in or an alarm sounds)
