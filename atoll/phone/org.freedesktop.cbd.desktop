@@ -1,0 +1,11 @@
+# In the Atoll session this comes before cellbroadcastd's own entry, whose name is "Cell Broadcast Daemon"
+# (/usr/share/atoll is first in XDG_DATA_DIRS). The name stands over each warning and in Settings' list of the apps that
+# send notifications, and is that of Settings' page for them.
+[Desktop Entry]
+Type=Application
+Name=Emergency Alerts
+TryExec=/usr/libexec/cellbroadcastd
+Exec=/usr/libexec/cellbroadcastd
+Categories=System;
+NoDisplay=true
+Icon=dialog-warning-symbolic

@@ -20,6 +20,7 @@
 | `90-atoll-internal-storage.rules` | The phone's own partitions show up as drives in Files |
 | `user-dirs.conf`, `user-dirs-gtk.conf` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
 | `96_atoll-cell-broadcast.gschema.override` | cellbroadcastd shows no warning of the mobile network until somebody switches it on |
+| `org.freedesktop.cbd.desktop` | A warning of the mobile network says "Cell Broadcast Daemon" over it, and so does the list of apps in Settings |
 | `96_atoll-feedbackd.gschema.override`, `cellbroadcast.oga` | The highest warnings are not heard in the Vibrate and Silent modes; no warning has a sound |
 | `96_atoll-dark-style.gschema.override` | The style is light until somebody changes it |
 
