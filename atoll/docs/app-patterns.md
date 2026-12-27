@@ -163,7 +163,7 @@ As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Camera | `atoll-51` 788f193b | 51.0-2+atoll5 |
 | Settings | `atoll-51` 1f45c19c | 51.1-2+atoll12 |
 | Software | `atoll-51` be5e935f | 51.1-1+next202612262219 |
-| Loupe | `patches/loupe/51.2-1+atoll3` | 51.2-1+atoll3 |
+| Loupe | `patches/loupe/51.2-1+atoll4` | 51.2-1+atoll4 |
 | Papers | `patches/papers/51.1-2+atoll3` | 51.1-2+atoll3 |
 | Text Editor | `patches/gnome-text-editor/51.0-1+atoll2` | 51.0-1+atoll2 |
 | Calculator | `patches/gnome-calculator/51.1-1+atoll2` | 51.1-1+atoll2 |

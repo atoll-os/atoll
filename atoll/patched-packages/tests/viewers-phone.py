@@ -7,6 +7,7 @@ What waits looks again and again until it has its answer. It gives up after $LIM
                the lowest label. Then the buttons and entries, one "NAME<TAB>X Y WIDTH HEIGHT" each
   names        those buttons and entries at once, without waiting
   shown NAME   wait until the button or entry NAME is on the screen
+  usable NAME  wait until it is there and can be pressed: an app may show a button long before it is of use
   gone NAME    wait until it is not
   opened       wait for a menu, and say which: "sheet" (rows of a list) or "popover" (GTK's own menu)
   press NAME   press the button NAME
@@ -118,6 +119,9 @@ def main():
             print(name, ' '.join(map(str, box)), sep='\t')
     elif what == 'shown':
         wait(lambda: any(b[0] == args[0] for b in buttons()))
+    elif what == 'usable':
+        wait(lambda: any(name == args[0] and node.get_state_set().contains(Atspi.StateType.SENSITIVE)
+                         for node, name, _ in widgets()))
     elif what == 'gone':
         wait(lambda: all(b[0] != args[0] for b in buttons()))
     elif what == 'opened':

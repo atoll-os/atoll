@@ -1,0 +1,33 @@
+Description: image-window: enable editing when it becomes available
+ Whether an image can be edited is asked asynchronously. The answer sets
+ "editable" and notifies, but nobody listened: the edit action was only updated
+ on other changes, like "is-loaded" or the zoom. If the answer came after the
+ last of these, "Edit Image" stayed insensitive until the image was zoomed or
+ changed.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/widgets/image_window.rs b/src/widgets/image_window.rs
+index b0169ab..365add9 100644
+--- a/src/widgets/image_window.rs
++++ b/src/widgets/image_window.rs
+@@ -311,6 +311,19 @@ mod imp {
+                 ),
+             );
+ 
++            // Known only after asking glycin, which can be later than the image is loaded
++            current_image_signals.connect_closure(
++                "notify::editable",
++                false,
++                glib::closure_local!(
++                    #[watch]
++                    obj,
++                    move |_: &LpImage, _: &glib::ParamSpec| {
++                        obj.update_image_actions_status();
++                    }
++                ),
++            );
++
+             current_image_signals.connect_closure(
+                 "notify::error",
+                 false,

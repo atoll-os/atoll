@@ -1,6 +1,6 @@
-# loupe 51.2-1+atoll3
+# loupe 51.2-1+atoll4
 
-Debian's loupe 51.2-1 and five patches. Loupe is GNOME's image viewer.
+Debian's loupe 51.2-1 and six patches. Loupe is GNOME's image viewer.
 
 | Patch | What it does |
 | --- | --- |
@@ -9,6 +9,7 @@ Debian's loupe 51.2-1 and five patches. Loupe is GNOME's image viewer.
 | `0003-image-view-share-and-trash-at-the-bottom.patch` | in a narrow window: share (e-mail, Open With, copy) and move to trash at the bottom |
 | `0004-window-buttons-and-menu-for-a-finger.patch` | in a narrow window: buttons of 44 px, rows of context menus of 44 px without the keyboard shortcuts |
 | `0005-window-main-menu-is-a-sheet.patch` | in a small window the main menu is a sheet from the bottom, without "Keyboard Shortcuts" |
+| `0006-image-window-enable-editing-when-available.patch` | "Edit Image" no longer stays disabled when the picture is there before Loupe knows that it can edit it |
 
 ## Why
 
@@ -28,12 +29,16 @@ The buttons were 34 px high, and Share only 24 px wide. The main menu is a sheet
 under 400 px high, so on a phone also sideways. It is made from the app's own menu when it opens, without the entry for the
 keyboard shortcuts. Wide windows keep the popover.
 
+Loupe asks its loaders whether it can edit a picture, and the answer can come after the picture. Nobody listened for it, so
+"Edit Image" stayed disabled until the picture was zoomed or changed: seen twice in 240 starts with a loader that took three
+seconds, and in each of 48 with an answer made 300 ms late. With 0006 in none of either.
+
 The header buttons have a rule of their own and not Priel's `priel-touch`: this app does not load Priel, and 30 lines of CSS
 cost less than a new dependency that GNOME would not take.
 
 ## Upstream
 
-0001 is in upstream's main after 51.2. 0002 to 0005 are ours (upstream, file by hand). Drop this set, and the name in
+0001 is in upstream's main after 51.2. 0002 to 0006 are ours (upstream, file by hand). Drop this set, and the name in
 `atoll/archive/atoll-builds.pref`, once Debian's package passes the test below.
 
 ## Test
