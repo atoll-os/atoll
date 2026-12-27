@@ -13,10 +13,10 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is
 # DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=37f42b91d4c9667a212ccbeb90ff458f00be5c69
+COMMIT=a98da21a0ca78e9e9c2e79140f79afebc9d7d879
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+b1+atoll12
+VERSION=51.1-1+b1+atoll13
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -115,7 +115,8 @@ done < debian/patches/series
 	printf '  * The close button of a dialog has a German name.\n'
 	printf '  * With large text nothing is cut on a phone, in German too; a message\n'
 	printf '    that is too long for one line has several.\n'
-	printf '  * The button that calls a VoIP address does not call when swiped over.\n\n'
+	printf '  * The button that calls a VoIP address does not call when swiped over.\n'
+	printf '  * On a phone'\''s side all keys of the dial pad are visible, in a call too.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
