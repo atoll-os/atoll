@@ -265,7 +265,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
             pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3 \
-            cellbroadcastd python3-dbusmock python3-gi
+            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -316,6 +316,8 @@ jobs:
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: cellbroadcast.sh (a warning of the mobile network, from a stand-in for ModemManager to the lock screen)
         run: sh atoll/tests/cellbroadcast.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: cellbroadcast-ring.sh (the screen while a warning is heard, with feedbackd and the phone's sound policy)
+        run: sh atoll/tests/cellbroadcast-ring.sh /opt/gnome-mobile/bin/gnome-shell
       - name: try-warning.sh (the made-up warning for a phone)
         run: sh atoll/tests/try-warning.sh
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
