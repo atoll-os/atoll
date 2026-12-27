@@ -38,7 +38,7 @@ export const SHORT_MS = 8 * 1000;
 const HIDING = 3;           // MessageTray.State, the shield's _lockScreenState while it is being lifted
 
 // A screen that is off and not locked yet is locked, where Settings have the lock on
-function lockFirst(shield) {
+export function lockFirst(shield) {
     if (!shield.active || shield.locked || shield._lockScreenState === HIDING ||
         !shield._settings.get_boolean('lock-enabled') || shield._lockSettings.get_boolean('disable-lock-screen'))
         return;

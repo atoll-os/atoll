@@ -14,6 +14,8 @@
 //   long as it is, with its line breaks, and the list it is in scrolls. A banner does not scroll: it ends with "…" where
 //   the screen would, and a tap opens the list. On the lock screen the clock makes room on a low screen (a phone lying
 //   on its side).
+// - It does not open the phone. While the screen is off and not locked yet it is locked first (wakescreen.js). Where no
+//   lock is wanted GNOME leaves the lock screen for whatever wakes it; a warning is shown on it (wakeForWarning()).
 // - A tap leaves the warning where it is: cellbroadcastd has no window that would show it again.
 // - The titles are Atoll's, translated. cellbroadcastd 0.0.3 has English ones only, and the level is nowhere else in the
 //   notification: its category has the same value for two of them.
@@ -21,9 +23,13 @@
 // Which levels come at all is cellbroadcastd's (org.freedesktop.cbd send-notifications, send-notifications-filter), and
 // Settings has a page for it. A warning from before, which the shell loads again as it starts, gets its title and stays
 // quiet.
+import {lockFirst} from './wakescreen.js';
+
 export const APP = 'org.freedesktop.cbd';
 export const EVENT = 'message-new-cellbroadcast';
 export const RING_S = 10;
+// feedbackd plays the sound's file to its end, 3 s
+const RING_END_MS = 3000;
 
 // for xgettext; the part gets the extension's gettext
 const N_ = s => s;
@@ -50,7 +56,7 @@ export class CellBroadcast {
     // critical       MessageTray.Urgency.CRITICAL
     // gettext        the extension's
     // feedback       {ring(event, important, seconds) => stop()}, feedbackdRinger()
-    // wake           turns the screen on, if it is locked
+    // wake           turns the screen on, if it is off; opens nothing
     // notifications  org.gnome.desktop.notifications' settings
     // Message        MessageList.Message, the actor every notification is shown with
     // screen         () => {height, low: no room for the clock and a warning}
@@ -70,11 +76,17 @@ export class CellBroadcast {
         this._showWhole(Message.prototype);
         this._sources = new Map();
         this._stops = new Set();
+        this._loudUntil = 0;
         this._layout = layout;
         this._turned = layout.connect('monitors-changed', () => this.fitLockScreen());
         this._added = tray.connect('source-added', (_tray, source) => this._watch(source));
         for (const source of tray.getSources())
             this._watch(source);
+    }
+
+    // a warning is heard in every mode now: for ringscreen, which wakes the screen for the sound
+    get loud() {
+        return Date.now() < this._loudUntil;
     }
 
     _watch(source) {
@@ -149,6 +161,8 @@ export class CellBroadcast {
         }
         if (!level?.loud && !this._notifications.get_boolean('show-banners'))
             return;
+        if (level?.loud)
+            this._loudUntil = Date.now() + RING_S * 1000 + RING_END_MS;
         const stop = this._feedback.ring(EVENT, !!level?.loud, level?.loud ? RING_S : -1);
         this._stops.add(stop);
         notification.connect('destroy', () => {
@@ -172,6 +186,20 @@ export class CellBroadcast {
         this._stops.forEach(stop => stop());
         this._stops.clear();
     }
+}
+
+// Lights the lock screen, Main.screenShield, without leaving it; nothing while the screen is in use
+export function wakeForWarning(shield) {
+    if (!shield?.active)
+        return;
+    lockFirst(shield);
+    if (shield.locked) {
+        shield._wakeUpScreen();
+        return;
+    }
+    shield._longLightbox.lightOff();
+    shield._shortLightbox.lightOff();
+    shield.emit('wake-up-screen');
 }
 
 // feedbackd on the session @bus, which starts it

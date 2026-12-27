@@ -18,7 +18,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CallPause, appCalls, ringingCalls} from './callpause.js';
-import {CellBroadcast, feedbackdRinger} from './cellbroadcast.js';
+import {CellBroadcast, feedbackdRinger, wakeForWarning} from './cellbroadcast.js';
 import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
@@ -124,7 +124,7 @@ const PARTS = [
         critical: MessageTray.Urgency.CRITICAL,
         gettext: s => extension.gettext(s),
         feedback: feedbackdRinger(Gio.DBus.session, GLib),
-        wake: () => Main.screenShield?._wakeUpScreen(),
+        wake: () => wakeForWarning(Main.screenShield),
         notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
         Message: MessageList.Message,
         screen: () => {
@@ -464,7 +464,7 @@ const PARTS = [
             calls,
             sound,
             panel: new DisplayPanel(),
-            wake: () => wakeLocked(Main.screenShield),
+            wake: () => (part('cellbroadcast')?.loud ? wakeForWarning : wakeLocked)(Main.screenShield),
             atEar: () => !!near?.dark,
             onAway: callback => near?.onAway(callback) ?? (() => {}),
             idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),

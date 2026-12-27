@@ -97,6 +97,46 @@ async function warnings() {
     `${n?.title} ${n?.urgency} ${rings}`);
     check('a test is not shown', !await send(4380, 'Test in the harbour'));
 
+    // The screen is off, but not locked yet (the lock delay). To wake it as it is would open the phone, with nobody there
+    const shield = Main.screenShield;
+    const lightsOut = () => shield._shortLightbox.visible || shield._longLightbox.visible;
+    const screenOff = async () => {
+        source()?.destroy();
+        shield.deactivate(false);
+        await until(() => !shield.active && !shield.locked, 3000);
+        await sleep(300);
+        shield.activate(false);
+        await until(() => shield.active, 3000);
+        shield._shortLightbox.lightOn(0);
+        await sleep(300);
+        return shield.active && !shield.locked && lightsOut();
+    };
+    for (const [channel, banners, text] of [[4370, false, 'Ice'], [4370, true, 'Snow'], [4373, false, 'Hail'],
+        [4396, true, 'Dust']]) {
+        settings.set_boolean('show-banners', banners);
+        const what = `${channel}, ${banners ? 'banners' : 'Do Not Disturb'}`;
+        check(`${what}: the screen is off and not locked`, await screenOff());
+        n = await send(channel, `${text} in the harbour`);
+        await sleep(3000);              // GNOME Shell takes two to leave the lock screen
+        check(`${what}: the warning locks it`, n && shield.locked && shield.active &&
+            Main.sessionMode.currentMode === 'unlock-dialog', `locked ${shield.locked}, active ${shield.active}`);
+        check(`${what}: with the screen on and the text there`, woken > 0 && !lightsOut() &&
+            await until(() => shown(`${text} in the harbour`), 3000), `${woken} ${lightsOut()}`);
+    }
+    // nobody wants a lock: the warning is seen, and does not open the phone either
+    const saver = new Gio.Settings({schema_id: 'org.gnome.desktop.screensaver'});
+    saver.set_boolean('lock-enabled', false);
+    settings.set_boolean('show-banners', false);
+    await screenOff();
+    await send(4370, 'Fog in the harbour');
+    await sleep(3000);
+    check('without a lock: the screen on, the text there, nothing opened', shield.active && !shield.locked && woken > 0 &&
+        !lightsOut() && await until(() => shown('Fog in the harbour'), 3000), `active ${shield.active}, ${woken}, ${lightsOut()}`);
+    saver.set_boolean('lock-enabled', true);
+    settings.set_boolean('show-banners', true);
+    shield.lock(false);
+    await until(() => shield.locked, 3000);
+
     const atoll = Main.extensionManager.lookup('shell@atoll').stateObj;
     const i = atoll._running.indexOf('cellbroadcast');
     atoll._running.splice(i, 1);
