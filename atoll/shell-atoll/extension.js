@@ -36,6 +36,7 @@ import {NoWindowMipmaps} from './mipmaps.js';
 import {withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
 import {OutputPlace, Outputs} from './outputs.js';
+import {RingScreen, incomingCalls} from './ringscreen.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -62,8 +63,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
 // keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the bootloader, the session switch,
-// the first PIN, the torch, the screen at the ear (proximity), the screenshot chord and the volume keys for
-// an app (volumekeys). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
+// the first PIN, the torch, the screen at the ear (proximity), the screenshot chord, the volume keys for
+// an app (volumekeys) and the screen while it rings (ringscreen). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
 // Left out of VibeOS's, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -367,6 +368,7 @@ const PARTS = [
     // them apart (rolevolumes.js); nothing where it has not. After screenshotchord, whose chord has volume down first
     ['rolevolumes', extension => {
         let part = null;
+        const handlers = new Set();
         const noMixer = withMixer(mixer => {
             part = new RoleVolumes({
                 mixer,
@@ -374,10 +376,15 @@ const PARTS = [
                 service: Main.shellDBusService,
                 configDir: extension.path,
             });
+            part.onChanged(() => handlers.forEach(h => h()));
         });
         return {
-            get ringing() {             // for volumekeys
+            get ringing() {             // for volumekeys and ringscreen
                 return part?.ringing ?? false;
+            },
+            onChanged(callback) {
+                handlers.add(callback);
+                return () => handlers.delete(callback);
             },
             destroy() {
                 noMixer();
@@ -385,6 +392,35 @@ const PARTS = [
             },
         };
     }],
+    // Atoll's own: the screen stays on while a call rings in or an alarm sounds (ringscreen.js); after rolevolumes, which
+    // knows the sound, and wakescreen
+    ['ringscreen', extension => {
+        if (!Main.screenShield)
+            return {destroy() {}};
+        const part = name => extension._parts[extension._running.indexOf(name)];
+        const calls = incomingCalls();
+        const roles = part('rolevolumes');
+        const sound = {
+            get active() {
+                return !!roles?.ringing;
+            },
+            onChanged: callback => roles?.onChanged(callback) ?? (() => {}),
+        };
+        const ring = new RingScreen({
+            calls,
+            sound,
+            panel: new DisplayPanel(),
+            wake: () => Main.screenShield._wakeUpScreen(),
+            atEar: () => !!part('proximity')?.dark,
+            idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),
+        });
+        return {
+            destroy() {
+                ring.destroy();
+                calls.forEach(c => c.destroy());
+            },
+        };
+    }, {phoneOnly: true}],
     // Atoll's own: where sound plays, GNOME's list behind the volume slider's arrow, for a phone (outputs.js, #55). A
     // computer keeps the list as it is
     ['outputs', extension => {
