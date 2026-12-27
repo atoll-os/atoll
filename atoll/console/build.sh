@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/console.git
-COMMIT=28795b132cdbadc9011598d7c1875723582699c1
+COMMIT=2ece199ac0d1c0bf6dbdf1a0105af443dc2a65bf
 DEBIAN=51.0-2
 DEBIAN_SHA=9dee83b8bf92f1dde68205146d520ac39469f5db8f083c348655f3ed6eff79dc
-VERSION=51.0-2+atoll3
+VERSION=51.0-2+atoll4
 VTE=0.84.3-2+atoll1
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -67,7 +67,10 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * A long press offers Select Text: handles, and Copy at the thumb.\n'
 	printf '  * Recommends the VTE a finger can scroll (patches/vte2.91 of atoll-os/atoll).\n'
 	printf '  * The main menu is a sheet of Priel in a narrow window.\n'
-	printf '  * Sideways the window fits above the keyboard, and keeps its header bar.\n\n'
+	printf '  * Sideways the window fits above the keyboard, and keeps its header bar,\n'
+	printf '    also with large text; the menu of a long press shows all its entries.\n'
+	printf '  * The search bar is 44 px to touch.\n'
+	printf '  * The keyboard opens in a new tab.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
