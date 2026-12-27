@@ -16,6 +16,7 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
 2. **Touch targets**: at least 44x44 px. A header bar button keeps GNOME's look of 34 px and is 44 px for the finger, so all header
    bars are 46 px high. CSS alone does that: a transparent border and `background-clip: padding-box`
    ([priel#50](https://github.com/atoll-os/priel/issues/50) has the rule and the measurements).
+   `priel-touch` does not reach a search bar: Console has a rule of its own for the entry, its cross and the arrows.
 3. **Bottom bar**: two to five places as `Adw.ViewSwitcherBar`, icon and text. A bar of actions may be icons alone; each has an
    accessible name. No label is cut at normal text size: use a shorter word.
 4. **Search**: where it is the main way through the app, the entry is at the bottom, at the thumb (Contacts, Calls, Maps, Web;
@@ -24,6 +25,9 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
 5. **Keyboard**: it opens when the person taps an entry or a search button, and not when a page or a sheet opens. Do not
    give an entry the focus on opening (`shell-atoll/oskfocus.js` opens the keys for a field focused after a tap). It
    closes when the entry leaves the screen.
+   No `AdwBreakpoint` on the height of a window with a text field: when it switches, libadwaita moves the focus to the
+   second widget of the window and the keyboard closes ([#362](https://github.com/atoll-os/atoll/issues/362)). Console
+   watches the height of the surface instead.
 6. **Sheets**: title in the middle, round close button on the right. A handle only where the sheet has several heights.
    Swiping down and Back close it.
 7. **Editors**: Cancel on the left and Save on the right of the header bar ("Add" for something new), the right one highlighted
@@ -33,6 +37,8 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
    action does nothing; it is never a tap. No second delete button in the row of a narrow window (rule 16 for a wide one).
 9. **Long press**: the row's menu, as a sheet with 48 px rows. Selecting several starts with a long press only where that is the main
    use (Files); elsewhere there is a "Select" button.
+   A finger cannot scroll a `GtkPopoverMenu`: where there is no sheet, the menu has to fit beside the finger on a phone on
+   its side (Console).
 10. **Deleting**: at once, with a toast that says what went, and "Undo". The toast is above the bottom bar and the keyboard. Ask first
     only for what cannot be undone. As long as something can be brought back, an "Undo" that works is on the screen, and nothing is
     gone for good before the toast is off the screen. Toasts are shown one after the other, so never give each deletion its own toast
@@ -138,18 +144,18 @@ Next: rule 9 and the shared style for rule 2, both in Priel.
 
 ## Ready to build
 
-As of 2026-12-25, the round of packages after Atoll 0.1.39. Nothing waits on a branch any more:
+As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a branch any more:
 
 | App | Built from | Version |
 | --- | --- | --- |
-| Calls | `atoll-51` d61a399c | 51.1-1+b1+atoll11 |
+| Calls | `atoll-51` 37f42b91 | 51.1-1+b1+atoll12 |
 | Contacts | `atoll-51` f406468d | 51.0-1+b1+atoll5 |
 | Maps | `atoll-51` b3d4023b | 51.2-1+atoll4 |
 | Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
 | Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
 | Files | `atoll-51` fb3c4e14 | 51.0.1-3+atoll5 |
 | Weather | `atoll-50` d7e9562e | 50.0-3+atoll5 |
-| Console | `atoll-51` 28795b13 | 51.0-2+atoll3 |
+| Console | `atoll-51` 2ece199a | 51.0-2+atoll4 |
 | Web | `atoll-51` 88ffe5cf | 51.3-1+atoll7 |
 | Camera | `atoll-51` bb38ab68 | 51.0-2+atoll4 |
 | Settings | `atoll-51` 4fd6a727 | 51.1-2+atoll11 |
