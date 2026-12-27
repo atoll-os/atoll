@@ -275,8 +275,8 @@ const PARTS = [
             },
         };
     }],
-    // Atoll's own: the screen dark and deaf at the ear during a call, on again away from it or on the power key
-    // (proximity.js). The call
+    // Atoll's own: the screen dark and deaf at the ear during a call, and in a pocket while it rings (ringscreen hands
+    // in what rings), on again away from it or on the power key (proximity.js). The call
     // is ModemManager's, the sensor iio-sensor-proxy's; it works for every app that calls, as GNOME Calls does not
     // look at the sensor itself. Inert where the phone has no usable sensor
     ['proximity', () => {
@@ -285,7 +285,9 @@ const PARTS = [
         const speaker = new Speaker();
         const noMixer = withMixer(mixer => speaker.watch(mixer));
         const panel = new Panel();
+        const display = new DisplayPanel();
         const deaf = deafTouch();
+        const shield = Main.screenShield;
         const part = new Proximity({
             calls,
             sensor,
@@ -296,9 +298,26 @@ const PARTS = [
                     panel.blank();
                 },
                 restore() {
+                    const lit = panel.ours;
                     deaf.off();
                     panel.restore();
+                    // gsd-power may count the panel as off, and would then leave it on for good. Not while the screen
+                    // is off and not locked yet: that would lift the shield, or lock out the user who takes the phone
+                    // from the ear
+                    if (lit && shield?.locked)
+                        shield._wakeUpScreen();
                 },
+                leave() {
+                    deaf.off();
+                    if (shield?.active)
+                        panel.leave();
+                    else
+                        panel.restore();
+                },
+                onLit: callback => display.onChanged(() => {
+                    if (!display.isOff())
+                        callback();
+                }),
                 wake() {
                     deaf.off();
                     panel.turnOn();
@@ -308,12 +327,16 @@ const PARTS = [
         // first: the power key part would otherwise take the press on the dark panel and ask gsd-power instead
         const unhook = hookPowerKey(() => part.wake(), {first: true});
         return {
-            get dark() {                // for wakescreen
+            get dark() {                // for wakescreen and ringscreen
                 return part.dark;
             },
+            // for ringscreen
+            watchRinging: sources => part.watchRinging(sources),
+            onAway: callback => part.onAway(callback),
             destroy() {
                 unhook?.();
                 part.destroy();
+                display.destroy();
                 deaf.off();
                 sensor.destroy();
                 calls.destroy();
@@ -406,17 +429,21 @@ const PARTS = [
             },
             onChanged: callback => roles?.onChanged(callback) ?? (() => {}),
         };
+        const near = part('proximity');
+        const notNear = near?.watchRinging([...calls, sound]);
         const ring = new RingScreen({
             calls,
             sound,
             panel: new DisplayPanel(),
             wake: () => wakeLocked(Main.screenShield),
-            atEar: () => !!part('proximity')?.dark,
+            atEar: () => !!near?.dark,
+            onAway: callback => near?.onAway(callback) ?? (() => {}),
             idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),
         });
         return {
             destroy() {
                 ring.destroy();
+                notNear?.();
                 calls.forEach(c => c.destroy());
             },
         };
@@ -447,18 +474,24 @@ const PARTS = [
     }, {phoneOnly: true}],
 ];
 
-// The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
-// actor sees them (a grab, such as the lock screen's, does not matter: the stage sees the event first). Keys are not
+// The touch screen made deaf while the phone is near something: the stage swallows touch and pointer events before any
+// actor sees them (a grab, such as the lock screen's, does not matter: the stage sees the event first). An app's window
+// gets its touch from mutter before the stage does, a call's window over the lock screen even while the shell has a grab
+// (mutter-mobile's grab chrome). So an actor without a look lies over the whole screen, and mutter finds no window under
+// a finger that comes down; what a finger has begun in a window before goes on there. Keys are not
 // touched, so the power key and the volume keys work. Nothing here unlocks, shows or hides the lock screen.
 function deafTouch() {
     const T = Clutter.EventType;
     const swallowed = new Set([T.BUTTON_PRESS, T.BUTTON_RELEASE, T.MOTION, T.SCROLL, T.TOUCH_BEGIN, T.TOUCH_UPDATE,
         T.TOUCH_END, T.TOUCH_CANCEL, T.TOUCHPAD_SWIPE, T.TOUCHPAD_PINCH, T.TOUCHPAD_HOLD, T.ENTER, T.LEAVE]);
-    let id = 0;
+    let id = 0, actor = null;
     return {
         on() {
             if (id)
                 return;
+            actor = new Clutter.Actor({name: 'atollDeafTouch', reactive: true});
+            actor.add_constraint(new Clutter.BindConstraint({source: global.stage, coordinate: Clutter.BindCoordinate.SIZE}));
+            global.stage.add_child(actor);
             id = global.stage.connect('captured-event', (_stage, event) =>
                 swallowed.has(event.type()) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE);
         },
@@ -467,6 +500,8 @@ function deafTouch() {
                 return;
             global.stage.disconnect(id);
             id = 0;
+            actor.destroy();
+            actor = null;
         },
     };
 }

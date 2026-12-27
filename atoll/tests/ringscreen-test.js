@@ -41,7 +41,11 @@ class Source {
 
 function rig() {
     let clock = 0, timers = [], used = -Infinity, idle = null, unidle = null, before = null, gsd = 'blank';
-    const t = {on: false, ear: false, asked: 0, woken: 0, dark: 0, changed: new Set(), call: new Source(), internet: new Source(),
+    const away = new Set();
+    const t = {on: false, ear: false, away: () => {
+        t.ear = false;
+        away.forEach(c => c());
+    }, asked: 0, woken: 0, dark: 0, changed: new Set(), call: new Source(), internet: new Source(),
         sound: new Source()};
     const later = (ms, callback) => {
         const timer = {at: clock + ms, callback};
@@ -153,6 +157,10 @@ function rig() {
             t.woken++;
             shield._wakeUpScreen();
         }, atEar,
+        onAway: callback => {
+            away.add(callback);
+            return () => away.delete(callback);
+        },
         idleMs: () => clock - used, later,
     });
     return t;
@@ -212,17 +220,17 @@ t.ear = true;
 t.call.set(true);
 t.pass(30000);
 check('E: at the ear: dark, nobody asked', !t.on && t.asked === 0 && t.woken === 0);
-t.ear = false;
-t.pass(10100);
-check('E: away from the ear: lit', t.on);
+t.away();
+t.pass(700);
+check('E: away from the ear: lit at once', t.on);
 t.touch();
 t.pass(500);
 t.ear = true;
 t.darken();
 t.pass(20000);
 check('E: a touch, and to the ear: dark', !t.on);
-t.ear = false;
-t.pass(11000);
+t.away();
+t.pass(700);
 check('E: that was not by hand: lit again away from it', t.on);
 
 t = rig();

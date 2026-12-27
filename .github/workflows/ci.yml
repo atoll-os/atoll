@@ -317,6 +317,8 @@ jobs:
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringscreen-shell.sh (the lock screen stays lit while a call rings in or an alarm sounds)
         run: sh atoll/tests/ringscreen-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: proximity-shell.sh (no touch reaches a call's window at the ear or in a pocket)
+        run: sh atoll/tests/proximity-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: volume-keys.sh (the volume keys for the app in front that asks for them)
         run: sh atoll/tests/volume-keys.sh /opt/gnome-mobile/bin/gnome-shell
       - name: outputs-shell.sh (where sound plays, chosen behind the volume slider's arrow)

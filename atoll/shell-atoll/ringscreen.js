@@ -12,7 +12,8 @@
 // panel goes off as ever.
 //
 // Not when the user turned it off, with the power key: a panel that goes off less than USER_MS after a key or a touch
-// stays dark until the next ringing. At the ear proximity.js keeps it dark.
+// stays dark until the next ringing. At the ear, and in a pocket, proximity.js keeps it dark: it is handed the same
+// sources.
 //
 // What rings:
 // - a call: ModemManager's state "ringing in", or GNOME Calls' own "incoming", which also has calls over the Internet. A
@@ -47,9 +48,10 @@ export class RingScreen {
     // panel     a DisplayPanel, destroyed with this part
     // wake      () => the lock screen asks for the panel; nothing while there is no lock screen
     // atEar     () => the screen is dark because the phone is at the ear
+    // onAway    (callback) => disconnect: callback when that is over
     // idleMs    () => ms since the last touch or key
     // later     (ms, callback) => cancel
-    constructor({calls, sound, panel, wake, atEar = () => false, idleMs, later = timeout}) {
+    constructor({calls, sound, panel, wake, atEar = () => false, onAway = () => () => {}, idleMs, later = timeout}) {
         this._calls = calls;
         this._sound = sound;
         this._panel = panel;
@@ -66,6 +68,10 @@ export class RingScreen {
         this._undo = [
             ...[...calls, sound].map(s => s.onChanged(() => this._sync())),
             panel.onChanged(() => this._panelChanged()),
+            onAway(() => {
+                if (this._ringing)
+                    this._ask();
+            }),
         ];
         this._sync();
     }
