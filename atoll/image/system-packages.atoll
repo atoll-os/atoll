@@ -18,3 +18,5 @@ pkg mutter-common-bin 51.0-3
 # Showtime, which VibeOS's build-system.sh removes, is in archive-builds.atoll
 pkg gapless 4.6.2-2
 pkg gstreamer1.0-libav 1.28.10-1
+# the mobile network's warnings, which atoll-phone recommends (same reason)
+pkg cellbroadcastd 0.0.3-2

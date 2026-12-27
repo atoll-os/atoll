@@ -428,3 +428,27 @@ msgstr ""
 #: shell-atoll/outputs.js
 msgid "Headset"
 msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Emergency Alert"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Extreme Danger"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Severe Danger"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Safety Information"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Child Abduction"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Test Alert"
+msgstr ""

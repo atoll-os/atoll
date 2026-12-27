@@ -9,12 +9,14 @@ import * as InputSources from 'resource:///org/gnome/shell/ui/status/keyboard.js
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CallPause, appCalls, ringingCalls} from './callpause.js';
+import {CellBroadcast, feedbackdRinger} from './cellbroadcast.js';
 import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
@@ -113,6 +115,15 @@ const PARTS = [
         feedbackd: feedbackdSettings(),
         calls: new ModemCalls(),
         play: shellPlayer(extension.gettext('Lock sound')),
+    })],
+    // Atoll's own: the mobile network's warnings on the lock screen, loud and until they are read (cellbroadcast.js)
+    ['cellbroadcast', extension => new CellBroadcast({
+        tray: Main.messageTray,
+        critical: MessageTray.Urgency.CRITICAL,
+        gettext: s => extension.gettext(s),
+        feedback: feedbackdRinger(Gio.DBus.session, GLib),
+        wake: () => Main.screenShield?._wakeUpScreen(),
+        notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
     })],
     // Atoll's own: the letter pressed on GNOME's on-screen keyboard, on a card above the finger (keypreview.js); before
     // keyhaptics, which lays over the same function and is taken away first
