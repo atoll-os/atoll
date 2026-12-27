@@ -1,0 +1,1275 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Wed, 23 Dec 2026 12:00:00 +0100
+Subject: [PATCH] shared-qmi: don't lose early indications of the LOC service
+
+The location service acknowledges most requests twice: by the response and by
+an indication with the result. The handler of the indication was only
+connected once the response had been processed. An indication delivered before
+that is dropped, and the operation fails when its timeout expires.
+
+The indication need not come before the response for that. On a OnePlus 6T
+(SDM845, QRTR) it reached ModemManager's socket 0.06 ms after the response,
+and ModemManager processed the response 1.1 ms later. Every injection of
+assistance data ended with "Failed to receive indication with the server
+update result", after the first part.
+
+All requests that wait for an indication had this: get and set server, get
+and set NMEA types, get and set operation mode, get predicted orbits data
+source, inject predicted orbits data and inject XTRA data. Move the waiting
+to one helper which connects the handler and starts the timeout before the
+request is sent, and use it for all of them. The task belongs to the helper
+until the indication, the timeout or a response with an error, whichever is
+first, so a late response finds nothing left to do.
+
+Merge requests !1473 (closed) and !1456 (open, XTRA data message only) change
+the order for the injection.
+
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/1473
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/merge_requests/1456
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/issues/1128
+https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/issues/417
+---
+
+--- a/src/mm-shared-qmi.c
++++ b/src/mm-shared-qmi.c
+@@ -4455,25 +4455,131 @@
+ }
+ 
+ /*****************************************************************************/
++/* Location: internal helper: LOC requests with an indication */
++
++/* The LOC service acknowledges these requests twice: with the response, and with
++ * an indication that has the result. The indication may be delivered before the
++ * response has been processed, so listen for it before sending the request.
++ *
++ * The LocRequest is the user data of both callbacks. It owns the task until the
++ * first of these: the indication, the timeout, or a response with an error. */
++
++typedef void (* LocRequestFailedCallback) (GTask  *task,
++                                           GError *error);
++
++typedef struct {
++    guint                     ref_count; /* the waiting for the indication, and the response */
++    GTask                    *task;
++    QmiClient                *client;
++    gulong                    indication_id;
++    guint                     timeout_id;
++    const gchar              *timeout_message;
++    LocRequestFailedCallback  failed;
++} LocRequest;
++
++static void
++loc_request_unref (LocRequest *request)
++{
++    if (--request->ref_count > 0)
++        return;
++    g_object_unref (request->client);
++    g_slice_free (LocRequest, request);
++}
++
++/* Stops waiting. Returns the task, now owned by the caller, or NULL if the
++ * request was already over. */
++static GTask *
++loc_request_steal_task (LocRequest *request)
++{
++    GTask *task;
++
++    task = g_steal_pointer (&request->task);
++    if (!task)
++        return NULL;
++
++    g_signal_handler_disconnect (request->client, request->indication_id);
++    if (request->timeout_id)
++        g_source_remove (request->timeout_id);
++    loc_request_unref (request);
++    return task;
++}
++
++/* Default LocRequestFailedCallback */
++static void
++loc_request_complete_with_error (GTask  *task,
++                                 GError *error)
++{
++    g_task_return_error (task, error);
++    g_object_unref (task);
++}
++
++static gboolean
++loc_request_timed_out (LocRequest *request)
++{
++    LocRequestFailedCallback  failed;
++    GError                   *error;
++
++    failed = request->failed;
++    error = g_error_new_literal (MM_CORE_ERROR, MM_CORE_ERROR_ABORTED, request->timeout_message);
++
++    request->timeout_id = 0;
++    failed (loc_request_steal_task (request), error);
++    return G_SOURCE_REMOVE;
++}
++
++/* To be called once with the result of the response. Takes the error, if any. */
++static void
++loc_request_process_response (LocRequest *request,
++                              GError     *error)
++{
++    if (error) {
++        GTask *task;
++
++        task = loc_request_steal_task (request);
++        if (task)
++            request->failed (task, error);
++        else
++            g_error_free (error);
++    }
++    loc_request_unref (request);
++}
++
++/* Takes the task. The indication callback gets the LocRequest and has to steal
++ * the task from it. */
++static LocRequest *
++loc_request_new (GTask                    *task,
++                 QmiClient                *client,
++                 const gchar              *indication,
++                 GCallback                 indication_callback,
++                 guint                     timeout_secs,
++                 const gchar              *timeout_message,
++                 LocRequestFailedCallback  failed)
++{
++    LocRequest *request;
++
++    request = g_slice_new0 (LocRequest);
++    request->ref_count = 2;
++    request->task = task;
++    request->client = g_object_ref (client);
++    request->timeout_message = timeout_message;
++    request->failed = failed;
++    request->indication_id = g_signal_connect (client, indication, indication_callback, request);
++    request->timeout_id = g_timeout_add_seconds (timeout_secs, (GSourceFunc)loc_request_timed_out, request);
++    return request;
++}
++
++/*****************************************************************************/
+ /* Location: Set SUPL server */
+ 
+ typedef struct {
+     QmiClient *client;
+     gchar     *supl;
+-    glong      indication_id;
+-    guint      timeout_id;
+ } SetSuplServerContext;
+ 
+ static void
+ set_supl_server_context_free (SetSuplServerContext *ctx)
+ {
+-    if (ctx->client) {
+-        if (ctx->timeout_id)
+-            g_source_remove  (ctx->timeout_id);
+-        if (ctx->indication_id)
+-            g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        g_object_unref (ctx->client);
+-    }
++    g_clear_object (&ctx->client);
+     g_free (ctx->supl);
+     g_slice_free (SetSuplServerContext, ctx);
+ }
+@@ -4564,28 +4670,17 @@
+     qmi_message_pds_set_agps_config_input_unref (input);
+ }
+ 
+-static gboolean
+-loc_location_set_server_indication_timed_out (GTask *task)
+-{
+-    SetSuplServerContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    ctx->timeout_id = 0;
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Failed to receive indication with the server update result");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void
+ loc_location_set_server_indication_cb (QmiClientLoc                    *client,
+                                        QmiIndicationLocSetServerOutput *output,
+-                                       GTask                           *task)
++                                       LocRequest                      *request)
+ {
++    GTask                  *task;
+     QmiLocIndicationStatus  status;
+     GError                 *error = NULL;
+ 
++    task = loc_request_steal_task (request);
++
+     if (!qmi_indication_loc_set_server_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+         goto out;
+@@ -4604,40 +4699,17 @@
+ static void
+ loc_set_server_ready (QmiClientLoc *client,
+                       GAsyncResult *res,
+-                      GTask        *task)
++                      LocRequest   *request)
+ {
+-    SetSuplServerContext         *ctx;
+-    QmiMessageLocSetServerOutput *output;
+-    GError                       *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocSetServerOutput)  output = NULL;
++    GError                                  *error = NULL;
+ 
+     output = qmi_client_loc_set_server_finish (client, res, &error);
+-    if (!output) {
++    if (!output)
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    if (!qmi_message_loc_set_server_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        qmi_message_loc_set_server_output_unref (output);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "set-server",
+-                                           G_CALLBACK (loc_location_set_server_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_set_server_indication_timed_out,
+-                                             task);
+-
+-    qmi_message_loc_set_server_output_unref (output);
++    else
++        qmi_message_loc_set_server_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -4646,6 +4718,7 @@
+     MMSharedQmi                 *self;
+     SetSuplServerContext        *ctx;
+     QmiMessageLocSetServerInput *input;
++    LocRequest                  *request;
+     guint32                      ip;
+     guint16                      port;
+ 
+@@ -4665,13 +4738,20 @@
+     else
+         qmi_message_loc_set_server_input_set_url (input, ctx->supl, NULL);
+ 
++    request = loc_request_new (task,
++                               ctx->client,
++                               "set-server",
++                               G_CALLBACK (loc_location_set_server_indication_cb),
++                               10,
++                               "Failed to receive indication with the server update result",
++                               loc_request_complete_with_error);
+     qmi_client_loc_set_server (
+         QMI_CLIENT_LOC (ctx->client),
+         input,
+         10,
+         NULL, /* cancellable */
+         (GAsyncReadyCallback)loc_set_server_ready,
+-        task);
++        request);
+     qmi_message_loc_set_server_input_unref (input);
+ }
+ 
+@@ -4723,20 +4803,12 @@
+ 
+ typedef struct {
+     QmiClient *client;
+-    glong      indication_id;
+-    guint      timeout_id;
+ } LoadSuplServerContext;
+ 
+ static void
+ load_supl_server_context_free (LoadSuplServerContext *ctx)
+ {
+-    if (ctx->client) {
+-        if (ctx->timeout_id)
+-            g_source_remove  (ctx->timeout_id);
+-        if (ctx->indication_id)
+-            g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        g_object_unref (ctx->client);
+-    }
++    g_clear_object (&ctx->client);
+     g_slice_free (LoadSuplServerContext, ctx);
+ }
+ 
+@@ -4862,25 +4934,12 @@
+     return g_strcmp0 (mm_base_modem_get_plugin (self), "qcom-soc") ? 10 : LOC_INIT_INDICATION_TIMEOUT_SECS;
+ }
+ 
+-static gboolean
+-loc_location_get_server_indication_timed_out (GTask *task)
+-{
+-    LoadSuplServerContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    ctx->timeout_id = 0;
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Failed to receive indication with the current server settings");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void
+ loc_location_get_server_indication_cb (QmiClientLoc                    *client,
+                                        QmiIndicationLocGetServerOutput *output,
+-                                       GTask                           *task)
++                                       LocRequest                      *request)
+ {
++    GTask                  *task;
+     QmiLocIndicationStatus  status;
+     const gchar            *url          = NULL;
+     guint32                 ipv4_address = 0;
+@@ -4888,6 +4947,8 @@
+     GError                 *error        = NULL;
+     gchar                  *str          = NULL;
+ 
++    task = loc_request_steal_task (request);
++
+     if (!qmi_indication_loc_get_server_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+         goto out;
+@@ -4946,40 +5007,17 @@
+ static void
+ loc_get_server_ready (QmiClientLoc *client,
+                       GAsyncResult *res,
+-                      GTask        *task)
++                      LocRequest   *request)
+ {
+-    LoadSuplServerContext        *ctx;
+-    QmiMessageLocGetServerOutput *output;
+-    GError                       *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocGetServerOutput)  output = NULL;
++    GError                                  *error = NULL;
+ 
+     output = qmi_client_loc_get_server_finish (client, res, &error);
+-    if (!output) {
++    if (!output)
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    if (!qmi_message_loc_get_server_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        qmi_message_loc_get_server_output_unref (output);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "get-server",
+-                                           G_CALLBACK (loc_location_get_server_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (loc_init_indication_timeout (task),
+-                                             (GSourceFunc)loc_location_get_server_indication_timed_out,
+-                                             task);
+-
+-    qmi_message_loc_get_server_output_unref (output);
++    else
++        qmi_message_loc_get_server_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -4988,6 +5026,7 @@
+     MMSharedQmi                 *self;
+     LoadSuplServerContext       *ctx;
+     QmiMessageLocGetServerInput *input;
++    LocRequest                  *request;
+ 
+     self = g_task_get_source_object (task);
+     ctx  = g_task_get_task_data (task);
+@@ -5005,13 +5044,20 @@
+         (QMI_LOC_SERVER_ADDRESS_TYPE_IPV4 | QMI_LOC_SERVER_ADDRESS_TYPE_URL),
+         NULL);
+ 
++    request = loc_request_new (task,
++                               ctx->client,
++                               "get-server",
++                               G_CALLBACK (loc_location_get_server_indication_cb),
++                               loc_init_indication_timeout (task),
++                               "Failed to receive indication with the current server settings",
++                               loc_request_complete_with_error);
+     qmi_client_loc_get_server (
+         QMI_CLIENT_LOC (ctx->client),
+         input,
+         10,
+         NULL, /* cancellable */
+         (GAsyncReadyCallback)loc_get_server_ready,
+-        task);
++        request);
+     qmi_message_loc_get_server_input_unref (input);
+ }
+ 
+@@ -5253,27 +5299,11 @@
+ 
+ typedef struct {
+     QmiClientLoc *client;
+-    guint         timeout_id;
+-    gulong        indication_id;
+ } SetupRequiredNmeaTracesContext;
+ 
+ static void
+-setup_required_nmea_traces_cleanup_action (SetupRequiredNmeaTracesContext *ctx)
+-{
+-    if (ctx->indication_id) {
+-        g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        ctx->indication_id = 0;
+-    }
+-    if (ctx->timeout_id) {
+-        g_source_remove (ctx->timeout_id);
+-        ctx->timeout_id = 0;
+-    }
+-}
+-
+-static void
+ setup_required_nmea_traces_context_free (SetupRequiredNmeaTracesContext *ctx)
+ {
+-    setup_required_nmea_traces_cleanup_action (ctx);
+     g_clear_object (&ctx->client);
+     g_slice_free (SetupRequiredNmeaTracesContext, ctx);
+ }
+@@ -5286,33 +5316,16 @@
+     return g_task_propagate_boolean (G_TASK (res), error);
+ }
+ 
+-static gboolean
+-setup_required_nmea_traces_timeout (GTask *task)
+-{
+-    SetupRequiredNmeaTracesContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    g_assert (ctx->timeout_id);
+-    setup_required_nmea_traces_cleanup_action (ctx);
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Operation timed out");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void
+ loc_set_nmea_types_indication_cb (QmiClientLoc                       *client,
+                                   QmiIndicationLocSetNmeaTypesOutput *output,
+-                                  GTask                              *task)
++                                  LocRequest                         *request)
+ {
+-    SetupRequiredNmeaTracesContext *ctx;
+-    QmiLocIndicationStatus          status;
+-    GError                         *error = NULL;
++    GTask                  *task;
++    QmiLocIndicationStatus  status;
++    GError                 *error = NULL;
+ 
+-    ctx = g_task_get_task_data (task);
+-    g_assert (ctx->indication_id);
+-    setup_required_nmea_traces_cleanup_action (ctx);
++    task = loc_request_steal_task (request);
+ 
+     if (!qmi_indication_loc_set_nmea_types_output_get_indication_status (output, &status, &error) ||
+         !mm_error_from_qmi_loc_indication_status (status, &error))
+@@ -5325,48 +5338,35 @@
+ static void
+ loc_set_nmea_types_ready (QmiClientLoc *client,
+                           GAsyncResult *res,
+-                          GTask        *task)
++                          LocRequest   *request)
+ {
+-    SetupRequiredNmeaTracesContext             *ctx;
+-    GError                                     *error = NULL;
+     g_autoptr(QmiMessageLocSetNmeaTypesOutput)  output = NULL;
++    GError                                     *error = NULL;
+ 
+     output = qmi_client_loc_set_nmea_types_finish (client, res, &error);
+-    if (!output || !qmi_message_loc_set_nmea_types_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx = g_task_get_task_data (task);
+-    g_assert (!ctx->indication_id);
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "set-nmea-types",
+-                                           G_CALLBACK (loc_set_nmea_types_indication_cb),
+-                                           task);
+-    g_assert (!ctx->timeout_id);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)setup_required_nmea_traces_timeout,
+-                                             task);
++    if (!output)
++        g_prefix_error (&error, "QMI operation failed: ");
++    else
++        qmi_message_loc_set_nmea_types_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+ loc_get_nmea_types_indication_cb (QmiClientLoc                       *client,
+                                   QmiIndicationLocGetNmeaTypesOutput *output,
+-                                  GTask                              *task)
++                                  LocRequest                         *request)
+ {
++    GTask                                     *task;
+     SetupRequiredNmeaTracesContext            *ctx;
+     QmiLocIndicationStatus                     status;
+     QmiLocNmeaType                             nmea_types_mask = 0;
+     QmiLocNmeaType                             desired_nmea_types_mask = (QMI_LOC_NMEA_TYPE_GGA | QMI_LOC_NMEA_TYPE_GSA | QMI_LOC_NMEA_TYPE_GSV);
++    LocRequest                                *request_set;
+     GError                                    *error = NULL;
+     g_autoptr(QmiMessageLocSetNmeaTypesInput)  input = NULL;
+ 
++    task = loc_request_steal_task (request);
+     ctx = g_task_get_task_data (task);
+-    g_assert (ctx->indication_id);
+-    setup_required_nmea_traces_cleanup_action (ctx);
+ 
+     if (!qmi_indication_loc_get_nmea_types_output_get_indication_status (output, &status, &error) ||
+         !mm_error_from_qmi_loc_indication_status (status, &error)) {
+@@ -5387,42 +5387,35 @@
+ 
+     input = qmi_message_loc_set_nmea_types_input_new ();
+     qmi_message_loc_set_nmea_types_input_set_nmea_types (input, (nmea_types_mask | desired_nmea_types_mask), NULL);
++    request_set = loc_request_new (task,
++                                   QMI_CLIENT (ctx->client),
++                                   "set-nmea-types",
++                                   G_CALLBACK (loc_set_nmea_types_indication_cb),
++                                   10,
++                                   "Operation timed out",
++                                   loc_request_complete_with_error);
+     qmi_client_loc_set_nmea_types (ctx->client,
+                                    input,
+                                    10,
+                                    NULL,
+                                    (GAsyncReadyCallback)loc_set_nmea_types_ready,
+-                                   task);
++                                   request_set);
+ }
+ 
+ static void
+ loc_get_nmea_types_ready (QmiClientLoc *client,
+                           GAsyncResult *res,
+-                          GTask        *task)
++                          LocRequest   *request)
+ {
+-    SetupRequiredNmeaTracesContext             *ctx;
+-    GError                                     *error = NULL;
+     g_autoptr(QmiMessageLocGetNmeaTypesOutput)  output = NULL;
++    GError                                     *error = NULL;
+ 
+     output = qmi_client_loc_get_nmea_types_finish (client, res, &error);
+-    if (!output || !qmi_message_loc_get_nmea_types_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx = g_task_get_task_data (task);
+-    g_assert (!ctx->indication_id);
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "get-nmea-types",
+-                                           G_CALLBACK (loc_get_nmea_types_indication_cb),
+-                                           task);
+-    g_assert (!ctx->timeout_id);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)setup_required_nmea_traces_timeout,
+-                                             task);
++    if (!output)
++        g_prefix_error (&error, "QMI operation failed: ");
++    else
++        qmi_message_loc_get_nmea_types_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -5453,17 +5446,25 @@
+                                         NULL);
+     if (client) {
+         SetupRequiredNmeaTracesContext *ctx;
++        LocRequest                     *request;
+ 
+         ctx = g_slice_new0 (SetupRequiredNmeaTracesContext);
+         ctx->client = QMI_CLIENT_LOC (g_object_ref (client));
+         g_task_set_task_data (task, ctx, (GDestroyNotify)setup_required_nmea_traces_context_free);
+ 
++        request = loc_request_new (task,
++                                   client,
++                                   "get-nmea-types",
++                                   G_CALLBACK (loc_get_nmea_types_indication_cb),
++                                   10,
++                                   "Operation timed out",
++                                   loc_request_complete_with_error);
+         qmi_client_loc_get_nmea_types (ctx->client,
+                                        NULL,
+                                        10,
+                                        NULL,
+                                        (GAsyncReadyCallback)loc_get_nmea_types_ready,
+-                                       task);
++                                       request);
+         return;
+     }
+ 
+@@ -5768,20 +5769,12 @@
+ typedef struct {
+     QmiClient        *client;
+     GpsOperationMode  mode;
+-    glong             indication_id;
+-    guint             timeout_id;
+ } SetGpsOperationModeContext;
+ 
+ static void
+ set_gps_operation_mode_context_free (SetGpsOperationModeContext *ctx)
+ {
+-    if (ctx->client) {
+-        if (ctx->timeout_id)
+-            g_source_remove  (ctx->timeout_id);
+-        if (ctx->indication_id)
+-            g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        g_object_unref (ctx->client);
+-    }
++    g_clear_object (&ctx->client);
+     g_slice_free (SetGpsOperationModeContext, ctx);
+ }
+ 
+@@ -5934,30 +5927,18 @@
+     qmi_message_pds_set_default_tracking_session_input_unref (input);
+ }
+ 
+-static gboolean
+-loc_location_operation_mode_indication_timed_out (GTask *task)
+-{
+-    SetGpsOperationModeContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    ctx->timeout_id = 0;
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Failed to receive operation mode indication");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void
+ loc_location_set_operation_mode_indication_cb (QmiClientLoc                           *client,
+                                                QmiIndicationLocSetOperationModeOutput *output,
+-                                               GTask                                  *task)
++                                               LocRequest                             *request)
+ {
++    GTask                      *task;
+     MMSharedQmi                *self;
+     SetGpsOperationModeContext *ctx;
+     QmiLocIndicationStatus      status;
+     GError                     *error = NULL;
+ 
++    task = loc_request_steal_task (request);
+     self = g_task_get_source_object (task);
+     ctx  = g_task_get_task_data (task);
+ 
+@@ -5995,54 +5976,34 @@
+ static void
+ loc_set_operation_mode_ready (QmiClientLoc *client,
+                               GAsyncResult *res,
+-                              GTask        *task)
++                              LocRequest   *request)
+ {
+-    SetGpsOperationModeContext          *ctx;
+-    QmiMessageLocSetOperationModeOutput *output;
+-    GError                              *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocSetOperationModeOutput)  output = NULL;
++    GError                                         *error = NULL;
+ 
+     output = qmi_client_loc_set_operation_mode_finish (client, res, &error);
+-    if (!output) {
++    if (!output)
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    if (!qmi_message_loc_set_operation_mode_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        qmi_message_loc_set_operation_mode_output_unref (output);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "set-operation-mode",
+-                                           G_CALLBACK (loc_location_set_operation_mode_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_operation_mode_indication_timed_out,
+-                                             task);
+-
+-    qmi_message_loc_set_operation_mode_output_unref (output);
++    else
++        qmi_message_loc_set_operation_mode_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+ loc_location_get_operation_mode_indication_cb (QmiClientLoc                           *client,
+                                                QmiIndicationLocGetOperationModeOutput *output,
+-                                               GTask                                  *task)
++                                               LocRequest                             *request)
+ {
++    GTask                              *task;
+     MMSharedQmi                        *self;
+     SetGpsOperationModeContext         *ctx;
+     QmiLocIndicationStatus              status;
+     GError                             *error = NULL;
+     QmiLocOperationMode                 mode = QMI_LOC_OPERATION_MODE_DEFAULT;
+     QmiMessageLocSetOperationModeInput *input;
++    LocRequest                         *request_set;
+ 
++    task = loc_request_steal_task (request);
+     self = g_task_get_source_object (task);
+     ctx  = g_task_get_task_data (task);
+ 
+@@ -6091,65 +6052,39 @@
+     } else
+         g_assert_not_reached ();
+ 
+-    if (ctx->timeout_id) {
+-        g_source_remove (ctx->timeout_id);
+-        ctx->timeout_id = 0;
+-    }
+-
+-    if (ctx->indication_id) {
+-        g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        ctx->indication_id = 0;
+-    }
+-
+     input = qmi_message_loc_set_operation_mode_input_new ();
+     qmi_message_loc_set_operation_mode_input_set_operation_mode (input, mode, NULL);
++    request_set = loc_request_new (task,
++                                   ctx->client,
++                                   "set-operation-mode",
++                                   G_CALLBACK (loc_location_set_operation_mode_indication_cb),
++                                   10,
++                                   "Failed to receive operation mode indication",
++                                   loc_request_complete_with_error);
+     qmi_client_loc_set_operation_mode (
+         QMI_CLIENT_LOC (ctx->client),
+         input,
+         10,
+         NULL, /* cancellable */
+         (GAsyncReadyCallback)loc_set_operation_mode_ready,
+-        task);
++        request_set);
+     qmi_message_loc_set_operation_mode_input_unref (input);
+ }
+ 
+ static void
+ loc_get_operation_mode_ready (QmiClientLoc *client,
+                               GAsyncResult *res,
+-                              GTask        *task)
++                              LocRequest   *request)
+ {
+-    SetGpsOperationModeContext          *ctx;
+-    QmiMessageLocGetOperationModeOutput *output;
+-    GError                              *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocGetOperationModeOutput)  output = NULL;
++    GError                                         *error = NULL;
+ 
+     output = qmi_client_loc_get_operation_mode_finish (client, res, &error);
+-    if (!output) {
++    if (!output)
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    if (!qmi_message_loc_get_operation_mode_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        qmi_message_loc_get_operation_mode_output_unref (output);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "get-operation-mode",
+-                                           G_CALLBACK (loc_location_get_operation_mode_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_operation_mode_indication_timed_out,
+-                                             task);
+-
+-    qmi_message_loc_get_operation_mode_output_unref (output);
++    else
++        qmi_message_loc_get_operation_mode_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -6191,14 +6126,23 @@
+                                         MM_PORT_QMI_FLAG_DEFAULT,
+                                         NULL);
+     if (client) {
++        LocRequest *request;
++
+         ctx->client = g_object_ref (client);
++        request = loc_request_new (task,
++                                   ctx->client,
++                                   "get-operation-mode",
++                                   G_CALLBACK (loc_location_get_operation_mode_indication_cb),
++                                   10,
++                                   "Failed to receive operation mode indication",
++                                   loc_request_complete_with_error);
+         qmi_client_loc_get_operation_mode (
+             QMI_CLIENT_LOC (ctx->client),
+             NULL,
+             10,
+             NULL, /* cancellable */
+             (GAsyncReadyCallback)loc_get_operation_mode_ready,
+-            task);
++            request);
+         return;
+     }
+ 
+@@ -6588,20 +6532,12 @@
+ 
+ typedef struct {
+     QmiClientLoc *client;
+-    glong         indication_id;
+-    guint         timeout_id;
+ } LoadSupportedAssistanceDataContext;
+ 
+ static void
+ load_supported_assistance_data_context_free (LoadSupportedAssistanceDataContext *ctx)
+ {
+-    if (ctx->client) {
+-        if (ctx->timeout_id)
+-            g_source_remove (ctx->timeout_id);
+-        if (ctx->indication_id)
+-            g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        g_object_unref (ctx->client);
+-    }
++    g_clear_object (&ctx->client);
+     g_slice_free (LoadSupportedAssistanceDataContext, ctx);
+ }
+ 
+@@ -6621,25 +6557,12 @@
+     return (MMModemLocationAssistanceDataType)value;
+ }
+ 
+-static gboolean
+-loc_location_get_predicted_orbits_data_source_indication_timed_out (GTask *task)
+-{
+-    LoadSupportedAssistanceDataContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    ctx->timeout_id = 0;
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Failed to receive indication with the predicted orbits data source");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void
+ loc_location_get_predicted_orbits_data_source_indication_cb (QmiClientLoc                                       *client,
+                                                              QmiIndicationLocGetPredictedOrbitsDataSourceOutput *output,
+-                                                             GTask                                              *task)
++                                                             LocRequest                                         *request)
+ {
++    GTask                  *task;
+     MMSharedQmi            *self;
+     Private                *priv;
+     QmiLocIndicationStatus  status;
+@@ -6647,6 +6570,8 @@
+     GArray                 *server_list = NULL;
+     gboolean                supported = FALSE;
+ 
++    task = loc_request_steal_task (request);
++
+     if (!qmi_indication_loc_get_predicted_orbits_data_source_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+         goto out;
+@@ -6705,40 +6630,17 @@
+ static void
+ loc_location_get_predicted_orbits_data_source_ready (QmiClientLoc *client,
+                                                      GAsyncResult *res,
+-                                                     GTask        *task)
++                                                     LocRequest   *request)
+ {
+-    LoadSupportedAssistanceDataContext              *ctx;
+-    QmiMessageLocGetPredictedOrbitsDataSourceOutput *output;
+-    GError                                          *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocGetPredictedOrbitsDataSourceOutput)  output = NULL;
++    GError                                                     *error = NULL;
+ 
+     output = qmi_client_loc_get_predicted_orbits_data_source_finish (client, res, &error);
+-    if (!output) {
++    if (!output)
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        return;
+-    }
+-
+-    if (!qmi_message_loc_get_predicted_orbits_data_source_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        qmi_message_loc_get_predicted_orbits_data_source_output_unref (output);
+-        return;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "get-predicted-orbits-data-source",
+-                                           G_CALLBACK (loc_location_get_predicted_orbits_data_source_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (loc_init_indication_timeout (task),
+-                                             (GSourceFunc)loc_location_get_predicted_orbits_data_source_indication_timed_out,
+-                                             task);
+-
+-    qmi_message_loc_get_predicted_orbits_data_source_output_unref (output);
++    else
++        qmi_message_loc_get_predicted_orbits_data_source_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ void
+@@ -6747,6 +6649,7 @@
+                                                        gpointer               user_data)
+ {
+     LoadSupportedAssistanceDataContext *ctx;
++    LocRequest                         *request;
+     GTask                              *task;
+     QmiClient                          *client;
+ 
+@@ -6764,12 +6667,19 @@
+     ctx->client = QMI_CLIENT_LOC (g_object_ref (client));
+     g_task_set_task_data (task, ctx, (GDestroyNotify)load_supported_assistance_data_context_free);
+ 
++    request = loc_request_new (task,
++                               client,
++                               "get-predicted-orbits-data-source",
++                               G_CALLBACK (loc_location_get_predicted_orbits_data_source_indication_cb),
++                               loc_init_indication_timeout (task),
++                               "Failed to receive indication with the predicted orbits data source",
++                               loc_request_complete_with_error);
+     qmi_client_loc_get_predicted_orbits_data_source (ctx->client,
+                                                      NULL,
+                                                      10,
+                                                      NULL,
+                                                      (GAsyncReadyCallback)loc_location_get_predicted_orbits_data_source_ready,
+-                                                     task);
++                                                     request);
+ }
+ 
+ /*****************************************************************************/
+@@ -6783,8 +6693,6 @@
+     goffset       data_size;
+     gulong        total_parts;
+     guint32       part_size;
+-    glong         indication_id;
+-    guint         timeout_id;
+     goffset       i;
+     gulong        n_part;
+ } InjectAssistanceDataContext;
+@@ -6792,13 +6700,7 @@
+ static void
+ inject_assistance_data_context_free (InjectAssistanceDataContext *ctx)
+ {
+-    if (ctx->client) {
+-        if (ctx->timeout_id)
+-            g_source_remove (ctx->timeout_id);
+-        if (ctx->indication_id)
+-            g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-        g_object_unref (ctx->client);
+-    }
++    g_clear_object (&ctx->client);
+     g_free (ctx->data);
+     g_slice_free (InjectAssistanceDataContext, ctx);
+ }
+@@ -6811,30 +6713,18 @@
+     return g_task_propagate_boolean (G_TASK (res), error);
+ }
+ 
+-static gboolean
+-loc_location_inject_data_indication_timed_out (GTask *task)
+-{
+-    InjectAssistanceDataContext *ctx;
+-
+-    ctx = g_task_get_task_data (task);
+-    ctx->timeout_id = 0;
+-
+-    g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_ABORTED,
+-                             "Failed to receive indication with the server update result");
+-    g_object_unref (task);
+-    return G_SOURCE_REMOVE;
+-}
+-
+ static void inject_xtra_data_next (GTask *task);
+ 
+ static void
+ loc_location_inject_xtra_data_indication_cb (QmiClientLoc                         *client,
+                                              QmiIndicationLocInjectXtraDataOutput *output,
+-                                             GTask                                *task)
++                                             LocRequest                           *request)
+ {
+-    InjectAssistanceDataContext *ctx;
+-    QmiLocIndicationStatus       status;
+-    GError                      *error = NULL;
++    GTask                  *task;
++    QmiLocIndicationStatus  status;
++    GError                 *error = NULL;
++
++    task = loc_request_steal_task (request);
+ 
+     if (!qmi_indication_loc_inject_xtra_data_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+@@ -6850,47 +6740,23 @@
+         return;
+     }
+ 
+-    ctx = g_task_get_task_data (task);
+-
+-    g_source_remove (ctx->timeout_id);
+-    ctx->timeout_id = 0;
+-
+-    g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-    ctx->indication_id = 0;
+-
+     inject_xtra_data_next (task);
+ }
+ 
+ static void
+ inject_xtra_data_ready (QmiClientLoc *client,
+                         GAsyncResult *res,
+-                        GTask        *task)
++                        LocRequest   *request)
+ {
+-    QmiMessageLocInjectXtraDataOutput *output;
+-    InjectAssistanceDataContext       *ctx;
+-    GError                            *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocInjectXtraDataOutput)  output = NULL;
++    GError                                       *error = NULL;
+ 
+     output = qmi_client_loc_inject_xtra_data_finish (client, res, &error);
+-    if (!output || !qmi_message_loc_inject_xtra_data_output_get_result (output, &error)) {
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        goto out;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "inject-xtra-data",
+-                                           G_CALLBACK (loc_location_inject_xtra_data_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
+-                                             task);
+-out:
+-    if (output)
+-        qmi_message_loc_inject_xtra_data_output_unref (output);
++    if (!output)
++        g_prefix_error (&error, "QMI operation failed: ");
++    else
++        qmi_message_loc_inject_xtra_data_output_get_result (output, &error);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -6898,6 +6764,7 @@
+ {
+     MMSharedQmi                      *self;
+     QmiMessageLocInjectXtraDataInput *input;
++    LocRequest                       *request;
+     InjectAssistanceDataContext      *ctx;
+     goffset                           total_bytes_left;
+     gsize                             count;
+@@ -6941,12 +6808,19 @@
+ 
+     mm_obj_dbg (self, "injecting xtra data: %" G_GSIZE_FORMAT " bytes (%u/%u)",
+                 count, (guint) ctx->n_part, (guint) ctx->total_parts);
++    request = loc_request_new (task,
++                               QMI_CLIENT (ctx->client),
++                               "inject-xtra-data",
++                               G_CALLBACK (loc_location_inject_xtra_data_indication_cb),
++                               10,
++                               "Failed to receive indication with the server update result",
++                               loc_request_complete_with_error);
+     qmi_client_loc_inject_xtra_data (ctx->client,
+                                      input,
+                                      10,
+                                      NULL,
+                                      (GAsyncReadyCallback) inject_xtra_data_ready,
+-                                     task);
++                                     request);
+ 
+     qmi_message_loc_inject_xtra_data_input_unref (input);
+ }
+@@ -6958,9 +6832,6 @@
+ 
+     ctx = g_task_get_task_data (task);
+ 
+-    g_assert (ctx->timeout_id == 0);
+-    g_assert (ctx->indication_id == 0);
+-
+     ctx->n_part = 0;
+     ctx->i = 0;
+ 
+@@ -6972,11 +6843,13 @@
+ static void
+ loc_location_inject_predicted_orbits_data_indication_cb (QmiClientLoc                                    *client,
+                                                          QmiIndicationLocInjectPredictedOrbitsDataOutput *output,
+-                                                         GTask                                           *task)
++                                                         LocRequest                                      *request)
+ {
+-    InjectAssistanceDataContext *ctx;
+-    QmiLocIndicationStatus       status;
+-    GError                      *error = NULL;
++    GTask                  *task;
++    QmiLocIndicationStatus  status;
++    GError                 *error = NULL;
++
++    task = loc_request_steal_task (request);
+ 
+     if (!qmi_indication_loc_inject_predicted_orbits_data_output_get_indication_status (output, &status, &error)) {
+         g_prefix_error (&error, "QMI operation failed: ");
+@@ -6992,54 +6865,34 @@
+         return;
+     }
+ 
+-    ctx = g_task_get_task_data (task);
+-
+-    g_source_remove (ctx->timeout_id);
+-    ctx->timeout_id = 0;
+-
+-    g_signal_handler_disconnect (ctx->client, ctx->indication_id);
+-    ctx->indication_id = 0;
+-
+     inject_assistance_data_next (task);
+ }
+ 
+ static void
++inject_predicted_orbits_data_failed (GTask  *task,
++                                     GError *error)
++{
++    /* Try with InjectXtra if InjectPredictedOrbits is unsupported */
++    if (g_error_matches (error, QMI_PROTOCOL_ERROR, QMI_PROTOCOL_ERROR_NOT_SUPPORTED)) {
++        g_error_free (error);
++        inject_xtra_data (task);
++        return;
++    }
++    loc_request_complete_with_error (task, error);
++}
++
++static void
+ inject_predicted_orbits_data_ready (QmiClientLoc *client,
+                                     GAsyncResult *res,
+-                                    GTask        *task)
++                                    LocRequest   *request)
+ {
+-    QmiMessageLocInjectPredictedOrbitsDataOutput *output;
+-    InjectAssistanceDataContext                  *ctx;
+-    GError                                       *error = NULL;
+-
+-    ctx = g_task_get_task_data (task);
++    g_autoptr(QmiMessageLocInjectPredictedOrbitsDataOutput)  output = NULL;
++    GError                                                  *error = NULL;
+ 
+     output = qmi_client_loc_inject_predicted_orbits_data_finish (client, res, &error);
+-    if (!output || !qmi_message_loc_inject_predicted_orbits_data_output_get_result (output, &error)) {
+-        /* Try with InjectXtra if InjectPredictedOrbits is unsupported */
+-        if (g_error_matches (error, QMI_PROTOCOL_ERROR, QMI_PROTOCOL_ERROR_NOT_SUPPORTED)) {
+-            g_error_free (error);
+-            inject_xtra_data (task);
+-            goto out;
+-        }
++    if (!output || !qmi_message_loc_inject_predicted_orbits_data_output_get_result (output, &error))
+         g_prefix_error (&error, "QMI operation failed: ");
+-        g_task_return_error (task, error);
+-        g_object_unref (task);
+-        goto out;
+-    }
+-
+-    /* The task ownership is shared between signal and timeout; the one which is
+-     * scheduled first will cancel the other. */
+-    ctx->indication_id = g_signal_connect (ctx->client,
+-                                           "inject-predicted-orbits-data",
+-                                           G_CALLBACK (loc_location_inject_predicted_orbits_data_indication_cb),
+-                                           task);
+-    ctx->timeout_id = g_timeout_add_seconds (10,
+-                                             (GSourceFunc)loc_location_inject_data_indication_timed_out,
+-                                             task);
+-out:
+-    if (output)
+-        qmi_message_loc_inject_predicted_orbits_data_output_unref (output);
++    loc_request_process_response (request, error);
+ }
+ 
+ static void
+@@ -7047,6 +6900,7 @@
+ {
+     MMSharedQmi                                 *self;
+     QmiMessageLocInjectPredictedOrbitsDataInput *input;
++    LocRequest                                  *request;
+     InjectAssistanceDataContext                 *ctx;
+     goffset                                      total_bytes_left;
+     gsize                                        count;
+@@ -7094,12 +6948,19 @@
+ 
+     mm_obj_dbg (self, "injecting predicted orbits data: %" G_GSIZE_FORMAT " bytes (%u/%u)",
+                 count, (guint) ctx->n_part, (guint) ctx->total_parts);
++    request = loc_request_new (task,
++                               QMI_CLIENT (ctx->client),
++                               "inject-predicted-orbits-data",
++                               G_CALLBACK (loc_location_inject_predicted_orbits_data_indication_cb),
++                               10,
++                               "Failed to receive indication with the server update result",
++                               inject_predicted_orbits_data_failed);
+     qmi_client_loc_inject_predicted_orbits_data (ctx->client,
+                                                  input,
+                                                  10,
+                                                  NULL,
+                                                  (GAsyncReadyCallback) inject_predicted_orbits_data_ready,
+-                                                 task);
++                                                 request);
+ 
+     qmi_message_loc_inject_predicted_orbits_data_input_unref (input);
+ }
