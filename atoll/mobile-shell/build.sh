@@ -9,18 +9,18 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll21
+VERSION=51.2.mobile.8-0+atoll22
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=7ea312525a4ce4574318af7fde4c1a77b74705ae
-SHELL_COMMIT=7ea312525a4ce4574318af7fde4c1a77b74705ae
+SHELL_REF=c0af20294e42b10615976d43aeb5ce2a36b75be6
+SHELL_COMMIT=c0af20294e42b10615976d43aeb5ce2a36b75be6
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * On-screen keyboard: with large text the labels fit on their keys, also on the emoji and in the popup of a held key,
-    and the keyboard does not get higher (#47, #48)."
+CHANGES="  * An app that opens while the screen is locked is in front after the unlock, no longer a small window over the
+    app grid (#50)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
