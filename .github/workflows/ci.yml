@@ -289,6 +289,12 @@ jobs:
         run: sh atoll/tests/stayawake-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: wakescreen-shell.sh (a notification lights the lock screen that the power key darkened)
         run: sh atoll/tests/wakescreen-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: call-lock.sh (a call over the lock screen, and nothing else)
+        run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
+        run: sh atoll/tests/ringing-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
+        run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
         run: sh atoll/tests/lockscreen-swipe.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-keeps-extension.sh

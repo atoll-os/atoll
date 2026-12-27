@@ -6,6 +6,8 @@
 //   B  an alarm's sound for 20 s: the same
 //   C  the power key while a call rings: the screen stays dark
 //   D  a call that is not one that rings in (answered): nobody asks for the screen
+//   E  the screen off and not locked yet (the lock delay): a call that has no window locks and lights it
+//   F  the same, an alarm's sound
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -143,6 +145,31 @@ async function main() {
     callState(ACTIVE);
     await sleep(1500);
     check('D an answered call: nobody asks', off() && asked === 0, `asked ${asked}`);
+    callState(TERMINATED);
+
+    const grace = async (letter, what, begin) => {
+        shield.deactivate(false);
+        await until(() => !shield.active);
+        await sleep(300);
+        shield.activate(false);
+        await until(() => shield.active);
+        setPanel(3);
+        await until(off);
+        await sleep(300);
+        const open = shield.active && !shield.locked;
+        const end = begin();
+        const lit = await until(on, 6000);
+        await sleep(300);
+        check(`${letter} not locked yet, ${what}: locked and lit`, open && lit && shield.locked && shield.active,
+            `not locked before: ${open}, now locked ${shield.locked}, active ${shield.active}`);
+        end();
+        await sleep(1300);
+    };
+    await grace('E', 'a call rings in', () => {
+        callState(RINGING_IN);
+        return () => callState(TERMINATED);
+    });
+    await grace('F', 'an alarm sounds', alarm);
     check('the part runs', !!part('ringscreen'));
 
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
