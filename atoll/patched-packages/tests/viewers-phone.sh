@@ -80,8 +80,9 @@ trap '[ -z "$app" ] || kill -9 "$app" 2> /dev/null || true; swaymsg exit > /dev/
 # error WHAT: the app did not come so far that there is something to test
 error() { echo "ERROR: $1"; exit 1; }
 finish() { echo "label height $height"; echo done; exit 0; }
-# shown NAME WHAT: wait for the button NAME, without which there is no WHAT
+# shown NAME WHAT, usable NAME WHAT: wait for the button NAME, or until it can be pressed, without which there is no WHAT
 shown() { ui shown "$1" || error "no $2"; }
+usable() { ui usable "$1" || error "no $2: \"$1\" cannot be used"; }
 # look WHAT: wait until the window is still, and keep what is in it for the checks
 look() {
 	ui look > "$HOME/look" || error "$1: the window does not come to rest"
@@ -156,7 +157,8 @@ loupe)
 	EOF
 	cp bild.png bild2.png
 	loupe "$HOME/bild.png" > app.log 2>&1 & app=$!
-	shown 'Bild bearbeiten' picture
+	# a picture that takes longer than two seconds comes after the window; until then the buttons are there, but disabled
+	usable 'Bild bearbeiten' picture
 	fits 'the picture'
 	lower Teilen
 	lower 'In den Papierkorb verschieben'
@@ -164,7 +166,7 @@ loupe)
 	menu Hauptmenü 'Neues Fenster' 'Nach links drehen' Löschen 'Info zu Bildbetrachter'
 	again Hauptmenü
 	loupe "$HOME/bild.png" > app.log 2>&1 & app=$!
-	shown 'Bild bearbeiten' picture
+	usable 'Bild bearbeiten' picture
 	ui press 'Bild bearbeiten' || error "no crop button"
 	shown Abbrechen 'crop page'
 	fits 'the crop page'
