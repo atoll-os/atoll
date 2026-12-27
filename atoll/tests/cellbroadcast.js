@@ -75,6 +75,7 @@ async function warnings() {
 
     let n = await send(4370, 'Flood in the harbour');
     check('highest level: a warning with a title of ours', n?.title === 'Emergency Alert', n?.title);
+    check('Atoll\'s name over it', n?.source.title === 'Emergency Alerts', n?.source.title);
     check('it is urgent and a tap leaves it', n?.urgency === Urgency.CRITICAL && n?.resident);
     check('it turns the screen on, in Do Not Disturb', woken > 0);
     check('its text is on the lock screen, against the setting', await until(() => shown('Flood in the harbour'), 3000));

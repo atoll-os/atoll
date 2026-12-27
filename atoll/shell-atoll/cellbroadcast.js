@@ -9,6 +9,11 @@
 //   Silent modes and in Do Not Disturb too, for RING_S seconds or until the warning is gone. The others follow the mode.
 //   feedbackd lets an app do that which its key allow-important names: atoll-phone's gschema.override does, and it has
 //   the sound, which no package of Debian's has.
+// - The whole text can be read. GNOME Shell shows six lines of a notification at most and drops what is after 850
+//   characters; a warning has up to 1395, and the last ones may say what to do. A warning is unfolded from the start, as
+//   long as it is, with its line breaks, and the list it is in scrolls. A banner does not scroll: it ends with "…" where
+//   the screen would, and a tap opens the list. On the lock screen the clock makes room on a low screen (a phone lying
+//   on its side).
 // - A tap leaves the warning where it is: cellbroadcastd has no window that would show it again.
 // - The titles are Atoll's, translated. cellbroadcastd 0.0.3 has English ones only, and the level is nowhere else in the
 //   notification: its category has the same value for two of them.
@@ -35,6 +40,11 @@ const LEVELS = {
     'Test Alert': {title: N_('Test Alert')},
 };
 
+// the part of the screen's height a banner's text may take; the rest is for its header, title and margins
+const BANNER_TEXT = 0.55;
+// more lines than any warning has
+const ALL_LINES = 1000;
+
 export class CellBroadcast {
     // tray           Main.messageTray
     // critical       MessageTray.Urgency.CRITICAL
@@ -42,15 +52,26 @@ export class CellBroadcast {
     // feedback       {ring(event, important, seconds) => stop()}, feedbackdRinger()
     // wake           turns the screen on, if it is locked
     // notifications  org.gnome.desktop.notifications' settings
-    constructor({tray, critical, gettext, feedback, wake, notifications}) {
+    // Message        MessageList.Message, the actor every notification is shown with
+    // screen         () => {height, low: no room for the clock and a warning}
+    // lockClock      () => the lock screen's clock, if there is one
+    // layout         Main.layoutManager
+    // openList       opens the list of notifications, unless the screen is locked
+    constructor({tray, critical, gettext, feedback, wake, notifications, Message, screen, lockClock, layout, openList}) {
         this._tray = tray;
         this._critical = critical;
         this._gettext = gettext;
         this._feedback = feedback;
         this._wake = wake;
         this._notifications = notifications;
+        this._openList = openList;
+        this._screen = screen;
+        this._lockClock = lockClock;
+        this._showWhole(Message.prototype);
         this._sources = new Map();
         this._stops = new Set();
+        this._layout = layout;
+        this._turned = layout.connect('monitors-changed', () => this.fitLockScreen());
         this._added = tray.connect('source-added', (_tray, source) => this._watch(source));
         for (const source of tray.getSources())
             this._watch(source);
@@ -61,13 +82,58 @@ export class CellBroadcast {
             return;
         for (const key of ['showInLockScreen', 'detailsInLockScreen'])
             Object.defineProperty(source.policy, key, {configurable: true, get: () => true});
-        source.open = () => {};
+        source.open = () => this._openList();
         this._sources.set(source, [
             source.connect('notification-added', (_source, n) => this._warn(n)),
-            source.connect('destroy', () => this._sources.delete(source)),
+            source.connect('destroy', () => {
+                this._sources.delete(source);
+                this.fitLockScreen();
+            }),
         ]);
         for (const n of source.notifications)
             this._warn(n);
+    }
+
+    // a warning's actor gets the text as it is, and as many lines as it needs
+    _showWhole(prototype) {
+        const part = this;
+        const body = Object.getOwnPropertyDescriptor(prototype, 'body');
+        this._restoreBody = () => Object.defineProperty(prototype, 'body', body);
+        Object.defineProperty(prototype, 'body', {
+            ...body,
+            set(text) {
+                if (this.notification?.source?.policy?.id !== APP) {
+                    body.set.call(this, text);
+                    return;
+                }
+                this._bodyText = text;
+                const isBanner = () => this.has_style_class_name('notification-banner');
+                // Pango shows a line of every paragraph, however low the label: a banner has only one
+                const show = () => this._bodyLabel.setMarkup(
+                    (isBanner() ? this._bodyText?.replace(/\n/g, ' ') : this._bodyText) ?? '', this._useBodyMarkup);
+                show();
+                this.connect('notify::style-class', show);
+                // asked for each time the height is: whether this is a banner is known later, and the screen turns
+                Object.defineProperty(this._bodyBin.layout_manager, '_expandLines', {
+                    configurable: true,
+                    get: () => isBanner()
+                        ? Math.max(1, part._screen().height * BANNER_TEXT / this._bodyLabel.get_preferred_height(-1)[1])
+                        : ALL_LINES,
+                });
+                this.expand(false);
+                this.notify('body');
+                // a lock screen is made anew each time
+                this.connect('notify::mapped', () => part.fitLockScreen());
+            },
+        });
+    }
+
+    // also when the screen turns
+    fitLockScreen() {
+        const clock = this._lockClock();
+        if (!clock)
+            return;
+        clock.visible = !(this._sources.size > 0 && this._screen().low);
     }
 
     _warn(notification) {
@@ -92,7 +158,9 @@ export class CellBroadcast {
     }
 
     destroy() {
+        this._restoreBody();
         this._tray.disconnect(this._added);
+        this._layout.disconnect(this._turned);
         for (const [source, ids] of this._sources) {
             ids.forEach(id => source.disconnect(id));
             delete source.policy.showInLockScreen;
@@ -100,6 +168,7 @@ export class CellBroadcast {
             delete source.open;
         }
         this._sources.clear();
+        this.fitLockScreen();
         this._stops.forEach(stop => stop());
         this._stops.clear();
     }
