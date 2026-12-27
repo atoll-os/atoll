@@ -9,19 +9,22 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll23
+VERSION=51.2.mobile.8-0+atoll24
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=c8a0d503bbc665ea8cf0b7a4adebc582911e56f2
-SHELL_COMMIT=c8a0d503bbc665ea8cf0b7a4adebc582911e56f2
+SHELL_REF=0865626c8cdb46cf269c5626394755bbbae875c3
+SHELL_COMMIT=0865626c8cdb46cf269c5626394755bbbae875c3
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * Lock screen: with large text the PIN prompt is no wider than the screen, and notifications are not cut any more. On
-    its side, the keypad is beside the prompt: 7 to 9 were cut there, and 0 was off the screen (#51).
-  * On-screen keyboard: the labels fit also when the text size changed while it was closing (#52)."
+CHANGES="  * In the minute before the screen locks, a notification, a call or an alarm no longer opens the session: it locks
+    first and then lights the screen (#54).
+  * Woken from a suspend in that minute, the phone shows the lock screen, not locked, until a key or a touch: a call or
+    a timer that woke it up no longer opens the session. The screen does not go black any more when it is turned off
+    and on again at once (#55).
+  * The emergency button of the lock screen and its dialog are in German (#53)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
