@@ -10,7 +10,7 @@
 //   B  a call becomes active: the sensor is claimed, and a far phone leaves the panel on
 //   C  near: the panel is off and the touch is deaf; far again: both back
 //   D  the call ends while near: the claim is given back and the panel is on again
-//   E  ringing in, held and terminated calls are not at the ear; dialing is
+//   E  held and terminated calls are not at the ear; dialing is
 //   F  the speaker on: near does not blank
 //   G  a panel that something else turned off is not turned on by the part
 //   H  a sensor without HasProximity: inert, logged once for two calls
@@ -25,6 +25,11 @@
 //   Q  the call ends in the moment the phone comes near, before the panel's state was read: the panel stays on
 //   R  the speaker by the card's profile, as GNOME Calls switches it through WirePlumber: callaudiod says nothing then.
 //      The profile wins over callaudiod while a card is in a call's profile, else callaudiod is asked
+//   T  a call rings in: claimed; near: dark, also when something lights the panel; far: lit; the power key; answered
+//      while near: dark all through on one claim, and the speaker counts only from then on
+//   U  an alarm: the claim outlives the ringing for a moment, for the call that was answered; it ends while near: the
+//      panel is left dark, and lit when it rings again
+//   V  it rings without a usable sensor, or the service goes away: the panel is on
 //   S  blank(), restore() and turnOn() in quick succession: the panel ends as the last one said
 //   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
@@ -33,7 +38,9 @@ import Gio from 'gi://Gio';
 import System from 'system';
 
 import {AT_THE_EAR, CALL_ACTIVE, CALL_DIALING, MM, MM_CALL, MM_PATH, ModemCalls, POWER_OFF, POWER_ON, Panel,
-    Proximity, ProximitySensor, SENSOR, Speaker, CALLAUDIO, DISPLAY} from '../shell-atoll/proximity.js';
+    Proximity, ProximitySensor, RING_END_MS, SENSOR, Speaker, CALLAUDIO, DISPLAY} from '../shell-atoll/proximity.js';
+import {DisplayPanel} from '../shell-atoll/powerkey.js';
+import {incomingCalls} from '../shell-atoll/ringscreen.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -151,15 +158,22 @@ function setSpeaker(v) {
 
 const DISPLAY_XML = `<node><interface name="org.gnome.Mutter.DisplayConfig">
   <property name="PowerSaveMode" type="i" access="readwrite"/></interface></node>`;
-const display = {mode: POWER_ON};
+const display = {mode: POWER_ON, modes: []};
 const displayObject = Gio.DBusExportedObject.wrapJSObject(DISPLAY_XML, {
     get PowerSaveMode() {
         return display.mode;
     },
     set PowerSaveMode(v) {
         display.mode = v;
+        display.modes.push(v);
+        displayObject.emit_property_changed('PowerSaveMode', new GLib.Variant('i', v));
     },
 });
+// something else than the part sets it, and mutter tells
+function setPanel(v) {
+    display.mode = v;
+    displayObject.emit_property_changed('PowerSaveMode', new GLib.Variant('i', v));
+}
 displayObject.export(bus, '/org/gnome/Mutter/DisplayConfig');
 
 await Promise.all([own(MM), own(SENSOR), own(CALLAUDIO), own(DISPLAY)]);
@@ -193,8 +207,9 @@ const Mixer = GObject.registerClass({
 
 // ---- the part, with the stand-ins -----------------------------------------------------------------------------------
 function rig({sensorName = SENSOR, mixer = null} = {}) {
-    const t = {logs: [], deaf: false, deafened: 0};
+    const t = {logs: [], deaf: false, deafened: 0, left: 0};
     const panel = new Panel(bus);
+    const watched = new DisplayPanel(bus);
     t.calls = new ModemCalls(bus);
     t.sensor = new ProximitySensor(bus, sensorName);
     t.speaker = new Speaker(bus, CALLAUDIO, mixer);
@@ -216,11 +231,39 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
                 t.deaf = false;
                 panel.turnOn();
             },
+            leave: () => {
+                t.deaf = false;
+                t.left++;
+                panel.leave();
+            },
+            onLit: callback => watched.onChanged(() => {
+                if (!watched.isOff())
+                    callback();
+            }),
         },
         log: m => t.logs.push(m),
     });
+    t.alarm = {
+        active: false,
+        handlers: new Set(),
+        onChanged(callback) {
+            this.handlers.add(callback);
+            return () => this.handlers.delete(callback);
+        },
+        set(active) {
+            this.active = active;
+            this.handlers.forEach(h => h());
+        },
+    };
+    t.incoming = incomingCalls(bus, bus);
+    t.away = 0;
+    t.part.onAway(() => t.away++);
+    t.unring = t.part.watchRinging([...t.incoming, t.alarm]);
     t.destroy = () => {
         t.part.destroy();
+        t.unring();
+        t.incoming.forEach(c => c.destroy());
+        watched.destroy();
         t.calls.destroy();
         t.speaker.destroy();
     };
@@ -265,10 +308,7 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     check('E the states at the ear: dialing, ringing out, active', AT_THE_EAR.join() === '1,2,4');
     const t = rig();
     const claims = sensor.claims;
-    const a = addCall(3);       // ringing in
-    await settle(200);
-    check('E ringing in: no claim', sensor.claims === claims);
-    setCall(a, 5);              // held
+    const a = addCall(5);       // held
     await settle(100);
     check('E held: no claim', sensor.claims === claims);
     setCall(a, CALL_DIALING);
@@ -614,6 +654,139 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     await run('the power key, then far, near', 'dark', ['turnOn', 'restore', 'blank'], POWER_OFF);
     await run('the power key, then far, on a panel another turned off', 'off', ['turnOn', 'restore'], POWER_ON);
     await run('near and far on a panel another turned off', 'off', ['blank', 'restore'], POWER_OFF);
+}
+
+// ---- T ----
+{
+    const t = rig();
+    const call = addCall(3);
+    await until(() => held() === 1);
+    await settle(100);
+    check('T ringing in, far: claimed, the panel on, touch works', held() === 1 && display.mode === POWER_ON && !t.deaf);
+    setSpeaker(1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('T near: dark and deaf, whatever the speaker says', display.mode === POWER_OFF && t.deaf);
+    await settle(50);
+    setPanel(POWER_ON);
+    await until(() => display.mode === POWER_OFF);
+    check('T lit by something else: dark again', display.mode === POWER_OFF && t.deaf);
+    setNear(false);
+    await until(() => display.mode === POWER_ON);
+    check('T far while it rings: the panel is on, touch works, and ringscreen is told', display.mode === POWER_ON &&
+        !t.deaf && t.away === 1, `${t.away}`);
+    setSpeaker(0);
+    await settle(50);
+
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    check('T the power key: taken', t.part.wake() === true);
+    await until(() => display.mode === POWER_ON);
+    await settle(150);
+    check('T ... the panel is on and the touch works, still near', display.mode === POWER_ON && !t.deaf);
+    setNear(false);
+    await settle(50);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+
+    const {claims} = sensor;
+    display.modes = [];
+    setCall(call, CALL_ACTIVE);
+    await settle(RING_END_MS + 300);
+    check('T answered while near: dark all through, one claim', display.modes.length === 0 && t.deaf && held() === 1 &&
+        sensor.claims === claims, `${display.modes} ${held()} ${sensor.claims - claims}`);
+    setSpeaker(1);
+    await until(() => display.mode === POWER_ON);
+    check('T the speaker counts from then on', display.mode === POWER_ON && !t.deaf);
+    setSpeaker(0);
+    await until(() => display.mode === POWER_OFF);
+    setCall(call, 7);
+    await until(() => display.mode === POWER_ON);
+    check('T hung up: the panel is on at once, the claim given back', display.mode === POWER_ON && held() === 0 && !t.deaf &&
+        t.left === 0);
+    removeCall(call);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- U ----
+{
+    const t = rig();
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    const {claims} = sensor;
+    display.modes = [];
+    // the ringing's source is gone before the call is active, as with GNOME Calls and ModemManager
+    t.alarm.set(false);
+    await settle(400);
+    check('U no more ringing: dark and claimed for a moment more', t.deaf && held() === 1 && t.part.dark);
+    const call = addCall(CALL_ACTIVE);
+    await settle(RING_END_MS + 200);
+    check('U ... and a call by then keeps both', display.modes.length === 0 && t.deaf && held() === 1 &&
+        sensor.claims === claims, `${display.modes} ${held()}`);
+    setNear(false);
+    await until(() => display.mode === POWER_ON);
+    removeCall(call);
+    await until(() => held() === 0);
+
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    display.modes = [];
+    t.alarm.set(false);
+    await until(() => held() === 0);
+    await settle(200);
+    check('U an alarm ends while near: the claim is given back, the panel left dark, the touch works',
+        held() === 0 && display.mode === POWER_OFF && display.modes.length === 0 && !t.deaf && t.left === 1);
+    setNear(false);
+    display.mode = POWER_ON;
+
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    t.alarm.set(false);
+    setNear(false);
+    await settle(100);
+    check('U away in the moment after: nothing lights it', display.mode === POWER_OFF);
+    t.alarm.set(true);
+    await until(() => display.mode === POWER_ON);
+    check('U ... it rings again: lit', display.mode === POWER_ON && !t.deaf && held() === 1);
+    t.unring();
+    await until(() => held() === 0);
+    check('U the ringing given up: the claim is given back', held() === 0 && t.alarm.handlers.size === 0);
+    t.destroy();
+}
+
+// ---- V ----
+{
+    sensor.refuse = true;
+    const t = rig();
+    const call = addCall(3);
+    await until(() => t.logs.length === 1);
+    setNear(true);
+    await settle(200);
+    check('V no usable sensor: ringing leaves the panel on, touch works', display.mode === POWER_ON && !t.deaf && held() === 0);
+    sensor.refuse = false;
+    setNear(false);
+    removeCall(call);
+    const next = addCall(3);
+    await until(() => held() === 1);
+    setNear(true);
+    await until(() => display.mode === POWER_OFF);
+    Gio.bus_unown_name(names.get(SENSOR));
+    sensor.claims = sensor.releases = 0;
+    await until(() => display.mode === POWER_ON);
+    check('V the sensor service gone while it rings: the panel is on, touch works, and ringscreen is told',
+        display.mode === POWER_ON && !t.deaf && t.away === 1, `${t.away}`);
+    await own(SENSOR);
+    removeCall(next);
+    await settle(RING_END_MS + 200);
+    setNear(false);
+    t.destroy();
 }
 
 console.log(failures ? `FAILED ${failures}` : 'ALL PASSED');

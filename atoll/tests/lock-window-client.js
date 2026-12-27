@@ -31,6 +31,7 @@ const bus = Gio.DBus.session;
 
 const windows = {};
 const counts = Object.fromEntries(Object.keys(IDS).map(name => [name, 0]));
+counts.released = 0;          // presses that ended as a click, in any window
 function show(name) {
     if (windows[name])
         return;
@@ -43,6 +44,7 @@ function show(name) {
     };
     const press = new Gtk.GestureClick({propagation_phase: Gtk.PropagationPhase.CAPTURE, button: 0});
     press.connect('pressed', count);
+    press.connect('released', () => counts.released++);
     const key = new Gtk.EventControllerKey({propagation_phase: Gtk.PropagationPhase.CAPTURE});
     key.connect('key-pressed', count);
     window.add_controller(press);

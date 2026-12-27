@@ -74,7 +74,8 @@ const seat = () => global.stage.context.get_backend().get_default_seat();
 export let touch = null, keys = null;
 export const now = () => GLib.get_monotonic_time();
 // a tap in every 60x60 square of the screen below the top bar (whose menu would take the rest), and a few keys
-export async function pokeEverywhere() {
+// unless TYPING is false
+export async function pokeEverywhere(typing = true) {
     touch ??= seat().create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
     keys ??= seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     const {width, height} = Main.layoutManager.primaryMonitor;
@@ -86,7 +87,8 @@ export async function pokeEverywhere() {
             await sleep(5);
         }
     }
-    await type();
+    if (typing)
+        await type();
 }
 export async function type() {
     for (const key of [Clutter.KEY_1, Clutter.KEY_Tab, Clutter.KEY_a]) {

@@ -1,5 +1,6 @@
 // The screen goes dark at the ear during a call and comes back away from it, as on Android and iOS, and touch does
-// nothing in between: a cheek must not hang up, mute or open anything.
+// nothing in between: a cheek must not hang up, mute or open anything. The same while it rings, a call or an alarm, and
+// something is near: in a pocket the cloth must not answer, decline or snooze.
 //
 // This is the session's job, not an app's: GNOME Calls does not look at the proximity sensor (owner's test call on the
 // 6T, 2026-12-16), and a later own call app would not either. Here it works for every app that makes a call.
@@ -7,9 +8,13 @@
 // What it reads:
 // - the call: ModemManager's org.freedesktop.ModemManager1.Call objects on the system bus. Their State says dialing,
 //   ringing out or active, whoever placed the call (Calls, a later app, mmcli); the app's own state is not needed. A
-//   held, waiting, ringing-in or terminated call does not count: the phone is not at the ear for those;
+//   held, waiting or terminated call does not count: the phone is not at the ear for those;
+// - what rings: the sources ringscreen.js hands in with watchRinging(), a call that rings in and the sound of an alarm or
+//   a timer. The speaker does not count then: it is what rings;
 // - the sensor: iio-sensor-proxy (net.hadess.SensorProxy, system bus). ClaimProximity is asked only while a call is
-//   active, because a claim keeps the sensor (and the DSP behind it) running; ReleaseProximity when the call ends. The
+//   active or it rings, because a claim keeps the sensor (and the DSP behind it) running; ReleaseProximity when that
+//   ends. There is one claim for both: when the ringing stops it is kept for RING_END_MS, with the screen as it is,
+//   because the app and ModemManager do not tell of an answered call at the same moment. The
 //   claim is bound to the shell's bus connection, so a crashed shell keeps nothing. polkit allows the claim only to
 //   an active local session (net.hadess.SensorProxy.claim-sensor): the shell is one, an ssh login is not;
 // - the speaker: the profile of the sound card, through the shell's own mixer. With the speaker on the phone is held
@@ -19,11 +24,15 @@
 //   is asked: it is right on a phone whose speaker is a port and not a profile. A connected headset is NOT covered.
 //
 // What it does when near: the panel is turned off (org.gnome.Mutter.DisplayConfig PowerSaveMode 3, the way
-// gnome-settings-daemon blanks it) and the touchscreen is made deaf (the `screen` the extension hands in swallows the
-// stage's touch and pointer events). Away again: the panel on, the events let through. The lock screen is not touched:
+// gnome-settings-daemon blanks it) and the touchscreen is made deaf (the `screen` the extension hands in takes the
+// touch and pointer events). Away again: the panel on, the events let through. The lock screen is not touched:
 // a locked phone stays locked, the shield is what shows when the panel comes back, and nothing here unlocks, shows or
 // hides it. The panel is turned on again only if this part turned it off and it is still off: a panel that something
-// else blanked (the power key, the idle timeout) stays as it is.
+// else blanked (the power key, the idle timeout) stays as it is. A panel that something turns on while it is to be dark
+// (gnome-settings-daemon, for a touch or a volume key) is turned off again.
+//
+// It stops ringing while the phone is near: on the lock screen the panel stays off, as after the power key, for nobody
+// looks at it and gnome-settings-daemon, which counts it as off, would leave it on for good (`screen.leave()`).
 //
 // The power key turns the screen back on while it is dark at the ear, as on Android: wake() restores it, and near is
 // then ignored until the sensor reports far once; the next near darkens the screen again. Before, a press went to the
@@ -43,8 +52,9 @@
 // shows up later is used.
 //
 // Not covered: a headset (see above), the dim of the idle timeout during a long call, and a call that ModemManager does
-// not know (VoIP in an app). gnome-settings-daemon may un-blank the panel on a touch; the deaf screen keeps that touch
-// from acting either way, but whether the panel stays dark is a measurement on a phone.
+// not know (VoIP in an app; its ringing is, with GNOME Calls). A thumb over the sensor while it rings looks like a pocket:
+// the screen is dark until the thumb is away. A tap that the thumb has begun in an app's window still counts there.
+import {timeout} from './powerkey.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -70,6 +80,8 @@ export const DISPLAY = 'org.gnome.Mutter.DisplayConfig';
 export const DISPLAY_PATH = '/org/gnome/Mutter/DisplayConfig';
 export const POWER_ON = 0;
 export const POWER_OFF = 3;
+// how long the claim outlives the ringing, for the call that was answered to become active
+export const RING_END_MS = 1500;
 
 function call(bus, name, path, iface, method, args, type, flags = Gio.DBusCallFlags.NONE) {
     return new Promise((resolve, reject) => bus.call(name, path, iface, method, args,
@@ -416,6 +428,16 @@ export class Panel {
         this._want(false, this._force);
     }
 
+    // The panel as it is now, and no longer this part's
+    leave() {
+        this._ours = false;
+        this._want(false, false);
+    }
+
+    get ours() {
+        return this._ours;
+    }
+
     async _want(dark, force) {
         this._dark = dark;
         this._force = force;
@@ -460,15 +482,22 @@ export class Proximity {
     // calls   {active, onChanged(cb) => disconnect}
     // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect, onServiceChanged(cb) => disconnect}
     // speaker {loud, onChanged(cb) => disconnect} or null
-    // screen  {blank(), restore(), wake()}: the panel off and the touch deaf, and back; wake() also turns on a panel
-    //         that something else turned off
+    // screen  {blank(), restore(), wake(), leave()}: the panel off and the touch deaf, and back; wake() also turns on a
+    //         panel that something else turned off; leave() only ends the deafness where the panel may stay off;
+    //         onLit(callback) => disconnect: the panel was turned on
+    // later   (ms, callback) => cancel
     // log     (message) for the one line per reason
-    constructor({calls, sensor, speaker = null, screen, log = m => console.log(m)}) {
+    constructor({calls, sensor, speaker = null, screen, later = timeout, log = m => console.log(m)}) {
         this._calls = calls;
         this._sensor = sensor;
         this._speaker = speaker;
         this._screen = screen;
+        this._later = later;
         this._log = log;
+        this._awayHandlers = new Set();
+        this._ringing = [];         // what watchRinging() was given
+        this._rang = false;         // it is ringing that the claim is for
+        this._cancelEnd = null;     // it stopped ringing, and the claim is kept for a moment
         this._logged = new Set();
         this._claimed = false;
         this._pending = false;
@@ -478,7 +507,11 @@ export class Proximity {
         this._destroyed = false;
         this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._sensorChanged()),
             sensor.onServiceChanged(present => this._serviceChanged(present)),
-            speaker?.onChanged(() => this._apply())].filter(Boolean);
+            speaker?.onChanged(() => this._apply()),
+            screen.onLit?.(() => {
+                if (this._dark)
+                    screen.blank();
+            })].filter(Boolean);
         this._sync();
     }
 
@@ -490,13 +523,43 @@ export class Proximity {
         return this._dark;
     }
 
+    // callback() when the screen is no longer kept dark
+    onAway(callback) {
+        this._awayHandlers.add(callback);
+        return () => this._awayHandlers.delete(callback);
+    }
+
+    get _wanted() {
+        return this._calls.active || this._ringing.some(s => s.active);
+    }
+
+    // sources [{active, onChanged(callback) => disconnect}]: it rings while one of them is active. Returns the undo
+    watchRinging(sources) {
+        this._ringing = sources;
+        const undo = sources.map(s => s.onChanged(() => this._sync()));
+        this._sync();
+        return () => {
+            undo.forEach(u => u());
+            this._ringing = [];
+            this._sync();
+        };
+    }
+
     async _sync() {
         if (this._destroyed)
             return;
-        if (!this._calls.active) {
-            this._release();
+        if (!this._wanted) {
+            if (!this._rang || !this._claimed)
+                this._release();
+            else
+                this._cancelEnd ??= this._later(RING_END_MS, () => this._release());
             return;
         }
+        this._cancelEnd?.();
+        this._cancelEnd = null;
+        this._rang = !this._calls.active;
+        if (this._claimed)
+            this._apply();          // whether the speaker counts may have changed
         if (this._claimed || this._pending)
             return;
         this._pending = true;
@@ -516,14 +579,14 @@ export class Proximity {
             }
             return;
         }
-        if (this._destroyed || !this._calls.active) {
+        if (this._destroyed || !this._wanted) {
             // the call ended, or the part was given up, while the claim was on its way
             this._claimed = true;
             this._release();
             return;
         }
         this._claimed = true;
-        this._log(`Atoll: proximity: claimed for a call, sensor ${this._sensor.near ? 'near' : 'far'}`);
+        this._log(`Atoll: proximity: claimed for ${this._rang ? 'ringing' : 'a call'}, sensor ${this._sensor.near ? 'near' : 'far'}`);
         this._apply();
     }
 
@@ -560,20 +623,28 @@ export class Proximity {
     }
 
     _apply() {
-        if (this._destroyed)
+        // nothing changes in the moment after the ringing: answered, it is applied then
+        if (this._destroyed || (this._cancelEnd && !this._woken))
             return;
-        const dark = this._claimed && this._sensor.near && !this._speaker?.loud && !this._woken;
+        const loud = !this._rang && this._speaker?.loud;
+        const dark = this._claimed && this._sensor.near && !loud && !this._woken;
         if (dark === this._dark)
             return;
         this._dark = dark;
         this._log(`Atoll: proximity: screen ${dark ? 'dark' : 'on'}`);
-        if (dark)
+        if (dark) {
             this._screen.blank();
-        else
+        } else {
             this._screen.restore();
+            this._awayHandlers.forEach(h => h());
+        }
     }
 
     _release() {
+        const rang = this._cancelEnd !== null;
+        this._cancelEnd?.();
+        this._cancelEnd = null;
+        this._rang = false;
         this._woken = false;
         if (this._claimed) {
             this._claimed = false;
@@ -581,12 +652,18 @@ export class Proximity {
         }
         if (this._dark) {
             this._dark = false;
-            this._screen.restore();
+            if (rang)
+                this._screen.leave();
+            else
+                this._screen.restore();
+            this._awayHandlers.forEach(h => h());
         }
     }
 
     destroy() {
         this._destroyed = true;
+        this._cancelEnd?.();
+        this._cancelEnd = null;
         this._unwatch.forEach(u => u());
         this._unwatch = [];
         this._release();
