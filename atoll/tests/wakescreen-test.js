@@ -13,9 +13,12 @@
 //   G  at the ear: not lit, and gsd-power is not asked; away again: as ever. To the ear before the check: not lit
 //   H  the power key asks: left to powerkey.js
 //   I  the signal with the panel on (the unlock's): nothing; the panel on before the check: nothing is left over
+//   K  off and not locked yet: a notification and wakeLocked() lock before the screen is lit, also behind a new dialog; not the
+//      power key (wakeForUser()), not while it is being unlocked, and not where the lock is turned off; unlocked and
+//      off again at once: left dark
 //   J  destroy(): nothing more happens, the shield is as before
 import {WAKE_CHECK_MS} from '../shell-atoll/powerkey.js';
-import {LIT_MS, WakeScreen} from '../shell-atoll/wakescreen.js';
+import {LIT_MS, WakeScreen, wakeForUser, wakeLocked} from '../shell-atoll/wakescreen.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -24,8 +27,29 @@ function check(name, ok, detail = '') {
         failures++;
 }
 
+// emit() is its class's, as a GObject's
+class Dialog {
+    constructor(shield) {
+        this._shield = shield;
+    }
+    emit(name) {
+        if (name === 'wake-up-screen')
+            this._shield._wakeUpScreen();
+    }
+}
+
 class Shield {
     active = true;
+    locked = true;
+    lifted = 0;
+    settings = {'lock-enabled': true, 'disable-lock-screen': false};
+    _settings = {get_boolean: key => this.settings[key]};
+    _lockSettings = this._settings;
+    _lockScreenState = 2;
+    _dialog = new Dialog(this);
+    lock() {
+        this.locked = true;
+    }
     _handlers = new Map();
     _next = 1;
     connect(name, callback) {
@@ -39,9 +63,19 @@ class Shield {
         for (const h of [...this._handlers.values()].filter(x => x.name === name))
             h.callback();
     }
+    _onUserBecameActive() {
+        if (this.locked)
+            return;
+        this.active = false;
+        this.lifted++;
+        this.emit('active-changed');
+    }
+    // as screenShield.js: a shield that is not locked yet is lifted
     _wakeUpScreen() {
-        if (this.active)
-            this.emit('wake-up-screen');
+        if (!this.active)
+            return;
+        this._onUserBecameActive();
+        this.emit('wake-up-screen');
     }
 }
 
@@ -136,7 +170,7 @@ function rig() {
         now: () => clock,
         later,
     });
-    t.note = () => shield._wakeUpScreen();
+    t.note = () => shield._dialog.emit('wake-up-screen');
     return t;
 }
 
@@ -269,6 +303,58 @@ t.part.destroy();
 t.pass(20000);
 check('J: destroy() while lit: not turned off any more', t.on && t.blanked === 0 && t.panelGone);
 check('J: the shield has its own emit() again', !Object.hasOwn(t.shield, 'emit') && t.shield._handlers.size === 1);
+t.shield.locked = false;
+t.note();
+check('J: and the dialog', t.shield.lifted === 1 && !t.shield.locked);
+
+for (const [name, ask] of [['a notification', x => x.note()], ['wakeLocked()', x => wakeLocked(x.shield)]]) {
+    t = rig();
+    t.shield.locked = false;
+    ask(t);
+    t.pass(1000);
+    check(`K: not locked yet, ${name}: locked, lit, not lifted`, t.shield.locked && t.on && t.shield.lifted === 0);
+}
+t = rig();
+t.shield.active = false;
+t.shield.emit('active-changed');
+t.shield._dialog = new Dialog(t.shield);
+t.shield.active = true;
+t.shield.locked = false;
+t.shield.emit('active-changed');
+t.note();
+check('K: the same behind the next dialog', t.shield.locked && t.shield.lifted === 0);
+t = rig();
+t.shield.locked = false;
+wakeForUser(t.shield);
+check('K: the power key: lifted, not locked', !t.shield.locked && t.shield.lifted === 1);
+t = rig();
+wakeForUser(t.shield);
+check('K: the power key once it is locked: asked, still locked', t.asked === 1 && t.shield.locked);
+t = rig();
+t.shield.locked = false;
+t.shield._lockScreenState = 3;
+t.note();
+check('K: while it is being unlocked: not locked again', !t.shield.locked);
+for (const [key, value] of [['lock-enabled', false], ['disable-lock-screen', true]]) {
+    t = rig();
+    t.shield.locked = false;
+    t.shield.settings[key] = value;
+    t.note();
+    check(`K: ${key} ${value}: lifted, not locked`, !t.shield.locked && t.shield.lifted === 1);
+}
+t = rig();
+t.darken();
+t.pass(3000);
+t.note();
+t.pass(1000);
+t.shield.active = false;
+t.shield.emit('active-changed');
+t.shield.active = true;
+t.shield.locked = false;
+t.shield.emit('active-changed');
+t.part._panel.isOff = () => true;
+t.changed.forEach(c => c());
+check('K: unlocked while lit, and off again at once: left dark, not locked', t.shield.active && !t.shield.locked);
 
 console.log(failures === 0 ? 'ALL PASSED' : `${failures} FAILED`);
 if (failures > 0)

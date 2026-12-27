@@ -103,6 +103,7 @@ function rig() {
     const signals = new Set();
     const shield = {
         active: true,
+        locked: true,
         connect(_name, callback) {
             signals.add(callback);
             return callback;

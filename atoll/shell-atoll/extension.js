@@ -53,7 +53,7 @@ import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {OskKeys} from './oskkeys.js';
 import {VolumeKeys} from './volumekeys.js';
-import {WakeScreen} from './wakescreen.js';
+import {WakeScreen, wakeForUser, wakeLocked} from './wakescreen.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -220,7 +220,7 @@ const PARTS = [
         hookPowerKey,
         panel: new DisplayPanel(),
         fading: () => !!Main.screenShield?._longLightbox?.visible,
-        wake: () => Main.screenShield?._wakeUpScreen?.(),
+        wake: () => Main.screenShield && wakeForUser(Main.screenShield),
     })],
     // Atoll's own: what keeps the phone awake (stayawake.js): the "Stay Awake" tile in GNOME's quick settings, media
     // that plays, a hotspot that is on, whose guests would lose the network, and on a phone the charger, where GNOME's
@@ -410,7 +410,7 @@ const PARTS = [
             calls,
             sound,
             panel: new DisplayPanel(),
-            wake: () => Main.screenShield._wakeUpScreen(),
+            wake: () => wakeLocked(Main.screenShield),
             atEar: () => !!part('proximity')?.dark,
             idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),
         });

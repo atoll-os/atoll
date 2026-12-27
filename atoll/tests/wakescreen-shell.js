@@ -8,6 +8,9 @@
 //   D  a notification lights it, and it goes dark again by itself 15 s later, still locked
 //   E  one more, and a touch: it is still on after more than 15 s
 //   F  one more, and an unlock: the panel stays on
+//   G  the screen off and not locked yet (the lock delay): a notification locks and lights it
+//   H  the same, the power key: the user is back, not locked
+//   I  the same, the lock turned off in Settings: a notification lifts the shield, as in GNOME
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -136,6 +139,39 @@ async function main() {
     await until(off, 16000);
     check('F unlocked: still lit after 16 s', on() && !shield.locked);
 
+    const grace = async () => {
+        // the unlock waits for what the lock screen has to say (no GDM here), and asks for the panel itself
+        await until(() => !shield.active, 15000);
+        await sleep(800);
+        shield.activate(false);
+        await until(() => shield.active);
+        setPanel(3);
+        await until(off);
+        await sleep(700);
+        return shield.active && !shield.locked;
+    };
+    let open = await grace();
+    notify();
+    const came = await until(on, 3000);
+    await sleep(500);
+    check('G not locked yet, a notification: locked and lit', open && came && shield.locked && shield.active &&
+        Main.sessionMode.isLocked, `not locked before: ${open}, now locked ${shield.locked}, active ${shield.active}`);
+    check('G ... and nothing dark over it', !shield._shortLightbox.visible && !shield._longLightbox.visible);
+    shield.deactivate(false);
+
+    open = await grace();
+    await press();
+    check('H not locked yet, the power key: lit and open', open && await until(() => on() && !shield.active, 15000) &&
+        !shield.locked);
+
+    const lock = new Gio.Settings({schema_id: 'org.gnome.desktop.screensaver'});
+    lock.set_boolean('lock-enabled', false);
+    open = await grace();
+    notify();
+    check('I the lock turned off, a notification: open, not locked', open && await until(() => !shield.active, 15000) &&
+        !shield.locked);
+    lock.reset('lock-enabled');
+
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
     Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
 }
@@ -144,7 +180,7 @@ let started = false;
 export function init() {
     if (!Main.layoutManager._startingUp)
         GLib.idle_add_once(GLib.PRIORITY_DEFAULT, () => run());
-    GLib.timeout_add_seconds_once(GLib.PRIORITY_DEFAULT, 120, () => {
+    GLib.timeout_add_seconds_once(GLib.PRIORITY_DEFAULT, 150, () => {
         say('FAIL', 'timed out');
         Meta.exit(Meta.ExitCode.ERROR);
     });
