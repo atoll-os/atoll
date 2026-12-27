@@ -1,0 +1,18 @@
+# VibeOS's apps that Atoll's image does not carry because an app of session/apps has their place, one package a line.
+# remove-replaced.sh takes them out at the end of system.sh: image/build-system.sh wants some of them (the Video Player
+# as the default for videos), and some replacements only come after it. check-image.sh fails an image that has one.
+# This is about new images only: a phone that has them keeps them, hidden (atoll-hide-replaced-apps).
+#
+# Replaced and still here, because more than the app is in the package:
+#   vibeos-calendar    vibeos-calendar-reminders rings for the events of GNOME Calendar
+#   vibeos-settings    the helpers for SSH and the password
+vibeos-browser
+vibeos-calculator
+vibeos-camera
+vibeos-clock
+vibeos-contacts
+vibeos-dialer
+vibeos-files
+vibeos-terminal
+vibeos-video
+vibeos-weather
