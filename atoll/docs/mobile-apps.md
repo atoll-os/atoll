@@ -165,11 +165,11 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
 
 ### Text Editor, Calculator, Papers, Loupe
 
-- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries. Solved upstream, see above;
+- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries, a sheet since +atoll2. Solved upstream, see above;
   until then a small patch makes it fit.
-- **Calculator** (Vala): very good. With large text one key label is cut.
-- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries. The patch moves the keys, the
-  search and the page number into a bar at the bottom; the menu fits, but for its shortcuts at 150 % text.
+- **Calculator** (Vala): very good. With large text one key label was cut, until +atoll2.
+- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 14 entries. The patch moves the keys, the
+  search and the page number into a bar at the bottom; the menus are sheets since +atoll3.
 - **Loupe** (Rust): good, but for the crop page, which the patch mends. Its menu fits.
 - Neither uses Priel: it has no Rust bindings, as the Camera app found too, and a bar at the bottom needs none.
 

@@ -1,0 +1,58 @@
+Description: window: header buttons for a finger
+ In a window up to 650 sp wide the buttons at the top are 44 px to touch. They look
+ as before: what is added is a transparent border.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/editor-window.ui b/src/editor-window.ui
+index 75be203..57d1f69 100644
+--- a/src/editor-window.ui
++++ b/src/editor-window.ui
+@@ -11,12 +11,14 @@
+       <object class="AdwBreakpoint">
+         <condition>max-width: 650sp</condition>
+         <setter object="multi_layout" property="layout-name">narrow</setter>
++        <setter object="multi_layout" property="name">narrow</setter>
+       </object>
+     </child>
+     <child>
+       <object class="AdwBreakpoint">
+         <condition>max-width: 400sp</condition>
+         <setter object="multi_layout" property="layout-name">narrow</setter>
++        <setter object="multi_layout" property="name">narrow</setter>
+         <setter object="open_button_stack" property="visible-child-name">narrow</setter>
+       </object>
+     </child>
+diff --git a/src/style.css b/src/style.css
+index 3217e38..453adbc 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -166,3 +166,28 @@ page positionlabel:backdrop {
+ row.location.property .subtitle {
+   filter: none;
+ }
++
++/* Narrow windows: 44px to touch, 34px to see. The border is a part of the
++ * button, but it is not painted. */
++#narrow headerbar button {
++  min-height: 34px;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++#narrow headerbar button.image-button {
++  min-width: 34px;
++  padding: 0;
++}
++
++#narrow headerbar windowcontrols > button.image-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++}

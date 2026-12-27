@@ -1,0 +1,86 @@
+Description: window: header buttons for a finger
+ In a window up to 450 sp wide the buttons at the top are 44 px to touch. They look
+ as before: what is added is a transparent border.
+ The keys have no side padding there: with text at 150 % "f(x)" was cut off, and
+ programming mode was 381 px wide.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/ui/math-window.blp b/src/ui/math-window.blp
+index b7178bb..d523ce8 100644
+--- a/src/ui/math-window.blp
++++ b/src/ui/math-window.blp
+@@ -119,6 +119,14 @@ template $MathWindow: Adw.ApplicationWindow {
+   width-request: 360;
+   height-request: 300;
+ 
++  Adw.Breakpoint {
++    condition ("max-width: 450sp")
++
++    setters {
++      toolbar_view.name: "narrow";
++    }
++  }
++
+   /* A phone on its side: there is no room for the keypad below the display */
+   Adw.Breakpoint short_breakpoint {
+     condition ("max-height: 500px and min-width: 600px")
+@@ -134,7 +142,7 @@ template $MathWindow: Adw.ApplicationWindow {
+     unapply => $short_unapply_cb();
+   }
+ 
+-  Adw.ToolbarView {
++  Adw.ToolbarView toolbar_view {
+     top-bar-style: raised;
+ 
+     [top]
+diff --git a/src/ui/style.css b/src/ui/style.css
+index c990e92..6094b8f 100644
+--- a/src/ui/style.css
++++ b/src/ui/style.css
+@@ -443,3 +443,45 @@ box.short > mathconverter textview {
+ box.short > mathconverter textview:not(:first-child) {
+   margin-top: 6px;
+ }
++
++/* Narrow windows: 44px to touch, 34px to see. The border is a part of the
++ * button, but it is not painted. */
++#narrow headerbar button {
++  min-height: 34px;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 5px solid transparent;
++  border-radius: 14px;
++  background-clip: padding-box;
++  margin: -5px -3px;
++  outline-offset: -7px;
++}
++
++#narrow headerbar button.image-button {
++  min-width: 34px;
++  padding: 0;
++}
++
++#narrow headerbar windowcontrols > button.image-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++}
++
++/* The whole label in five columns, also with large text */
++#narrow .math-buttons grid > button,
++#narrow .math-buttons grid > menubutton > button,
++#narrow .math-buttons grid > stack > button {
++  padding-left: 0;
++  padding-right: 0;
++}
++
++#narrow .math-buttons grid > menubutton > button > box {
++  border-spacing: 0;
++}
++
++#narrow .math-buttons grid > menubutton arrow {
++  -gtk-icon-size: 12px;
++  min-width: 12px;
++}

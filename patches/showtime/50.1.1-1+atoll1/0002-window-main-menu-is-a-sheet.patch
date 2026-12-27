@@ -1,0 +1,185 @@
+Description: window: the main menu is a sheet in a small window
+ A popover beside its button does not fit a phone: a finger cannot scroll it, and
+ its rows are low. In a narrow or low window the menu button now opens the same
+ menu as a bottom sheet, with a row for each entry. It is made from the menu model
+ when it opens, so there is one list of entries. The entry for the keyboard
+ shortcuts is left out there.
+ Wide windows keep the popover.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/showtime/meson.build b/showtime/meson.build
+index 47fe925..3e6fb35 100644
+--- a/showtime/meson.build
++++ b/showtime/meson.build
+@@ -41,6 +41,7 @@ configure_file(
+ showtime_widgets_sources = [
+     'widgets/__init__.py',
+     'widgets/drag_overlay.py',
++    'widgets/menu_sheet.py',
+     'widgets/options.py',
+     'widgets/sound_options.py',
+     'widgets/window.py',
+diff --git a/showtime/widgets/menu_sheet.py b/showtime/widgets/menu_sheet.py
+new file mode 100644
+index 0000000..a572516
+--- /dev/null
++++ b/showtime/widgets/menu_sheet.py
+@@ -0,0 +1,121 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
++# SPDX-FileCopyrightText: Copyright 2026 The Atoll authors
++
++from collections.abc import Callable
++
++from gi.repository import Adw, Gio, GLib, GObject, Gtk
++
++# Nothing to press them on where the menu is a sheet
++SHORTCUTS_ACTION = "app.shortcuts"
++
++
++class MenuSheet(Adw.Dialog):
++    """The menu of a button as a bottom sheet, for windows too small for a popover."""
++
++    __gtype_name__ = "MenuSheet"
++
++    def __init__(self, button: Gtk.MenuButton, model: Gio.MenuModel) -> None:
++        super().__init__(
++            title=button.props.tooltip_text,
++            presentation_mode=Adw.DialogPresentationMode.BOTTOM_SHEET,
++            content_width=360,
++        )
++
++        self._button = button
++        self._chosen: tuple[str, GLib.Variant | None] | None = None
++
++        self._box = Gtk.Box(
++            orientation=Gtk.Orientation.VERTICAL,
++            spacing=12,
++            margin_top=6,
++            margin_bottom=24,
++            margin_start=12,
++            margin_end=12,
++        )
++        self._append_section(model, None)
++
++        view = Adw.ToolbarView(
++            content=Gtk.ScrolledWindow(
++                hscrollbar_policy=Gtk.PolicyType.NEVER,
++                propagate_natural_height=True,
++                child=self._box,
++            )
++        )
++        view.add_top_bar(Adw.HeaderBar())
++        self.props.child = view
++
++        self.connect("closed", self._on_closed)
++
++    def _append_section(self, model: Gio.MenuModel, title: str | None) -> None:
++        group = Adw.PreferencesGroup(title=title or "", visible=False)
++        self._box.append(group)
++
++        for i in range(model.get_n_items()):
++            if section := model.get_item_link(i, Gio.MENU_LINK_SECTION):
++                label = model.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_LABEL)
++                self._append_section(section, label and label.get_string())
++                continue
++
++            attributes = {
++                name: value.get_string()
++                for name in ("label", "action", "hidden-when")
++                if (value := model.get_item_attribute_value(i, name))
++            }
++            if attributes["action"] == SHORTCUTS_ACTION:
++                continue
++
++            target = model.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_TARGET)
++            row = self._create_row(attributes, target)
++            group.add(row)
++            if row.props.visible:
++                group.props.visible = True
++            row.connect(
++                "notify::visible",
++                lambda row, _: row.props.visible and group.set_visible(True),
++            )
++
++    def _create_row(
++        self, attributes: dict[str, str], target: GLib.Variant | None
++    ) -> Adw.ActionRow:
++        row = Adw.ActionRow(activatable=True, use_markup=False, use_underline=True)
++        row.props.title = attributes["label"]
++
++        # Never seen, it only knows whether the action is enabled
++        probe = Gtk.Button(visible=False, action_name=attributes["action"])
++        if target:
++            probe.props.action_target = target
++        row.add_suffix(probe)
++        flags = GObject.BindingFlags.SYNC_CREATE
++        probe.bind_property("sensitive", row, "sensitive", flags)
++        if attributes.get("hidden-when") == "action-disabled":
++            probe.bind_property("sensitive", row, "visible", flags)
++
++        row.connect("activated", self._on_activated, attributes["action"], target)
++        return row
++
++    def _on_activated(
++        self, _row: Adw.ActionRow, action: str, target: GLib.Variant | None
++    ) -> None:
++        self._chosen = action, target
++        self.close()
++
++    def _on_closed(self, *_args) -> None:
++        self._button.popdown()
++        # Only now: closing gives the focus back, and the action may move it
++        if self._chosen:
++            self._button.activate_action(*self._chosen)
++
++
++def use_menu_sheet(button: Gtk.MenuButton, is_small: Callable[[], bool]) -> None:
++    """Let `button` open its menu as a sheet whenever `is_small` says so."""
++    popover = button.props.popover
++    model = button.props.menu_model
++
++    def create_popup(button: Gtk.MenuButton, *_args) -> None:
++        if is_small():
++            button.props.popover = None
++            MenuSheet(button, model).present(button)
++        elif not button.props.popover:
++            button.props.popover = popover
++
++    button.set_create_popup_func(create_popup)
+diff --git a/showtime/widgets/window.py b/showtime/widgets/window.py
+index 1d02e88..531c217 100644
+--- a/showtime/widgets/window.py
++++ b/showtime/widgets/window.py
+@@ -50,6 +50,7 @@ from showtime.utils import (
+ )
+ 
+ from .drag_overlay import DragOverlay
++from .menu_sheet import use_menu_sheet
+ from .options import Options
+ from .sound_options import SoundOptions
+ 
+@@ -294,6 +295,12 @@ class Window(Adw.ApplicationWindow):
+             self.sound_options.menu_button,
+         }
+ 
++        for button in (
++            self.placeholder_primary_menu_button,
++            self.video_primary_menu_button,
++        ):
++            use_menu_sheet(button, self._is_small)
++
+         # Force playback controls and progress bar to be Left-to-Right
+         for widget in (
+             self.controls_box,
+@@ -306,6 +313,10 @@ class Window(Adw.ApplicationWindow):
+ 
+         self._create_actions()
+ 
++    def _is_small(self) -> bool:
++        """Whether a menu does not fit next to its button, as on a phone."""
++        return self.toast_overlay.props.name == "narrow" or self.get_height() < 400
++
+     def do_size_allocate(self, width: int, height: int, baseline: int) -> None:
+         """Call to set the allocation, if the widget does not have a layout manager."""
+         Adw.ApplicationWindow.do_size_allocate(self, width, height, baseline)

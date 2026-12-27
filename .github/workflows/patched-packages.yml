@@ -23,6 +23,7 @@ on:
       - "patches/gnome-authenticator/**"
       - "patches/gnome-calculator/**"
       - "patches/gnome-sound-recorder/**"
+      - "patches/showtime/**"
       - "patches/xdg-desktop-portal-gnome/**"
       - "atoll/patched-packages/**"
       - ".github/workflows/patched-packages.yml"
@@ -146,7 +147,7 @@ jobs:
             echo "::warning::sid has libgtk-4-1 $(dpkg-query -W -f '${Version}' libgtk-4-1), not $v: the handle test runs on the build only"
           fi
       - name: Debian's small apps do not fit a phone
-        if: contains(fromJSON('["loupe", "papers", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder"]'), matrix.source)
+        if: contains(fromJSON('["loupe", "papers", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder", "showtime"]'), matrix.source)
         env:
           SOURCE: ${{ matrix.source }}
         run: |
@@ -202,7 +203,7 @@ jobs:
           sh atoll/patched-packages/tests/video-display.sh
       - name: The app fits a phone, with its actions at the bottom
         if: >-
-          contains(fromJSON('["loupe", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder"]'), matrix.source)
+          contains(fromJSON('["loupe", "gnome-text-editor", "gnome-authenticator", "gnome-calculator", "gnome-sound-recorder", "showtime"]'), matrix.source)
           || (matrix.source == 'papers' && matrix.arch == 'arm64')
         env:
           SOURCE: ${{ matrix.source }}
