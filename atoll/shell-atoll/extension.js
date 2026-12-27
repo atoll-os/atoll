@@ -52,6 +52,7 @@ import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {OskKeys} from './oskkeys.js';
 import {VolumeKeys} from './volumekeys.js';
+import {WakeScreen} from './wakescreen.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -306,6 +307,9 @@ const PARTS = [
         // first: the power key part would otherwise take the press on the dark panel and ask gsd-power instead
         const unhook = hookPowerKey(() => part.wake(), {first: true});
         return {
+            get dark() {                // for wakescreen
+                return part.dark;
+            },
             destroy() {
                 unhook?.();
                 part.destroy();
@@ -317,6 +321,25 @@ const PARTS = [
             },
         };
     }, {phoneOnly: true}],
+    // Atoll's own: a notification, a call or an alarm lights the lock screen also when the shell turned the panel off
+    // itself, which gsd-power does not know of, and not at the ear (wakescreen.js)
+    ['wakescreen', extension => {
+        if (!Main.screenShield)
+            return {destroy() {}};
+        const part = name => extension._parts[extension._running.indexOf(name)];
+        return new WakeScreen({
+            shield: Main.screenShield,
+            panel: new DisplayPanel(),
+            blank: blankPanel,
+            atEar: () => !!part('proximity')?.dark,
+            byKey: () => !!part('powerkey')?.asking,
+            onceUsed: callback => {
+                const monitor = global.backend.get_core_idle_monitor();
+                const id = monitor.add_user_active_watch(callback);
+                return () => monitor.remove_watch(id);
+            },
+        });
+    }],
     // Atoll's own: Android's screenshot chord, volume down and power within 150 ms, one screenshot as GNOME's Print key
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them

@@ -109,6 +109,7 @@ export class PowerKeyWake {
         this._now = now;
         this._later = later;
         this._cancelCheck = null;
+        this._asking = false;
         this._onAt = -Infinity;
         this._wasOff = panel.isOff();
         this._unwatch = panel.onChanged(() => {
@@ -130,10 +131,20 @@ export class PowerKeyWake {
         console.log(`Atoll: power key: panel off: ${off}, fading: ${fading}, ms since on: ${Math.round(sinceOn)}, ` +
             `taken: ${taken}`);
         if (off) {
-            this._wake();
+            this._asking = true;
+            try {
+                this._wake();
+            } finally {
+                this._asking = false;
+            }
             this._checkOn();
         }
         return taken;
+    }
+
+    // true while wake() runs: the panel is asked for by the key (wakescreen.js)
+    get asking() {
+        return this._asking;
     }
 
     _checkOn() {
@@ -159,7 +170,7 @@ export class PowerKeyWake {
     }
 }
 
-function timeout(ms, callback) {
+export function timeout(ms, callback) {
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
         callback();
         return GLib.SOURCE_REMOVE;

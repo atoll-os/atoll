@@ -68,6 +68,8 @@ jobs:
         run: sh atoll/tests/onlineaccounts.sh
       - name: powerkey.sh (shell@atoll's power key on a dark screen, with stand-ins for the panel and mutter's DisplayConfig)
         run: sh atoll/tests/powerkey.sh
+      - name: wakescreen.sh (shell@atoll lights the lock screen for a notification, with stand-ins for the panel and gsd-power)
+        run: sh atoll/tests/wakescreen.sh
       - name: screenshotchord.sh (shell@atoll's screenshot chord and accelerator filters, with stand-ins)
         run: sh atoll/tests/screenshotchord.sh
       - name: schema.sh (shell@atoll's GSettings schema)
@@ -283,6 +285,8 @@ jobs:
         run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: stayawake-shell.sh
         run: sh atoll/tests/stayawake-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: wakescreen-shell.sh (a notification lights the lock screen that the power key darkened)
+        run: sh atoll/tests/wakescreen-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
         run: sh atoll/tests/lockscreen-swipe.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-keeps-extension.sh
