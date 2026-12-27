@@ -19,6 +19,8 @@
 | `72-atoll-venus-encoder.rules` | Phones with Qualcomm's Venus: on the OnePlus 6T an app that recorded video with the chip's encoder could stall the storage until the phone was switched off hard. The encoder is closed on all of them. A kernel with the fixes says so (`/sys/module/venus_enc/parameters/enc_safe`), and the encoder stays open there |
 | `90-atoll-internal-storage.rules` | The phone's own partitions show up as drives in Files |
 | `user-dirs.conf`, `user-dirs-gtk.conf` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
+| `96_atoll-cell-broadcast.gschema.override` | cellbroadcastd shows no warning of the mobile network until somebody switches it on |
+| `96_atoll-feedbackd.gschema.override`, `cellbroadcast.oga` | The highest warnings are not heard in the Vibrate and Silent modes; no warning has a sound |
 | `96_atoll-dark-style.gschema.override` | The style is light until somebody changes it |
 
 ## The ringtone's and the alarm's volume
@@ -35,6 +37,8 @@ and plays on the output in use. To set one by hand: `pactl set-sink-volume input
 - Debian builds feedbackd without its media roles, so `60-atoll-sound-roles.conf` gives the ringtone its role by the
   sound's name. A feedbackd theme that names a file has no such name, and its sound stays a notification.
 - GNOME Clocks gives its sounds no role; that is for Atoll's fork (`atoll/clocks`).
+
+- A warning of the mobile network is as loud as an alarm: `60-atoll-sound-roles.conf` gives its sound that role.
 
 `atoll/tests/role-volumes.sh` checks all of it against the real PipeWire, WirePlumber and feedbackd.
 

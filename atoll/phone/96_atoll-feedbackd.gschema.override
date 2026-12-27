@@ -1,0 +1,4 @@
+# The highest warnings of the mobile network are heard in the Vibrate and Silent modes too (shell-atoll/cellbroadcast.js).
+# The others are feedbackd 0.8.11's own.
+[org.sigxcpu.feedbackd]
+allow-important=['mobi.phosh.Shell', 'mobi.phosh.Stevia', 'org.sigxcpu.FbdAlertSlider', 'org.gnome.clocks', 'sm.puri.OSK0', 'org.freedesktop.cbd']
