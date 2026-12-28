@@ -10,7 +10,7 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-contacts.git
-COMMIT=a227ec3336300b63e96bd605569b66798cd7aa4c
+COMMIT=69fb47cc139787bfe7f328e94019bbd3eb13289d
 DEBIAN=51.0-1
 DEBIAN_SHA=0d4d9daabe13363bde750410ca1d8b267f79739ab9977564a6c86bae2162de33
 VERSION=51.0-1+b1+atoll7
