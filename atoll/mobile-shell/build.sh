@@ -16,13 +16,15 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=142436cc7c7eac945872d6bbdc40fd05dcf345a7
 SHELL_COMMIT=142436cc7c7eac945872d6bbdc40fd05dcf345a7
+SHELL_REF=$SHELL_COMMIT
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
 CHANGES="  * Reminders of calendar events ring on time also when the phone sleeps: GNOME Shell's calendar server tells
     vibeos.Wakeup, and its timer follows the wall clock. A new time zone counts at once, a reminder that is a sound is
-    shown, and the texts are in the phone's language (patches/gnome-shell 0001)."
+    shown, and the texts are in the phone's language (patches/gnome-shell 0001).
+  * The login page of a Wi-Fi network no longer depends on chance: the package brings WebKit for it, and ModemManager's
+    and gmobile's libraries (gir1.2-webkit-6.0, gir1.2-modemmanager-1.0, gir1.2-gm-0)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
@@ -30,16 +32,18 @@ DEB_VERSION=$VERSION${ATOLL_VERSION_SUFFIX:-}
 PREFIX=/opt/gnome-mobile
 RP=$PREFIX/lib/mutter-51:$PREFIX/lib/gnome-shell:$PREFIX/lib
 # the typelibs the shell imports (Debian's gnome-shell Depends, but Mutter's typelibs are the tree's), as
-# VibeOS's image/build-mobile-deb.sh lists them
+# VibeOS's image/build-mobile-deb.sh lists them, and what that misses: ModemManager (the mobile network's menu), WebKit
+# (the login page of a Wi-Fi network) and Gm (gmobile, the camera hole; gnome-shell-mobile#58 loads it).
+# atoll/tests/shell-typelibs.sh checks the list
 GIR="gjs (>= 1.90), gir1.2-accountsservice-1.0, gir1.2-adw-1, gir1.2-atk-1.0, gir1.2-atspi-2.0,
- gir1.2-gcr-4 (>= 3.90.0), gir1.2-gdesktopenums-3.0, gir1.2-gdkpixbuf-2.0, gir1.2-gdm-1.0, gir1.2-geoclue-2.0,
+ gir1.2-gcr-4 (>= 3.90.0), gir1.2-gdesktopenums-3.0, gir1.2-gdkpixbuf-2.0, gir1.2-gdm-1.0, gir1.2-geoclue-2.0, gir1.2-gm-0,
  gir1.2-glib-2.0 (>= 2.86.0), gir1.2-gly-2, gir1.2-gnomebg-4.0, gir1.2-gnomeqr-4.0,
  gir1.2-gnomebluetooth-3.0 (>= 42.3), gir1.2-gnomedesktop-4.0, gir1.2-graphene-1.0, gir1.2-gstreamer-1.0,
  gir1.2-gtk-4.0, gir1.2-gudev-1.0, gir1.2-gweather-4.0 (>= 4.1),
- gir1.2-freedesktop, gir1.2-ibus-1.0, gir1.2-nm-1.0, gir1.2-nma4-1.0, gir1.2-pango-1.0, gir1.2-polkit-1.0,
+ gir1.2-freedesktop, gir1.2-ibus-1.0, gir1.2-modemmanager-1.0, gir1.2-nm-1.0, gir1.2-nma4-1.0, gir1.2-pango-1.0, gir1.2-polkit-1.0,
  gir1.2-rsvg-2.0, gir1.2-soup-3.0, gir1.2-upowerglib-1.0, gir1.2-camel-1.2, gir1.2-colord-1.0, gir1.2-ecal-2.0,
  gir1.2-edataserver-1.2, gir1.2-gck-1, gir1.2-gmenu-3.0, gir1.2-gnomeautoar-0.1, gir1.2-gnomedesktop-3.0,
- gir1.2-goa-1.0, gir1.2-gsound-1.0, gir1.2-gtk4layershell-1.0, gir1.2-ical-3.0, gir1.2-lfb-0.0,
+ gir1.2-goa-1.0, gir1.2-gsound-1.0, gir1.2-gtk4layershell-1.0, gir1.2-ical-3.0, gir1.2-lfb-0.0, gir1.2-webkit-6.0,
  gsettings-desktop-schemas (>= 51), dconf-gsettings-backend | gsettings-backend"
 
 here=$(cd "$(dirname "$0")" && pwd)

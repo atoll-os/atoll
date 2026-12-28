@@ -35,6 +35,7 @@ on:
       - "atoll/tests/lock-delay*"
       - "atoll/tests/startup-sleep*"
       - "atoll/tests/lock-window*"
+      - "atoll/tests/shell-typelibs.sh"
       - "atoll/tests/reminders.*"
       - "atoll/tests/reminders-clock.c"
       - "atoll/tests/reminders-lock*"
@@ -120,10 +121,12 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates ./out/atoll-mobile-shell_*.deb \
-            gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
+            gnome-settings-daemon-common gjs gir1.2-gtk-4.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
+      - name: shell-typelibs.sh (the package depends on every library its scripts load)
+        run: sh atoll/tests/shell-typelibs.sh
       - name: session-mode.sh
         run: sh atoll/tests/session-mode.sh /opt/gnome-mobile/bin/gnome-shell
       - name: gestures.sh
