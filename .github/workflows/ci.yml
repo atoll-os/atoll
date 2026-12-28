@@ -68,6 +68,10 @@ jobs:
         run: sh atoll/tests/onlineaccounts.sh
       - name: powerkey.sh (shell@atoll's power key on a dark screen, with stand-ins for the panel and mutter's DisplayConfig)
         run: sh atoll/tests/powerkey.sh
+      - name: wakescreen.sh (shell@atoll lights the lock screen for a notification, with stand-ins for the panel and gsd-power)
+        run: sh atoll/tests/wakescreen.sh
+      - name: ringscreen.sh (shell@atoll keeps the screen on while the phone rings, with the same stand-ins)
+        run: sh atoll/tests/ringscreen.sh
       - name: screenshotchord.sh (shell@atoll's screenshot chord and accelerator filters, with stand-ins)
         run: sh atoll/tests/screenshotchord.sh
       - name: schema.sh (shell@atoll's GSettings schema)
@@ -193,6 +197,8 @@ jobs:
         run: sh atoll/tests/own-build.sh
       - name: leave-out.sh (VibeOS's packages the image leaves out)
         run: sh atoll/tests/leave-out.sh
+      - name: remove-replaced.sh (VibeOS's apps that others have replaced)
+        run: sh atoll/tests/remove-replaced.sh
       - name: settings-launch.sh (the extension's modules are its own and installed; none opens VibeOS Settings)
         run: sh atoll/tests/settings-launch.sh
       - name: repack-settings.sh (vibeos-settings beside the GNOME Settings fork, on VibeOS's released package)
@@ -249,15 +255,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: GNOME Shell Mobile from the release of its tag
-        # Atoll's apt archive does not list atoll-mobile-shell yet; the tag's release (mobile-shell.yml) has it
+        # Atoll's apt archive does not list atoll-mobile-shell yet; the tag's release (mobile-shell.yml) has it. A pull
+        # request that raises the version has none yet, and gets the newest one (fetch-release.sh)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends ca-certificates curl
-          v=$(sed -n 's/^VERSION=//p' atoll/mobile-shell/build.sh)
-          f=atoll-mobile-shell_${v}_arm64.deb
-          curl -fsSL -o "/tmp/$f" "https://github.com/atoll-os/atoll/releases/download/pkg/atoll-mobile-shell/$v/$f"
-          curl -fsSL "https://github.com/atoll-os/atoll/releases/download/pkg/atoll-mobile-shell/$v/SHA256SUMS" | awk -v n="$f" '$2 == n' | (cd /tmp && sha256sum -c -)
-          apt-get install -y -qq --no-install-recommends "/tmp/$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
+          apt-get install -y -qq --no-install-recommends ca-certificates curl jq
+          sh atoll/mobile-shell/fetch-release.sh arm64 /tmp/shell
+          f=$(ls /tmp/shell/atoll-mobile-shell_*_arm64.deb)
+          apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
             pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3
           /opt/gnome-mobile/bin/gnome-shell --version
@@ -282,6 +289,14 @@ jobs:
         run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: stayawake-shell.sh
         run: sh atoll/tests/stayawake-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: wakescreen-shell.sh (a notification lights the lock screen that the power key darkened)
+        run: sh atoll/tests/wakescreen-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: call-lock.sh (a call over the lock screen, and nothing else)
+        run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
+        run: sh atoll/tests/ringing-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
+        run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
         run: sh atoll/tests/lockscreen-swipe.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-keeps-extension.sh
@@ -302,6 +317,10 @@ jobs:
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: ringscreen-shell.sh (the lock screen stays lit while a call rings in or an alarm sounds)
+        run: sh atoll/tests/ringscreen-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: proximity-shell.sh (no touch reaches a call's window at the ear or in a pocket)
+        run: sh atoll/tests/proximity-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: volume-keys.sh (the volume keys for the app in front that asks for them)
         run: sh atoll/tests/volume-keys.sh /opt/gnome-mobile/bin/gnome-shell
       - name: outputs-shell.sh (where sound plays, chosen behind the volume slider's arrow)

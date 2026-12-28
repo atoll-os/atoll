@@ -9,7 +9,7 @@ text size 1.5 (the fork's `docs/atoll-mobile.md`). An alarm whose time passed be
 late: it stands at its next time. With [Priel](../priel) a swipe deletes a row and a long press opens its menu. Without
 `vibeos.Wakeup` on the system bus Clocks behaves as upstream.
 
-`build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none; it needs Priel 0.0.8 with
+`build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none; it needs Priel 0.0.9 with
 `priel-0.vapi` in `libpriel-0-dev`. Then it clones the fork at a pinned commit, takes Debian's own `debian/` directory
 of the same upstream release (checked against a sha256), adds a changelog entry, builds with `-Dautostart=true
 -Dpriel=enabled` and checks that the deb has the XDG autostart entry and depends on `libpriel-0-0`. That entry starts

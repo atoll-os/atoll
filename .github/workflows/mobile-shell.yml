@@ -31,9 +31,10 @@ on:
       - "atoll/shell-atoll/oskfocus.js"
       - "atoll/tests/call-lock*"
       - "atoll/tests/ringing-lock*"
+      - "atoll/tests/lock-delay*"
       - "atoll/tests/lock-window*"
       - "atoll/tests/shell-watchdog-*"
-      - "atoll/tests/shell-own.sh"
+      - "atoll/tests/shell-own*"
       - ".github/workflows/mobile-shell.yml"
   push:
     tags: ["pkg/atoll-mobile-shell/**"]
@@ -177,10 +178,11 @@ jobs:
         run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
         run: sh atoll/tests/ringing-lock.sh /opt/gnome-mobile/bin/gnome-shell
-      - name: shell-own.sh (the shell's own test of the top bar on a narrow screen)
+      - name: shell-own.sh (the shell's own tests of the top bar on a narrow screen, of large text on the keys and of the minute before the lock)
         run: |
-          apt-get install -y -qq --no-install-recommends curl python3
-          sh atoll/tests/shell-own.sh /opt/gnome-mobile/bin/gnome-shell topBarFit
+          apt-get install -y -qq --no-install-recommends curl python3 python3-gi
+          sh atoll/tests/shell-own.sh /opt/gnome-mobile/bin/gnome-shell topBarFit keyboardLabels:360x780 \
+            lockBeforeWaking:360x780 resumeWithinLockDelay:360x780
       - name: shell-watchdog-shell.sh (the shell tells systemd that it runs, and an endless loop ends it)
         run: |
           apt-get install -y -qq --no-install-recommends python3-minimal

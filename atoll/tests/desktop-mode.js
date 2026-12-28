@@ -11,10 +11,10 @@ import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js), and the phone's ones
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'chargesound', 'locksound', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
-    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity',
-    'screenshotchord', 'volumekeys', 'rolevolumes', 'outputs'];
+    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen',
+    'screenshotchord', 'volumekeys', 'rolevolumes', 'ringscreen', 'outputs'];
 const PHONE_ONLY = ['keyboardshell', 'keypreview', 'wordsuggestions', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',
-    'proximity', 'screenshotchord', 'volumekeys', 'outputs'];
+    'proximity', 'screenshotchord', 'volumekeys', 'ringscreen', 'outputs'];
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;

@@ -7,7 +7,7 @@ list shows names again, and the dialog about a file that exists fits the screen.
 through the portal, can be used with one hand. Swiping from the edge goes back, recent files are in the bottom bar,
 renaming opens a sheet, and so do the menus, with [Priel](../priel). A wide window stays as it is. What changes and why is in the fork's `docs/atoll-mobile.md`.
 
-`build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none; the fork needs Priel 0.0.5 or
+`build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none; the fork needs Priel 0.0.9 or
 later, and the package asks for at least the version it was built with. Then it takes the fork at a pinned commit and Debian's own `debian/` directory of the same upstream release (checked
 against a sha256), adds a changelog entry and builds with the fork's tests, as Debian does. Debian's one patch switches
 off the test of the file chooser; another patch stops the build, to be looked at. The subproject `libgxdp` comes from
@@ -46,5 +46,5 @@ Glycin, which loads pictures, cannot start its sandbox in a rootless Podman cont
 ## Release
 
 Release Priel first (`pkg/atoll-priel/<version>`, see [its README](../priel/README.md)): the package does not install
-without the `libpriel-0-0` it was built with (0.0.6). Then the tag `pkg/atoll-files/<version>` (`VERSION` in `build.sh`) publishes the debs,
+without the `libpriel-0-0` it was built with (0.0.9). Then the tag `pkg/atoll-files/<version>` (`VERSION` in `build.sh`) publishes the debs,
 `SHA256SUMS` and the source tarball as a GitHub release.

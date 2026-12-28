@@ -13,11 +13,11 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'chargesound', 'locksound', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader',
-    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity',
-    'screenshotchord', 'volumekeys', 'rolevolumes', 'outputs'];
+    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen',
+    'screenshotchord', 'volumekeys', 'rolevolumes', 'ringscreen', 'outputs'];
 // the parts that need a phone ({phoneOnly: true} in shell-atoll/extension.js): they are left out on a computer
 const PHONE_ONLY = ['keyboardshell', 'keypreview', 'wordsuggestions', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',
-    'proximity', 'screenshotchord', 'volumekeys', 'outputs'];
+    'proximity', 'screenshotchord', 'volumekeys', 'ringscreen', 'outputs'];
 
 // the chassis of this machine, as the extension read it: hostname1's Chassis property. A machine that cannot be asked
 // is a handset (the 6T), so every part runs.

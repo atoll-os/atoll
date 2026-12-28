@@ -13,10 +13,10 @@ set -eu
 # Debian version of that upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is
 # DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/calls.git
-COMMIT=ab212a1df6bf9f40da28cf0eeb0c706799df0828
+COMMIT=a98da21a0ca78e9e9c2e79140f79afebc9d7d879
 DEBIAN=51.1-1
 DEBIAN_SHA=ebfe915ed093c917f70b5dbb8bf3cb7a41664ed98d109b900c48bf73dcefe6f9
-VERSION=51.1-1+b1+atoll8
+VERSION=51.1-1+b1+atoll13
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -109,12 +109,19 @@ done < debian/patches/series
 	printf '  * The main menu is a sheet in a narrow window, and the buttons at the top\n'
 	printf '    are 44 px to touch.\n'
 	printf '  * One toast undoes all deletions in a row; nothing is gone before it is.\n'
-	printf '  * A call right after the start is in the history once.\n\n'
+	printf '  * A call right after the start is in the history once.\n'
+	printf '  * Contacts look as in the app Contacts, and the details have a title.\n'
+	printf '  * The buttons at the top stay 44 px to touch after the phone was turned.\n'
+	printf '  * The close button of a dialog has a German name.\n'
+	printf '  * With large text nothing is cut on a phone, in German too; a message\n'
+	printf '    that is too long for one line has several.\n'
+	printf '  * The button that calls a VoIP address does not call when swiped over.\n'
+	printf '  * On a phone'\''s side all keys of the dial pad are visible, in a call too.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
-sed -i 's/^ libpeas-2-dev,$/&\n libpriel-0-dev (>= 0.0.7),/' debian/control
+sed -i 's/^ libpeas-2-dev,$/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
 sed -i 's/dh_auto_configure -- /&-Dpriel=enabled /' debian/rules
 grep -q '^ libpriel-0-dev' debian/control && grep -q -e '-Dpriel=enabled' debian/rules ||
 	{ echo "Debian's control or rules changed: Priel is not in them" >&2; exit 1; }
@@ -147,10 +154,10 @@ dpkg-deb --fsys-tarfile "$deb" | tar -x -C "$W" ./usr/bin/gnome-calls
 readelf -d "$W/usr/bin/gnome-calls" | grep -q 'libwireplumber-0.5.so' || { echo "gnome-calls is not linked to libwireplumber: libcall-ui was built without the WirePlumber handler" >&2; exit 1; }
 dpkg-deb -f "$deb" Depends | grep -q 'libwireplumber-0.5-0' || { echo "gnome-calls does not depend on libwireplumber-0.5-0" >&2; exit 1; }
 log "gnome-calls links libwireplumber and depends on it"
-# the same for Priel, in the version with the fix for the swipes
+# the same for Priel, in the version that has the sheet with the letters
 readelf -d "$W/usr/bin/gnome-calls" | grep -q 'libpriel-0.so' || { echo "gnome-calls is not linked to libpriel-0" >&2; exit 1; }
 v=$(dpkg-deb -f "$deb" Depends | sed -n 's/.*libpriel-0-0 (>= \([^)]*\)).*/\1/p')
-[ -n "$v" ] && dpkg --compare-versions "$v" ge 0.0.3 || { echo "gnome-calls does not depend on libpriel-0-0 (>= 0.0.3): '$v'" >&2; exit 1; }
+[ -n "$v" ] && dpkg --compare-versions "$v" ge 0.0.9 || { echo "gnome-calls does not depend on libpriel-0-0 (>= 0.0.9): '$v'" >&2; exit 1; }
 log "gnome-calls links libpriel-0 and depends on libpriel-0-0 (>= $v)"
 cp "$deb" "$out/"
 log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"

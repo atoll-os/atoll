@@ -10,12 +10,12 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.2 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-maps.git
-COMMIT=b3f9ddd918930d84f68cb4b1182129d81ac0fb2d
+COMMIT=3f8649f7f60a2ea5ca9b30c8b5f1e80e063f067b
 DEBIAN=51.2-1
 DEBIAN_SHA=119a39f083682f6193aff8cd199433d582804d0e1c7a1ea80de30f1eee44d5a0
-VERSION=51.2-1+atoll2
+VERSION=51.2-1+atoll5
 # the oldest Priel the fork's meson.build accepts
-PRIEL=0.0.7
+PRIEL=0.0.9
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -71,12 +71,17 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * The search and the buttons are at the bottom, in reach of a thumb. It\n'
 	printf '    suggests favorites and the last places.\n'
 	printf '  * Menus are sheets on a narrow window, with Priel.\n'
-	printf '  * Navigation with directions, from upstream merge request 651.\n\n'
+	printf '  * Navigation with directions, from upstream merge request 651.\n'
+	printf '  * A swipe down closes a place; the buttons in the dialogs are 44 px to touch\n'
+	printf '    in a narrow window, and the dialogs fit in 360 px.\n'
+	printf '  * A deleted route, layer or downloaded map can be brought back.\n'
+	printf '  * The route planner for bus and train and the dialog to edit a place fit in\n'
+	printf '    360 px, also with large text.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
-sed -i -e 's/^ meson,$/&\n dbus-daemon <!nocheck>,\n xauth <!nocheck>,\n xvfb <!nocheck>,/' \
+sed -i -e 's/^ meson,$/&\n dbus-daemon <!nocheck>,\n fonts-adwaita-sans <!nocheck>,\n xauth <!nocheck>,\n xvfb <!nocheck>,/' \
 	-e 's/^ libportal-dev,$/&\n libpriel-0-dev (>= '$PRIEL'),/' \
 	-e 's/^ gir1.2-pango-1.0,$/&\n gir1.2-priel-0 (>= '$PRIEL'),/' \
 	-e 's/^ fonts-adwaita-sans,$/ espeak-ng,\n&/' debian/control
@@ -92,8 +97,8 @@ apt-get build-dep -y -qq --no-install-recommends ./
 log "build dependencies installed ($(( $(date +%s) - t0 )) s)"
 s=$(date +%s)
 dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
-grep -E '^[0-9 /]+.*(lowWindow|narrowSearch|narrowWindow|navigation|navigator|sheet|wideWindow)Test +OK' "$W/build.txt" | grep -c . |
-	grep -qx 7 || { grep -E '^[0-9 /]+' "$W/build.txt" >&2; echo "the fork's window tests did not run" >&2; exit 1; }
+grep -E '^[0-9 /]+.*(lowWindow|narrowSearch|narrowWindow|navigation|navigator|sheet|wideWindow|width)Test( de)? +OK' "$W/build.txt" | grep -c . |
+	grep -qx 9 || { grep -E '^[0-9 /]+' "$W/build.txt" >&2; echo "the fork's window tests did not run" >&2; exit 1; }
 grep -E '^(Ok|Fail):' "$W/build.txt"
 log "built in $(( $(date +%s) - s )) s"
 

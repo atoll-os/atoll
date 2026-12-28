@@ -1,0 +1,290 @@
+Description: window: the main menu is a sheet in a small window
+ A popover beside its button does not fit a phone: a finger cannot scroll it, and
+ its rows are low. In a narrow or low window the menu button now opens the same
+ menu as a bottom sheet, with a row for each entry. It is made from the menu model
+ when it opens, so there is one list of entries. The entry for the keyboard
+ shortcuts is left out there.
+ "Rotate Left" and "Rotate Right" are rows with a label there.
+ Wide windows keep the popover.
+Author: The Atoll authors
+Forwarded: no
+---
+diff --git a/src/widgets.rs b/src/widgets.rs
+index 9804eaa..9df1982 100644
+--- a/src/widgets.rs
++++ b/src/widgets.rs
+@@ -26,6 +26,7 @@ mod image;
+ mod image_page;
+ mod image_view;
+ mod image_window;
++mod menu_sheet;
+ mod print;
+ mod print_preview;
+ mod properties_view;
+diff --git a/src/widgets/image_window.rs b/src/widgets/image_window.rs
+index 46743ed..b0169ab 100644
+--- a/src/widgets/image_window.rs
++++ b/src/widgets/image_window.rs
+@@ -44,6 +44,7 @@ use crate::deps::*;
+ use crate::util::Direction;
+ use crate::util::gettext::*;
+ use crate::util::root::ParentWindow;
++use crate::widgets::menu_sheet::use_menu_sheet;
+ use crate::widgets::window::ActionPartGlobal;
+ use crate::widgets::{LpDragOverlay, LpImage, LpImageView, LpPropertiesView};
+ 
+@@ -76,6 +77,8 @@ mod imp {
+         pub(super) properties_button: TemplateChild<gtk::ToggleButton>,
+         #[template_child]
+         pub(super) primary_menu: TemplateChild<gtk::MenuButton>,
++        #[template_child]
++        pub(super) primary_menu_probes: TemplateChild<gtk::Box>,
+ 
+         #[template_child]
+         pub(super) toolbar_view: TemplateChild<adw::ToolbarView>,
+@@ -132,7 +135,27 @@ mod imp {
+     }
+ 
+     #[glib::derived_properties]
+-    impl ObjectImpl for LpImageWindow {}
++    impl ObjectImpl for LpImageWindow {
++        fn constructed(&self) {
++            self.parent_constructed();
++
++            // A popover does not fit a small window, as on a phone
++            use_menu_sheet(
++                &self.primary_menu,
++                &self.primary_menu_probes,
++                glib::clone!(
++                    #[weak(rename_to = obj)]
++                    self.obj(),
++                    #[upgrade_or]
++                    false,
++                    move || {
++                        let window = obj.window();
++                        window.narrow_layout() || window.height() < 400
++                    }
++                ),
++            );
++        }
++    }
+ 
+     impl WidgetImpl for LpImageWindow {
+         fn root(&self) {
+diff --git a/src/widgets/image_window.ui b/src/widgets/image_window.ui
+index 50a1677..101a986 100644
+--- a/src/widgets/image_window.ui
++++ b/src/widgets/image_window.ui
+@@ -26,9 +26,13 @@
+       <attribute name="display-hint">inline-buttons</attribute>
+       <item>
+         <attribute name="custom">rotate-left</attribute>
++        <attribute name="label" translatable="yes">Rotate Left</attribute>
++        <attribute name="action">win.rotate-ccw</attribute>
+       </item>
+       <item>
+         <attribute name="custom">rotate-right</attribute>
++        <attribute name="label" translatable="yes">Rotate Right</attribute>
++        <attribute name="action">win.rotate-cw</attribute>
+       </item>
+     </section>
+     <section>
+@@ -119,6 +123,11 @@
+                     </property>
+                   </object>
+                 </child>
++                <child type="end">
++                  <object class="GtkBox" id="primary_menu_probes">
++                    <property name="visible">False</property>
++                  </object>
++                </child>
+                 <child type="end">
+                   <object class="GtkToggleButton" id="properties_button">
+                     <property name="icon-name">info-outline-symbolic</property>
+diff --git a/src/widgets/menu_sheet.rs b/src/widgets/menu_sheet.rs
+new file mode 100644
+index 0000000..cbb3aea
+--- /dev/null
++++ b/src/widgets/menu_sheet.rs
+@@ -0,0 +1,181 @@
++// Copyright (c) 2026 The Atoll authors
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with this program.  If not, see <http://www.gnu.org/licenses/>.
++//
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++//! The menu of a button as a bottom sheet, for windows too small for a popover
++
++use std::cell::RefCell;
++use std::rc::Rc;
++
++use adw::prelude::*;
++use adw::{gio, glib, gtk};
++
++/// Nothing to press them on where the menu is a sheet
++const SHORTCUTS_ACTION: &str = "app.shortcuts";
++
++/// The action to run once the sheet is closed
++type Chosen = Rc<RefCell<Option<(String, Option<glib::Variant>)>>>;
++
++/// Let `button` open its menu as a sheet whenever `is_small` says so
++///
++/// `probes` is a hidden box next to the button. The sheet is a child of the window, where the
++/// actions of the widgets around the button cannot be asked for.
++pub fn use_menu_sheet(
++    button: &gtk::MenuButton,
++    probes: &gtk::Box,
++    is_small: impl Fn() -> bool + 'static,
++) {
++    let Some(popover) = button.popover().and_downcast::<gtk::PopoverMenu>() else {
++        return;
++    };
++
++    let probes = probes.clone();
++    button.set_create_popup_func(move |button| {
++        if is_small() {
++            button.set_popover(gtk::Popover::NONE);
++            if let Some(menu) = popover.menu_model() {
++                menu_sheet(button, &menu, &probes).present(Some(button));
++            }
++        } else if button.popover().is_none() {
++            button.set_popover(Some(&popover));
++        }
++    });
++}
++
++fn menu_sheet(button: &gtk::MenuButton, menu: &gio::MenuModel, probes: &gtk::Box) -> adw::Dialog {
++    // Those of the last sheet
++    while let Some(probe) = probes.first_child() {
++        probes.remove(&probe);
++    }
++
++    let content = gtk::Box::builder()
++        .orientation(gtk::Orientation::Vertical)
++        .spacing(12)
++        .margin_top(6)
++        .margin_bottom(24)
++        .margin_start(12)
++        .margin_end(12)
++        .build();
++    let scrolled = gtk::ScrolledWindow::builder()
++        .hscrollbar_policy(gtk::PolicyType::Never)
++        .propagate_natural_height(true)
++        .child(&content)
++        .build();
++    let view = adw::ToolbarView::builder().content(&scrolled).build();
++    view.add_top_bar(&adw::HeaderBar::new());
++
++    let sheet = adw::Dialog::builder()
++        .title(button.tooltip_text().unwrap_or_default())
++        .presentation_mode(adw::DialogPresentationMode::BottomSheet)
++        .content_width(360)
++        .child(&view)
++        .build();
++
++    let chosen = Chosen::default();
++    append_section(&sheet, &content, menu, None, probes, &chosen);
++
++    sheet.connect_closed(glib::clone!(
++        #[weak]
++        button,
++        move |_| {
++            button.popdown();
++            // Only now: closing gives the focus back, and the action may move it
++            if let Some((action, target)) = chosen.take() {
++                let _ = button.activate_action(&action, target.as_ref());
++            }
++        }
++    ));
++
++    sheet
++}
++
++fn append_section(
++    sheet: &adw::Dialog,
++    content: &gtk::Box,
++    menu: &gio::MenuModel,
++    title: Option<&str>,
++    probes: &gtk::Box,
++    chosen: &Chosen,
++) {
++    let group = adw::PreferencesGroup::builder()
++        .title(title.unwrap_or_default())
++        .visible(false)
++        .build();
++    content.append(&group);
++
++    for i in 0..menu.n_items() {
++        let attribute = |name| {
++            menu.item_attribute_value(i, name, Some(glib::VariantTy::STRING))
++                .and_then(|value| value.get::<String>())
++        };
++        let label = attribute(gio::MENU_ATTRIBUTE_LABEL);
++
++        if let Some(section) = menu.item_link(i, gio::MENU_LINK_SECTION) {
++            append_section(sheet, content, &section, label.as_deref(), probes, chosen);
++            continue;
++        }
++
++        let (Some(label), Some(action)) = (label, attribute(gio::MENU_ATTRIBUTE_ACTION)) else {
++            continue;
++        };
++        if action == SHORTCUTS_ACTION {
++            continue;
++        }
++
++        let target = menu.item_attribute_value(i, gio::MENU_ATTRIBUTE_TARGET, None);
++        group.add(&row(sheet, &label, action, target, probes, chosen));
++        group.set_visible(true);
++    }
++}
++
++fn row(
++    sheet: &adw::Dialog,
++    label: &str,
++    action: String,
++    target: Option<glib::Variant>,
++    probes: &gtk::Box,
++    chosen: &Chosen,
++) -> adw::ActionRow {
++    let row = adw::ActionRow::builder()
++        .use_markup(false)
++        .use_underline(true)
++        .activatable(true)
++        .build();
++    row.set_title(label);
++
++    // Never seen, it only knows whether the action is enabled
++    let probe = gtk::Button::new();
++    probe.set_action_target_value(target.as_ref());
++    probe.set_action_name(Some(&action));
++    probes.append(&probe);
++    probe
++        .bind_property("sensitive", &row, "sensitive")
++        .sync_create()
++        .build();
++
++    row.connect_activated(glib::clone!(
++        #[weak]
++        sheet,
++        #[strong]
++        chosen,
++        move |_| {
++            chosen.replace(Some((action.clone(), target.clone())));
++            sheet.close();
++        }
++    ));
++
++    row
++}

@@ -6,7 +6,8 @@ GNOME Software "next" from Atoll's fork [atoll-os/gnome-software](https://github
 fork's own `PATCHES.md`; Atoll's changes to Software go there. One of them is the plugin `atoll-updates`: Updates has
 one entry for the whole system next to the Flatpaks, which shows what [`atoll-updates`](../updates/README.md) found
 and starts its look and its installation. Without `atoll-updates` on the system the plugin does nothing. On a phone
-the main menu is a sheet and Updates can be pulled down, both with Priel's widgets.
+the main menu is a sheet, Updates can be pulled down and the buttons in the header bars take a finger on 44 px, all with
+Priel.
 
 `build.sh` builds [Priel](../priel/README.md) first, which is not in Debian (its packages are in `priel/` of the
 output, and have a release of their own), clones the fork at a pinned commit, copies its `build-aux/debian` to

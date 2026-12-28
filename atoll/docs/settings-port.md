@@ -173,7 +173,7 @@ these are ideas only on Atoll. The gsettings keys are listed anyway so the owner
 One patch branch per pull request, branch from the fork's `atoll-51`, named after the fork's
 `PATCHES.md` style. Ordered by value per effort; the owner decides.
 
-As of `+atoll8`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
+As of `+atoll9`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
 sinks) and the word suggestions, auto-correction and full stop for two spaces of 7 are in. 3 and 5 are
 open pull requests that wait for something that reads their keys. 8 is not started.
 

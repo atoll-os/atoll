@@ -147,7 +147,12 @@ export class RoleVolumes {
         this._getIndicator = indicator;
         this._service = service;
         this._indicator = null;
-        this._metadata = new Metadata(configDir, () => this._readOutput());
+        this._handlers = new Set();
+        this._metadata = new Metadata(configDir, () => {
+            this._readOutput();
+            for (const h of [...this._handlers])
+                h();
+        });
         this._mixerIds = ['stream-added', 'stream-removed', 'state-changed'].map(signal =>
             mixer.connect(signal, () => this._sync()));
         this._sync();
@@ -167,6 +172,12 @@ export class RoleVolumes {
     // the ringtone or an alarm sounds: its volume is the one to be changed now
     get ringing() {
         return RINGING.test(this._metadata.name ?? '');
+    }
+
+    // callback() whenever another role's volume is to be changed, so also when `ringing` changes
+    onChanged(callback) {
+        this._handlers.add(callback);
+        return () => this._handlers.delete(callback);
     }
 
     _sync() {

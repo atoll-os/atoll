@@ -21,20 +21,20 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
-| 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll8 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
-| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll9 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
-| 3 | Calendar | high | medium | Built in 51.0-1+b1+atoll4 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
-| 4 | Weather | medium | small | Built in 50.0-3+atoll4 (`atoll/weather`) |
+| 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll13 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
+| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll10 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
+| 3 | Calendar | high | medium | Built in 51.0-1+b1+atoll5 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
+| 4 | Weather | medium | small | Built in 50.0-3+atoll5 (`atoll/weather`) |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, handles for selected text |
-| 6 | Maps | high in a car | large | Built in 51.2-1+atoll2 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
+| 6 | Maps | high in a car | large | Built in 51.2-1+atoll5 (`atoll/maps`): a sheet with three heights, search in reach, landscape, menus as sheets, navigation from !651; not yet tested on a phone |
 | 7 | Files | medium | large | Built: selection by touch, a bar with the actions, the file chooser, swiping back (`atoll/files`) |
-| 8 | Console | medium | medium | Built in 51.0-2+atoll2 (`atoll/console`): scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
+| 8 | Console | medium | medium | Built in 51.0-2+atoll4 (`atoll/console`): scrolling and selecting by touch, the bar at the bottom. The keys come from the shell's keyboard |
 | - | Software, Settings | - | - | The forks go on as planned |
 | - | Text Editor | - | - | Patched to fit (`patches/gnome-text-editor`). Upstream main has sheets for all of it, but needs GTK 4.25 (GNOME 52) |
 | - | Papers | medium | small | Patched: search, page number and zoom at the bottom (`patches/papers`) |
 | - | Loupe | medium | small | Patched: the crop page fits, share and trash at the bottom (`patches/loupe`) |
 | - | Calculator | - | - | Upright it is good; sideways the keypad is outside the window (seen 2026-12-24) |
-| - | Camera | unknown | unknown | Built in 51.0-2+atoll3 (`atoll/snapshot`); the viewfinder has to be judged on a phone |
+| - | Camera | unknown | unknown | Built in 51.0-2+atoll5 (`atoll/snapshot`); the viewfinder has to be judged on a phone |
 
 ## How this was looked at
 
@@ -160,15 +160,16 @@ As it was in 51.1-1+atoll5; +atoll6 changes the history, the number pad and the 
   ([gnome-software#2](https://github.com/atoll-os/gnome-software/pull/2)), and
   [gnome-software#3](https://github.com/atoll-os/gnome-software/pull/3) makes the menu a sheet and lets Updates be pulled
   down. !1952 upstream is an old draft.
-- **Settings** (C, Atoll's fork): good. The main list is long, and its search is at the top.
+- **Settings** (C, Atoll's fork): good. The main list is long; its search is below it since
+  [gnome-control-center#20](https://github.com/atoll-os/gnome-control-center/pull/20).
 
 ### Text Editor, Calculator, Papers, Loupe
 
-- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries. Solved upstream, see above;
+- **Text Editor** (C): the Open popover is cut on the right, the menu has 14 entries, a sheet since +atoll2. Solved upstream, see above;
   until then a small patch makes it fit.
-- **Calculator** (Vala): very good. With large text one key label is cut.
-- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 16 entries. The patch moves the keys, the
-  search and the page number into a bar at the bottom; the menu fits, but for its shortcuts at 150 % text.
+- **Calculator** (Vala): very good. With large text one key label was cut, until +atoll2.
+- **Papers** (Rust, C): good. The zoom keys cover text, the menu has 14 entries. The patch moves the keys, the
+  search and the page number into a bar at the bottom; the menus are sheets since +atoll3.
 - **Loupe** (Rust): good, but for the crop page, which the patch mends. Its menu fits.
 - Neither uses Priel: it has no Rust bindings, as the Camera app found too, and a bar at the bottom needs none.
 

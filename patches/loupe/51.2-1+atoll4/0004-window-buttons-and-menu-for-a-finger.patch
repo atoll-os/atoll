@@ -1,21 +1,20 @@
-Description: window: buttons and menu for a finger
+Description: window: buttons and context menus for a finger
  In a narrow window the buttons at the top and at the bottom are 44 px to touch; those at the
- top look as before. The rows of the menu are 44 px high, without the keyboard shortcuts.
+ top look as before. The rows of context menus are 44 px high, without the keyboard shortcuts.
 Author: The Atoll authors
 Forwarded: no
 ---
 diff --git a/data/resources/style.css b/data/resources/style.css
-index 29f0f21..8abf5f0 100644
+index 29f0f21..bf36b88 100644
 --- a/data/resources/style.css
 +++ b/data/resources/style.css
-@@ -117,3 +117,60 @@ menubutton.suggested-action button {
+@@ -117,3 +117,59 @@ menubutton.suggested-action button {
    padding-left: 17px;
    padding-right: 17px;
  }
 +
 +/* A phone's header bar: 44 px to touch, 34 px to see. The border is a part of
-+ * the button, but not painted. The same in all of Atoll's apps
-+ * (https://github.com/atoll-os/priel/issues/50). */
++ * the button, but not painted. */
 +.narrow headerbar button {
 +  min-height: 34px;
 +  padding-top: 0;

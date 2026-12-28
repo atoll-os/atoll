@@ -36,6 +36,7 @@ import {NoWindowMipmaps} from './mipmaps.js';
 import {withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
 import {OutputPlace, Outputs} from './outputs.js';
+import {RingScreen, incomingCalls} from './ringscreen.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -52,6 +53,7 @@ import * as Turns from './turns.js';
 import {LockSounds, feedbackdSettings, shellPlayer} from './locksound.js';
 import {OskKeys} from './oskkeys.js';
 import {VolumeKeys} from './volumekeys.js';
+import {WakeScreen, wakeForUser, wakeLocked} from './wakescreen.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -61,8 +63,8 @@ import {resetStackLeftovers} from './workspaces.js';
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
 // keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the bootloader, the session switch,
-// the first PIN, the torch, the screen at the ear (proximity), the screenshot chord and the volume keys for
-// an app (volumekeys). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
+// the first PIN, the torch, the screen at the ear (proximity), the screenshot chord, the volume keys for
+// an app (volumekeys) and the screen while it rings (ringscreen). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
 // Left out of VibeOS's, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -218,7 +220,7 @@ const PARTS = [
         hookPowerKey,
         panel: new DisplayPanel(),
         fading: () => !!Main.screenShield?._longLightbox?.visible,
-        wake: () => Main.screenShield?._wakeUpScreen?.(),
+        wake: () => Main.screenShield && wakeForUser(Main.screenShield),
     })],
     // Atoll's own: what keeps the phone awake (stayawake.js): the "Stay Awake" tile in GNOME's quick settings, media
     // that plays, a hotspot that is on, whose guests would lose the network, and on a phone the charger, where GNOME's
@@ -273,8 +275,8 @@ const PARTS = [
             },
         };
     }],
-    // Atoll's own: the screen dark and deaf at the ear during a call, on again away from it or on the power key
-    // (proximity.js). The call
+    // Atoll's own: the screen dark and deaf at the ear during a call, and in a pocket while it rings (ringscreen hands
+    // in what rings), on again away from it or on the power key (proximity.js). The call
     // is ModemManager's, the sensor iio-sensor-proxy's; it works for every app that calls, as GNOME Calls does not
     // look at the sensor itself. Inert where the phone has no usable sensor
     ['proximity', () => {
@@ -283,7 +285,9 @@ const PARTS = [
         const speaker = new Speaker();
         const noMixer = withMixer(mixer => speaker.watch(mixer));
         const panel = new Panel();
+        const display = new DisplayPanel();
         const deaf = deafTouch();
+        const shield = Main.screenShield;
         const part = new Proximity({
             calls,
             sensor,
@@ -294,9 +298,26 @@ const PARTS = [
                     panel.blank();
                 },
                 restore() {
+                    const lit = panel.ours;
                     deaf.off();
                     panel.restore();
+                    // gsd-power may count the panel as off, and would then leave it on for good. Not while the screen
+                    // is off and not locked yet: that would lift the shield, or lock out the user who takes the phone
+                    // from the ear
+                    if (lit && shield?.locked)
+                        shield._wakeUpScreen();
                 },
+                leave() {
+                    deaf.off();
+                    if (shield?.active)
+                        panel.leave();
+                    else
+                        panel.restore();
+                },
+                onLit: callback => display.onChanged(() => {
+                    if (!display.isOff())
+                        callback();
+                }),
                 wake() {
                     deaf.off();
                     panel.turnOn();
@@ -306,9 +327,16 @@ const PARTS = [
         // first: the power key part would otherwise take the press on the dark panel and ask gsd-power instead
         const unhook = hookPowerKey(() => part.wake(), {first: true});
         return {
+            get dark() {                // for wakescreen and ringscreen
+                return part.dark;
+            },
+            // for ringscreen
+            watchRinging: sources => part.watchRinging(sources),
+            onAway: callback => part.onAway(callback),
             destroy() {
                 unhook?.();
                 part.destroy();
+                display.destroy();
                 deaf.off();
                 sensor.destroy();
                 calls.destroy();
@@ -317,6 +345,25 @@ const PARTS = [
             },
         };
     }, {phoneOnly: true}],
+    // Atoll's own: a notification, a call or an alarm lights the lock screen also when the shell turned the panel off
+    // itself, which gsd-power does not know of, and not at the ear (wakescreen.js)
+    ['wakescreen', extension => {
+        if (!Main.screenShield)
+            return {destroy() {}};
+        const part = name => extension._parts[extension._running.indexOf(name)];
+        return new WakeScreen({
+            shield: Main.screenShield,
+            panel: new DisplayPanel(),
+            blank: blankPanel,
+            atEar: () => !!part('proximity')?.dark,
+            byKey: () => !!part('powerkey')?.asking,
+            onceUsed: callback => {
+                const monitor = global.backend.get_core_idle_monitor();
+                const id = monitor.add_user_active_watch(callback);
+                return () => monitor.remove_watch(id);
+            },
+        });
+    }],
     // Atoll's own: Android's screenshot chord, volume down and power within 150 ms, one screenshot as GNOME's Print key
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them
@@ -344,6 +391,7 @@ const PARTS = [
     // them apart (rolevolumes.js); nothing where it has not. After screenshotchord, whose chord has volume down first
     ['rolevolumes', extension => {
         let part = null;
+        const handlers = new Set();
         const noMixer = withMixer(mixer => {
             part = new RoleVolumes({
                 mixer,
@@ -351,10 +399,15 @@ const PARTS = [
                 service: Main.shellDBusService,
                 configDir: extension.path,
             });
+            part.onChanged(() => handlers.forEach(h => h()));
         });
         return {
-            get ringing() {             // for volumekeys
+            get ringing() {             // for volumekeys and ringscreen
                 return part?.ringing ?? false;
+            },
+            onChanged(callback) {
+                handlers.add(callback);
+                return () => handlers.delete(callback);
             },
             destroy() {
                 noMixer();
@@ -362,6 +415,39 @@ const PARTS = [
             },
         };
     }],
+    // Atoll's own: the screen stays on while a call rings in or an alarm sounds (ringscreen.js); after rolevolumes, which
+    // knows the sound, and wakescreen
+    ['ringscreen', extension => {
+        if (!Main.screenShield)
+            return {destroy() {}};
+        const part = name => extension._parts[extension._running.indexOf(name)];
+        const calls = incomingCalls();
+        const roles = part('rolevolumes');
+        const sound = {
+            get active() {
+                return !!roles?.ringing;
+            },
+            onChanged: callback => roles?.onChanged(callback) ?? (() => {}),
+        };
+        const near = part('proximity');
+        const notNear = near?.watchRinging([...calls, sound]);
+        const ring = new RingScreen({
+            calls,
+            sound,
+            panel: new DisplayPanel(),
+            wake: () => wakeLocked(Main.screenShield),
+            atEar: () => !!near?.dark,
+            onAway: callback => near?.onAway(callback) ?? (() => {}),
+            idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),
+        });
+        return {
+            destroy() {
+                ring.destroy();
+                notNear?.();
+                calls.forEach(c => c.destroy());
+            },
+        };
+    }, {phoneOnly: true}],
     // Atoll's own: where sound plays, GNOME's list behind the volume slider's arrow, for a phone (outputs.js, #55). A
     // computer keeps the list as it is
     ['outputs', extension => {
@@ -388,18 +474,24 @@ const PARTS = [
     }, {phoneOnly: true}],
 ];
 
-// The touch screen made deaf while the phone is at the ear: the stage swallows touch and pointer events before any
-// actor sees them (a grab, such as the lock screen's, does not matter: the stage sees the event first). Keys are not
+// The touch screen made deaf while the phone is near something: the stage swallows touch and pointer events before any
+// actor sees them (a grab, such as the lock screen's, does not matter: the stage sees the event first). An app's window
+// gets its touch from mutter before the stage does, a call's window over the lock screen even while the shell has a grab
+// (mutter-mobile's grab chrome). So an actor without a look lies over the whole screen, and mutter finds no window under
+// a finger that comes down; what a finger has begun in a window before goes on there. Keys are not
 // touched, so the power key and the volume keys work. Nothing here unlocks, shows or hides the lock screen.
 function deafTouch() {
     const T = Clutter.EventType;
     const swallowed = new Set([T.BUTTON_PRESS, T.BUTTON_RELEASE, T.MOTION, T.SCROLL, T.TOUCH_BEGIN, T.TOUCH_UPDATE,
         T.TOUCH_END, T.TOUCH_CANCEL, T.TOUCHPAD_SWIPE, T.TOUCHPAD_PINCH, T.TOUCHPAD_HOLD, T.ENTER, T.LEAVE]);
-    let id = 0;
+    let id = 0, actor = null;
     return {
         on() {
             if (id)
                 return;
+            actor = new Clutter.Actor({name: 'atollDeafTouch', reactive: true});
+            actor.add_constraint(new Clutter.BindConstraint({source: global.stage, coordinate: Clutter.BindCoordinate.SIZE}));
+            global.stage.add_child(actor);
             id = global.stage.connect('captured-event', (_stage, event) =>
                 swallowed.has(event.type()) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE);
         },
@@ -408,6 +500,8 @@ function deafTouch() {
                 return;
             global.stage.disconnect(id);
             id = 0;
+            actor.destroy();
+            actor = null;
         },
     };
 }

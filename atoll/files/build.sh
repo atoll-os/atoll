@@ -11,11 +11,11 @@ set -eu
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN. ORIG_SHA is Debian's upstream
 # tarball: it has the subproject libgxdp, which the git tree only names, and a build must not fetch
 URL=https://github.com/atoll-os/nautilus.git
-COMMIT=967244dc60a4d3cd9f2c25f2ec8412429c196330
+COMMIT=fb3c4e1459efa07499010ecdf035db9d78baaa75
 DEBIAN=51.0.1-3
 DEBIAN_SHA=adaa0bb216a9690a2d5347e5c55a9672002b58902777669a9dec704a97307168
 ORIG_SHA=a00db908fd65026cbd5dc634e12d189de8eba2b03f105d2425341768a5ee92fb
-VERSION=51.0.1-3+atoll4
+VERSION=51.0.1-3+atoll5
 PACKAGES="nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1"
 # Debian's patches we know: this one switches off the file chooser's test, which aborts under Xvfb
 PATCHES=debian/test-Disable-portal-file-chooser-test.patch
@@ -73,7 +73,7 @@ patch -p1 < "debian/patches/$PATCHES"
 rm debian/patches/series
 
 # Atoll's changelog entry, and Priel: "enabled", so that a build without it fails instead of leaving the sheets out.
-# 0.0.5 is the first with PrielMenuSheet
+# 0.0.9 is the first with the style priel-touch
 {
 	printf 'nautilus (%s) unstable; urgency=medium\n\n' "$VERSION"
 	printf '  * Atoll: Files for a phone (atoll-os/nautilus, PATCHES.md).\n'
@@ -85,14 +85,15 @@ rm debian/patches/series
 	printf '  * Renaming opens a sheet; messages are short in a narrow window (#4).\n'
 	printf '  * Menus are sheets in a narrow window, with Priel (atoll-os/nautilus#5).\n'
 	printf '  * A finger scrolls on empty space, too; buttons are 44 px to touch.\n'
-	printf '  * The main menu in its sheet is shorter.\n\n'
+	printf '  * The main menu in its sheet is shorter.\n'
+	printf '  * The path of a narrow window begins with a whole name and is 44 px to touch.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
 sed -i 's/^\t\t-Ddocs=true \\$/&\n\t\t-Dpriel=enabled \\/' debian/rules
 grep -q -- '-Dpriel=enabled' debian/rules || { echo "Debian's rules changed: Priel is not in them" >&2; exit 1; }
-sed -i 's/^ libportal-gtk4-dev .*,$/&\n libpriel-0-dev (>= 0.0.5),/' debian/control
+sed -i 's/^ libportal-gtk4-dev .*,$/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
 
 # build dependencies from Debian's control file

@@ -20,6 +20,7 @@
 #     (settings/repack-vibeos-settings.sh), then the fork and atoll-apps in one apt run
 #   - the packages of system-packages.atoll at Debian's version, at least the one named there (WebKitGTK and mutter,
 #     in place of VibeOS's +neoN and +gpN)
+#   - VibeOS's apps that session/apps replaces are removed (replaced.atoll), as the last step with packages
 #   - Plymouth's theme is atoll (atoll-branding's, /etc/plymouth/plymouthd.conf), os-release says ID=atoll
 #     (atoll-os-release's diversion, from the package itself)
 #   - the user's session is ATOLL_DEFAULT_SESSION (atoll when unset); VibeOS's session stays installed and offered
@@ -118,6 +119,9 @@ awk '$1 == "pkg" { print $2, $3 }' "$here/archive-builds.atoll" | while read -r 
 	own_build "$v" "$want" && [ "$st" = "ii " ] || { echo "$p $v ($st): archive-builds.atoll wants Atoll's $want or newer, not held" >&2; exit 1; }
 	echo "system: $p $v (Atoll's archive)"
 done
+
+# the apps of VibeOS's that others have replaced (replaced.atoll)
+sh "$here/remove-replaced.sh" "$M"
 
 # Plymouth: the theme atoll-branding ships (the device package's plymouthd.conf, when one is installed later, chooses its own)
 [ -f "$M/usr/share/plymouth/themes/atoll/atoll.plymouth" ] || { echo "no Plymouth theme atoll in the image" >&2; exit 1; }

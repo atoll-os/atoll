@@ -31,14 +31,17 @@ auto-correction is greyed out while the word suggestions are off, as the shell c
 The panels are made to fit a window 360 px wide: rows show their whole value, and the network details and the mobile
 network's dialogs are sheets. The form for 802.1X (libnma's) is still wider and scrolls. With large text a
 dialog with a button on each side of its title leaves the title out. Where hostnamed says the chassis is a `handset`, Color
-Management and Multitasking are only in the search, and the screen can also blank after 15 and 30 seconds.
+Management and Multitasking are only in the search, and the screen can also blank after 15 and 30 seconds. In a narrow window
+the search entry is below the list, and the buttons in the header bars take a finger on 44 px, with [Priel](../priel/README.md)'s
+`priel-touch`.
 
 The Screen Lock page has a row "Change PIN or Password", which opens the Users page's dialog for the own account. It shows
 only where `/usr/libexec/atoll-set-own-password` is installed. The Displays panel has a switch "Rotation Button" below "Auto
 Rotate". It writes `org.gnome.shell.extensions.atoll`'s `suggest-rotation`, shows only where that schema and key are
 installed and can be used while Auto Rotate is off.
 
-`build.sh` clones the fork at a pinned commit, adds upstream's `gvc` and `libgxdp` subprojects at the commits 51.1 pins (a git archive of
+`build.sh` builds Priel first, which is not in Debian (its packages are in `priel/` of the output, and have a release of
+their own), clones the fork at a pinned commit, adds upstream's `gvc` and `libgxdp` subprojects at the commits 51.1 pins (a git archive of
 the fork has no submodules), takes Debian's own `debian/` directory of the same upstream release (checked against a
 sha256) and applies its patches to the tree, adds a changelog entry and builds Debian's packages. The packages have
 Debian's names at Debian's version plus `+atollN`, so they replace Debian's own. The git tag and the file names leave out

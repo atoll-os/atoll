@@ -14,7 +14,7 @@ Calls is a GTK4/libadwaita phone app. Its `org.gnome.Calls.Call` D-Bus objects a
 already watches, and VibeOS's own dialer is not Adwaita. That is why Atoll moves its phone app here.
 
 `build.sh` first builds Priel's packages with `../priel/build.sh`, because Debian has none, and fails if Calls is not
-linked to Priel or does not ask for 0.0.3: before that a swipe could act on another row. Then it clones the fork at a
+linked to Priel or does not ask for 0.0.9, which has the sheet with the letters. Then it clones the fork at a
 pinned commit, takes Debian's own `debian/` directory of the same upstream release (checked against a sha256), adds a
 changelog entry and builds. Unlike clocks, Debian's `debian/patches` are kept: two quilt patches that disable tests
 (`application`, the flaky `sip`). `build.sh` checks with `patch --dry-run` that they apply on the fork, then
