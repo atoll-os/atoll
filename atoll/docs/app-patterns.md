@@ -155,7 +155,7 @@ As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Contacts | `atoll-51` 44a3e5ab | 51.0-1+b1+atoll6 |
 | Maps | `atoll-51` 3f8649f7 | 51.2-1+atoll5 |
 | Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
-| Clocks | `atoll-51` 3bcd7f00 | 51.0-1+atoll10 |
+| Clocks | `atoll-51` 1e65d6f2 | 51.0-1+atoll11 |
 | Files | `atoll-51` fb3c4e14 | 51.0.1-3+atoll5 |
 | Weather | `atoll-50` d7e9562e | 50.0-3+atoll5 |
 | Console | `atoll-51` 2ece199a | 51.0-2+atoll4 |
