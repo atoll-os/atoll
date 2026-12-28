@@ -40,6 +40,7 @@ until gdbus call --address "unix:path=$t/run/system_bus" --dest org.freedesktop.
 done
 shell_run "$here/cellbroadcast-ring.js" "$sound_start
 $feedbackd > $t/feedbackd.log 2>&1 &
+pactl set-sink-volume input.loopback.sink.role.alarm 4%; pactl set-sink-mute input.loopback.sink.role.alarm 1
 sleep 1; fbcli -P silent > /dev/null 2>&1
 HOME=$t/home /usr/libexec/cellbroadcastd > $t/cbd.log 2>&1 &"
 shell_report

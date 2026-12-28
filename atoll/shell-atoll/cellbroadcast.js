@@ -9,6 +9,8 @@
 //   Silent modes and in Do Not Disturb too, for RING_S seconds or until the warning is gone. The others follow the mode.
 //   feedbackd lets an app do that which its key allow-important names: atoll-phone's gschema.override does, and it has
 //   the sound, which no package of Debian's has.
+// - The two highest levels are at full volume, whatever the alarm's is: atoll-phone's sound policy has a sink of their own
+//   for the theme's sound. The others are as loud as an alarm; the policy knows them by the sound's file being named.
 // - The whole text can be read. GNOME Shell shows six lines of a notification at most and drops what is after 850
 //   characters; a warning has up to 1395, and the last ones may say what to do. A warning is unfolded from the start, as
 //   long as it is, with its line breaks, and the list it is in scrolls. A banner does not scroll: it ends with "…" where
@@ -30,6 +32,7 @@ export const EVENT = 'message-new-cellbroadcast';
 export const RING_S = 10;
 // feedbackd plays the sound's file to its end, 3 s
 const RING_END_MS = 3000;
+const SOUND = 'sounds/freedesktop/stereo/cellbroadcast.oga';
 
 // for xgettext; the part gets the extension's gettext
 const N_ = s => s;
@@ -203,13 +206,19 @@ export function wakeForWarning(shield) {
 }
 
 // feedbackd on the session @bus, which starts it
-export function feedbackdRinger(bus, {Variant, VariantType}) {
+export function feedbackdRinger(bus, {Variant, VariantType, FileTest, file_test: fileTest, get_system_data_dirs: dataDirs}) {
+    const sound = dataDirs().map(dir => `${dir}/${SOUND}`).find(path => fileTest(path, FileTest.EXISTS));
+    const hints = important => {
+        if (important)
+            return {important: new Variant('b', true)};
+        return sound ? {'sound-file': new Variant('s', sound)} : {};
+    };
     const call = (method, args, reply) => bus.call('org.sigxcpu.Feedback', '/org/sigxcpu/Feedback', 'org.sigxcpu.Feedback',
         method, args, reply && new VariantType(reply), 0, -1, null);
     return {
         ring(event, important, seconds) {
             const id = call('TriggerFeedback', new Variant('(ssa{sv}i)',
-                [APP, event, important ? {important: new Variant('b', true)} : {}, seconds]), '(u)')
+                [APP, event, hints(important), seconds]), '(u)')
                 .then(r => r.deepUnpack()[0]);
             id.catch(e => console.warn(`Atoll: no sound for a warning: ${e.message}`));
             return () => id.then(i => call('EndFeedback', new Variant('(u)', [i]), null)).catch(() => {});

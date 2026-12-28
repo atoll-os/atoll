@@ -4,6 +4,10 @@
 // a call. The slider in the quick settings and the keys follow that. The roles' sinks are no outputs to choose from, so
 // they are not in the slider's list.
 //
+// An alarm is never muted and has a least volume, which the policy keeps (role-volumes.lua); the keys stop there. The
+// mobile network's highest warnings have a sink whose volume nobody changes: while one is heard, the keys and the slider
+// have the volume they had before.
+//
 // Where there is no such sink (a computer, a phone without atoll-phone) nothing of the shell is changed: no slider, no key
 // and no list, and no process runs. What counts is that the sinks are there, not the device.
 //
@@ -26,7 +30,11 @@ import {addAcceleratorFilter} from './accelerators.js';
 
 export const ROLE_SINK = /^input\.loopback\.sink\.role\./;
 export const KEY = 'current.role-based.volume.control';
-const RINGING = /\.(ringtone|alarm)$/;
+const RINGING = /\.(ringtone|alarm|emergency)$/;
+const ALARM = /\.alarm$/;
+const WARNING = /\.emergency$/;
+// role-volumes.lua's ALARM_LEAST, on PulseAudio's scale
+const ALARM_LEAST = 0.3;
 const RETRY_S = 3;
 
 // gnome-settings-daemon's plugins/media-keys: the step of a precise key, in percent, and the keys' XKB keycodes (evdev + 8)
@@ -49,8 +57,11 @@ export function controlledSink(line) {
     }
 }
 
-// What gnome-settings-daemon makes of a volume key (do_sound_action()): {volume, muted}
-export function step(key, {volume, muted}, {size, max}) {
+// What gnome-settings-daemon makes of a volume key (do_sound_action()): {volume, muted}. @least: more than 0 for a volume
+// that is never muted
+export function step(key, {volume, muted}, {size, max, least = 0}) {
+    if (least > 0 && key !== 'up')
+        return {volume: Math.max(least, key === 'down' ? volume - size : volume), muted: false};
     if (key === 'mute')
         return {volume, muted: !muted};
     if (key === 'down')
@@ -67,6 +78,7 @@ class Metadata {
         this._cancellable = null;
         this._retry = 0;
         this.name = null;
+        this.changeable = null;     // the last one that was not a warning's
     }
 
     start() {
@@ -135,6 +147,8 @@ class Metadata {
         if (name === this.name)
             return;
         this.name = name;
+        if (!WARNING.test(name ?? ''))
+            this.changeable = name;
         this._onChanged();
     }
 }
@@ -165,11 +179,11 @@ export class RoleVolumes {
 
     // the role's sink whose volume is to be changed now, or null: the output's
     get stream() {
-        const name = this._metadata.name;
+        const name = this._metadata.changeable;
         return name ? this._roleSinks().find(s => s.name === name) ?? null : null;
     }
 
-    // the ringtone or an alarm sounds: its volume is the one to be changed now
+    // the ringtone, an alarm or a warning sounds
     get ringing() {
         return RINGING.test(this._metadata.name ?? '');
     }
@@ -286,7 +300,8 @@ export class RoleVolumes {
         const full = this._mixer.get_vol_max_norm();
         const percent = modifiers & SHIFT_MASK ? PRECISE_STEP : this._mediaKeys?.get_int('volume-step') ?? 6;
         const now = {volume: stream.volume, muted: stream.is_muted};
-        const next = step(key, now, {size: Math.floor(full * percent / 100), max: slider.getMaxLevel() * full});
+        const next = step(key, now, {size: Math.floor(full * percent / 100), max: slider.getMaxLevel() * full,
+            least: ALARM.test(stream.name) ? Math.ceil(ALARM_LEAST * full) : 0});
         if (next.muted !== now.muted)
             stream.change_is_muted(next.muted);
         if (next.volume !== now.volume && stream.set_volume(next.volume))

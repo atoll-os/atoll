@@ -6,6 +6,8 @@
 //   B  the power key while it is heard: the screen stays dark, also when the sound starts again (it is a file of 3 s,
 //      which feedbackd plays again and again)
 //   C  the phone is near something, as in a pocket: dark, and the warning is heard all the same; away from it: lit
+//   E  the volume: the highest level has the sink that is always at 100 %, although the alarm's was turned down and muted;
+//      the next level has the alarm's
 //   D  no lock is wanted, and the screen is off: lit with the warning on it, nothing opened
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -13,6 +15,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 const POWER = 116;                      // evdev
 const HIGHEST = 4370;                   // the channel
@@ -40,8 +43,8 @@ const off = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 3;
 const on = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 0;
 
 const MM = 'org.freedesktop.ModemManager1', MM_PATH = '/org/freedesktop/ModemManager1';
-const warn = text => Gio.DBus.system.call(MM, MM_PATH, 'org.freedesktop.DBus.Mock', 'AddCbm',
-    new GLib.Variant('(uus)', [2, HIGHEST, text]), null, 0, -1, null, null);
+const warn = (text, channel = HIGHEST) => Gio.DBus.system.call(MM, MM_PATH, 'org.freedesktop.DBus.Mock', 'AddCbm',
+    new GLib.Variant('(uus)', [2, channel, text]), null, 0, -1, null, null);
 
 // iio-sensor-proxy
 let near = false, sensor = null;
@@ -71,6 +74,9 @@ async function main() {
     const part = name => extension()._parts[extension()._running.indexOf(name)];
     await until(() => extension()?._started, 10000);
     const heard = () => part('rolevolumes').ringing;
+    // the role that is heard, as WirePlumber says it
+    const role = () => new TextDecoder().decode(GLib.spawn_command_line_sync('pw-metadata 0')[1])
+        .match(/volume\.control' value:'.*input\.loopback\.sink\.role(\.\w+)/)?.[1];
     // the sound is over, not only between two rounds of the file
     const silence = async ms => {
         let since = now();
@@ -123,6 +129,15 @@ async function main() {
     warn('Flood in the harbour');
     check('A a warning: lit', await until(on, 6000));
     check('A it is heard in the Silent mode', await until(heard, 3000));
+    const mixer = getMixerControl();
+    const sinkNamed = name => mixer.get_sinks().find(s => s.name.endsWith(`.${name}`));
+    const full = mixer.get_vol_max_norm(), name = role();
+    const sink = sinkNamed('emergency');
+    check('E the highest level: at 100 %', name?.endsWith('.emergency') && sink?.volume === full && !sink.is_muted,
+        `${name} ${sink?.volume / full} ${sink?.is_muted}`);
+    const alarm = sinkNamed('alarm');
+    check('E the alarm was turned down and muted: 30 %', Math.round(100 * alarm?.volume / full) === 30 && !alarm.is_muted,
+        `${alarm?.volume / full} ${alarm?.is_muted}`);
     dark = 0;
     const from = now(), end = await silence(20000);
     check('A lit as long as it is heard', end - from > 8000 && dark === 0 && on(),
@@ -166,6 +181,15 @@ async function main() {
     setNear(false);
     check('C away while it is heard: lit', await until(on, 2000) && !!(heard() || await until(heard, 500)));
     await silence(15000);
+
+    // E
+    GLib.spawn_command_line_sync('fbcli -P full');
+    warn('Ice in the harbour', 4373);
+    await until(heard, 6000);
+    const lower = role();
+    check('E the next level: as loud as an alarm', lower?.endsWith('.alarm'), lower);
+    await silence(8000);
+    GLib.spawn_command_line_sync('fbcli -P silent');
 
     // D
     new Gio.Settings({schema_id: 'org.gnome.desktop.screensaver'}).set_boolean('lock-enabled', false);

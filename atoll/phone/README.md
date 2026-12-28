@@ -39,9 +39,13 @@ and plays on the output in use. To set one by hand: `pactl set-sink-volume input
   sound's name. A feedbackd theme that names a file has no such name, and its sound stays a notification.
 - GNOME Clocks gives its sounds no role; that is for Atoll's fork (`atoll/clocks`).
 
-- A warning of the mobile network is as loud as an alarm: `60-atoll-sound-roles.conf` gives its sound that role.
+- The alarm is never muted and never below 30 %, whoever sets it and whatever was stored (`role-volumes.lua`); the
+  ringtone may be. 30 % is -31 dB on this scale, about the lowest an alarm can be set to on Android.
+- The two highest levels of the mobile network's warnings have a third sink, `input.loopback.sink.role.emergency`, which
+  is always at 100 %, whatever the alarm's volume is. Nobody can set it, and nothing has to be set back. The other levels
+  are as loud as an alarm.
 
-`atoll/tests/role-volumes.sh` checks all of it against the real PipeWire, WirePlumber and feedbackd.
+`atoll/tests/role-volumes.sh` checks this against the real PipeWire, WirePlumber and feedbackd.
 
 ## The media volume
 
