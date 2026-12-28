@@ -1,8 +1,8 @@
-# libcamera 0.8.0-4+atoll2
+# libcamera 0.8.0-4+atoll3
 
-Debian's libcamera 0.8.0-4 and twelve patches on top of it that make the OnePlus 6T's three Sony sensors (IMX371 front,
+Debian's libcamera 0.8.0-4 and thirteen patches on top of it that make the OnePlus 6T's three Sony sensors (IMX371 front,
 IMX376 and IMX519 rear) and the Xiaomi Mi 10T Pro's four (S5KHMX, OV13B10 and S5K5E9 rear, S5K3T2 front) work with the
-soft ISP. Against [+atoll1](../0.8.0-4+atoll1/) only the last patch is new.
+soft ISP. Against [+atoll1](../0.8.0-4+atoll1/) only the last two patches are new.
 
 The 0.7.2-1 series ([+surya21+fajita14](../0.7.2-1+surya21+fajita14/)) is not carried over: 0.8 replaced the soft ISP's
 `src/ipa/simple` with a split between the soft ISP's own `src/ipa/softisp` algorithms and libipa's `src/ipa/libipa`
@@ -23,6 +23,7 @@ patches tune code that 0.8 no longer has. This series keeps what the 6T still ne
 | 0020 | Pascal Garber | the three tuning files in `src/ipa/softisp/data/`, installed next to `uncalibrated.yaml` |
 | 0021 | Pascal Garber | the packed raw shader reads all 10 or 12 bits of each pixel, not only the high 8; ported to 0.8's new shader |
 | apollon-0001 | Pascal Garber, values from OmamobileApollo | helpers, properties and tuning files for the Mi 10T Pro's four sensors |
+| apollon-0002 | Pascal Garber, after VibeOS's | contrast autofocus, on for the Mi 10T Pro's main and macro camera |
 
 The patches, in the order `series` lists them:
 
@@ -38,6 +39,7 @@ The patches, in the order `series` lists them:
     fajita-0020-ipa-simple-Add-tuning-files-for-the-OnePlus-6T-s-sen.patch
     fajita-0021-libcamera-shaders-Read-the-low-bits-of-packed-raw-pi.patch
     apollon-0001-ipa-softisp-Add-the-sensors-of-the-Xiaomi-Mi-10T-Pro.patch
+    apollon-0002-ipa-softisp-Add-contrast-autofocus.patch
 
 They go after Debian's own `debian/patches/series`. The numbers are the ones the 0.7.2 series used, so the two folders
 can be read side by side; the numbers that are missing are the patches that were dropped.
@@ -62,10 +64,9 @@ ported, because 0.8 does the same work differently and the 6T needs none of it:
   offers the grey world and a Bayes model. The tuning files of the 0020 patch carry the target, so the 6T's exposure
   is set there.
 - `surya-softisp-af.patch`, `surya-softisp-af-perf.patch`, `surya-softisp-af-timing.patch`: the autofocus of the soft
-  ISP. 0.8's soft ISP has no autofocus algorithm at all (its six algorithms are BlackLevel, Awb, Agc, Adjust, Ccm and
-  Lsc), so there is nothing to port the patches onto. The 6T's front camera is fixed focus and its rear cameras
-  autofocus in the kernel, so the 6T does not lose a function. The `Af` section the old tuning files carried is gone
-  with them.
+  ISP. 0.8 has none of its own. `apollon-0002` brings it back, written anew for 0.8, for the Mi 10T Pro. It stays off
+  for the 6T: its front camera is fixed focus and its rear cameras autofocus in the kernel, so the `Af` section the old
+  tuning files carried is gone.
 - `surya-simple-frame-duration.patch`: the simple IPA's frame duration. 0.8's soft ISP derives the frame duration from
   the sensor's own limits.
 - `surya-softisp-bin-denoise.patch`, `surya-softisp-bin-texel-centre.patch`, `surya-softisp-egl-release.patch`: the
@@ -181,7 +182,7 @@ luminance above black to a `relativeLuminanceTarget`, so the same targets are 0.
 tables keep their format: 0.8 reads them in the same register scale, and its `Lsc` algorithm expects 17x17 values per
 channel, which is what the tables have.
 
-The `Af` section the 0.7.2 files carried for the two rear cameras is gone: 0.8's soft ISP has no autofocus algorithm.
+The `Af` section the 0.7.2 files carried for the two rear cameras is gone: their autofocus is in the kernel.
 
 The patch carries a libcamera test, `test/ipa/softisp_tuning.cpp`, which loads each file through the soft ISP's
 algorithms as the IPA's `init()` does.
@@ -220,7 +221,17 @@ a calibration of ours. For 0.8's soft ISP they changed their form, not their mea
 - the white balance curve was what a grey reads; here it is its inverse, as gains;
 - the exposure target is the 6T's 0.12.
 
-0.8's soft ISP has no autofocus, so the main and the macro camera's lenses stay where they rest.
+## Autofocus (apollon-0002)
+
+For a sensor with a focus lens whose tuning file has an `Af` section. It scans when the camera starts and when the scene
+has changed and holds still again; `AfMode`, `AfTrigger` and `LensPosition` control it, `AfState` and `FocusFoM` say how
+it goes. The way it scans is that of VibeOS's autofocus for the POCO X3 NFC. New here: the times come from the clock
+instead of a count of frames, a lens whose frames cannot be measured (the CPU path, other raw formats) never moves, and
+after a scan that found nothing more light starts another one. The scan itself is in a class of its own, which
+`test/contrast-af.cpp` tries with a made-up lens: near and far at 60, 30 and 10 frames a second, a blank wall, light
+that comes slowly, another distance.
+
+Not tried on the phone yet: the range that moves the lens (`scanMin`), and whether the macro lens moves at all.
 
 `softisp_tuning` (0020) loads these four files too.
 
@@ -233,9 +244,9 @@ Debian source package `libcamera` 0.8.0-4 (`libcamera_0.8.0-4.dsc`, sha256
 
     apt-get source libcamera=0.8.0-4        # or dget the .dsc from snapshot.debian.org
     cd libcamera-0.8.0
-    cp patches/libcamera/0.8.0-4+atoll2/*.patch debian/patches/
-    cat patches/libcamera/0.8.0-4+atoll2/series >> debian/patches/series
-    dch -v 0.8.0-4+atoll2 -D unstable "Atoll: OnePlus 6T and Mi 10T Pro cameras"
+    cp patches/libcamera/0.8.0-4+atoll3/*.patch debian/patches/
+    cat patches/libcamera/0.8.0-4+atoll3/series >> debian/patches/series
+    dch -v 0.8.0-4+atoll3 -D unstable "Atoll: OnePlus 6T and Mi 10T Pro cameras"
     dpkg-buildpackage -b -uc -us            # on arm64
 
 ## Shipped in
