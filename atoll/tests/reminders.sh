@@ -4,7 +4,7 @@
 #
 # reminders.sh [SERVER [CASE...]]: the reminders of calendar events across a suspend, a restart and a change of the time
 # zone. SERVER is GNOME Shell's calendar server, atoll-mobile-shell's by default (Debian's fails). reminders.py has the
-# cases: standby tomorrow restart alone zone, all of them by default, side by side. Each runs the real
+# cases: standby tomorrow restart alone app zone, all of them by default, side by side. Each runs the real
 # evolution-data-server with an invented calendar, on buses and in a home of its own; the suspend is a stand-in, the wall
 # clock running ahead (reminders-clock.c). Changes /etc/localtime: only in a container (ATOLL_TEST_THROWAWAY=1).
 # Not checked: a real suspend, the shell that shows the notification (reminders-lock.sh), a phone.
@@ -36,7 +36,7 @@ show() { grep -vE '^$|^dbus-daemon|^goa-daemon|libedbus-private' "$1" || true; }
 FAILS=0
 echo "reminders ($server)"
 ln -sfn /usr/share/zoneinfo/Europe/Berlin /etc/localtime
-cases=${*:-standby tomorrow restart alone zone}
+cases=${*:-standby tomorrow restart alone app zone}
 pids=
 for c in $cases; do
 	# the time zone is the container's: that case waits for the others

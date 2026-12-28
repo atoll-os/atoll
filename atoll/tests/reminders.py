@@ -286,6 +286,36 @@ elif CASE == "alone":
     rings("Dentist", ", without vibeos.Wakeup")
     quiet("Dentist", 1, "once")
 
+elif CASE == "app":
+    # two calendar apps nobody has heard of; the events come from neither, but straight from evolution-data-server
+    wakeup = Wakeup()
+    apps = os.path.join(os.environ["XDG_DATA_HOME"], "applications")
+    os.makedirs(apps)
+    for app in "one", "two":
+        with open(os.path.join(apps, f"org.example.{app}.desktop"), "w") as f:
+            f.write(f"[Desktop Entry]\nType=Application\nName={app}\nExec=touch {T}/{app}\nMimeType=text/calendar;\n")
+    with open(os.path.join(apps, "mimeinfo.cache"), "w") as f:
+        f.write("[MIME Cache]\ntext/calendar=org.example.one.desktop;org.example.two.desktop;\n")
+    calendar.add("Dentist", "20270310T130000")
+    calendar.add("Lunch", "20270310T140000")
+    # the one listed first is no proof: the second is chosen first
+    for app, title, t in ("two", "Dentist", at(10, 12, 45)), ("one", "Lunch", at(10, 13, 45)):
+        with open(os.path.join(os.environ["XDG_CONFIG_HOME"], "mimeapps.list"), "w") as f:
+            f.write(f"[Default Applications]\ntext/calendar=org.example.{app}.desktop\n")
+        server = Server(phone)
+        asks_for(t, f"for {title}")
+        phone.sleep_until(t)
+        rings(title)
+        server.act("open-in-app", shell.id_of(title))
+        until(lambda: os.path.exists(os.path.join(T, app)))
+        time.sleep(0.5)
+        opened = [a for a in ("one", "two") if os.path.exists(os.path.join(T, a))]
+        check(f"a tap opens the default app for text/calendar, {app}, and no other", opened == [app], opened)
+        for a in opened:
+            os.unlink(os.path.join(T, a))
+        if app == "two":
+            server.stop()
+
 elif CASE == "zone":
     wakeup = Wakeup()
     calendar.add("Walk", "20270310T120000", 0, zone=None)
