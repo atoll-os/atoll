@@ -5,11 +5,12 @@
 # default) gets the .deb and the two source tarballs (the GPL asks for the corresponding source).
 #
 # The sources are fetched by commit and checked: the shell is Atoll's branch atoll-51 of atoll-os/gnome-shell-mobile
-# (upstream's tag plus the commits its PATCHES.md lists); patches/mutter/series lists the mutter patches.
+# (upstream's tag plus the commits its PATCHES.md lists); patches/mutter/series lists the mutter patches and
+# patches/gnome-shell/series those of the shell that are not on that branch.
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll26
+VERSION=51.2.mobile.8-0+atoll27
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
@@ -19,12 +20,9 @@ SHELL_REF=142436cc7c7eac945872d6bbdc40fd05dcf345a7
 SHELL_COMMIT=142436cc7c7eac945872d6bbdc40fd05dcf345a7
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * Lock screen: Stop and Snooze of an alarm, and Stop and Add of a timer, work at once and without the PIN in their
-    notification, and the phone stays locked. The buttons are in sight and larger. All other notifications wait for the
-    PIN as before (#56).
-  * Lock screen: the window of a ringing alarm and of a call takes taps again with a long title of a song or podcast, or
-    two notifications of one app, on the lock screen. That was wider than the screen then and lay unseen over the
-    window, so that Stop did nothing (#57)."
+CHANGES="  * Reminders of calendar events ring on time also when the phone sleeps: GNOME Shell's calendar server tells
+    vibeos.Wakeup, and its timer follows the wall clock. A new time zone counts at once, a reminder that is a sound is
+    shown, and the texts are in the phone's language (patches/gnome-shell 0001)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
@@ -109,8 +107,8 @@ tarball() {	# PROJECT: PROJECT-VERSION.tar.xz in OUTDIR
 		mkdir -p "$s/$1-$TAG/subprojects/$n"
 		git -C "$d" archive HEAD | tar -x -C "$s/$1-$TAG/subprojects/$n"
 	done
-	if [ "$1" = mutter-mobile ] && [ -d "$here/patches/mutter" ]; then
-		mkdir -p "$s/$1-$TAG/atoll-patches" && cp "$here"/patches/mutter/* "$s/$1-$TAG/atoll-patches/"
+	if [ -d "$here/patches/${1%-mobile}" ]; then
+		mkdir -p "$s/$1-$TAG/atoll-patches" && cp "$here/patches/${1%-mobile}"/* "$s/$1-$TAG/atoll-patches/"
 	fi
 	tar -C "$s" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$sde" -cf - "$1-$TAG" |
 		xz -T0 > "$out/$1_$TAG.orig.tar.xz"
@@ -120,15 +118,16 @@ tarball mutter-mobile
 tarball gnome-shell-mobile
 log "sources: $(tr '\n' ';' < "$sourcelog")"
 
-# 3. the patch series, if any (atoll/mobile-shell/patches/mutter/series: one file name per line)
-if [ -s "$here/patches/mutter/series" ]; then
+# 3. the patch series, if any (atoll/mobile-shell/patches/{mutter,gnome-shell}/series: one file name per line)
+for n in mutter gnome-shell; do
+	[ -s "$here/patches/$n/series" ] || continue
 	while read -r p _; do
 		case $p in '' | '#'*) continue ;; esac
-		patch -d "$src/mutter-mobile" -p1 -N --no-backup-if-mismatch < "$here/patches/mutter/$p" ||
-			{ echo "mutter patch $p does not apply" >&2; exit 1; }
-		echo "$p" >> "$W/mutter-patches"
-	done < "$here/patches/mutter/series"
-fi
+		patch -d "$src/$n-mobile" -p1 -N --no-backup-if-mismatch < "$here/patches/$n/$p" ||
+			{ echo "$n patch $p does not apply" >&2; exit 1; }
+		echo "$p" >> "$W/$n-patches"
+	done < "$here/patches/$n/series"
+done
 
 # 4. mutter-mobile into the prefix (the shell is configured against it there), then the shell; both also into a staging
 #    root, which is the package

@@ -35,6 +35,10 @@ on:
       - "atoll/tests/lock-delay*"
       - "atoll/tests/startup-sleep*"
       - "atoll/tests/lock-window*"
+      - "atoll/tests/reminders.*"
+      - "atoll/tests/reminders-clock.c"
+      - "atoll/tests/reminders-lock*"
+      - "atoll/shell-atoll/reminderfeedback.js"
       - "atoll/tests/shell-watchdog-*"
       - "atoll/tests/shell-own*"
       - ".github/workflows/mobile-shell.yml"
@@ -185,6 +189,13 @@ jobs:
       - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
         # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
         run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
+      - name: reminders.sh (calendar reminders across a suspend, a restart and a change of the time zone)
+        run: |
+          apt-get install -y -qq --no-install-recommends evolution-data-server gcc libc6-dev python3-gi tzdata locales
+          localedef -i de_DE -f UTF-8 de_DE.UTF-8
+          ATOLL_TEST_THROWAWAY=1 sh atoll/tests/reminders.sh /opt/gnome-mobile/libexec/gnome-shell-calendar-server
+      - name: reminders-lock.sh (a calendar event's reminder on the lock screen, heard, snoozed)
+        run: sh atoll/tests/reminders-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shell-own.sh (the shell's own tests of the top bar on a narrow screen, of large text on the keys and of the minute before the lock)
         run: |
           apt-get install -y -qq --no-install-recommends curl python3 python3-gi
