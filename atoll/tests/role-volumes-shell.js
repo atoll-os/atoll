@@ -3,6 +3,7 @@
 //   A  the slider shows media's volume and sets it; the list of outputs has the outputs and no role's sink
 //   B  the keys change media's volume by gnome-settings-daemon's steps, and gnome-settings-daemon does not hear of them
 //   C  while it rings, the slider and the keys have the ringtone's volume, and media's afterwards
+//   C  an alarm: the keys stop at 30 %, and it is never muted; while a warning is heard the keys have media's volume
 //   D  in a call and on headphones they have the output's: the keys go on to gnome-settings-daemon
 //   E  media muted by the key: the ringtone is not
 //   F  pw-metadata killed, WirePlumber started again: the output's volume meanwhile, then media's again
@@ -41,7 +42,7 @@ async function until(cond, ms = 8000) {
 }
 const bin = GLib.getenv('ATOLL_TEST_BIN');
 const role = name => `input.loopback.sink.role.${name}`;
-const MEDIA = role('multimedia'), RING = role('ringtone');
+const MEDIA = role('multimedia'), RING = role('ringtone'), ALARM = role('alarm'), WARNING = role('emergency');
 const start = (...argv) => Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
 const command = (...argv) => new Promise(resolve => {
     const p = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
@@ -118,10 +119,11 @@ async function test() {
         await sleep(400);       // the screenshot chord keeps volume down for 150 ms
         return heard.length - before;
     };
-    let osd = 0;
+    let osd = 0, osdLevel = 0;
     const {showAll} = Main.osdWindowManager;
     Main.osdWindowManager.showAll = (...args) => {
         osd++;
+        osdLevel = args[2];
         return showAll.apply(Main.osdWindowManager, args);
     };
 
@@ -165,6 +167,38 @@ async function test() {
     ring.force_exit();
     await until(() => shown() === MEDIA);
     check('C then media\'s again', shown() === MEDIA, shown());
+
+    const alarm = play('Alarm');
+    await until(() => shown() === ALARM);
+    await command('pactl', 'set-sink-volume', ALARM, '40%');
+    await until(() => percent(ALARM) === '40');
+    for (const [key, name, want] of [[DOWN, 'down', '34'], [DOWN, 'down', '30'], [DOWN, 'down', '30'], [MUTE, 'mute', '30']]) {
+        await press(key);
+        check(`C an alarm, ${name}: ${want} %, and shown so`, percent(ALARM) === want &&
+            Math.round(100 * osdLevel) === Number(want), `${percent(ALARM)}, shown ${osdLevel}`);
+    }
+    slider().slider.value = 0;
+    await sleep(700);
+    check('C the slider at 0: it goes back to 30 %', percent(ALARM) === '30' && Math.abs(slider().slider.value - 0.3) < 0.01,
+        `${percent(ALARM)} ${slider().slider.value}`);
+    await press(UP);
+    check('C up', percent(ALARM) === '36', percent(ALARM));
+    alarm.force_exit();
+    await until(() => shown() === MEDIA);
+
+    const warning = play('Emergency');
+    const roles = Main.extensionManager.lookup('shell@atoll').stateObj;
+    const part = roles._parts[roles._running.indexOf('rolevolumes')];
+    await until(() => part.ringing);
+    check('C a warning: the slider keeps media\'s volume', part.ringing && shown() === MEDIA, shown());
+    await press(DOWN);
+    await press(MUTE);
+    check('C and the keys', percent(MEDIA) === '18 muted' && percent(WARNING) === '100' && percent('speaker') === '100',
+        `${percent(MEDIA)}, ${percent(WARNING)}, ${percent('speaker')}`);
+    warning.force_exit();
+    await until(() => !part.ringing);
+    await press(MUTE);
+    await press(UP);
 
     const call = play('Communication');
     await until(() => shown() === 'speaker' && percent('speaker') === '50');
