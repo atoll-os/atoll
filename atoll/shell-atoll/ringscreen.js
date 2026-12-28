@@ -12,7 +12,10 @@
 // panel goes off as ever.
 //
 // Not when the user turned it off, with the power key: a panel that goes off less than USER_MS after a key or a touch
-// stays dark until the next ringing. At the ear, and in a pocket, proximity.js keeps it dark: it is handed the same
+// stays dark until the next ringing. That key has to come BEGIN_MS after the ringing began, or it was no answer to it:
+// the owner turned the screen of the 6T off less than two seconds before an alarm (2026-12-28 09:13:01), the panel went
+// off as it rang, and stayed dark. BEGIN_MS is chosen, not measured: nobody reacts faster, and the key's release counts
+// as well. At the ear, and in a pocket, proximity.js keeps it dark: it is handed the same
 // sources.
 //
 // What rings:
@@ -29,9 +32,11 @@ import {CALLS, CALLS_CALL, CALLS_PATH} from './callpause.js';
 import {MM, ModemCalls} from './proximity.js';
 import {timeout} from './powerkey.js';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 export const AGAIN_MS = 10 * 1000;
 export const USER_MS = 2 * 1000;
+export const BEGIN_MS = 300;
 export const SOUND_END_MS = 1000;
 
 const MM_RINGING_IN = 3;
@@ -50,15 +55,18 @@ export class RingScreen {
     // atEar     () => the screen is dark because the phone is at the ear
     // onAway    (callback) => disconnect: callback when that is over
     // idleMs    () => ms since the last touch or key
-    // later     (ms, callback) => cancel
-    constructor({calls, sound, panel, wake, atEar = () => false, onAway = () => () => {}, idleMs, later = timeout}) {
+    // now, later   as PowerKeyWake's
+    constructor({calls, sound, panel, wake, atEar = () => false, onAway = () => () => {}, idleMs,
+        now = () => GLib.get_monotonic_time() / 1000, later = timeout}) {
         this._calls = calls;
         this._sound = sound;
         this._panel = panel;
         this._wake = wake;
         this._atEar = atEar;
         this._idleMs = idleMs;
+        this._now = now;
         this._later = later;
+        this._beganAt = 0;
         this._calling = false;
         this._sounding = false;         // also in a gap
         this._cancelSoundEnd = null;
@@ -95,6 +103,7 @@ export class RingScreen {
         this._ringing = ringing;
         if (begins) {
             this._left = false;
+            this._beganAt = this._now();
             this._ask();
         } else if (!ringing) {
             this._cancel?.();
@@ -112,7 +121,8 @@ export class RingScreen {
     _panelChanged() {
         if (!this._ringing || this._left || !this._panel.isOff() || this._atEar())
             return;
-        if (this._idleMs() < USER_MS) {
+        const idle = this._idleMs();
+        if (idle < USER_MS && this._now() - idle >= this._beganAt + BEGIN_MS) {
             this._left = true;
             console.log('Atoll: ringing: the screen was turned off by hand, it stays dark');
             return;

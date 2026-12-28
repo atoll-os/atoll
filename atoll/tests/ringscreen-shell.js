@@ -10,6 +10,7 @@
 //   E  the screen off and not locked yet (the lock delay): a call that has no window locks and lights it
 //   F  the same, an alarm's sound
 //   G  unlocked, an alarm's sound, as one tried out in GNOME Clocks, and a finger over a sensor that works: never dark
+//   H  the power key just before an alarm sounds, the panel off once it does: lit
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -168,6 +169,26 @@ async function main() {
     callState(TERMINATED);
     await sleep(200);
 
+    // the shield's fade: the panel goes off about a second after the key
+    setPanel(0);
+    await until(on);
+    await sleep(2500);
+    touch();
+    await sleep(400);
+    const quiet = alarm();
+    await sleep(700);
+    setPanel(3);
+    await until(off, 1000);
+    const relit = await until(on, 2000);
+    await sleep(3000);
+    check('H turned off by hand just before an alarm sounds: lit', relit && on());
+    quiet();
+    await sleep(1300);
+    setPanel(3);
+    await until(off);
+    await sleep(300);
+    asked = 0;
+
     callState(ACTIVE);
     await sleep(1500);
     check('D an answered call: nobody asks', off() && asked === 0, `asked ${asked}`);
@@ -229,7 +250,7 @@ let started = false;
 export function init() {
     if (!Main.layoutManager._startingUp)
         GLib.idle_add_once(GLib.PRIORITY_DEFAULT, () => run());
-    GLib.timeout_add_seconds_once(GLib.PRIORITY_DEFAULT, 150, () => {
+    GLib.timeout_add_seconds_once(GLib.PRIORITY_DEFAULT, 170, () => {
         say('FAIL', 'timed out');
         Meta.exit(Meta.ExitCode.ERROR);
     });
