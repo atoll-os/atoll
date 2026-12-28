@@ -465,3 +465,31 @@ msgstr "Kopfhörer"
 #: shell-atoll/outputs.js
 msgid "Headset"
 msgstr "Headset"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Emergency Alert"
+msgstr "Notfallalarm"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Extreme Danger"
+msgstr "Extreme Gefahr"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Severe Danger"
+msgstr "Erhebliche Gefahr"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Safety Information"
+msgstr "Gefahreninformation"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Child Abduction"
+msgstr "Kindesentführung"
+
+#: shell-atoll/cellbroadcast.js
+msgid "Test Alert"
+msgstr "Testwarnung"
+
+#: phone/org.freedesktop.cbd.desktop
+msgid "Emergency Alerts"
+msgstr "Notfallwarnungen"

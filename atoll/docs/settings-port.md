@@ -165,7 +165,7 @@ these are ideas only on Atoll. The gsettings keys are listed anyway so the owner
 | App storage and cache | App size, user data, cache, total; clear cache | computed sizes (info); clear runs per app | partly | yes | MIT | low | M |
 | Android apps | Start Android to manage permissions, storage, uninstall; version, memory | managed by the Android side (info) | no | no | MIT | skip | – |
 | Default apps | Browser, email, calendar, music, video, photos | freedesktop mimeapps via `g_app_info_set_as_default_for_type` | has | yes | MIT | skip | – |
-| Emergency alerts | Extreme, severe, public safety, Amber, test alerts on/off | gsettings `org.freedesktop.cbd` `levels` (a string-array flag); row shown only when ModemManager has `Modem.CellBroadcast` | no | no: `cellbroadcastd` is not in the image | MIT | waits for the daemon (fork PR #6) | M |
+| Emergency alerts | Extreme, severe, public safety, Amber, test alerts on/off | gsettings `org.freedesktop.cbd` `send-notifications`, `send-notifications-filter` (nothing reads `levels`); row shown only where cellbroadcastd's schema is | no | yes, with `cellbroadcastd` (`atoll-phone` recommends it) and ModemManager `+atoll3` | MIT | open (fork PR #6) | M |
 | Online accounts | Google, Microsoft 365 (OAuth in browser), Nextcloud, WebDAV, IMAP/SMTP mail with server lookups, Kerberos; add, sign in, remove | GNOME Online Accounts `goa-daemon` (`AddAccount`, `EnsureCredentials`); server checks reworked from GOA (`ns-accounts-net.c`) | has | yes | MIT (ns-accounts-net: from GOA, check) | skip | – |
 
 ## The first eight ports
@@ -175,7 +175,7 @@ One patch branch per pull request, branch from the fork's `atoll-51`, named afte
 
 As of `+atoll9`: 1, 2 (without "Vibrate while ringing"), 4 (without the clients), 6 (over WirePlumber's
 sinks) and the word suggestions, auto-correction and full stop for two spaces of 7 are in. 3 and 5 are
-open pull requests that wait for something that reads their keys. 8 is not started.
+open pull requests: 3 waits for something that reads its key, 5 for `cellbroadcastd` on the phones. 8 is not started.
 
 | # | Port | Branch | Why first | Effort |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ open pull requests that wait for something that reads their keys. 8 is not start
 | 2 | Sound mode: Sound / Vibrate / Mute (feedbackd `profile`) + Vibrate while ringing row | `sound-mode` | Daily use, pairs with #1; `vibrate-while-ringing` needs a decision on Atoll's dialer — may ship without it. | M |
 | 3 | Tap to wake (`vibeos.Shell` `double-tap-wake`) | `tap-to-wake` | One switch; shell@atoll already imports VibeOS's power module. Confirm the reading module first. | S |
 | 4 | Hotspot band picker and connected clients (NM connection) | `hotspot-band` | Upstream's hotspot has neither; backend is NetworkManager on every Atoll image. | S |
-| 5 | Emergency alerts page (`org.freedesktop.cbd` `levels`) | `emergency-alerts` | Safety-relevant and missing upstream; ships as a panel that reads the schema and notes when the daemon is absent. | M |
+| 5 | Emergency alerts page (`org.freedesktop.cbd` `send-notifications-filter`) | `emergency-alerts` | Safety-relevant and missing upstream; a page of Notifications, which is there only with the daemon. | M |
 | 6 | Ring and alarm volume rows (`vibeos.Dialer` `ring-volume`, `vibeos.Clock` `alarm-volume`) | `ring-volume` | Daily use; the Atoll side needs consumers (GNOME Calls's ringer and the gnome-clocks fork) — settle before merging. | M |
 | 7 | Keyboard settings: text correction, terminal keys, OSK choice (`vibeos.Shell` `keyboard-*`) | `keyboard-settings` | shell@atoll imports wordsuggestions.js and keyboardshell.js; the keys are all in one schema. | M |
 | 8 | Bold text (`vibeos.Interface` `bold-text`) | `bold-text` | Upstream has text size but no bold text; small, but first settle which component applies it on Atoll. | S |

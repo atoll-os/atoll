@@ -1,0 +1,6 @@
+# The warnings the mobile network sends to every phone in an area (Cell Broadcast; DE-Alert in Germany). Debian's
+# cellbroadcastd stores them and shows none by default. Tests are off, as on Android; a nationwide test day uses the
+# highest level. The key "levels" is not here: nothing in cellbroadcastd reads it.
+[org.freedesktop.cbd]
+send-notifications=true
+send-notifications-filter=['presidential', 'extreme', 'severe', 'public-safety', 'amber']

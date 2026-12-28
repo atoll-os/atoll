@@ -3,7 +3,8 @@
 # pipewire-pulse and WirePlumber, on a bus and a runtime directory of their own, with a null sink for the loudspeaker and
 # feedbackd as Debian builds it. Checked: which sink each role's stream is linked to, what arrives at the loudspeaker as
 # each volume changes, that the volumes are there after WirePlumber's restart, and that neither sink becomes the
-# default output or takes a stream without its role, also while the phone has no output at all.
+# default output or takes a stream without its role, also while the phone has no output at all. And that feedbackd plays
+# the mobile network's highest warnings in its Silent mode, with the package's sound.
 # A call kept on the phone is in call-routing.sh. Not here: a phone's sound card.
 #
 # role-volumes.sh PHONE.deb [beside]   beside: VibeOS's WirePlumber files are installed too
@@ -56,6 +57,11 @@ EOF
 export HOME="$t/home" XDG_RUNTIME_DIR="$t/run" XDG_CONFIG_HOME="$t/config" XDG_DATA_HOME="$t/data" \
 	XDG_STATE_HOME="$t/state" PIPEWIRE_RUNTIME_DIR="$t/run" XDG_DATA_DIRS="$t/deb/usr/share:/usr/share" \
 	GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+# feedbackd's settings with the package's defaults over them
+mkdir "$t/schemas"
+cp /usr/share/glib-2.0/schemas/org.sigxcpu.feedbackd.gschema.xml "$t/deb/usr/share/glib-2.0/schemas/96_atoll-feedbackd.gschema.override" "$t/schemas/"
+glib-compile-schemas --strict "$t/schemas"
+export GSETTINGS_SCHEMA_DIR="$t/schemas"
 unset PIPEWIRE_REMOTE PULSE_SERVER DISPLAY WAYLAND_DISPLAY
 
 # until COMMAND...: up to 5 s
@@ -154,6 +160,23 @@ plays_on feedbackd $ring "its phone-incoming-call"
 # over before the levels are measured
 wait "$fb"
 until_ linked feedbackd nothing || bad "feedbackd still plays"
+
+echo "# a warning of the mobile network, in the Silent mode"
+fbcli -P silent > /dev/null
+cellbroadcast() { sleep 3 | fbcli -t 2 -E message-new-cellbroadcast "$@" > "$t/fbcli.log" 2>&1 & fb=$!; }
+cellbroadcast -A org.freedesktop.cbd -I
+plays_on feedbackd $alarm "the highest level, as loud as an alarm"
+wait "$fb"
+until_ linked feedbackd nothing || bad "feedbackd still plays"
+cellbroadcast -A org.freedesktop.cbd
+sleep 1
+is "$(peer feedbackd)" nothing "any other level"
+wait "$fb"
+cellbroadcast -A org.example.Harbour -I
+sleep 1
+is "$(peer feedbackd)" nothing "an app that is not allowed to"
+wait "$fb"
+fbcli -P full > /dev/null
 
 echo "# the volumes"
 pactl set-sink-volume $ring 50%; pactl set-sink-volume $alarm 80%

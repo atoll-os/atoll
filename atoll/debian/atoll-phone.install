@@ -14,3 +14,7 @@ kernel/atoll-kernel usr/sbin
 phone/72-atoll-venus-encoder.rules usr/lib/udev/rules.d
 phone/90-atoll-internal-storage.rules usr/lib/udev/rules.d
 phone/96_atoll-dark-style.gschema.override usr/share/glib-2.0/schemas
+phone/96_atoll-cell-broadcast.gschema.override usr/share/glib-2.0/schemas
+phone/96_atoll-feedbackd.gschema.override usr/share/glib-2.0/schemas
+build/org.freedesktop.cbd.desktop usr/share/atoll/applications
+phone/cellbroadcast.oga usr/share/sounds/freedesktop/stereo

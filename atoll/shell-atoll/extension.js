@@ -9,12 +9,16 @@ import * as InputSources from 'resource:///org/gnome/shell/ui/status/keyboard.js
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
+import * as MessageList from 'resource:///org/gnome/shell/ui/messageList.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {CallPause, appCalls, ringingCalls} from './callpause.js';
+import {CellBroadcast, feedbackdRinger, wakeForWarning} from './cellbroadcast.js';
 import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
 import {FirstPin} from './firstpin.js';
@@ -115,6 +119,31 @@ const PARTS = [
         feedbackd: feedbackdSettings(),
         calls: new ModemCalls(),
         play: shellPlayer(extension.gettext('Lock sound')),
+    })],
+    // Atoll's own: the mobile network's warnings on the lock screen, loud and until they are read (cellbroadcast.js)
+    ['cellbroadcast', extension => new CellBroadcast({
+        tray: Main.messageTray,
+        critical: MessageTray.Urgency.CRITICAL,
+        gettext: s => extension.gettext(s),
+        feedback: feedbackdRinger(Gio.DBus.session, GLib),
+        wake: () => wakeForWarning(Main.screenShield),
+        notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
+        Message: MessageList.Message,
+        screen: () => {
+            const {height} = Main.layoutManager.primaryMonitor ?? {height: 0};
+            return {height, low: height < 480 * St.ThemeContext.get_for_stage(global.stage).scale_factor};
+        },
+        lockClock: () => Main.screenShield?._dialog?._clock,
+        layout: Main.layoutManager,
+        openList: () => {
+            if (Main.sessionMode.isLocked)
+                return;
+            // on a phone the notifications are in the shade
+            const {dateMenu, quickSettings} = Main.panel.statusArea;
+            const {menu} = quickSettings.menu._messageList?.visible ? quickSettings : dateMenu;
+            if (!menu.isOpen)
+                menu.open();
+        },
     })],
     // Atoll's own: the letter pressed on GNOME's on-screen keyboard, on a card above the finger (keypreview.js); before
     // keyhaptics, which lays over the same function and is taken away first
@@ -439,7 +468,7 @@ const PARTS = [
             calls,
             sound,
             panel: new DisplayPanel(),
-            wake: () => wakeLocked(Main.screenShield),
+            wake: () => (part('cellbroadcast')?.loud ? wakeForWarning : wakeLocked)(Main.screenShield),
             atEar: () => !!near?.dark,
             onAway: callback => near?.onAway(callback) ?? (() => {}),
             idleMs: () => global.backend.get_core_idle_monitor().get_idletime(),
