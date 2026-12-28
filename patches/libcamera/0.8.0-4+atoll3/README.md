@@ -231,7 +231,11 @@ after a scan that found nothing more light starts another one. The scan itself i
 `test/contrast-af.cpp` tries with a made-up lens: near and far at 60, 30 and 10 frames a second, a blank wall, light
 that comes slowly, another distance.
 
-Not tried on the phone yet: the range that moves the lens (`scanMin`), and whether the macro lens moves at all.
+On the phone, 2026-12-28, a room by lamp light: the main camera's measure has one peak at lens position 740 of 4095,
+twelve times over the ends of the range. At 0, where the lens rests without autofocus, the picture is blurred. Two scans
+ended at 716 both times, 2.3 s after they started, at 30 frames a second. In Atoll's camera app the photo is sharp. In the
+dark the scan says that it found nothing. The macro lens moves too, back and forth with the same measure each time; it
+was not tried yet with something near.
 
 `softisp_tuning` (0020) loads these four files too.
 

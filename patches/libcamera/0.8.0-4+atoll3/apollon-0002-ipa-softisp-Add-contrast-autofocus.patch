@@ -799,15 +799,16 @@ diff --git a/src/ipa/softisp/algorithms/meson.build b/src/ipa/softisp/algorithms
 diff --git a/src/ipa/softisp/data/s5k5e9.yaml b/src/ipa/softisp/data/s5k5e9.yaml
 --- a/src/ipa/softisp/data/s5k5e9.yaml
 +++ b/src/ipa/softisp/data/s5k5e9.yaml
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,8 @@
  #    of the correction: the table ends at 4x, and the corners stay less noisy.
  #  - Awb: what a grey reads under horizon, A, D50, D65 and D75 light, as gains.
  #  - Ccm: the colour matrices for normal light. They carry the saturation.
-+#  - Af: contrast autofocus over the whole range of the lens (DW9714, 0 to 1023), not measured on the phone yet.
++#  - Af: over the whole range of the lens (DW9714, 0 to 1023). The lens moves (measured), but it was not tried yet with
++#    something as near as a macro camera wants it.
  %YAML 1.1
  ---
  version: 1
-@@ -111,4 +112,5 @@ algorithms:
+@@ -111,4 +113,5 @@ algorithms:
        saturation: 1.0
    - Agc:
        relativeLuminanceTarget: 0.12
@@ -816,15 +817,16 @@ diff --git a/src/ipa/softisp/data/s5k5e9.yaml b/src/ipa/softisp/data/s5k5e9.yaml
 diff --git a/src/ipa/softisp/data/s5khmx.yaml b/src/ipa/softisp/data/s5khmx.yaml
 --- a/src/ipa/softisp/data/s5khmx.yaml
 +++ b/src/ipa/softisp/data/s5khmx.yaml
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,8 @@
  #    of the correction: the table ends at 4x, and the corners stay less noisy.
  #  - Awb: what a grey reads under horizon, A, D50, D65 and D75 light, as gains.
  #  - Ccm: the colour matrices for normal light. They carry the saturation.
-+#  - Af: contrast autofocus over the whole range of the lens (AK7375, 0 to 4095), not measured on the phone yet.
++#  - Af: over the whole range of the lens (AK7375, 0 to 4095). Measured on the phone: a ceiling is sharpest at about 740,
++#    twelve times over the ends of the range; at 0, where the lens rests, it is blurred.
  %YAML 1.1
  ---
  version: 1
-@@ -111,4 +112,5 @@ algorithms:
+@@ -111,4 +113,5 @@ algorithms:
        saturation: 1.0
    - Agc:
        relativeLuminanceTarget: 0.12

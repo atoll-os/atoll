@@ -24,9 +24,11 @@ With the kernel `apollon-7.2.0-3` libcamera also gives all four cameras' full si
 5176x3880 (front), 2584x1944 and 4200x3120. Atoll's camera app takes photos of 5120x2880 (front), 2560x2048
 (main) and 3840x2400 (ultra wide) since `51.0-2+atoll4`, and of 1080 lines before; `rootfs/` turns that on.
 In the dark such a photo is darker.
-`rootfs/` also tells which lens at the back is which, for a version of the app that makes one camera of the three
-([atoll-os/snapshot#9](https://github.com/atoll-os/snapshot/pull/9), not released yet). Older ones ignore it.
-Of the cameras only the front one had something to look at; the three at the back lay on a table and saw their light.
+`rootfs/` also tells which lens at the back is which: the app makes one camera of the three since `51.0-2+atoll5`
+([atoll-os/snapshot#9](https://github.com/atoll-os/snapshot/pull/9)). Older ones ignore it.
+Since libcamera 0.8.0-4+atoll3 the main and the macro camera have autofocus; how it was measured is in
+[its README](../../../patches/libcamera/0.8.0-4+atoll3/README.md).
+In those first tests only the front camera had something to look at; the three at the back lay on a table and saw their light.
 
 The sensor DSP writes its registry anew at each start, as under Android. Debian's `hexagonrpcd` 0.4.0 refuses every
 write, the DSP tries each of the 178 files ten times, and the sensors came 40 seconds after their service. `hexagonrpc.sh`
