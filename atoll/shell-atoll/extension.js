@@ -321,6 +321,16 @@ const PARTS = [
             calls,
             sensor,
             speaker,
+            lock: shield && {
+                get active() {
+                    return shield.active;
+                },
+                onChanged(callback) {
+                    const id = shield.connect('active-changed', callback);
+                    return () => shield.disconnect(id);
+                },
+            },
+            isOff: () => display.isOff(),
             screen: {
                 blank() {
                     deaf.on();

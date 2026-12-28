@@ -9,6 +9,7 @@
 //   D  a call that is not one that rings in (answered): nobody asks for the screen
 //   E  the screen off and not locked yet (the lock delay): a call that has no window locks and lights it
 //   F  the same, an alarm's sound
+//   G  unlocked, an alarm's sound, as one tried out in GNOME Clocks, and a finger over a sensor that works: never dark
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -16,7 +17,7 @@ import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const POWER = 116;                      // evdev
+const POWER = 116, SHIFT = 42;          // evdev
 const RINGING_IN = 3, ACTIVE = 4, TERMINATED = 7;       // MMCallState
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;
@@ -56,14 +57,20 @@ async function modem() {
     await until(() => owned);
     await sleep(500);
 }
-const sensor = {claims: 0, object: null};
+const sensor = {claims: 0, near: true, object: null};
+function setNear(near) {
+    sensor.near = near;
+    sensor.object.emit_property_changed('ProximityNear', new GLib.Variant('b', near));
+}
 async function nearSensor() {
     sensor.object = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="net.hadess.SensorProxy">
         <method name="ClaimProximity"/><method name="ReleaseProximity"/>
         <property name="HasProximity" type="b" access="read"/><property name="ProximityNear" type="b" access="read"/>
     </interface></node>`, {
         HasProximity: true,
-        ProximityNear: true,
+        get ProximityNear() {
+            return sensor.near;
+        },
         ClaimProximity: () => sensor.claims++,
         ReleaseProximity: () => {},
     });
@@ -98,9 +105,9 @@ async function main() {
     await modem();
     const keyboard = global.stage.context.get_backend().get_default_seat()
         .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-    const touch = () => {
-        keyboard.notify_key(GLib.get_monotonic_time(), POWER, Clutter.KeyState.PRESSED);
-        keyboard.notify_key(GLib.get_monotonic_time(), POWER, Clutter.KeyState.RELEASED);
+    const touch = (key = POWER) => {
+        keyboard.notify_key(GLib.get_monotonic_time(), key, Clutter.KeyState.PRESSED);
+        keyboard.notify_key(GLib.get_monotonic_time(), key, Clutter.KeyState.RELEASED);
     };
 
     const {screenShield: shield} = Main;
@@ -189,6 +196,28 @@ async function main() {
         return () => callState(TERMINATED);
     });
     await grace('F', 'an alarm sounds', alarm);
+
+    shield.deactivate(false);
+    await until(() => !shield.active);
+    setPanel(0);
+    await until(on);
+    await sleep(1500);
+    const {claims} = sensor;
+    const stop = alarm();
+    await until(() => sensor.claims > claims);
+    await sleep(300);
+    dark = 0;
+    for (let i = 0; i < 6; i++) {
+        setNear(false);
+        await sleep(200);
+        touch(SHIFT);           // the finger is in use
+        setNear(true);
+        await sleep(300);
+    }
+    check('G unlocked, an alarm\'s sound, a finger over the sensor: never dark', sensor.claims > claims && on() && dark === 0 &&
+        !shield.active, `dark ${dark} times, ${sensor.claims - claims} claims`);
+    stop();
+    await sleep(1300);
     check('the part runs', !!part('ringscreen'));
     check('the sensor was asked', sensor.claims > 0, `${sensor.claims} claims`);
 
