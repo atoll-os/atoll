@@ -614,11 +614,18 @@ function lockAtStartup(release) {
         });
         return;
     }
-    const id = Main.screenShield.connect('lock-screen-shown', () => {
+    let id = Main.screenShield.connect('lock-screen-shown', () => {
         Main.screenShield.disconnect(id);
+        id = 0;
         release();
     });
     Main.screenShield.lock(false);
+    // The shell shows the lock screen without locking when the phone goes to sleep, or idle, before this: then lock() only
+    // locks, and there is no lock-screen-shown to come
+    if (id && Main.screenShield.locked && Main.screenShield.lockScreenShown) {
+        Main.screenShield.disconnect(id);
+        release();
+    }
     console.log(`Atoll: locked at startup: ${Main.screenShield.locked}`);
 }
 
