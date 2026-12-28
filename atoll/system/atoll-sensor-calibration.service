@@ -1,0 +1,30 @@
+[Unit]
+Description=This phone's factory calibration for its sensors
+Documentation=file:///usr/libexec/atoll-sensor-calibration
+# the Snapdragon 845: OnePlus 6 and 6T and others. More only after somebody looked at the partition persist of one
+ConditionFirmware=device-tree-compatible(qcom,sdm845)
+Before=hexagonrpcd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/atoll-sensor-calibration
+TimeoutStartSec=30
+RuntimeDirectory=atoll-sensor-calibration
+# persist for reading, by the kernel's word, and no other device
+DevicePolicy=closed
+DeviceAllow=/dev/disk/by-partlabel/persist r
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
