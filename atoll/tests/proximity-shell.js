@@ -12,6 +12,8 @@
 //   F  answered while near: dark and deaf all through, with one claim; away: lit, and the taps reach the window
 //   G  a finger is down when the sensor gets covered, as a thumb may that answers: its tap still counts
 //   I  the screen off and not locked yet, a call at the ear and away: neither opened nor locked; one that rings in: locked
+//   K  unlocked, it rings and is near: lit, and the taps reach the window; locked while it rings: dark; unlocked: lit;
+//      answered: dark, unlocked as it is
 //   H  unlocked, the call's window among the others: near, no tap reaches it
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -238,6 +240,38 @@ async function cases() {
     check('H near: none does', count === 0 && off(), `${count} taps`);
     modemCall(TERMINATED);
     check('H hung up: lit', await until(on));
+    setNear(false);
+
+    // K
+    await until(() => held() === 0);
+    modemCall(RINGING_IN);
+    await until(() => held() === 1);
+    await sleep(200);
+    let blanked = 0;
+    const watch = panel.connect('g-properties-changed', () => {
+        if (off())
+            blanked++;
+    });
+    setNear(true);
+    await sleep(300);
+    count = await taps();
+    setNear(false);
+    await sleep(100);
+    setNear(true);
+    await sleep(300);
+    check('K unlocked, it rings, near twice: never dark, the taps reach the window', on() && blanked === 0 && count > 20 &&
+        !shield().active, `dark ${blanked} times, ${count} taps`);
+    panel.disconnect(watch);
+    shield().lock(false);
+    check('K locked while it rings, near: dark', await until(() => off() && locked()));
+    await unlock();
+    check('K unlocked again: lit', await until(on));
+    count = await taps();
+    check('K ... and the taps reach the window', count > 20, `${count} taps`);
+    modemCall(ACTIVE);
+    check('K answered, near: dark', await until(off));
+    modemCall(TERMINATED);
+    await until(() => held() === 0 && on());
     setNear(false);
 
     // I
