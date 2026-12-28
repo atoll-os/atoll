@@ -1,0 +1,8 @@
+# Debian's packages that Atoll's image for a phone does not carry, one a line. debian-out.sh takes them out of the base
+# image, with what only they need; check-image.sh fails an image that has one, or anything of LibreOffice.
+# This is about new images only: a phone that has them keeps them.
+#
+# gnome-sushi previews a file in Files with the space bar, which a phone does not have. Since 51 it depends on
+# LibreOffice (gir1.2-lokdocview-0.1), whose icon is then among the apps. gnome-core, which the base is made of, depends
+# on it, and image/build-system.sh marks what gnome-core leaves behind as manual: it has to go before that.
+gnome-sushi

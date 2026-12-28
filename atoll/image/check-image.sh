@@ -15,6 +15,7 @@
 #     (Atoll's builds of libcamera, ModemManager, NetworkManager and Calls) at that version or a newer build of Atoll's, and not held
 #   - no WebKitGTK or mutter of VibeOS's (+neoN, +gpN): Debian's, which get the security fixes
 #   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
+#   - none of the packages of debian-out.atoll (gnome-sushi) and nothing of LibreOffice
 #   - none of VibeOS's replaced apps (replaced.atoll); its Calendar (the reminders) and Messaging are there
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
@@ -76,6 +77,11 @@ if [ -z "$vib" ]; then ok "WebKitGTK and mutter are Debian's, no +neo or +gp bui
 for p in $(sed 's/#.*//' "$here/left-out.atoll"); do
 	case "$(status "$p")" in ""|un*) ok "$p is not in the image" ;; *) fail "$p is in the image (left-out.atoll)" ;; esac
 done
+for p in $(sed 's/#.*//' "$here/debian-out.atoll"); do
+	case "$(status "$p")" in ""|un*|rc*) ok "$p is not in the image" ;; *) fail "$p is in the image (debian-out.atoll)" ;; esac
+done
+lo=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${db:Status-Abbrev} ${Package}\n' 'libreoffice*' 'liblibreoffice*' 2>/dev/null | awk '$1 ~ /^.i/ { printf "%s ", $NF }')
+if [ -z "$lo" ]; then ok "nothing of LibreOffice is in the image"; else fail "LibreOffice is in the image: $lo"; fi
 for p in $(sed 's/#.*//' "$here/replaced.atoll"); do
 	case "$(status "$p")" in ""|un*|rc*) ok "$p is not in the image" ;; *) fail "$p is in the image (replaced.atoll)" ;; esac
 done
