@@ -1,0 +1,21 @@
+# The reminders of calendar events, also while the phone sleeps. GNOME Shell's
+# calendar server shows them, and atoll-mobile-shell's since +atoll27 has the
+# phone woken for them (vibeos.Wakeup, atoll-wakeup.service). By itself it would
+# not run: D-Bus starts Debian's, which wakes nothing, and only once the shell
+# asks for events, after the first unlock. --replace takes the name from
+# Debian's if that is there already; the shell follows the name.
+# An older atoll-mobile-shell, or none (a computer), leaves everything as it
+# was: the condition skips the unit, and VibeOS's reminders ring
+# (calendar-reminders.conf has the same condition).
+[Unit]
+Description=Reminders of calendar events
+After=org.gnome.Shell@atoll.service
+PartOf=gnome-session@atoll.target
+
+[Service]
+# not dbus: the session does not wait for the calendars
+Type=exec
+ExecCondition=/bin/sh -c 'grep -qs vibeos.Wakeup /opt/gnome-mobile/libexec/gnome-shell-calendar-server'
+ExecStart=/opt/gnome-mobile/libexec/gnome-shell-calendar-server --replace
+Restart=on-failure
+RestartSec=2

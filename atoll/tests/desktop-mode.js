@@ -10,7 +10,7 @@ import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js), and the phone's ones
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
-    'framelog', 'oskfocus', 'chargesound', 'locksound', 'cellbroadcast', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'android', 'bootloader',
+    'framelog', 'oskfocus', 'chargesound', 'locksound', 'cellbroadcast', 'reminderfeedback', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'android', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen',
     'screenshotchord', 'volumekeys', 'rolevolumes', 'ringscreen', 'outputs'];
 const PHONE_ONLY = ['keyboardshell', 'keypreview', 'wordsuggestions', 'android', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',

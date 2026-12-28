@@ -32,8 +32,9 @@ settings   switch  gnome-control-center,gnome-control-center-data  org.gnome.Set
 hide settings
 dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      x-scheme-handler/tel
 
-# The Calendar's reminders stay VibeOS's: vibeos-calendar-reminders, a user service apart from the app, reads them
-# from evolution-data-server and wakes the phone for them (vibeos-wakeup) in either session.
+# The Calendar's reminders are GNOME Shell's: its calendar server reads them from evolution-data-server, and
+# atoll-mobile-shell's wakes the phone for them through vibeos.Wakeup (atoll-calendar-server.service). VibeOS's
+# vibeos-calendar-reminders is skipped then (calendar-reminders.conf); its own session keeps it.
 # VibeOS's Software looks for updates in the background too, and sends its store the list of installed packages for it:
 # skipped in this session (software-updates.conf). It is hidden: the "System update" it shows first is VibeOS's next
 # release, which would go over Atoll's packages and take GNOME Software off the phone (atoll-updates refuses it too).

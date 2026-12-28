@@ -169,6 +169,8 @@ jobs:
         run: sh atoll/tests/calls-switch.sh "$(ls atoll-session_*_all.deb)"
       - name: sms-switch.sh on the package (the app chosen for texts is the one that reads the modem)
         run: sh atoll/tests/sms-switch.sh "$(ls atoll-session_*_all.deb)"
+      - name: reminders-switch.sh on the package (one service for calendar reminders per session)
+        run: sh atoll/tests/reminders-switch.sh "$(ls atoll-session_*_all.deb)"
       - name: screensaver-proxy.sh on the package (apps keep the screen on in the atoll session)
         run: sh atoll/tests/screensaver-proxy.sh "$(ls atoll-session_*_all.deb)"
       - name: software-updates.sh on the package (VibeOS Software's package list stays on the phone)
@@ -274,7 +276,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
             pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3 \
-            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse
+            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse evolution-data-server
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -308,6 +310,9 @@ jobs:
       - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
         # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
         run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
+      - name: reminders-lock.sh (a calendar event's reminder on the lock screen, heard, snoozed)
+        # 77: a shell before +atoll27, whose calendar server does not have the phone woken
+        run: sh atoll/tests/reminders-lock.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
       - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
