@@ -6,3 +6,6 @@
 # LibreOffice (gir1.2-lokdocview-0.1), whose icon is then among the apps. gnome-core, which the base is made of, depends
 # on it, and image/build-system.sh marks what gnome-core leaves behind as manual: it has to go before that.
 gnome-sushi
+# The app "Screenshots". The shell takes its own (quick settings, the two keys) and does not need it. Nothing in the image
+# asks for it, so this line only keeps it out.
+gnome-screenshot
