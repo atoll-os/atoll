@@ -10,10 +10,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-clocks.git
-COMMIT=3bcd7f005462dc8e2b7387755bb4d6010f327644
+COMMIT=1e65d6f29e0b617ed8b15872146635f7f82790f3
 DEBIAN=51.0-1
 DEBIAN_SHA=f4a97ee74faef93013a41ba4a65dd47e304a348b9cee7af28efb2604804ae245
-VERSION=51.0-1+atoll10
+VERSION=51.0-1+atoll11
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -73,7 +73,8 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * An alarm whose time passed before Undo does not ring late.\n'
 	printf '  * Swipe an alarm, a location or a timer to delete it, or long press for a menu.\n'
 	printf '  * The main menu is a sheet in a narrow window; buttons are 44 px to touch.\n'
-	printf '  * Cancel and Save are at the top of the dialogs; Back closes the one for a place.\n\n'
+	printf '  * Cancel and Save are at the top of the dialogs; Back closes the one for a place.\n'
+	printf '  * The preview of an alarm sound ends when its page or Clocks is left, and after 10 seconds at most.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
