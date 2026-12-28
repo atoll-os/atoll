@@ -1,0 +1,227 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: The Atoll authors
+#
+# The sensor core of a Snapdragon 845 reads its settings, the "registry", through hexagonrpcd from a folder of the
+# device's package. That folder comes from some other phone or from no phone: this one's factory calibration is only on
+# its partition persist. Without it a proximity sensor can read "near" with nothing in front of it.
+#
+# This puts a second folder together before hexagonrpcd starts: links to the package's files, and in place of the
+# calibrations below a copy with this phone's values. hexagonrpcd takes it by the file "env" (50-atoll.conf). persist is
+# read with debugfs, which does not mount it and opens it for reading only; the unit allows nothing else. Nothing is
+# taken unless it is the same as the package's file in all but its numbers, and those are in range. If nothing is taken
+# there is no "env", and hexagonrpcd reads the package's folder as before.
+#
+# atoll-sensor-calibration [--fw-dir DIR] [--persist DEVICE] [--out DIR]
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+REGISTRY = 'sensors/registry'                           # in the device's folder
+FACTORY = '/sensors/registry/registry'                  # on persist
+BIAS = ('x', 'y', 'z')
+MATRIX = [f'{row}_{column}' for row in range(3) for column in range(3)]
+
+
+def matrix():
+    return {name: (0.7, 1.3) if name[0] == name[2] else (-0.3, 0.3) for name in MATRIX}
+
+
+def bias(limit):
+    return {name: (-limit, limit) for name in BIAS}
+
+
+# What is taken: the end of the file's name (before it the chip's), and for every number its range. Files of one group
+# belong together: all of them or none. Not taken: what the sensor core learns by itself (sns_gyro_cal_persist), the
+# chips' wiring and axes, and calibrations whose unit is not known (light sensors of Sensortek and others)
+GROUPS = {
+    # the offset of the proximity sensor: a register of 8 bits and its sign
+    'prox.pfac_cal': {'prox.pfac_cal': {'poffsetl': (0, 255), 'poffseth': (0, 1), 'crosstalk': (0, 255)}},
+    # the thresholds of Sensortek's proximity sensors
+    'ps.fac_cal': {'ps.fac_cal': {'near_threshold': (1, 65535), 'far_threshold': (1, 65535)}},
+    'als.afac_cal': {'als.afac_cal': {'lux_scale_1000': (100, 10000), 'lux_bias': (-1000, 1000)}},
+    'rgb.rfac_cal': {'rgb.rfac_cal': {'cct_scale_k': (100, 10000), 'cct_bias': (-5000, 5000)}},
+    # m/s², rad/s and µT
+    'accel.fac_cal': {'accel.fac_cal.bias': bias(3), 'accel.fac_cal.corr_mat': matrix()},
+    'gyro.fac_cal': {'gyro.fac_cal.bias': bias(0.5), 'gyro.fac_cal.corr_mat': matrix()},
+    'mag.fac_cal': {'mag.fac_cal.bias': bias(200), 'mag.fac_cal.corr_mat': matrix()},
+}
+
+
+def say(text):
+    print(text, flush=True)
+
+
+class Unusable(Exception):
+    pass
+
+
+def item(raw, name):
+    """The one entry of a registry file, by its name."""
+    try:
+        whole = json.loads(raw.decode('ascii'))
+    except (ValueError, RecursionError):
+        raise Unusable('not JSON') from None
+    if not isinstance(whole, dict) or list(whole) != [name] or not isinstance(whole[name], dict):
+        raise Unusable('another name in it')
+    return whole[name]
+
+
+def merged(own, factory, name, ranges):
+    """The package's file with the numbers of the factory's, and whether they differ."""
+    mine, theirs = item(own, name), item(factory, name)
+    if mine.keys() != theirs.keys() or mine.get('owner') != theirs.get('owner'):
+        raise Unusable('other fields')
+    if set(mine) - {'owner'} != set(ranges):
+        raise Unusable('fields this does not know')
+    changed = False
+    for field, (low, high) in ranges.items():
+        old, new = mine[field], theirs[field]
+        for entry in (old, new):
+            if not isinstance(entry, dict) or set(entry) != {'type', 'ver', 'data'} or entry['type'] != 'flt' \
+                    or not all(isinstance(value, str) for value in entry.values()):
+                raise Unusable(f'{field} is no number')
+        # this also keeps out nan, inf and exponents
+        if not re.fullmatch(r'-?[0-9]{1,9}(\.[0-9]{1,9})?', new['data']) or not re.fullmatch(r'[0-9]{1,9}', new['ver']):
+            raise Unusable(f'{field} is no number')
+        number = float(new['data'])
+        if not low <= number <= high:
+            raise Unusable(f'{field} is out of range')      # not the value: this is in the journal
+        changed = changed or number != float(old['data'])
+        mine[field] = {'type': 'flt', 'ver': new['ver'], 'data': new['data']}
+    if 'near_threshold' in ranges and float(mine['near_threshold']['data']) <= float(mine['far_threshold']['data']):
+        raise Unusable('near is not above far')
+    return json.dumps({name: mine}, separators=(',', ':')).encode(), changed
+
+
+def candidates(registry):
+    """[(chip, group, {file: ranges})] for the calibrations the device's folder has."""
+    there = set(os.listdir(registry))
+    found = []
+    for group, files in GROUPS.items():
+        for name in sorted(there):
+            chip, dot, rest = name.partition('_platform.')
+            if not dot or rest != next(iter(files)) or not re.fullmatch(r'[a-z0-9_]{1,40}', chip):
+                continue
+            names = {f'{chip}_platform.{end}': ranges for end, ranges in files.items()}
+            if names.keys() <= there:
+                found.append((chip, group, names))
+    return found
+
+
+def from_persist(device, names, into):
+    """The files of these names on persist, as {name: bytes}. debugfs without -w opens the file system for reading only."""
+    os.mkdir(into)
+    script = ''.join(f'dump {FACTORY}/{name} {into}/{name}\n' for name in names)
+    subprocess.run(['debugfs', '-f', '-', device], input=script, text=True, check=False, timeout=20,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    files = {}
+    for name in names:
+        path = os.path.join(into, name)
+        if os.path.isfile(path) and 0 < os.path.getsize(path) <= 4096:
+            with open(path, 'rb') as file:
+                files[name] = file.read()
+    shutil.rmtree(into)
+    return files
+
+
+def link_all(source, target, leave_out):
+    os.mkdir(target)
+    for name in os.listdir(source):
+        if name != leave_out:
+            os.symlink(os.path.join(source, name), os.path.join(target, name))
+
+
+def build(fw_dir, new, out):
+    """The device's folder once more in `out`/fw, with `new` in place of its files, and "env" last."""
+    fw = os.path.join(out, 'fw')
+    registry = os.path.join(fw_dir, REGISTRY)
+    link_all(fw_dir, fw, 'sensors')
+    link_all(os.path.join(fw_dir, 'sensors'), os.path.join(fw, 'sensors'), 'registry')
+    link_all(registry, os.path.join(fw, REGISTRY), None)
+    for name, content in new.items():
+        path = os.path.join(fw, REGISTRY, name)
+        os.unlink(path)
+        with open(path, 'wb') as file:
+            file.write(content)
+        # the sensor core sees the times too
+        times = os.stat(os.path.join(registry, name))
+        os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    with open(os.path.join(out, 'env'), 'w', encoding='ascii') as file:
+        file.write(f'hexagonrpcd_fw_dir={fw}\n')
+
+
+def clear(out):
+    for name in ('env', 'fw', 'persist'):
+        path = os.path.join(out, name)
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path)
+        elif os.path.lexists(path):
+            os.unlink(path)
+
+
+def device_folder():
+    """hexagonrpcd's folder, as the device's package sets it."""
+    shown = subprocess.run(['systemctl', 'show', 'hexagonrpcd.service', '--property=Environment', '--value'],
+                           capture_output=True, text=True, check=False, timeout=20).stdout
+    for word in shlex.split(shown):
+        name, _, value = word.partition('=')
+        if name == 'hexagonrpcd_fw_dir':
+            return value
+    return ''
+
+
+def main():
+    parser = argparse.ArgumentParser(description="hexagonrpcd's folder with this phone's factory calibration")
+    parser.add_argument('--fw-dir', help="the device's folder (default: as hexagonrpcd.service has it)")
+    parser.add_argument('--persist', default='/dev/disk/by-partlabel/persist')
+    parser.add_argument('--out', default='/run/atoll-sensor-calibration')
+    args = parser.parse_args()
+    os.umask(0o022)
+    os.makedirs(args.out, exist_ok=True)
+    clear(args.out)
+    fw_dir = args.fw_dir if args.fw_dir is not None else device_folder()
+    registry = os.path.join(fw_dir, REGISTRY)
+    if not fw_dir.startswith('/') or not os.path.isdir(registry):
+        say('no registry of a device package: nothing to do')
+        return
+    if not os.path.exists(args.persist):
+        say("no partition persist: the package's calibration stays")
+        return
+    groups = candidates(registry)
+    factory = from_persist(args.persist, [name for _chip, _group, names in groups for name in names],
+                           os.path.join(args.out, 'persist'))
+    new = {}
+    for chip, group, names in groups:
+        if not names.keys() & factory.keys():
+            continue
+        try:
+            files, changed = {}, False
+            for name, ranges in names.items():
+                if name not in factory:
+                    raise Unusable('a file of it is missing')
+                with open(os.path.join(registry, name), 'rb') as file:
+                    files[name], differs = merged(file.read(), factory[name], name, ranges)
+                changed = changed or differs
+        except Unusable as why:
+            say(f'{chip} {group}: not taken, {why}')
+            continue
+        if changed:
+            new.update(files)
+            say(f"{chip} {group}: this phone's")
+    if new:
+        build(fw_dir, new, args.out)
+    else:
+        say("nothing to replace: the package's calibration stays")
+
+
+try:
+    main()
+except (OSError, subprocess.SubprocessError) as error:
+    # hexagonrpcd starts all the same; without "env" it reads the package's folder
+    sys.exit(f"the package's calibration stays: {error}")
