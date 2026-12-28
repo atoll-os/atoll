@@ -1,0 +1,442 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Mon, 28 Dec 2026 18:36:06 +0100
+Subject: [PATCH] calendar-server: Remind on time after a suspend
+
+The reminders come from EReminderWatcher, whose timer counts the
+monotonic clock. That stands still while the device sleeps, and the
+wall clock is looked at once a minute: a reminder was up to a minute of
+waking time late, and a phone that sleeps again before that does not
+show it at all. Nothing wakes the device for it either.
+
+The timer is a timerfd on the wall clock now, and vibeos.Wakeup on the
+system bus, where there is such a service, is told the time.
+
+Also:
+- a new time zone counts as soon as /etc/localtime changes, and the
+  reminders of events without a zone of their own move with it;
+- a reminder of the kind AUDIO is shown instead of dropped;
+- the texts are translated: the server never set its locale.
+
+Assisted-by: AI coding agent
+---
+ .../gnome-shell-calendar-server.c             |  23 +++
+ src/calendar-server/meson.build               |   3 +
+ src/calendar-server/reminder-timer.c          | 175 ++++++++++++++++++
+ src/calendar-server/reminder-timer.h          |  25 +++
+ src/calendar-server/reminder-watcher.c        |  41 ++--
+ 5 files changed, 254 insertions(+), 13 deletions(-)
+ create mode 100644 src/calendar-server/reminder-timer.c
+ create mode 100644 src/calendar-server/reminder-timer.h
+
+diff --git a/src/calendar-server/gnome-shell-calendar-server.c b/src/calendar-server/gnome-shell-calendar-server.c
+index 8a09b2f..168def1 100644
+--- a/src/calendar-server/gnome-shell-calendar-server.c
++++ b/src/calendar-server/gnome-shell-calendar-server.c
+@@ -29,11 +29,13 @@
+ 
+ #include "gnome-shell-calendar-server.h"
+ 
++#include <locale.h>
+ #include <string.h>
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
+ #include <gio/gio.h>
++#include <glib/gi18n-lib.h>
+ 
+ #define HANDLE_LIBICAL_MEMORY
+ #define EDS_DISABLE_DEPRECATED
+@@ -327,6 +329,7 @@ struct _CalendarServerApp
+   EReminderWatcher *reminder_watcher;
+ 
+   char *timezone_location;
++  GFileMonitor *timezone_monitor;
+ 
+   GSList *notify_appointments; /* CalendarAppointment *, for EventsAdded */
+   GSList *notify_ids; /* char *, for EventsRemoved */
+@@ -354,6 +357,12 @@ app_update_timezone (CalendarServerApp *app)
+       app->timezone_location = g_steal_pointer (&location);
+       print_debug ("Using timezone %s", app->timezone_location);
+       e_reminder_watcher_set_default_zone (app->reminder_watcher, app->zone);
++
++      /* That alone keeps the times found for the zone before, and an event
++       * without a zone of its own is at another time now. The watcher looks for
++       * all of them again when midnight is at another time, which it checks as
++       * its timer elapses */
++      e_reminder_watcher_timer_elapsed (app->reminder_watcher);
+     }
+ }
+ 
+@@ -901,6 +910,7 @@ calendar_server_app_dispose (GObject *object)
+   g_slist_free_full (app->notify_appointments, calendar_appointment_free);
+   g_slist_free_full (app->notify_ids, g_free);
+ 
++  g_clear_object (&app->timezone_monitor);
+   g_clear_object (&app->reminder_watcher);
+   g_clear_object (&app->sources);
+ 
+@@ -973,6 +983,8 @@ calendar_server_app_class_init (CalendarServerAppClass *klass)
+ static void
+ calendar_server_app_init (CalendarServerApp *app)
+ {
++  g_autoptr (GFile) localtime_file = g_file_new_for_path ("/etc/localtime");
++
+   app->sources = calendar_sources_get ();
+   app->reminder_watcher = reminder_watcher_new (calendar_sources_get_registry (app->sources));
+   app->client_appeared_signal_id = g_signal_connect (app->sources,
+@@ -985,6 +997,13 @@ calendar_server_app_init (CalendarServerApp *app)
+                                                         app);
+ 
+   app_update_timezone (app);
++
++  /* The shell asks for events only while it is unlocked, and app_start_view()
++   * would not notice a new zone before */
++  app->timezone_monitor = g_file_monitor_file (localtime_file, G_FILE_MONITOR_NONE, NULL, NULL);
++  if (app->timezone_monitor)
++    g_signal_connect_swapped (app->timezone_monitor, "changed",
++                              G_CALLBACK (app_update_timezone), app);
+ }
+ 
+ /* ---------------------------------------------------------------------------------------------------- */
+@@ -1174,6 +1193,10 @@ main (int    argc,
+   opt_context = NULL;
+   stdin_channel = NULL;
+ 
++  setlocale (LC_ALL, "");
++  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
++  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
++
+   introspection_data = g_dbus_node_info_new_for_xml (introspection_xml, NULL);
+   g_assert (introspection_data != NULL);
+ 
+diff --git a/src/calendar-server/meson.build b/src/calendar-server/meson.build
+index 77965e3..b0726d2 100644
+--- a/src/calendar-server/meson.build
++++ b/src/calendar-server/meson.build
+@@ -6,6 +6,8 @@ calendar_sources = [
+   'calendar-sources.h',
+   'reminder-launch-context.c',
+   'reminder-launch-context.h',
++  'reminder-timer.c',
++  'reminder-timer.h',
+   'reminder-watcher.c',
+   'reminder-watcher.h'
+ ]
+@@ -17,6 +19,7 @@ calendar_server = executable('gnome-shell-calendar-server', calendar_sources,
+     '-DPREFIX="@0@"'.format(prefix),
+     '-DLIBDIR="@0@"'.format(libdir),
+     '-DDATADIR="@0@"'.format(datadir),
++    '-DLOCALEDIR="@0@"'.format(localedir),
+     '-DG_LOG_DOMAIN="ShellCalendarServer"'
+   ],
+   install_dir: libexecdir,
+diff --git a/src/calendar-server/reminder-timer.c b/src/calendar-server/reminder-timer.c
+new file mode 100644
+index 0000000..63b57a8
+--- /dev/null
++++ b/src/calendar-server/reminder-timer.c
+@@ -0,0 +1,175 @@
++/*
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ * SPDX-FileCopyrightText: The Atoll authors
++ *
++ * A timer for the next reminder that is right across a suspend.
++ *
++ * EReminderWatcher's own timer is a GLib timeout. It counts CLOCK_MONOTONIC,
++ * which stands still while the device sleeps, and the watcher compares it with
++ * the wall clock only once a minute. This one is on the wall clock, so it fires
++ * as soon as the device is awake at or after the time, also when the clock was
++ * set in between.
++ *
++ * It does not wake the device: that takes CAP_WAKE_ALARM. vibeos.Wakeup on the
++ * system bus, if there is such a service, is told the time, wakes the device
++ * then and holds it awake for a while.
++ */
++
++#include "config.h"
++
++#include <errno.h>
++#include <string.h>
++#include <sys/timerfd.h>
++#include <unistd.h>
++
++#include <glib-unix.h>
++
++#include "reminder-timer.h"
++
++#define WAKEUP_NAME "vibeos.Wakeup"
++#define WAKEUP_PATH "/vibeos/Wakeup"
++#define WAKEUP_INTERFACE "vibeos.Wakeup"
++/* the service keeps one wake-up per user and key */
++#define WAKEUP_KEY "org.gnome.Shell.CalendarServer"
++
++struct _ReminderTimer {
++  GSourceOnceFunc callback;
++  gpointer user_data;
++
++  int fd;
++  guint fd_id;
++
++  GMutex lock;
++  gint64 at_time;
++  GDBusConnection *system_bus;
++  guint watch_id;
++};
++
++static void
++tell_wakeup (ReminderTimer *timer)
++{
++  g_autoptr (GDBusConnection) bus = NULL;
++  gint64 at_time;
++
++  g_mutex_lock (&timer->lock);
++  g_set_object (&bus, timer->system_bus);
++  at_time = timer->at_time;
++  g_mutex_unlock (&timer->lock);
++
++  if (!bus || at_time <= 0)
++    return;
++
++  g_dbus_connection_call (bus,
++                          WAKEUP_NAME,
++                          WAKEUP_PATH,
++                          WAKEUP_INTERFACE,
++                          "Set",
++                          g_variant_new ("(sxa{sv})", WAKEUP_KEY, at_time, NULL),
++                          NULL,
++                          G_DBUS_CALL_FLAGS_NO_AUTO_START,
++                          -1, NULL, NULL, NULL);
++}
++
++/* It keeps nothing across a restart of its own, so it is told again */
++static void
++on_wakeup_appeared (GDBusConnection *connection,
++                    const char      *name,
++                    const char      *name_owner,
++                    gpointer         user_data)
++{
++  ReminderTimer *timer = user_data;
++
++  g_mutex_lock (&timer->lock);
++  g_set_object (&timer->system_bus, connection);
++  g_mutex_unlock (&timer->lock);
++
++  tell_wakeup (timer);
++}
++
++static void
++on_wakeup_vanished (GDBusConnection *connection,
++                    const char      *name,
++                    gpointer         user_data)
++{
++  ReminderTimer *timer = user_data;
++
++  g_mutex_lock (&timer->lock);
++  g_clear_object (&timer->system_bus);
++  g_mutex_unlock (&timer->lock);
++}
++
++static gboolean
++on_timer (int          fd,
++          GIOCondition condition,
++          gpointer     user_data)
++{
++  ReminderTimer *timer = user_data;
++  guint64 expirations;
++
++  if (read (fd, &expirations, sizeof expirations) < 0)
++    {
++      if (errno != EAGAIN && errno != EINTR)
++        g_warning ("Reading the timer of the reminders: %s", g_strerror (errno));
++      return G_SOURCE_CONTINUE;
++    }
++
++  timer->callback (timer->user_data);
++
++  return G_SOURCE_CONTINUE;
++}
++
++ReminderTimer *
++reminder_timer_new (GSourceOnceFunc callback,
++                    gpointer        user_data)
++{
++  ReminderTimer *timer;
++  int fd;
++
++  fd = timerfd_create (CLOCK_REALTIME, TFD_NONBLOCK | TFD_CLOEXEC);
++  if (fd < 0)
++    g_error ("No timer for the reminders: %s", g_strerror (errno));
++
++  timer = g_new0 (ReminderTimer, 1);
++  g_mutex_init (&timer->lock);
++  timer->callback = callback;
++  timer->user_data = user_data;
++  timer->fd = fd;
++  timer->fd_id = g_unix_fd_add (fd, G_IO_IN, on_timer, timer);
++  timer->watch_id = g_bus_watch_name (G_BUS_TYPE_SYSTEM,
++                                      WAKEUP_NAME,
++                                      G_BUS_NAME_WATCHER_FLAGS_NONE,
++                                      on_wakeup_appeared,
++                                      on_wakeup_vanished,
++                                      timer, NULL);
++
++  return timer;
++}
++
++void
++reminder_timer_set (ReminderTimer *timer,
++                    gint64         at_time)
++{
++  struct itimerspec spec = { 0 };
++
++  /* A time in the past fires at once; 0 would turn the timer off */
++  spec.it_value.tv_sec = MAX (at_time, 1);
++  if (timerfd_settime (timer->fd, TFD_TIMER_ABSTIME, &spec, NULL) < 0)
++    g_warning ("Setting the timer of the reminders: %s", g_strerror (errno));
++
++  g_mutex_lock (&timer->lock);
++  timer->at_time = at_time;
++  g_mutex_unlock (&timer->lock);
++
++  tell_wakeup (timer);
++}
++
++void
++reminder_timer_free (ReminderTimer *timer)
++{
++  g_bus_unwatch_name (timer->watch_id);
++  g_source_remove (timer->fd_id);
++  close (timer->fd);
++  g_clear_object (&timer->system_bus);
++  g_mutex_clear (&timer->lock);
++  g_free (timer);
++}
+diff --git a/src/calendar-server/reminder-timer.h b/src/calendar-server/reminder-timer.h
+new file mode 100644
+index 0000000..611963e
+--- /dev/null
++++ b/src/calendar-server/reminder-timer.h
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ * SPDX-FileCopyrightText: The Atoll authors
++ */
++
++#pragma once
++
++#include <gio/gio.h>
++
++G_BEGIN_DECLS
++
++typedef struct _ReminderTimer ReminderTimer;
++
++/* Calls @callback in the main loop at the time set, or earlier when the clock
++ * was changed: it has to look at the time itself. */
++ReminderTimer *reminder_timer_new  (GSourceOnceFunc  callback,
++                                    gpointer         user_data);
++
++/* Replaces the time set before. May be called from any thread. */
++void           reminder_timer_set  (ReminderTimer   *timer,
++                                    gint64           at_time);
++
++void           reminder_timer_free (ReminderTimer   *timer);
++
++G_END_DECLS
+diff --git a/src/calendar-server/reminder-watcher.c b/src/calendar-server/reminder-watcher.c
+index bb22695..a418043 100644
+--- a/src/calendar-server/reminder-watcher.c
++++ b/src/calendar-server/reminder-watcher.c
+@@ -26,6 +26,7 @@
+ #include "calendar-sources.h"
+ #include "gnome-shell-calendar-server.h"
+ #include "reminder-launch-context.h"
++#include "reminder-timer.h"
+ #include "reminder-watcher.h"
+ 
+ #if !ICAL_CHECK_VERSION(4, 0, 0)
+@@ -40,6 +41,7 @@ struct _ReminderWatcher {
+ 
+   CalendarSources *sources;
+   GSettings *settings;
++  ReminderTimer *timer;
+ 
+   GMutex dismiss_lock;
+   GSList *dismiss; /* EReminderData * */
+@@ -57,16 +59,6 @@ reminder_watcher_get_rd_summary (const EReminderData *rd)
+   return i_cal_component_get_summary (e_cal_component_get_icalcomponent (e_reminder_data_get_component (rd)));
+ }
+ 
+-static gboolean
+-reminder_watcher_notify_audio (ReminderWatcher *rw,
+-                               const EReminderData *rd,
+-                               ECalComponentAlarm *alarm)
+-{
+-  print_debug ("ReminderWatcher::Notify Audio for '%s' not implemented", reminder_watcher_get_rd_summary (rd));
+-
+-  return FALSE;
+-}
+-
+ static char *
+ reminder_watcher_build_notif_id (const EReminderData *rd)
+ {
+@@ -319,9 +311,8 @@ reminders_process_one (ReminderWatcher *rw,
+   switch (action)
+     {
+       case E_CAL_COMPONENT_ALARM_AUDIO:
+-        keep_in_reminders = reminder_watcher_notify_audio (rw, rd, alarm);
+-        break;
+-
++        /* A sound without a word about the event helps nobody, and dropping the
++         * reminder even less: other calendars' "message with sound" is AUDIO */
+       case E_CAL_COMPONENT_ALARM_DISPLAY:
+         keep_in_reminders = reminder_watcher_notify_display (rw, rd, alarm);
+         break;
+@@ -454,6 +445,27 @@ reminder_watcher_cal_client_connect_finish (EReminderWatcher *watcher,
+   return calendar_sources_connect_client_finish (reminder_watcher->sources, result, error);
+ }
+ 
++static void
++reminder_watcher_schedule_timer (EReminderWatcher *watcher,
++                                 gint64            at_time)
++{
++  ReminderWatcher *rw = REMINDER_WATCHER (watcher);
++
++  if (rw->timer)
++    reminder_timer_set (rw->timer, at_time);
++}
++
++static void
++reminder_watcher_dispose (GObject *object)
++{
++  ReminderWatcher *rw = REMINDER_WATCHER (object);
++
++  /* The threads of EReminderWatcher schedule nothing after this */
++  G_OBJECT_CLASS (reminder_watcher_parent_class)->dispose (object);
++
++  g_clear_pointer (&rw->timer, reminder_timer_free);
++}
++
+ static void
+ reminder_watcher_finalize (GObject *object)
+ {
+@@ -473,9 +485,11 @@ reminder_watcher_class_init (ReminderWatcherClass *klass)
+   EReminderWatcherClass *watcher_class;
+ 
+   object_class = G_OBJECT_CLASS (klass);
++  object_class->dispose = reminder_watcher_dispose;
+   object_class->finalize = reminder_watcher_finalize;
+ 
+   watcher_class = E_REMINDER_WATCHER_CLASS (klass);
++  watcher_class->schedule_timer = reminder_watcher_schedule_timer;
+   watcher_class->cal_client_connect_sync = reminder_watcher_cal_client_connect_sync;
+   watcher_class->cal_client_connect = reminder_watcher_cal_client_connect;
+   watcher_class->cal_client_connect_finish = reminder_watcher_cal_client_connect_finish;
+@@ -488,6 +502,7 @@ reminder_watcher_init (ReminderWatcher *rw)
+ 
+   rw->settings = g_settings_new ("org.gnome.evolution-data-server.calendar");
+   rw->sources = calendar_sources_get ();
++  rw->timer = reminder_timer_new ((GSourceOnceFunc) e_reminder_watcher_timer_elapsed, rw);
+ 
+   g_signal_connect (rw, "triggered",
+                     G_CALLBACK (reminders_triggered_cb), NULL);

@@ -37,6 +37,9 @@ only.
   keyboard is up. The fork's `tests/shell/keyboardPopups.js` and `atoll/tests/keyboard-popover.sh`
   check it. 0011 is Atoll's own as well: a popup on a seat without a keyboard crashed the shell;
   `atoll/tests/popup-no-keyboard.sh` checks it.
+- `patches/gnome-shell/series` is the same for the shell, for a change that is not on the fork's
+  branch yet. 0001 is Atoll's own (GPL-2.0-or-later): the reminders of GNOME Shell's calendar server
+  after a suspend and a change of the time zone. `atoll/tests/reminders.sh` checks it.
 - The shell carries VibeOS's `patches/gnome-shell` 0002-0009 as commits on `atoll-51`; 0001 is
   dropped, as upstream solved it its own way (the fork's `PATCHES.md` says how).
 - A new version: change `TAG`, the commits and `VERSION` in `build.sh`, and push the tag
