@@ -9,12 +9,14 @@
 #  3 calls: the modem's (the card's Voice Call profile) and an app's, and whose volume the keys are to change
 #  4 headphones with a sink of their own, on the loudspeaker's sink, and Bluetooth, in the middle of a song and back
 #  5 media muted, and the ringtone and the alarm still heard
+#  6 the mobile network's highest warnings: at 100 % on the loudspeaker whatever is set, at 40 % or more on headphones,
+#    whose own volume is back afterwards, unless somebody changed it meanwhile; a call's volume stays
 #  and that a loudspeaker of no built-in card stays as it was. Not here: a phone's sound card, a real call.
 #
 # The parts run side by side, each with a PipeWire of its own.
 #
 # media-volume.sh PHONE.deb [beside] [PART]   beside: VibeOS's WirePlumber files are installed too ("" : not);
-#                                             PART: first, calls, outputs or back alone
+#                                             PART: first, calls, outputs, warning or back alone
 set -u
 for b in fbcli pipewire pipewire-pulse wireplumber pw-cli pw-cat pw-dump pw-link pw-metadata pactl python3 cc dbus-run-session; do
 	command -v "$b" > /dev/null || { echo "media-volume.sh: no $b here" >&2; exit 2; }
@@ -22,12 +24,12 @@ done
 if [ -z "${3:-}" ]; then
 	out=$(mktemp -d)
 	trap 'rm -rf "${out:?}"' EXIT
-	for part in first calls outputs back; do
+	for part in first calls outputs warning back; do
 		MEDIA_VOLUME_BUS=1 dbus-run-session -- sh "$0" "$1" "${2:-}" $part > "$out/$part" 2>&1 &
 		eval "part_$part=$!"
 	done
 	failed=
-	for part in first calls outputs back; do
+	for part in first calls outputs warning back; do
 		eval "wait \$part_$part" || failed="$failed $part"
 		cat "$out/$part"
 	done
@@ -94,6 +96,7 @@ until_() {
 media=input.loopback.sink.role.multimedia
 ring=input.loopback.sink.role.ringtone
 alarm=input.loopback.sink.role.alarm
+warning=input.loopback.sink.role.emergency
 runs=0
 pid_music=
 start_wireplumber() {
@@ -482,6 +485,72 @@ eval "kill \$ear_car"
 at_100 speaker
 plays_on music $media "it leaves: music through the sink for media"
 is "$(heard speaker | cut -d ' ' -f 1)" 0.03 "never louder than media"
+;;
+warning)
+begin
+echo "# 6 a warning on the loudspeaker, with everything turned down"
+pactl set-sink-volume $media 4%; pactl set-sink-mute $media 1
+pactl set-sink-volume $ring 4%; pactl set-sink-mute $ring 1
+pactl set-sink-volume $alarm 4%; pactl set-sink-mute $alarm 1
+play tone Emergency "$t/tone"; plays_on tone $warning "it has a sink of its own"
+until_ keys_are emergency
+is "$(now speaker)" 1.00 "it is at 100 %"
+is "$(keys)" emergency "and the shell is told"
+stop tone
+is "$(volume $media) $(volume $ring)" "4% muted 4% muted" "media and the ringtone stay as they were"
+
+echo "# 6 on headphones"
+card_sink headphones 1 900
+pactl set-sink-volume headphones 10%
+by_hand headphones
+plays_on output.loopback.sink.role.emergency headphones "the warnings' sink"
+sleep 1.5       # WirePlumber stores the 10 %
+play tone Emergency "$t/tone"
+gets headphones 40% "turned up"
+is "$(now headphones)" 0.13 "and heard, with the music (each at 0.06)"
+stop tone; sleep 0.4; play tone Emergency "$t/tone"; sleep 1.6
+is "$(volume headphones)" 40% "a short silence in it is not its end"
+stop tone
+gets headphones 10% "afterwards as before"
+pactl set-sink-mute headphones 1
+play tone Emergency "$t/tone"
+gets headphones 40% "muted: heard as well"
+stop tone
+gets headphones "10% muted" "and muted again"
+pactl set-sink-volume headphones 60%; pactl set-sink-mute headphones 0
+play tone Emergency "$t/tone"; sleep 1
+is "$(volume headphones)" 60% "louder than that already: it stays"
+pactl set-sink-volume headphones 5%
+stop tone; play tone Emergency "$t/tone"; sleep 1
+is "$(volume headphones)" 5% "somebody turns it down meanwhile: it stays down"
+stop tone; sleep 2
+play tone Emergency "$t/tone"
+gets headphones 40% "the next warning"
+pactl set-sink-volume headphones 20%
+stop tone; sleep 2.2
+is "$(volume headphones)" 20% "the volume somebody set is kept afterwards"
+play tone Emergency "$t/tone"
+gets headphones 40% "a warning"
+by_hand speaker
+gets headphones 20% "the output changes meanwhile: the headphones have their volume again"
+stop tone
+by_hand headphones
+until_ is_default headphones
+play call Communication
+sleep 0.5
+play tone Emergency "$t/tone"; sleep 1.5
+is "$(volume headphones)" 20% "in a call it stays"
+stop call
+gets headphones 40% "after the call it is turned up"
+
+echo "# 6 WirePlumber ends while it is heard"
+kill -9 "$wpid"; wait "$wpid" 2> /dev/null
+stop tone
+gone headphones; gone speaker; exec 5>&-
+until_ sh -c "! pw-dump | grep -q '\"device.name\": \"built-in\"'"
+start_wireplumber
+card; card_sink speaker 0 1000; card_sink headphones 1 900
+gets headphones 20% "the headphones have the volume from before"
 ;;
 back)
 begin
