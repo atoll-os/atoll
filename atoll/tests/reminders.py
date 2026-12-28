@@ -272,7 +272,7 @@ elif CASE == "restart":
 elif CASE == "alone":
     # no vibeos.Wakeup, as on a computer; and Debian's server is there first
     calendar.add("Dentist", "20270310T130000")
-    other = Server(phone, program="/usr/libexec/gnome-shell-calendar-server")
+    other = Server(phone, program=os.environ["DEBIAN_SERVER"])
     owner = lambda: session.call_sync("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "NameHasOwner",  # noqa: E731
                                       GLib.Variant("(s)", (NAME,)), None, 0, -1, None)[0]
     until(owner)

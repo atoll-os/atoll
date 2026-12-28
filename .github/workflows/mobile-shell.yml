@@ -193,7 +193,10 @@ jobs:
         run: |
           apt-get install -y -qq --no-install-recommends evolution-data-server gcc libc6-dev python3-gi tzdata locales
           localedef -i de_DE -f UTF-8 de_DE.UTF-8
-          ATOLL_TEST_THROWAWAY=1 sh atoll/tests/reminders.sh /opt/gnome-mobile/libexec/gnome-shell-calendar-server
+          # Debian's calendar server, which ours takes over from; its package would bring a second shell
+          mkdir /tmp/debian && (cd /tmp/debian && apt-get download -qq gnome-shell && dpkg-deb -x gnome-shell_*.deb .)
+          DEBIAN_SERVER=/tmp/debian/usr/libexec/gnome-shell-calendar-server ATOLL_TEST_THROWAWAY=1 \
+            sh atoll/tests/reminders.sh /opt/gnome-mobile/libexec/gnome-shell-calendar-server
       - name: reminders-lock.sh (a calendar event's reminder on the lock screen, heard, snoozed)
         run: sh atoll/tests/reminders-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: shell-own.sh (the shell's own tests of the top bar on a narrow screen, of large text on the keys and of the minute before the lock)
