@@ -21,6 +21,11 @@
 -- loudspeaker was not at 100 %. Somebody who sets the loudspeaker while it is at 100 % (GNOME Settings, pactl) means the
 -- media volume: it changes by as much.
 --
+-- One of the mobile network's highest warnings plays at 100 % into the output (role-volumes.lua), which on headphones or
+-- in a car can be nearly silent or muted. So while one is heard, such an output has at least OUTPUT_LEAST, and afterwards
+-- what it had, unless somebody changed it meanwhile. That is not full volume: it is at somebody's ears. It is not stored
+-- either, so WirePlumber's next start has the volume from before. In a call the volume stays as it is.
+--
 -- Whose volume the keys are to change is in WirePlumber's own metadata, current.role-based.volume.control: the ringtone's
 -- or the alarm's while it sounds, the media volume, or nothing, which is the output's (in a call, on headphones).
 
@@ -29,6 +34,9 @@ lutils = require ("linking-utils")
 log = Log.open_topic ("s-atoll-media-volume")
 
 local MEDIA = "input.loopback.sink.role.multimedia"
+local WARNING = "input.loopback.sink.role.emergency"
+local OUTPUT_LEAST = 0.4 ^ 3        -- linear; 40 % on PipeWire's scale, -24 dB
+local WARNING_END = 1500    -- ms of silence, after which a warning is over; feedbackd plays the sound's file again and again
 local CONTROL = "atoll.media-volume.control"
 local CALL_ROLES = { communication = true, phone = true }
 local QUIET = 700           -- ms without a change, after which volumes are what they are to be
@@ -204,6 +212,21 @@ local function is_raised (props)
       tonumber (props ["card.profile.device"]) == raised.profile_device
 end
 
+-- what is the output and no built-in loudspeaker, with its volume now
+local function other_output ()
+  local id = cutils.getDefaultNode ({ ["media.type"] = "Audio" }, "input")
+  local node = id and by_id (nodes_om, id)
+  if not node or loudspeaker (node.properties) then
+    return nil
+  end
+  local device_id = tonumber (node.properties ["device.id"])
+  local profile_device = tonumber (node.properties ["card.profile.device"])
+  local device = by_id (devices_om, device_id)
+  local route = device and profile_device and active_route (device, profile_device)
+  local v = route and volumes_of (route.props)
+  return v and { device_id = device_id, profile_device = profile_device, index = route.index, now = v }
+end
+
 local function call_on ()
   if next (call_streams) then
     return true
@@ -275,6 +298,54 @@ end
 local function media_is (node, v)
   local now = node_volumes (node)
   return now ~= nil and now.mute == v.mute and near (loudest (now.volumes), loudest (v.volumes))
+end
+
+local warned = nil          -- the output a warning is heard on; its "own" volume, if it was turned up for it
+local warning_end = nil
+
+local function warning_over ()
+  local at = warned
+  warned = nil
+  if at and at.own then
+    local device = by_id (devices_om, at.device_id)
+    local route = device and active_route (device, at.profile_device)
+    -- "save": somebody set it. Another route has its own volume, and this one its stored one when it comes back
+    if route and route.index == at.index and route.save ~= true then
+      set_route (at, at.own, false)
+    end
+  end
+end
+
+local function warning (on)
+  if not on then
+    if warned and not warning_end then
+      warning_end = Core.timeout_add (WARNING_END, function ()
+        warning_end = nil
+        warning_over ()
+        return false
+      end)
+    end
+    return
+  end
+  if warning_end then
+    warning_end:destroy ()
+    warning_end = nil
+  end
+  local at = other_output ()
+  if warned and not (same_sink (at, warned) and at.index == warned.index) then
+    warning_over ()
+  end
+  -- once for each warning: who turns it down then means it
+  if at and not warned then
+    warned = at
+    local low = loudest (at.now.volumes) < OUTPUT_LEAST * 0.999
+    if low or at.now.mute then
+      log:info ("a warning: the output is turned up")
+      at.own = at.now
+      set_route (at, { volumes = low and for_channels ({ OUTPUT_LEAST }, #at.now.volumes) or at.now.volumes,
+                       mute = false }, false)
+    end
+  end
 end
 
 local evaluate
@@ -712,6 +783,7 @@ SimpleEventHook {
         name = MEDIA
       end
     end
+    warning (name == WARNING)
     local value = Json.Object { ["name"] = name }:to_string ()
     local metadata = cutils.get_default_metadata_object ()
     if metadata and value ~= published then

@@ -44,8 +44,12 @@ and plays on the output in use. To set one by hand: `pactl set-sink-volume input
 - The two highest levels of the mobile network's warnings have a third sink, `input.loopback.sink.role.emergency`, which
   is always at 100 %, whatever the alarm's volume is. Nobody can set it, and nothing has to be set back. The other levels
   are as loud as an alarm.
+- On headphones, in a car and on other outputs the output's volume would still be the limit of such a warning. While one
+  is heard the output has at least 40 %, and then what it had before, unless somebody changed it meanwhile
+  (`media-volume.lua`). In a call it stays as it is. The loudspeaker does not play along.
 
-`atoll/tests/role-volumes.sh` checks this against the real PipeWire, WirePlumber and feedbackd.
+`atoll/tests/role-volumes.sh` checks this against the real PipeWire, WirePlumber and feedbackd, `media-volume.sh` the
+headphones.
 
 ## The media volume
 
