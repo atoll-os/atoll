@@ -68,6 +68,13 @@ Atoll's camera app puts its photos into the shared `Camera` too.
   partition of the disk the system runs from. Links on the partition are not followed.
 - An update of Atoll does not touch the partition; the script belongs to the device's package.
 
+## The camera hole
+
+`usr/share/gmobile/display-panels/xiaomi,apollo.json` says where the front camera's hole is, in gmobile's format (the path
+is LineageOS's); gmobile has not built this panel in. The top bar and the windows keep off it with the shell of
+atoll-os/gnome-shell-mobile#58. It has two names: started from `boot`, the overlay of Android's `dtbo` gives the device
+tree the compatible `qcom,kona-mtp` and no other of the phone's; from `recovery` it stays `xiaomi,apollo`.
+
 ## Firmware
 
 The zip holds none of Xiaomi's. At the first start `usr/lib/atoll-apollon/firmware` copies it from the phone's own
