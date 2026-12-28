@@ -40,6 +40,7 @@ import {RingScreen, incomingCalls} from './ringscreen.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
+import {RestartToAndroid} from './android.js';
 import {RestartToBootloader} from './bootloader.js';
 import {ScreenshotChordKeys} from './screenshotchordkeys.js';
 import {SessionSwitch} from './sessionswitch.js';
@@ -62,7 +63,8 @@ import {resetStackLeftovers} from './workspaces.js';
 //
 // A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
 // is). The parts that carry it are the ones whose purpose is a phone's: the keyboard's overlap (keyboardshell), the
-// keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the bootloader, the session switch,
+// keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the restarts to
+// Android and to the bootloader, the session switch,
 // the first PIN, the torch, the screen at the ear (proximity), the screenshot chord, the volume keys for
 // an app (volumekeys) and the screen while it rings (ringscreen). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
@@ -140,6 +142,8 @@ const PARTS = [
         conditions: rotationConditions(),
         makeButton: onTap => new RotationButton(onTap, s => extension.gettext(s)),
     })],
+    // Atoll's own: "Restart to Android…" in the power menu where the device package names an Android beside Atoll
+    ['android', extension => new RestartToAndroid({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: "Restart to Bootloader…" in the power menu where the device tree has the mode
     ['bootloader', extension => new RestartToBootloader({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: "Switch Session…" in the power menu, between the sessions the phone has (atoll-try-session, by pkexec)
