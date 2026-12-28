@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """apollon-device.py: the Mi 10T Pro's device folder, without a phone. The firmware script reads made-up partitions
 (a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
-ones; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
+ones; the power menu hears of an Android only when the recovery partition holds one; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
 wants in the recovery partition."""
 import contextlib, gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
 
@@ -11,6 +11,10 @@ loader = importlib.machinery.SourceFileLoader('firmware', os.path.join(D, 'usr/l
 F = importlib.util.module_from_spec(importlib.util.spec_from_loader('firmware', loader))
 loader.exec_module(F)
 
+
+loader = importlib.machinery.SourceFileLoader('android', os.path.join(D, 'usr/lib/atoll-apollon/android'))
+A = importlib.util.module_from_spec(importlib.util.spec_from_loader('android', loader))
+loader.exec_module(A)
 
 loader = importlib.machinery.SourceFileLoader('device_zip', os.path.join(D, '../device-zip.py'))
 Z = importlib.util.module_from_spec(importlib.util.spec_from_loader('device_zip', loader))
@@ -171,6 +175,59 @@ class Sensors(unittest.TestCase):
 def text(path):
     with open(path, encoding='utf-8') as f:
         return f.read()
+
+
+def cpio(*files):
+    out = b''
+    for name, body in files + (('TRAILER!!!', b''),):
+        n = name.encode() + b'\0'
+        out += b'070701' + b'%08x' * 13 % (0, 0o100644, 0, 0, 1, 0, len(body), 0, 0, 0, 0, len(n), 0) + n
+        out += b'\0' * (-len(out) % 4) + body
+        out += b'\0' * (-len(out) % 4)
+    return out
+
+
+def with_ramdisk(data, kernel=b'k' * 5000, version=2):
+    img = bytearray(boot_image(kernel, version))
+    struct.pack_into('<I', img, 16, len(data))
+    return bytes(img) + b'\0' * (-len(img) % 4096) + data
+
+
+class Android(unittest.TestCase):
+    fstab, recovery = ('first_stage_ramdisk/fstab.qcom', b'x'), ('system/bin/recovery', b'program')
+    # an Android's init names the recovery's program too
+    init = ('init', b'runs /system/bin/recovery')
+
+    def conf(self, image, before=None):
+        with tempfile.TemporaryDirectory() as t:
+            conf = t + '/etc/android'
+            if before is not None:
+                os.mkdir(t + '/etc')
+                with open(conf, 'w') as f:
+                    f.write(before)
+            with open(t + '/image', 'wb') as f:
+                f.write(image)
+            with contextlib.redirect_stdout(io.StringIO()):
+                A.main(t + '/image', conf)
+            return text(conf) if os.path.exists(conf) else None
+
+    def test_an_android_is_named(self):
+        image = with_ramdisk(gzip.compress(cpio(self.init, self.fstab)))
+        for before in (None, 'reboot=recovery\n', 'reboot=other\n'):
+            self.assertEqual(self.conf(image, before), 'reboot=recovery\n')
+
+    def test_all_else_is_not(self):
+        good = gzip.compress(cpio(self.init, self.fstab))
+        for what, image in (
+                ('a recovery', with_ramdisk(gzip.compress(cpio(self.init, self.fstab, self.recovery)))),
+                ('Atoll', with_ramdisk(gzip.compress(cpio(('init', b'#!/bin/sh'), ('etc/fstab', b''))))),
+                ('another header', with_ramdisk(good, version=3)),
+                ('cut short', with_ramdisk(good)[:-20]),
+                ('no end', with_ramdisk(gzip.compress(cpio(self.init, self.fstab)[:-124]))),
+                ('not packed', with_ramdisk(cpio(self.init, self.fstab))),
+                ('empty', b''), ('zeros', bytes(9000))):
+            for before in (None, 'reboot=recovery\n'):
+                self.assertIsNone(self.conf(image, before), what)
 
 
 class Settings(unittest.TestCase):

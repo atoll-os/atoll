@@ -43,6 +43,12 @@ and `auto` into a partition, and with `ask` into an image file. It wrote what it
 
 What is off is off in the device tree or in `rootfs/usr/lib/modprobe.d/atoll-apollon.conf`.
 
+## Restart to Android
+
+With Android's boot image in the `recovery` partition the power menu has "Restart to Android…". At each start
+`usr/lib/atoll-apollon/android` reads that partition and writes `/etc/vibeos/android`; with a recovery there it removes
+the file, and the item is gone. A plain restart, from Android too, starts Atoll.
+
 ## Folders shared with Android
 
 An ext4 partition named `shared` holds folders both systems show as their own; its file `shared-folders` names them, one

@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+"""Tell the power menu whether an Android is beside this system: /etc/vibeos/android with "reboot=recovery".
+
+The bootloader starts the recovery partition when it is asked for "recovery". With dual boot Android's own boot image
+lies there, without it a recovery does. Only the first gets the menu item, so the partition is read (never written) at
+each start. An Android's ramdisk names its partitions in a file fstab.*, and a recovery has the program
+system/bin/recovery. Anything not understood counts as no Android.
+
+  android [IMAGE [CONF]]
+"""
+import os, struct, sys, zlib
+
+IMAGE = "/dev/disk/by-partlabel/recovery"
+CONF = "/etc/vibeos/android"
+MODE = "reboot=recovery\n"
+LIMIT = 256 << 20  # unpacked; the recovery of LineageOS 24 has 15 MB packed
+
+
+def ramdisk(f):
+    """The unpacked ramdisk of a boot image, version 0 to 2 of the header"""
+    h = f.read(48)
+    if h[:8] != b"ANDROID!":
+        raise ValueError("no boot image")
+    kernel, = struct.unpack_from("<I", h, 8)
+    size, = struct.unpack_from("<I", h, 16)
+    page, version = struct.unpack_from("<II", h, 36)
+    if version > 2 or page not in (2048, 4096, 8192, 16384) or size > 128 << 20:
+        raise ValueError("a boot image of another kind")
+    f.seek(page + (kernel + page - 1) // page * page)
+    d = zlib.decompressobj(31)
+    data = d.decompress(f.read(size), LIMIT)
+    if not d.eof:
+        raise ValueError("a ramdisk cut short or too large")
+    return data
+
+
+def names(cpio):
+    """The names in a cpio archive of the kind "newc" """
+    at = 0
+    while cpio[at:at + 5] == b"07070":
+        size, length = int(cpio[at + 54:at + 62], 16), int(cpio[at + 94:at + 102], 16)
+        name = cpio[at + 110:at + 110 + length - 1].decode("utf-8", "replace")
+        if name == "TRAILER!!!":
+            return
+        yield name.removeprefix("./")
+        at = (at + 110 + length + 3) // 4 * 4
+        at = (at + size + 3) // 4 * 4
+    raise ValueError("a damaged ramdisk")
+
+
+def is_android(path):
+    with open(path, "rb") as f:
+        found = set(names(ramdisk(f)))
+    return "system/bin/recovery" not in found and any(os.path.basename(n).startswith("fstab.") for n in found)
+
+
+def main(image=IMAGE, conf=CONF):
+    try:
+        android = is_android(image)
+        print("atoll-apollon-android:", "an Android" if android else "no Android", "in the recovery partition")
+    except (OSError, ValueError, struct.error, zlib.error) as e:
+        android = False
+        print("atoll-apollon-android: no Android:", e)
+    if not android:
+        if os.path.lexists(conf):
+            os.unlink(conf)
+        return
+    try:
+        with open(conf) as f:
+            if f.read() == MODE:
+                return
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+    with open(conf + ".new", "w") as f:
+        f.write(MODE)
+    os.chmod(conf + ".new", 0o644)
+    os.replace(conf + ".new", conf)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
