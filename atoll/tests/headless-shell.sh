@@ -9,6 +9,8 @@
 #                           stand-in. Nothing of VibeOS's: shell@atoll has to run without it
 #   shell_run SCRIPT [CMD]  the shell with SCRIPT (copied to $t) as its automation script; CMD, if given, runs on the
 #                           shell's session bus before the shell starts (a shell snippet, may start background jobs)
+#   shell_before VERSION    whether the installed atoll-mobile-shell is older than the release VERSION, a build of it for a
+#                           pull request included; a shell that is no package is not. For the time until a fix is released
 #   shell_report            the automation script's TEST lines; fails unless it said ALL PASSED
 # ATOLL_TEST_CHASSIS, if set, is handed to the shell in its own environment: the chassis the test set (the shell runs
 # under env -i, so it gets nothing else).
@@ -64,6 +66,11 @@ shell_run() {
 		sleep 0.2
 		i=$((i + 1))
 	done
+}
+
+shell_before() {
+	installed=$(dpkg-query -W -f='${Version}' atoll-mobile-shell 2>/dev/null) && [ -n "$installed" ] &&
+		dpkg --compare-versions "$installed" lt "$1~"
 }
 
 shell_report() {

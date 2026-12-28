@@ -9,18 +9,22 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll25
+VERSION=51.2.mobile.8-0+atoll26
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=178ec385f610eb931f9e45e87fee28e0900d87ab
-SHELL_COMMIT=178ec385f610eb931f9e45e87fee28e0900d87ab
+SHELL_REF=142436cc7c7eac945872d6bbdc40fd05dcf345a7
+SHELL_COMMIT=142436cc7c7eac945872d6bbdc40fd05dcf345a7
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * Lock screen: Stop and Snooze of an alarm, and Stop and Add of a timer, work at once and without the PIN, and the phone
-    stays locked. Their buttons are in sight and larger. All other notifications wait for the PIN as before (#56)."
+CHANGES="  * Lock screen: Stop and Snooze of an alarm, and Stop and Add of a timer, work at once and without the PIN in their
+    notification, and the phone stays locked. The buttons are in sight and larger. All other notifications wait for the
+    PIN as before (#56).
+  * Lock screen: the window of a ringing alarm and of a call takes taps again with a long title of a song or podcast, or
+    two notifications of one app, on the lock screen. That was wider than the screen then and lay unseen over the
+    window, so that Stop did nothing (#57)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)

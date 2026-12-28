@@ -182,7 +182,9 @@ Console, Contacts, Files, Maps, Settings, Software, Weather and Web need Priel 0
 `+atoll20`, labels that fit on the keyboard's keys at large text with `+atoll21`, an app that opened while the
 screen was locked is in front after the unlock with `+atoll22`, a lock screen
 that fits at large text and sideways with `+atoll23`, with `+atoll24` nothing but the user opens the session in the
-minute before it locks, and with `+atoll25` an alarm can be stopped on the lock screen without the PIN.
+minute before it locks, and with `+atoll26` (there is no release of `+atoll25`) an alarm can be stopped from its
+notification on the lock screen without the PIN, and the window of an alarm or a call takes taps also with a long title
+of a song or podcast, or two notifications of one app, on the lock screen.
 
 ## How this was looked at
 
