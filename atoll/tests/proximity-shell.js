@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: The Atoll authors
 //
 // proximity-shell.sh's automation script, inside GNOME Shell Mobile started with --mode=atoll, on its lock screen.
+//   J  a call rings in and the sensor's first reading is near: lit, and the taps reach the call's window; far, then near:
+//      dark, no tap does; the sensor's service restarted and still near: lit, and the taps reach it
 //   A  a call rings in, nothing near: lit, and the taps reach the call's window
 //   B  near while it rings: dark, and no tap reaches the window; the panel turned on by something else goes off again
 //   C  far while it rings: lit, and the taps reach the window again
@@ -32,9 +34,10 @@ let panel = null;
 const off = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 3;
 const on = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 0;
 
+const names = new Map();
 function own(name) {
-    return new Promise(resolve => Gio.bus_own_name_on_connection(Gio.DBus.system, name, Gio.BusNameOwnerFlags.NONE,
-        () => resolve(), null));
+    return new Promise(resolve => names.set(name, Gio.bus_own_name_on_connection(Gio.DBus.system, name,
+        Gio.BusNameOwnerFlags.NONE, () => resolve(), null)));
 }
 
 // ModemManager with one call at most, whose state only signals tell of
@@ -102,11 +105,35 @@ async function cases() {
     shield().connect('wake-up-screen', () => setPanel(0));
     await start('calls');
 
-    // A
+    // J
+    sensor.near = true;
     await setCall(INCOMING);
     const window = await open('calls', 'call');
     await until(() => held() === 1);
+    await sleep(500);
     let count = await taps();
+    check('J it rings, the first reading is near: lit, the taps reach the call\'s window', on() && over(window) && count > 20,
+        `${count} taps`);
+    setNear(false);
+    await sleep(100);
+    setNear(true);
+    check('J far, then near: dark', await until(off));
+    count = await taps();
+    check('J ... and no tap reaches the call\'s window', count === 0 && off(), `${count} taps`);
+    Gio.bus_unown_name(names.get('net.hadess.SensorProxy'));
+    sensor.claims = sensor.releases = 0;
+    await until(on);
+    await own('net.hadess.SensorProxy');
+    await until(() => held() === 1);
+    await sleep(500);
+    count = await taps();
+    check('J the sensor\'s service restarted, still near: lit, the taps reach the window', on() && count > 20 && held() === 1,
+        `${count} taps, held ${held()}`);
+    setNear(false);
+    await sleep(100);
+
+    // A
+    count = await taps();
     check('A it rings: lit, the taps reach the call\'s window', on() && over(window) && count > 20, `${count} taps`);
 
     // B

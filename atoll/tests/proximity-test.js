@@ -30,6 +30,8 @@
 //   U  an alarm: the claim outlives the ringing for a moment, for the call that was answered; it ends while near: the
 //      panel is left dark, and lit when it rings again
 //   V  it rings without a usable sensor, or the service goes away: the panel is on
+//   W  the first reading is near and stays: ringing, answered, the next call, dialed: lit and not deaf, and logged; far once,
+//      then near counts, also at the next claim; the service restarted: near does not count again until far
 //   S  blank(), restore() and turnOn() in quick succession: the panel ends as the last one said
 //   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
@@ -522,8 +524,12 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
         `${display.mode} ${t.deaf}`);
     check('P ... and it is logged', t.logs.some(l => l.includes('went away')), JSON.stringify(t.logs));
     await own(SENSOR);
+    await until(() => held() === 1);
+    setNear(false);
+    await settle(100);
+    setNear(true);
     await until(() => display.mode === POWER_OFF);
-    check('P back during the call, still near: claimed again, dark', held() === 1 && display.mode === POWER_OFF && t.deaf,
+    check('P back during the call: claimed again, far, then near: dark', held() === 1 && display.mode === POWER_OFF && t.deaf,
         `${held()} ${display.mode}`);
 
     Gio.bus_unown_name(names.get(SENSOR));
@@ -535,8 +541,12 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     check('P back without its sensor yet: not claimed, the panel on', held() === 0 && display.mode === POWER_ON);
     sensor.has = true;
     sensorObject.emit_property_changed('HasProximity', new GLib.Variant('b', true));
+    await until(() => held() === 1);
+    setNear(false);
+    await settle(100);
+    setNear(true);
     await until(() => display.mode === POWER_OFF);
-    check('P the sensor found: claimed again, dark', held() === 1 && display.mode === POWER_OFF, `${held()}`);
+    check('P the sensor found: claimed again, far, then near: dark', held() === 1 && display.mode === POWER_OFF, `${held()}`);
     setCall(call, 7);
     await until(() => display.mode === POWER_ON);
     check('P the call ends: the panel is on, the claim given back', display.mode === POWER_ON && held() === 0 && !t.deaf);
@@ -785,6 +795,68 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     await own(SENSOR);
     removeCall(next);
     await settle(RING_END_MS + 200);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- W ----
+{
+    const lit = () => display.mode === POWER_ON && !t.deaf && t.deafened === 0;
+    sensor.near = true;
+    const t = rig();
+    let call = addCall(3);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W it rings, and the first reading is near: lit, touch works', held() === 1 && lit(), `${display.mode} ${t.deafened}`);
+    check('W ... and it is logged', t.logs.some(l => l.includes('claimed for ringing, sensor near, which does not count')),
+        JSON.stringify(t.logs));
+    check('W ... the power key is not taken', !t.part.wake());
+    setCall(call, CALL_ACTIVE);
+    await settle(300);
+    check('W answered, still near: lit', held() === 1 && lit());
+    removeCall(call);
+    await until(() => held() === 0);
+    call = addCall(CALL_DIALING);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the next one, dialed, still near: lit', held() === 1 && lit());
+
+    setNear(false);
+    await settle(100);
+    check('W far: lit', lit());
+    setNear(true);
+    check('W then near: dark', await until(() => display.mode === POWER_OFF) && t.deaf);
+    removeCall(call);
+    await until(() => display.mode === POWER_ON && held() === 0);
+    call = addCall(3);
+    check('W near at the next claim: dark', await until(() => display.mode === POWER_OFF) && t.deaf && held() === 1);
+
+    Gio.bus_unown_name(names.get(SENSOR));
+    sensor.claims = sensor.releases = 0;
+    await until(() => display.mode === POWER_ON);
+    await own(SENSOR);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the service restarted, near: lit', held() === 1 && display.mode === POWER_ON && !t.deaf);
+    setNear(false);
+    await settle(100);
+    setNear(true);
+    check('W ... far, then near: dark', await until(() => display.mode === POWER_OFF) && t.deaf);
+    removeCall(call);
+    await until(() => held() === 0);
+    display.mode = POWER_ON;
+
+    // restarted while nothing is claimed
+    Gio.bus_unown_name(names.get(SENSOR));
+    await settle(100);
+    await own(SENSOR);
+    await settle(200);
+    call = addCall(3);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the service restarted between two calls, near: lit', held() === 1 && display.mode === POWER_ON && !t.deaf);
+    removeCall(call);
+    await until(() => held() === 0);
     setNear(false);
     t.destroy();
 }
