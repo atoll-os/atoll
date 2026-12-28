@@ -44,6 +44,7 @@ import {RingScreen, incomingCalls} from './ringscreen.js';
 import {RoleVolumes} from './rolevolumes.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
+import {ReminderFeedback, triggerFeedback} from './reminderfeedback.js';
 import {RestartToAndroid} from './android.js';
 import {RestartToBootloader} from './bootloader.js';
 import {ScreenshotChordKeys} from './screenshotchordkeys.js';
@@ -144,6 +145,12 @@ const PARTS = [
             if (!menu.isOpen)
                 menu.open();
         },
+    })],
+    // Atoll's own: a calendar event's reminder is heard and felt, not only shown (reminderfeedback.js)
+    ['reminderfeedback', () => new ReminderFeedback({
+        tray: Main.messageTray,
+        notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
+        trigger: () => triggerFeedback(Gio.DBus.session, GLib.Variant),
     })],
     // Atoll's own: the letter pressed on GNOME's on-screen keyboard, on a card above the finger (keypreview.js); before
     // keyhaptics, which lays over the same function and is taken away first

@@ -4,7 +4,8 @@
 # This is about new images only: a phone that has them keeps them, hidden (atoll-hide-replaced-apps).
 #
 # Replaced and still here, because more than the app is in the package:
-#   vibeos-calendar    vibeos-calendar-reminders rings for the events of GNOME Calendar
+#   vibeos-calendar    vibeos-calendar-reminders rings for the events of GNOME Calendar with an atoll-mobile-shell before
+#                      +atoll27, and in VibeOS's session. It can go once ours has woken a phone (atoll-calendar-server.service)
 #   vibeos-settings    the helpers for SSH and the password
 vibeos-browser
 vibeos-calculator
