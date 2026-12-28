@@ -19,12 +19,14 @@ src=${1:-$here/../system}
 t=$(mktemp -d)
 trap 'rm -rf "${t:?}"' EXIT
 mkdir "$t/root"
+device='dev-disk-by\x2dpartlabel-persist.device'
 case $src in
 *.deb) dpkg-deb -x "$src" "$t/root" ;;
 *)
 	install -D -m 755 "$src/atoll-sensor-calibration" "$t/root/usr/libexec/atoll-sensor-calibration"
 	install -D -m 644 "$src/atoll-sensor-calibration.service" "$t/root/usr/lib/systemd/system/atoll-sensor-calibration.service"
 	install -D -m 644 "$src/hexagonrpcd-calibration.conf" "$t/root/usr/lib/systemd/system/hexagonrpcd.service.d/50-atoll.conf"
+	install -D -m 644 "$src/persist-device.conf" "$t/root/usr/lib/systemd/system/$device.d/50-atoll.conf"
 	;;
 esac
 helper=$t/root/usr/libexec/atoll-sensor-calibration
@@ -199,6 +201,9 @@ else fail "E: no device package"; fi
 name=F
 has() { if grep -qxF -- "$2" "$1"; then ok "F: $2"; else fail "F: not in $(basename "$1"): $2"; fi; }
 has "$unit" 'ConditionFirmware=device-tree-compatible(qcom,sdm845)'
+has "$unit" "Wants=$device"
+has "$unit" "After=$device"
+has "$t/root/usr/lib/systemd/system/$device.d/50-atoll.conf" 'JobRunningTimeoutSec=5s'
 has "$unit" 'DevicePolicy=closed'
 has "$unit" 'DeviceAllow=/dev/disk/by-partlabel/persist r'
 has "$unit" 'ProtectSystem=strict'
@@ -207,7 +212,7 @@ has "$unit" 'RemainAfterExit=yes'
 has "$dropin" 'Wants=atoll-sensor-calibration.service'
 has "$dropin" 'After=atoll-sensor-calibration.service'
 has "$dropin" 'EnvironmentFile=-/run/atoll-sensor-calibration/env'
-if [ "$(grep -c DeviceAllow "$unit")" = 1 ]; then ok "F: no other device"; else fail "F: other devices"; fi
+if [ "$(grep -c '^DeviceAllow' "$unit")" = 1 ]; then ok "F: no other device"; else fail "F: other devices"; fi
 
 [ "$FAILS" = 0 ] || { echo "sensor-calibration.sh: $FAILS failed"; exit 1; }
 echo "sensor-calibration.sh: ok"
