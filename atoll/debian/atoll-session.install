@@ -14,6 +14,7 @@ system/61-atoll-clock-after-rtc.rules usr/lib/udev/rules.d
 system/82-atoll-fajita-ssc.rules usr/lib/udev/rules.d
 system/atoll-sensor-calibration usr/libexec
 system/atoll-sensor-calibration.service usr/lib/systemd/system
+system/atoll-sensors-ready usr/libexec
 session/apps usr/share/atoll
 session/atoll-hide-replaced-apps usr/libexec
 session/atoll-migrate-alarms usr/libexec
