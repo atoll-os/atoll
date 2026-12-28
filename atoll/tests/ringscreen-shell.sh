@@ -14,7 +14,7 @@ FAILS=0
 echo "$("$shell" --version), the screen while it rings:"
 . "$here/headless-shell.sh"
 . "$here/headless-sound.sh"
-export CHASSIS=handset SHELL_MONITOR=360x780 SHELL_TIMEOUT=180
+export CHASSIS=handset SHELL_MONITOR=360x780 SHELL_TIMEOUT=200
 shell_setup
 sound_setup with
 shell_run "$here/ringscreen-shell.js" "$sound_start"

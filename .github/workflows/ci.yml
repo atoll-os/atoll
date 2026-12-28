@@ -296,6 +296,9 @@ jobs:
         run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
         run: sh atoll/tests/ringing-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
+        # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
+        run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
       - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
