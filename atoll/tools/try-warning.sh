@@ -38,6 +38,17 @@ gdbus call --address "$bus" --dest org.freedesktop.ModemManager1 --object-path /
 systemctl --user stop cellbroadcastd.service
 DBUS_SYSTEM_BUS_ADDRESS=$bus G_MESSAGES_DEBUG=all /usr/libexec/cellbroadcastd > "$t/cbd.log" 2>&1 & cbd=$!
 until_ grep -q SetChannels "$t/modem.log"
+# what would keep it from being heard. atoll-phone's sound policy does not let the alarm be muted or below 30 %
+alarm=input.loopback.sink.role.alarm
+if command -v pactl > /dev/null && level=$(LC_ALL=C pactl get-sink-volume $alarm 2> /dev/null); then
+	level=$(echo "$level" | sed -n 's/^Volume:[^/]*\/ *\([0-9]*\)%.*/\1/p')
+	case $(LC_ALL=C pactl get-sink-mute $alarm) in *yes) muted=' and muted' ;; *) muted='' ;; esac
+	if [ -n "$muted" ] || [ "${level:-100}" -lt 30 ]; then
+		echo "WARNING: the alarm volume is at $level %$muted: alarms and warnings may not be heard" >&2
+	fi
+	LC_ALL=C pactl get-sink-volume input.loopback.sink.role.emergency > /dev/null 2>&1 ||
+		echo "WARNING: no volume of their own for the highest warnings (an older atoll-phone?): they are as loud as an alarm" >&2
+fi
 echo "channel $channel in $seconds s"
 sleep "$seconds"
 # python-dbusmock's own AddCbm gives every message the code 0, and cellbroadcastd drops a second one with the same channel,
