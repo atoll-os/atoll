@@ -70,6 +70,8 @@ run && [ "$(have)" = "librsvg2-common loupe nautilus orphan papers " ] && ok "th
 a=$("$APT" -s autoremove | sed -n 's/^Remv //p')
 [ -z "$a" ] && ok "a later autoremove takes nothing" || fail "a later autoremove takes: $a"
 run && [ "$(have)" = "librsvg2-common loupe nautilus orphan papers " ] && ok "a base without them is left as it is" || fail "a second run: $(cat "$t/out")"
+clean; apps; pkg manual gnome-screenshot
+run && [ "$(have)" = "librsvg2-common loupe nautilus papers " ] && ok "gnome-screenshot goes, too" || fail "with gnome-screenshot: $(have) $(cat "$t/out")"
 clean; core; apps; office; pkg manual tool 'Depends: gnome-sushi'
 n=$(have)
 if run; then fail "a package that needs gnome-sushi passes"
@@ -87,7 +89,7 @@ echo "check-image.sh:"
 check() { sh "$img/check-image.sh" "$t/m" 2>/dev/null || true; }
 clean; pkg auto nautilus; check > "$t/out"
 ! grep -E 'FAIL.*(sushi|ibre[oO]ffice|lokdoc)' "$t/out" && grep -q 'ok: nothing of LibreOffice' "$t/out" && ok "an image without them passes" || fail "an image without them"
-for p in gnome-sushi libreoffice-core libreoffice-writer; do
+for p in gnome-sushi gnome-screenshot libreoffice-core libreoffice-writer; do
 	clean; pkg auto $p; check > "$t/out"
 	grep -q "FAIL: .*$p" "$t/out" && ok "an image with $p fails" || fail "an image with $p passes"
 done
