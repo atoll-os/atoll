@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch which app is chosen for texts
+PartOf=graphical-session.target
+
+[Path]
+# the person's choice, then the session's defaults, written anew when an app of them comes or goes
+PathChanged=%E/mimeapps.list
+PathChanged=/usr/share/atoll/xdg/gnome-mimeapps.list

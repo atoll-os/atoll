@@ -2,7 +2,8 @@
 # viewers.sh (Debian sid with apt lists): the app GLib opens a file with in the Atoll session, for files of the kinds a
 # phone gets. Asked with the desktop files of the packages themselves (downloaded, not installed), Debian's list of
 # defaults (gnome-session-common), VibeOS's two lists and its Video Player, which come before Debian's, and what
-# atoll-hide-replaced-apps makes of the role table. Every app of a viewer row (session/apps) has to open something here.
+# atoll-hide-replaced-apps makes of the role table. Every app of a viewer row (session/apps) has to open something here,
+# but not one for links (Curlew, which Debian does not have: sms-switch.sh).
 # Needs desktop-file-utils, libglib2.0-bin and shared-mime-info.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +14,7 @@ fail() { echo "  FAIL: $*"; FAILS=$((FAILS + 1)); }
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 table=${TABLE:-$here/../session/apps}
-viewers=$(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "viewer" { print $3 }')
+viewers=$(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "viewer" && $6 !~ /^x-scheme-handler/ { print $3 }')
 
 mkdir -p "$t/debs" "$t/usr/share/applications" "$t/etc/xdg" "$t/bin" "$t/files"
 (cd "$t/debs" && apt-get -qq download $viewers gnome-session-common nautilus 2> "$t/apt.log") || { cat "$t/apt.log" >&2; exit 1; }
@@ -67,7 +68,7 @@ a.opus com.github.neithern.g4music
 a.flac com.github.neithern.g4music
 a.wav com.github.neithern.g4music
 EOF
-for d in $(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "viewer" { print $4 }'); do
+for d in $(sed 's/#.*//' "$here/../session/apps" | awk '$2 == "viewer" && $6 !~ /^x-scheme-handler/ { print $4 }'); do
 	grep -qx "$d" "$t/opened" || fail "no file here is opened with $d"
 done
 [ "$(g mime inode/directory | sed -n '1s/^Default application for .*: //p')" = org.gnome.Nautilus.desktop ] &&

@@ -1,0 +1,3 @@
+# in every session, not only Atoll's: Curlew's daemon belongs to the user, and the choice may differ between sessions
+usr/lib/systemd/user/atoll-sms-app.service usr/lib/systemd/user/graphical-session.target.wants/atoll-sms-app.service
+usr/lib/systemd/user/atoll-sms-app.path usr/lib/systemd/user/graphical-session.target.wants/atoll-sms-app.path
