@@ -181,8 +181,8 @@ As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a b
 Console, Contacts, Files, Maps, Settings, Software, Weather and Web need Priel 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
 `+atoll20`, labels that fit on the keyboard's keys at large text with `+atoll21`, an app that opened while the
 screen was locked is in front after the unlock with `+atoll22`, a lock screen
-that fits at large text and sideways with `+atoll23`, and with `+atoll24` nothing but the user opens the session in the
-minute before it locks.
+that fits at large text and sideways with `+atoll23`, with `+atoll24` nothing but the user opens the session in the
+minute before it locks, and with `+atoll25` an alarm can be stopped on the lock screen without the PIN.
 
 ## How this was looked at
 
