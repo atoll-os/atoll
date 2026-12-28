@@ -9,6 +9,8 @@
 //   B  the panel turned off behind gsd-power's back before: lit within a second, on but for a moment, dark afterwards
 //   C  it rings while the screen is on: gsd-power's idle watch takes it off for a moment only
 //   D  turned off by hand while it rings: it stays dark, and the next ringing lights it
+//   K  the power key just before it rings, the panel off before, as and after it begins, and let go only then: lit; the
+//      power key after that turns it off
 //   E  at the ear: dark, nobody asked; away again: lit
 //   F  two sources, one after the other and at once: until the last one ends
 //   H  a sound with gaps of 20 ms, as a file played again and again: turned off by hand it stays dark through them; after
@@ -99,10 +101,15 @@ function rig() {
             mode('normal');
         [...usedCallbacks].forEach(c => c());
     };
-    // the power key on the lit lock screen
-    t.darken = () => {
+    // the power key on the lit lock screen; AFTER, how long the shield's fade takes; HELD, how long the key is down
+    t.darken = (after = 0, held = 0) => {
         t.touch();
-        set(false);
+        if (held)
+            later(held, () => (used = clock));
+        if (after)
+            later(after, () => set(false));
+        else
+            set(false);
     };
     const signals = new Set();
     const shield = {
@@ -161,7 +168,7 @@ function rig() {
             away.add(callback);
             return () => away.delete(callback);
         },
-        idleMs: () => clock - used, later,
+        idleMs: () => clock - used, now: () => clock, later,
     });
     return t;
 }
@@ -213,6 +220,25 @@ t.pass(5000);
 t.call.set(true);
 t.pass(1000);
 check('D: the next ringing lights it', t.on);
+
+for (const [before, after, held] of [[1900, 0, 0], [500, 0, 0], [1500, 1550, 0], [300, 900, 0], [50, 900, 200], [900, 900, 0]]) {
+    const name = `K: the power key ${before} ms before, dark ${after} ms after it, held for ${held} ms`;
+    for (const source of ['sound', 'call']) {
+        t = rig();
+        t.touch();
+        t.pass(5000);
+        t.darken(after, held);
+        t.pass(before);
+        t[source].set(true);
+        t.pass(2500);
+        check(`${name}, ${source}: lit`, t.on);
+        t.pass(20000);
+        check(`${name}, ${source}: and stays lit`, t.on && t.dark < 1000, `dark for ${t.dark} ms`);
+        t.darken(900);
+        t.pass(30000);
+        check(`${name}, ${source}: the key while it rings: dark`, !t.on && t.dark > 28000, `dark for ${t.dark} ms`);
+    }
+}
 
 t = rig();
 t.pass(40000);

@@ -33,7 +33,7 @@ done
 want 'Atoll: [0-9]+ of [0-9]+ parts running'
 
 # the phone's parts, the six that need a handset
-PHONE_ONLY='flashlight bootloader sessionswitch keyboardshell wordsuggestions firstpin'
+PHONE_ONLY='flashlight android bootloader sessionswitch keyboardshell wordsuggestions firstpin'
 
 # the line that names the running parts: none of the phone's parts may be in it
 RUNNING=$(grep -oE 'Atoll: [0-9]+ of [0-9]+ parts running: .*' "$J" | head -n 1 || true)

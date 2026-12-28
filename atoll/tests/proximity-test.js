@@ -30,6 +30,10 @@
 //   U  an alarm: the claim outlives the ringing for a moment, for the call that was answered; it ends while near: the
 //      panel is left dark, and lit when it rings again
 //   V  it rings without a usable sensor, or the service goes away: the panel is on
+//   W  the first reading is near and stays: ringing, answered, the next call, dialed: lit and not deaf, and logged; far once,
+//      then near counts, also at the next claim; the service restarted: near does not count again until far
+//   X  unlocked: near does not count while it rings, also after a gap; locked meanwhile it does, unlocked again not; the
+//      screen off as it begins: it does, until somebody unlocks; answered: it counts, unlocked too
 //   S  blank(), restore() and turnOn() in quick succession: the panel ends as the last one said
 //   O  the panel off before the ear (the power key), then near: the power key turns it on all the same
 import GLib from 'gi://GLib';
@@ -206,8 +210,20 @@ const Mixer = GObject.registerClass({
 });
 
 // ---- the part, with the stand-ins -----------------------------------------------------------------------------------
-function rig({sensorName = SENSOR, mixer = null} = {}) {
+function rig({sensorName = SENSOR, mixer = null, locked = true} = {}) {
     const t = {logs: [], deaf: false, deafened: 0, left: 0};
+    t.lock = {
+        active: locked,
+        handlers: new Set(),
+        onChanged(callback) {
+            this.handlers.add(callback);
+            return () => this.handlers.delete(callback);
+        },
+        set(active) {
+            this.active = active;
+            this.handlers.forEach(h => h());
+        },
+    };
     const panel = new Panel(bus);
     const watched = new DisplayPanel(bus);
     t.calls = new ModemCalls(bus);
@@ -217,6 +233,8 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
         calls: t.calls,
         sensor: t.sensor,
         speaker: t.speaker,
+        lock: t.lock,
+        isOff: () => watched.isOff(),
         screen: {
             blank: () => {
                 t.deaf = true;
@@ -522,8 +540,12 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
         `${display.mode} ${t.deaf}`);
     check('P ... and it is logged', t.logs.some(l => l.includes('went away')), JSON.stringify(t.logs));
     await own(SENSOR);
+    await until(() => held() === 1);
+    setNear(false);
+    await settle(100);
+    setNear(true);
     await until(() => display.mode === POWER_OFF);
-    check('P back during the call, still near: claimed again, dark', held() === 1 && display.mode === POWER_OFF && t.deaf,
+    check('P back during the call: claimed again, far, then near: dark', held() === 1 && display.mode === POWER_OFF && t.deaf,
         `${held()} ${display.mode}`);
 
     Gio.bus_unown_name(names.get(SENSOR));
@@ -535,8 +557,12 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     check('P back without its sensor yet: not claimed, the panel on', held() === 0 && display.mode === POWER_ON);
     sensor.has = true;
     sensorObject.emit_property_changed('HasProximity', new GLib.Variant('b', true));
+    await until(() => held() === 1);
+    setNear(false);
+    await settle(100);
+    setNear(true);
     await until(() => display.mode === POWER_OFF);
-    check('P the sensor found: claimed again, dark', held() === 1 && display.mode === POWER_OFF, `${held()}`);
+    check('P the sensor found: claimed again, far, then near: dark', held() === 1 && display.mode === POWER_OFF, `${held()}`);
     setCall(call, 7);
     await until(() => display.mode === POWER_ON);
     check('P the call ends: the panel is on, the claim given back', display.mode === POWER_ON && held() === 0 && !t.deaf);
@@ -787,6 +813,135 @@ function rig({sensorName = SENSOR, mixer = null} = {}) {
     await settle(RING_END_MS + 200);
     setNear(false);
     t.destroy();
+}
+
+// ---- W ----
+{
+    const lit = () => display.mode === POWER_ON && !t.deaf && t.deafened === 0;
+    sensor.near = true;
+    const t = rig();
+    let call = addCall(3);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W it rings, and the first reading is near: lit, touch works', held() === 1 && lit(), `${display.mode} ${t.deafened}`);
+    check('W ... and it is logged', t.logs.some(l => l.includes('claimed for ringing, sensor near, which does not count')),
+        JSON.stringify(t.logs));
+    check('W ... the power key is not taken', !t.part.wake());
+    setCall(call, CALL_ACTIVE);
+    await settle(300);
+    check('W answered, still near: lit', held() === 1 && lit());
+    removeCall(call);
+    await until(() => held() === 0);
+    call = addCall(CALL_DIALING);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the next one, dialed, still near: lit', held() === 1 && lit());
+
+    setNear(false);
+    await settle(100);
+    check('W far: lit', lit());
+    setNear(true);
+    check('W then near: dark', await until(() => display.mode === POWER_OFF) && t.deaf);
+    removeCall(call);
+    await until(() => display.mode === POWER_ON && held() === 0);
+    call = addCall(3);
+    check('W near at the next claim: dark', await until(() => display.mode === POWER_OFF) && t.deaf && held() === 1);
+
+    Gio.bus_unown_name(names.get(SENSOR));
+    sensor.claims = sensor.releases = 0;
+    await until(() => display.mode === POWER_ON);
+    await own(SENSOR);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the service restarted, near: lit', held() === 1 && display.mode === POWER_ON && !t.deaf);
+    setNear(false);
+    await settle(100);
+    setNear(true);
+    check('W ... far, then near: dark', await until(() => display.mode === POWER_OFF) && t.deaf);
+    removeCall(call);
+    await until(() => held() === 0);
+    display.mode = POWER_ON;
+
+    // restarted while nothing is claimed
+    Gio.bus_unown_name(names.get(SENSOR));
+    await settle(100);
+    await own(SENSOR);
+    await settle(200);
+    call = addCall(3);
+    await until(() => held() === 1);
+    await settle(300);
+    check('W the service restarted between two calls, near: lit', held() === 1 && display.mode === POWER_ON && !t.deaf);
+    removeCall(call);
+    await until(() => held() === 0);
+    setNear(false);
+    t.destroy();
+}
+
+// ---- X ----
+{
+    display.mode = POWER_ON;
+    const dark = () => until(() => display.mode === POWER_OFF && t.deaf, 1000);
+    const lit = async () => {
+        await until(() => display.mode === POWER_ON, 1000);
+        await settle(150);
+        return display.mode === POWER_ON && !t.deaf && !t.part.dark;
+    };
+    const t = rig({locked: false});
+    await settle(200);          // the panel's state is read
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    await settle(50);
+    setNear(true);
+    check('X unlocked, it rings, near: lit, touch works', await lit() && t.deafened === 0 && held() === 1);
+    check('X ... and it is logged', t.logs.at(-1) === 'Atoll: proximity: sensor near, which does not count unlocked while it rings',
+        t.logs.at(-1));
+    t.alarm.set(false);
+    await settle(20);
+    t.alarm.set(true);
+    check('X ... also after a gap in the sound', await lit() && t.deafened === 0);
+    t.lock.set(true);
+    check('X locked while it rings: dark', await dark());
+    t.lock.set(false);
+    check('X unlocked again: lit', await lit() && t.away === 1, `${t.away}`);
+    const call = addCall(CALL_ACTIVE);
+    check('X a call at the ear, unlocked: dark', await dark());
+    removeCall(call);
+    check('X hung up while the alarm goes on: lit', await lit());
+    setNear(false);
+    t.alarm.set(false);
+    await until(() => held() === 0);
+
+    // a phone without a lock: no lock screen, the panel off
+    setPanel(POWER_OFF);
+    await settle(50);
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    setPanel(POWER_ON);         // the ringing lights it
+    await settle(50);
+    setNear(true);
+    check('X the screen off as it begins, near: dark', await dark());
+    t.alarm.set(false);
+    await settle(20);
+    t.alarm.set(true);
+    setNear(false);
+    await lit();
+    setNear(true);
+    check('X ... also after a gap', await dark());
+    t.lock.set(true);
+    t.lock.set(false);
+    check('X ... until somebody unlocks: lit', await lit());
+    setNear(false);
+    t.alarm.set(false);
+    await until(() => held() === 0);
+    t.alarm.set(true);
+    await until(() => held() === 1);
+    setNear(true);
+    check('X the next ringing, lit as it begins: lit', await lit());
+    t.alarm.set(false);
+    await until(() => held() === 0);
+    setNear(false);
+    t.destroy();
+    check('X destroy(): the lock is let go', t.lock.handlers.size === 0);
 }
 
 console.log(failures ? `FAILED ${failures}` : 'ALL PASSED');

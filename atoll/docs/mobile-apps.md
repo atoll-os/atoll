@@ -1,7 +1,7 @@
 # GNOME's apps on a phone: what to fork, and in which order
 
 A decision basis, as of 2026-12-23. It replaces `adaptive-apps.md`. Contacts is the pilot and is worked on
-apart from this, so it is not judged here.
+apart from this, so it is not judged here. It is built in 51.0-1+b1+atoll7 (`atoll/contacts`).
 
 **Update 2026-12-24**: every app of the ranking is now built, as a fork or, for the viewers, as a patch. How they
 compare side by side, what they still do differently, and the rules for further work are in
@@ -21,8 +21,8 @@ Loupe, Papers and Text Editor are Debian's with small patches (`atoll/patched-pa
 
 | Rank | App | Benefit | Effort | What to do |
 | --- | --- | --- | --- | --- |
-| 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll13 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
-| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll10 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
+| 1 | Calls | very high | medium | Built in 51.1-1+b1+atoll14 (`atoll/calls`): row tap, call details, swipes, undo, number pad at the bottom, contacts by letter; not yet tested on a phone |
+| 2 | Clocks | high | small, time picker medium | Built in 51.0-1+atoll11 (`atoll/clocks`): large text fits, swipe and undo for delete, time picker in a sheet |
 | 3 | Calendar | high | medium | Built in 51.0-1+b1+atoll5 (`atoll/calendar`): agenda, event sheet and editor, time picker, undo, the week sideways |
 | 4 | Weather | medium | small | Built in 50.0-3+atoll5 (`atoll/weather`) |
 | 5 | Web | high | small, once Priel has the menu | Forked (`atoll/web`): bars that follow the finger, tab swipe, sheets for the menu and a long press, search at the bottom, a swipe closes a tab, pull to refresh, room above the keyboard, downloads in a sheet, a start page in two columns, handles for selected text |

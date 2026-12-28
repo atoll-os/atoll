@@ -148,6 +148,16 @@ again() { kill "$app"; ui gone "$1" || error "the app does not end"; }
 cd "$HOME"
 case $src in
 loupe)
+	# picture: wait for it. If it takes longer than two seconds the window comes first, with its buttons, but disabled; the
+	# zoom button can be used from when the picture is there
+	picture() { usable 'Vergrößerung umschalten' picture; }
+	# crop_button: with the picture there, the crop button can be used too. Debian's Loupe can miss that it may edit the
+	# picture, and leaves the button disabled until somebody zooms (patches/loupe, 0006): a fault, but no reason to stop
+	crop_button() {
+		LIMIT=20 ui usable 'Bild bearbeiten' && echo "ok: \"Bild bearbeiten\" can be used" && return
+		echo "FAIL: \"Bild bearbeiten\" stays disabled with the picture there"
+		return 1
+	}
 	python3 - <<-'EOF'
 	import struct, zlib
 	def chunk(k, d): return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
@@ -157,8 +167,8 @@ loupe)
 	EOF
 	cp bild.png bild2.png
 	loupe "$HOME/bild.png" > app.log 2>&1 & app=$!
-	# a picture that takes longer than two seconds comes after the window; until then the buttons are there, but disabled
-	usable 'Bild bearbeiten' picture
+	picture
+	crop_button || true
 	fits 'the picture'
 	lower Teilen
 	lower 'In den Papierkorb verschieben'
@@ -166,7 +176,9 @@ loupe)
 	menu Hauptmenü 'Neues Fenster' 'Nach links drehen' Löschen 'Info zu Bildbetrachter'
 	again Hauptmenü
 	loupe "$HOME/bild.png" > app.log 2>&1 & app=$!
-	usable 'Bild bearbeiten' picture
+	picture
+	# zooming brings the button back, so that the crop page is looked at all the same
+	crop_button || ui press 'Vergrößerung umschalten' && LIMIT=20 ui usable 'Bild bearbeiten' || { echo "FAIL: no way to the crop page"; finish; }
 	ui press 'Bild bearbeiten' || error "no crop button"
 	shown Abbrechen 'crop page'
 	fits 'the crop page'

@@ -10,10 +10,10 @@ set -eu
 # the fork at COMMIT: upstream 51.0 plus PATCHES.md's commits. DEBIAN is the Debian version of that upstream release,
 # whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +b1, sid's rebuild of it, plus +atollN
 URL=https://github.com/atoll-os/gnome-contacts.git
-COMMIT=44a3e5ab075687af2503a2106c7dd8a4a87fd1af
+COMMIT=69fb47cc139787bfe7f328e94019bbd3eb13289d
 DEBIAN=51.0-1
 DEBIAN_SHA=0d4d9daabe13363bde750410ca1d8b267f79739ab9977564a6c86bae2162de33
-VERSION=51.0-1+b1+atoll6
+VERSION=51.0-1+b1+atoll7
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
@@ -73,7 +73,9 @@ tar -xf "$W/debian.tar.xz" -C "$src"
 	printf '  * Cancel and Save (Add for a new contact) are at the top.\n'
 	printf '  * The on-screen keyboard stays closed after deleting, no text cursor in a name.\n'
 	printf '  * An open dialog follows the window; its close button has a German name.\n'
-	printf '  * A contact file opens here: it shows what is in it and adds it when asked.\n\n'
+	printf '  * A contact file opens here: it shows what is in it and adds it when asked.\n'
+	printf '  * The list scrolls more smoothly: a row no longer makes its menu, asks for apps or reads pictures again.\n'
+	printf '  * A picture that loads late no longer shows up at another contact.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new

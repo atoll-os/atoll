@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: The Atoll authors
 //
 // proximity-shell.sh's automation script, inside GNOME Shell Mobile started with --mode=atoll, on its lock screen.
+//   J  a call rings in and the sensor's first reading is near: lit, and the taps reach the call's window; far, then near:
+//      dark, no tap does; the sensor's service restarted and still near: lit, and the taps reach it
 //   A  a call rings in, nothing near: lit, and the taps reach the call's window
 //   B  near while it rings: dark, and no tap reaches the window; the panel turned on by something else goes off again
 //   C  far while it rings: lit, and the taps reach the window again
@@ -10,6 +12,8 @@
 //   F  answered while near: dark and deaf all through, with one claim; away: lit, and the taps reach the window
 //   G  a finger is down when the sensor gets covered, as a thumb may that answers: its tap still counts
 //   I  the screen off and not locked yet, a call at the ear and away: neither opened nor locked; one that rings in: locked
+//   K  unlocked, it rings and is near: lit, and the taps reach the window; locked while it rings: dark; unlocked: lit;
+//      answered: dark, unlocked as it is
 //   H  unlocked, the call's window among the others: near, no tap reaches it
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -32,9 +36,10 @@ let panel = null;
 const off = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 3;
 const on = () => panel.get_cached_property('PowerSaveMode')?.unpack() === 0;
 
+const names = new Map();
 function own(name) {
-    return new Promise(resolve => Gio.bus_own_name_on_connection(Gio.DBus.system, name, Gio.BusNameOwnerFlags.NONE,
-        () => resolve(), null));
+    return new Promise(resolve => names.set(name, Gio.bus_own_name_on_connection(Gio.DBus.system, name,
+        Gio.BusNameOwnerFlags.NONE, () => resolve(), null)));
 }
 
 // ModemManager with one call at most, whose state only signals tell of
@@ -102,11 +107,35 @@ async function cases() {
     shield().connect('wake-up-screen', () => setPanel(0));
     await start('calls');
 
-    // A
+    // J
+    sensor.near = true;
     await setCall(INCOMING);
     const window = await open('calls', 'call');
     await until(() => held() === 1);
+    await sleep(500);
     let count = await taps();
+    check('J it rings, the first reading is near: lit, the taps reach the call\'s window', on() && over(window) && count > 20,
+        `${count} taps`);
+    setNear(false);
+    await sleep(100);
+    setNear(true);
+    check('J far, then near: dark', await until(off));
+    count = await taps();
+    check('J ... and no tap reaches the call\'s window', count === 0 && off(), `${count} taps`);
+    Gio.bus_unown_name(names.get('net.hadess.SensorProxy'));
+    sensor.claims = sensor.releases = 0;
+    await until(on);
+    await own('net.hadess.SensorProxy');
+    await until(() => held() === 1);
+    await sleep(500);
+    count = await taps();
+    check('J the sensor\'s service restarted, still near: lit, the taps reach the window', on() && count > 20 && held() === 1,
+        `${count} taps, held ${held()}`);
+    setNear(false);
+    await sleep(100);
+
+    // A
+    count = await taps();
     check('A it rings: lit, the taps reach the call\'s window', on() && over(window) && count > 20, `${count} taps`);
 
     // B
@@ -211,6 +240,38 @@ async function cases() {
     check('H near: none does', count === 0 && off(), `${count} taps`);
     modemCall(TERMINATED);
     check('H hung up: lit', await until(on));
+    setNear(false);
+
+    // K
+    await until(() => held() === 0);
+    modemCall(RINGING_IN);
+    await until(() => held() === 1);
+    await sleep(200);
+    let blanked = 0;
+    const watch = panel.connect('g-properties-changed', () => {
+        if (off())
+            blanked++;
+    });
+    setNear(true);
+    await sleep(300);
+    count = await taps();
+    setNear(false);
+    await sleep(100);
+    setNear(true);
+    await sleep(300);
+    check('K unlocked, it rings, near twice: never dark, the taps reach the window', on() && blanked === 0 && count > 20 &&
+        !shield().active, `dark ${blanked} times, ${count} taps`);
+    panel.disconnect(watch);
+    shield().lock(false);
+    check('K locked while it rings, near: dark', await until(() => off() && locked()));
+    await unlock();
+    check('K unlocked again: lit', await until(on));
+    count = await taps();
+    check('K ... and the taps reach the window', count > 20, `${count} taps`);
+    modemCall(ACTIVE);
+    check('K answered, near: dark', await until(off));
+    modemCall(TERMINATED);
+    await until(() => held() === 0 && on());
     setNear(false);
 
     // I

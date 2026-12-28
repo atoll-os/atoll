@@ -1,0 +1,34 @@
+[Unit]
+Description=This phone's factory calibration for its sensors
+Documentation=file:///usr/libexec/atoll-sensor-calibration
+# the Snapdragon 845: OnePlus 6 and 6T and others. More only after somebody looked at the partition persist of one
+ConditionFirmware=device-tree-compatible(qcom,sdm845)
+# DeviceAllow below is looked up as this starts, so udev has to have named the partition before. A phone without it waits
+# the few seconds of 50-atoll.conf for the .device unit, once
+Wants=dev-disk-by\x2dpartlabel-persist.device
+After=dev-disk-by\x2dpartlabel-persist.device
+Before=hexagonrpcd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/atoll-sensor-calibration
+TimeoutStartSec=30
+RuntimeDirectory=atoll-sensor-calibration
+# persist for reading, by the kernel's word, and no other device
+DevicePolicy=closed
+DeviceAllow=/dev/disk/by-partlabel/persist r
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes

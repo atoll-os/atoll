@@ -1,0 +1,218 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: The Atoll authors
+#
+# atoll-sensor-calibration: hexagonrpcd gets this phone's factory calibration from the partition persist, and the device
+# package's folder whenever anything about it is wrong. Against a real ext4 image; every number in it is made up.
+# Needs mke2fs and debugfs (e2fsprogs) and python3, no root.
+#
+# sensor-calibration.sh [DIR|PKG.deb]  the files in DIR (system/ next to tests/ by default), or as the .deb installs them
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+PATH=$PATH:/usr/sbin:/sbin
+FAILS=0
+ok() { echo "  ok: $*"; }
+fail() { echo "  FAIL: $*"; FAILS=$((FAILS + 1)); }
+
+src=${1:-$here/../system}
+t=$(mktemp -d)
+trap 'rm -rf "${t:?}"' EXIT
+mkdir "$t/root"
+device='dev-disk-by\x2dpartlabel-persist.device'
+case $src in
+*.deb) dpkg-deb -x "$src" "$t/root" ;;
+*)
+	install -D -m 755 "$src/atoll-sensor-calibration" "$t/root/usr/libexec/atoll-sensor-calibration"
+	install -D -m 644 "$src/atoll-sensor-calibration.service" "$t/root/usr/lib/systemd/system/atoll-sensor-calibration.service"
+	install -D -m 644 "$src/hexagonrpcd-calibration.conf" "$t/root/usr/lib/systemd/system/hexagonrpcd.service.d/50-atoll.conf"
+	install -D -m 644 "$src/persist-device.conf" "$t/root/usr/lib/systemd/system/$device.d/50-atoll.conf"
+	;;
+esac
+helper=$t/root/usr/libexec/atoll-sensor-calibration
+unit=$t/root/usr/lib/systemd/system/atoll-sensor-calibration.service
+dropin=$t/root/usr/lib/systemd/system/hexagonrpcd.service.d/50-atoll.conf
+
+# entry NAME OWNER FIELD=VALUE...  a registry file as the sensor core writes it
+entry() {
+	n=$1 o=$2
+	shift 2
+	printf '{"%s":{"owner":"%s"' "$n" "$o"
+	for f; do printf ',"%s":{"type":"flt","ver":"%s","data":"%s"}' "${f%%=*}" "$ver" "${f#*=}"; done
+	printf '}}'
+}
+one='0_0=1.000000 0_1=0.000000 0_2=0.000000 1_0=0.000000 1_1=1.000000 1_2=0.000000 2_0=0.000000 2_1=0.000000 2_2=1.000000'
+prox=tmd3702_platform.prox.pfac_cal
+als=tmd3702_platform.als.afac_cal
+acc=bmi160_0_platform.accel.fac_cal
+ps=stk3x3x_0_platform.ps.fac_cal
+
+# the device package's folder
+fw=$t/device
+reg=$fw/sensors/registry
+mkdir -p "$reg" "$fw/dsp/sdsp" "$fw/sensors/config"
+echo dsp >"$fw/dsp/sdsp/lib.so"
+echo conf >"$fw/sensors/sns_reg.conf"
+echo config >"$fw/sensors/config/a.json"
+ver=0
+entry $prox sns_tmd3702 poffsetl=0.000000 poffseth=0.000000 crosstalk=0.000000 >"$reg/$prox"
+entry $als sns_tmd3702 lux_scale_1000=1000.000000 lux_bias=0.000000 >"$reg/$als"
+entry $acc.bias sns_bmi160 x=0.000000 y=0.000000 z=0.000000 >"$reg/$acc.bias"
+entry $acc.corr_mat sns_bmi160 $one >"$reg/$acc.corr_mat"
+entry $ps sns_stk3x3x near_threshold=1600.000000 far_threshold=1500.000000 >"$reg/$ps"
+echo '{"tmd3702_platform.config":{"owner":"sns_tmd3702"}}' >"$reg/tmd3702_platform.config"
+echo '{"sns_gyro_cal_persist":{"owner":"NA"}}' >"$reg/sns_gyro_cal_persist"
+touch -d '2020-01-02 03:04:05' "$reg"/*
+state() { (cd "$fw" && find . -type f -exec sha256sum {} + | sort && find . -printf '%p %m %T@\n' | sort) | sha256sum; }
+package=$(state)
+
+# good: a phone whose persist has a sound calibration for all of them, in a folder of its own each time
+turn=0
+good() {
+	turn=$((turn + 1))
+	persist=$t/persist$turn
+	p=$persist/sensors/registry/registry
+	mkdir -p "$p"
+	ver=1
+	entry $prox sns_tmd3702 poffsetl=21.000000 poffseth=0.000000 crosstalk=64.000000 >"$p/$prox"
+	entry $als sns_tmd3702 lux_scale_1000=1234.000000 lux_bias=0.000000 >"$p/$als"
+	entry $acc.bias sns_bmi160 x=0.125000 y=-0.250000 z=0.375000 >"$p/$acc.bias"
+	[ "${1-}" = no-matrix ] || entry $acc.corr_mat sns_bmi160 $one >"$p/$acc.corr_mat"
+	entry $ps sns_stk3x3x near_threshold=900.000000 far_threshold=700.000000 >"$p/$ps"
+	# never taken: the chip's wiring, and what the sensor core learns
+	echo '{"tmd3702_platform.config":{"owner":"sns_tmd3702","bus_instance":9}}' >"$p/tmd3702_platform.config"
+	echo '{"sns_gyro_cal_persist":{"owner":"NA","bias":7}}' >"$p/sns_gyro_cal_persist"
+}
+out=$t/run
+run() { # [DEVICE]
+	img=${1-}
+	if [ -z "$img" ]; then
+		img=$persist.img
+		truncate -s 8M "$img"
+		mke2fs -q -t ext4 -d "$persist" "$img"
+		chmod 444 "$img"
+		before=$(sha256sum <"$img")
+	fi
+	rc=0
+	"$helper" --fw-dir "$fw" --persist "$img" --out "$out" >"$t/log" 2>&1 || rc=$?
+	if [ -z "${1-}" ] && [ "$before" != "$(sha256sum <"$img")" ]; then fail "$name: persist was written to"; fi
+	[ "$package" = "$(state)" ] || fail "$name: the package's folder was changed"
+	# no number of the phone in the journal
+	if grep -Eq '21\.|64\.|1234|0\.125|900|999|99\.' "$t/log"; then fail "$name: a value in the log: $(cat "$t/log")"; fi
+}
+# what hexagonrpcd would read: the file FILE through "env", or the package's
+seen() {
+	dir=$fw
+	[ ! -e "$out/env" ] || dir=$(sed -n 's/^hexagonrpcd_fw_dir=//p' "$out/env")
+	cat "$dir/sensors/registry/$1"
+}
+is() { # FILE persist|package WHAT
+	want=$reg/$1
+	[ "$2" = package ] || want=$p/$1
+	if [ "$(seen "$1")" = "$(cat "$want")" ]; then ok "$name: $3"; else fail "$name: $3: $(seen "$1")"; fi
+}
+
+name=A
+good
+run
+is $prox persist "the proximity sensor has this phone's offset"
+is $als persist "the light sensor its scale"
+is $acc.bias persist "the accelerometer its bias"
+is $ps persist "Sensortek's proximity sensor its thresholds"
+is tmd3702_platform.config package "the chip's wiring is the package's"
+is sns_gyro_cal_persist package "what the sensor core learns is the package's"
+if [ "$(cat "$out/fw/dsp/sdsp/lib.so" "$out/fw/sensors/sns_reg.conf" "$out/fw/sensors/config/a.json" 2>&1)" = "$(printf 'dsp\nconf\nconfig')" ]; then
+	ok "A: the rest of the folder is there"
+else fail "A: the rest of the folder"; fi
+if [ "$(ls "$out/fw/sensors/registry" 2>&1)" = "$(ls "$reg")" ]; then ok "A: the same files, none more"; else fail "A: other files"; fi
+if [ "$(stat -L -c '%Y %a' "$out/fw/sensors/registry/$prox" 2>&1)" = "$(stat -c %Y "$reg/$prox") 644" ]; then
+	ok "A: with the time of the package's, for everybody to read"
+else fail "A: time or mode"; fi
+if [ ! -e "$out/persist" ]; then ok "A: nothing left of persist"; else fail "A: files of persist left in $out"; fi
+
+# bad WHAT FILE [KEPT]: persist has FILE as on standard input; it (or KEPT) stays the package's, the others are this phone's
+bad() {
+	good
+	cat >"$p/$2"
+	run
+	is "${3:-$2}" package "$1"
+	if [ "$2" = $als ]; then other=$prox; else other=$als; fi
+	[ "$(seen $other)" = "$(cat "$p/$other")" ] || fail "$name: $1, but the others are not taken either"
+}
+name=B
+ver=1
+echo '{"tmd3702_platform.prox.pfac_cal":{"owner":"sns_tmd3702","poff' >"$t/in"
+bad "a file cut off is not taken" $prox <"$t/in"
+head -c 300 /dev/zero >"$t/in"
+bad "nor one of zeros" $prox <"$t/in"
+entry $prox sns_other poffsetl=21.000000 poffseth=0.000000 crosstalk=64.000000 >"$t/in"
+bad "nor another driver's" $prox <"$t/in"
+entry $als sns_tmd3702 poffsetl=21.000000 poffseth=0.000000 crosstalk=64.000000 >"$t/in"
+bad "nor one with another name in it" $prox <"$t/in"
+entry $prox sns_tmd3702 poffsetl=21.000000 poffseth=0.000000 >"$t/in"
+bad "nor one with a field less" $prox <"$t/in"
+entry $prox sns_tmd3702 poffsetl=21.000000 poffseth=0.000000 crosstalk=64.000000 more=1.000000 >"$t/in"
+bad "nor one with a field more" $prox <"$t/in"
+name=C
+entry $prox sns_tmd3702 poffsetl=999.000000 poffseth=0.000000 crosstalk=64.000000 >"$t/in"
+bad "an offset over 255 is not taken" $prox <"$t/in"
+entry $prox sns_tmd3702 poffsetl=-21.000000 poffseth=0.000000 crosstalk=64.000000 >"$t/in"
+bad "nor one below 0" $prox <"$t/in"
+entry $prox sns_tmd3702 poffsetl=nan poffseth=0.000000 crosstalk=64.000000 >"$t/in"
+bad "nor nan" $prox <"$t/in"
+entry $prox sns_tmd3702 poffsetl=21.000000 poffseth=2.000000 crosstalk=64.000000 >"$t/in"
+bad "nor a sign that is none" $prox <"$t/in"
+entry $als sns_tmd3702 lux_scale_1000=0.000000 lux_bias=0.000000 >"$t/in"
+bad "a light sensor's scale of 0 is not taken" $als <"$t/in"
+entry $ps sns_stk3x3x near_threshold=700.000000 far_threshold=900.000000 >"$t/in"
+bad "near below far is not taken" $ps <"$t/in"
+entry $acc.bias sns_bmi160 x=99.000000 y=0.000000 z=0.000000 >"$t/in"
+bad "a bias of ten times the earth's pull is not taken" $acc.bias <"$t/in"
+name=D
+entry $acc.corr_mat sns_bmi160 $(echo "$one" | sed 's/1_1=1.0/1_1=0.0/') >"$t/in"
+bad "without its matrix no bias" $acc.corr_mat $acc.bias <"$t/in"
+good no-matrix
+run
+is $acc.bias package "nor with the matrix missing"
+
+name=E
+good
+run
+[ -e "$out/env" ] || fail "E: no folder to begin with"
+run "$t/no-such-partition"
+if [ $rc = 0 ] && [ ! -e "$out/env" ] && [ ! -e "$out/fw" ]; then
+	ok "E: without the partition the package's folder, also after a run that had one"
+else fail "E: without the partition: rc $rc, $(ls "$out")"; fi
+head -c 1M /dev/zero >"$t/empty.img"
+run "$t/empty.img"
+if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "E: and with a partition that is no file system"; else fail "E: no file system: rc $rc"; fi
+persist=$t/bare
+mkdir -p "$persist/other"
+run
+if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "E: and with one without a registry"; else fail "E: no registry: rc $rc"; fi
+good
+for f in $prox $als $acc.bias $acc.corr_mat $ps; do cat "$reg/$f" >"$p/$f"; done
+run
+if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "E: and when they are the same"; else fail "E: a folder for nothing"; fi
+if "$helper" --fw-dir "" --persist "$persist.img" --out "$out" >/dev/null && [ ! -e "$out/env" ]; then
+	ok "E: and where no device package names a folder"
+else fail "E: no device package"; fi
+
+name=F
+has() { if grep -qxF -- "$2" "$1"; then ok "F: $2"; else fail "F: not in $(basename "$1"): $2"; fi; }
+has "$unit" 'ConditionFirmware=device-tree-compatible(qcom,sdm845)'
+has "$unit" "Wants=$device"
+has "$unit" "After=$device"
+has "$t/root/usr/lib/systemd/system/$device.d/50-atoll.conf" 'JobRunningTimeoutSec=5s'
+has "$unit" 'DevicePolicy=closed'
+has "$unit" 'DeviceAllow=/dev/disk/by-partlabel/persist r'
+has "$unit" 'ProtectSystem=strict'
+has "$unit" 'RuntimeDirectory=atoll-sensor-calibration'
+has "$unit" 'RemainAfterExit=yes'
+has "$dropin" 'Wants=atoll-sensor-calibration.service'
+has "$dropin" 'After=atoll-sensor-calibration.service'
+has "$dropin" 'EnvironmentFile=-/run/atoll-sensor-calibration/env'
+if [ "$(grep -c '^DeviceAllow' "$unit")" = 1 ]; then ok "F: no other device"; else fail "F: other devices"; fi
+
+[ "$FAILS" = 0 ] || { echo "sensor-calibration.sh: $FAILS failed"; exit 1; }
+echo "sensor-calibration.sh: ok"

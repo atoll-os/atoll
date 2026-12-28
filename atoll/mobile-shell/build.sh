@@ -9,22 +9,22 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll24
+VERSION=51.2.mobile.8-0+atoll26
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_REF=0865626c8cdb46cf269c5626394755bbbae875c3
-SHELL_COMMIT=0865626c8cdb46cf269c5626394755bbbae875c3
+SHELL_REF=142436cc7c7eac945872d6bbdc40fd05dcf345a7
+SHELL_COMMIT=142436cc7c7eac945872d6bbdc40fd05dcf345a7
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * In the minute before the screen locks, a notification, a call or an alarm no longer opens the session: it locks
-    first and then lights the screen (#54).
-  * Woken from a suspend in that minute, the phone shows the lock screen, not locked, until a key or a touch: a call or
-    a timer that woke it up no longer opens the session. The screen does not go black any more when it is turned off
-    and on again at once (#55).
-  * The emergency button of the lock screen and its dialog are in German (#53)."
+CHANGES="  * Lock screen: Stop and Snooze of an alarm, and Stop and Add of a timer, work at once and without the PIN in their
+    notification, and the phone stays locked. The buttons are in sight and larger. All other notifications wait for the
+    PIN as before (#56).
+  * Lock screen: the window of a ringing alarm and of a call takes taps again with a long title of a song or podcast, or
+    two notifications of one app, on the lock screen. That was wider than the screen then and lay unseen over the
+    window, so that Stop did nothing (#57)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)

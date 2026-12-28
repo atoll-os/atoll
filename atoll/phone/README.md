@@ -19,6 +19,9 @@
 | `72-atoll-venus-encoder.rules` | Phones with Qualcomm's Venus: on the OnePlus 6T an app that recorded video with the chip's encoder could stall the storage until the phone was switched off hard. The encoder is closed on all of them. A kernel with the fixes says so (`/sys/module/venus_enc/parameters/enc_safe`), and the encoder stays open there |
 | `90-atoll-internal-storage.rules` | The phone's own partitions show up as drives in Files |
 | `user-dirs.conf`, `user-dirs-gtk.conf` | Documents, Music and the others follow the language, and GNOME asks about renaming them |
+| `96_atoll-cell-broadcast.gschema.override` | cellbroadcastd shows no warning of the mobile network until somebody switches it on |
+| `org.freedesktop.cbd.desktop` | A warning of the mobile network says "Cell Broadcast Daemon" over it, and so does the list of apps in Settings |
+| `96_atoll-feedbackd.gschema.override`, `cellbroadcast.oga` | The highest warnings are not heard in the Vibrate and Silent modes; no warning has a sound |
 | `96_atoll-dark-style.gschema.override` | The style is light until somebody changes it |
 
 ## The ringtone's and the alarm's volume
@@ -36,7 +39,17 @@ and plays on the output in use. To set one by hand: `pactl set-sink-volume input
   sound's name. A feedbackd theme that names a file has no such name, and its sound stays a notification.
 - GNOME Clocks gives its sounds no role; that is for Atoll's fork (`atoll/clocks`).
 
-`atoll/tests/role-volumes.sh` checks all of it against the real PipeWire, WirePlumber and feedbackd.
+- The alarm is never muted and never below 30 %, whoever sets it and whatever was stored (`role-volumes.lua`); the
+  ringtone may be. 30 % is -31 dB on this scale, about the lowest an alarm can be set to on Android.
+- The two highest levels of the mobile network's warnings have a third sink, `input.loopback.sink.role.emergency`, which
+  is always at 100 %, whatever the alarm's volume is. Nobody can set it, and nothing has to be set back. The other levels
+  are as loud as an alarm.
+- On headphones, in a car and on other outputs the output's volume would still be the limit of such a warning. While one
+  is heard the output has at least 40 %, and then what it had before, unless somebody changed it meanwhile
+  (`media-volume.lua`). In a call it stays as it is. The loudspeaker does not play along.
+
+`atoll/tests/role-volumes.sh` checks this against the real PipeWire, WirePlumber and feedbackd, `media-volume.sh` the
+headphones.
 
 ## The media volume
 

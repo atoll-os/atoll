@@ -6,6 +6,7 @@ shell-atoll/keyboardmotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyboardoverlays.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keyhaptics.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keypreview.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/cellbroadcast.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/framelog.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mipmaps.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mixer.js usr/share/gnome-shell/extensions/shell@atoll
@@ -17,6 +18,8 @@ shell-atoll/onlineaccounts.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/gc.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/turns.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/locksound.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/restartto.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/android.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/bootloader.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/sessionswitch.js usr/share/gnome-shell/extensions/shell@atoll
 debian/locale/* usr/share/locale

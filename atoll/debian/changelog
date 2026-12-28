@@ -1,3 +1,38 @@
+atoll (0.1.42) unstable; urgency=medium
+
+  * Warnings of the mobile network (Cell Broadcast, DE-Alert in Germany) are
+    shown on the lock screen, with their whole text. The two highest levels
+    are heard in Silent mode and Do Not Disturb too. Which ones come is in
+    Settings, Emergency Alerts. On Qualcomm modems this needs ModemManager
+    1.24.2-2+atoll3. No real warning has been received yet.
+  * A call, an alarm or a notification in the time between the screen going
+    off and the lock no longer opens the phone. It is locked first.
+  * The screen stays on while a call rings in or an alarm or a timer sounds.
+    The power key still turns it off, but not a press just before it rang.
+  * An alarm is never silent: its volume goes down to 30 % at the least, and
+    it is no longer muted with the volume keys. The two highest levels of
+    warnings have a volume of their own, always full.
+  * In a pocket, a locked phone that rings stays dark and takes no touch. The
+    power key lights it. An unlocked phone is in a hand: a finger at the
+    proximity sensor changes nothing there while it rings.
+  * After a restart the proximity sensor of the OnePlus 6T can say "near" with
+    nothing in front of it. That counts only once it has said "far", so the
+    first call rings with the screen on.
+  * The OnePlus 6 and 6T use the factory calibration of their own sensors.
+    Without it the proximity sensor could say "near" after a restart with
+    nothing in front of it.
+  * After a restart the sensors of a Snapdragon phone are always found. They
+    could stay away until the next one: no rotation, no automatic brightness
+    and no dark screen at the ear.
+  * During a call a cheek no longer reaches the call's buttons, and a
+    notification no longer lights the screen at the ear.
+  * A notification, a call or an alarm lights the lock screen also when the
+    power key has just turned it off while the phone is held awake, on the
+    charger for example. It could stay dark for up to half a minute.
+  * A phone with an Android beside Atoll: the power menu restarts into it.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 28 Dec 2026 02:05:00 +0100
+
 atoll (0.1.41) unstable; urgency=medium
 
   * OnePlus 6T: "sudo atoll-kernel list" shows the installed kernels and the

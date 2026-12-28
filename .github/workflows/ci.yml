@@ -22,7 +22,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps gpg-agent \
+          apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps e2fsprogs gpg-agent \
             build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
             libpam0g-dev libpam-modules libpam-runtime passwd openssl python3-gi gir1.2-glib-2.0 gnome-keyring libsecret-tools \
@@ -152,6 +152,10 @@ jobs:
         run: sh atoll/tests/fajita-ssc.sh "$(ls atoll-session_*_all.deb)"
       - name: apollon-device.py (the Mi 10T Pro's settings are whole, its firmware script reads only and follows no link)
         run: python3 -I atoll/tests/apollon-device.py
+      - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration, from a made-up persist)
+        run: sh atoll/tests/sensor-calibration.sh "$(ls atoll-session_*_all.deb)"
+      - name: sensors-ready.sh on the package (iio-sensor-proxy waits for the sensor core, with a made-up libssc)
+        run: sh atoll/tests/sensors-ready.sh "$(ls atoll-session_*_all.deb)"
       - name: call-speaker-ucm.sh on the package (the 6T's loudspeaker in a call)
         run: sh atoll/tests/call-speaker-ucm.sh "$(ls atoll-session_*_all.deb)"
       - name: alarms.sh on the package (VibeOS Clock's alarms into GNOME Clocks, once)
@@ -266,7 +270,8 @@ jobs:
           f=$(ls /tmp/shell/atoll-mobile-shell_*_arm64.deb)
           apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
-            pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3
+            pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3 \
+            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -295,6 +300,9 @@ jobs:
         run: sh atoll/tests/call-lock.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringing-lock.sh (a ringing alarm over the lock screen, and nothing else)
         run: sh atoll/tests/ringing-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
+        # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
+        run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
       - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
@@ -315,6 +323,12 @@ jobs:
         run: sh atoll/tests/oskfocus.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keypreview.sh (the letter above the finger, and shift tapped twice)
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: cellbroadcast.sh (a warning of the mobile network, from a stand-in for ModemManager to the lock screen)
+        run: sh atoll/tests/cellbroadcast.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: cellbroadcast-ring.sh (the screen while a warning is heard, with feedbackd and the phone's sound policy)
+        run: sh atoll/tests/cellbroadcast-ring.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: try-warning.sh (the made-up warning for a phone)
+        run: sh atoll/tests/try-warning.sh
       - name: role-volumes-shell.sh (the volume slider and keys, with and without atoll-phone)
         run: sh atoll/tests/role-volumes-shell.sh /opt/gnome-mobile/bin/gnome-shell
       - name: ringscreen-shell.sh (the lock screen stays lit while a call rings in or an alarm sounds)

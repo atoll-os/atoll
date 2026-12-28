@@ -86,7 +86,7 @@ export class SessionSwitch {
     }
 
     // The quick settings build their indicators after asynchronous imports, so the menu may not exist yet at enable()
-    // Gives up after 50 tries (10 s), as bootloader.js does.
+    // Gives up after 50 tries (10 s), as restartto.js does.
     _attach() {
         this._retryId = 0;
         const menu = Main.panel.statusArea.quickSettings?._system?._systemItem?.menu;

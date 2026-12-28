@@ -1,0 +1,106 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: The Atoll authors
+#
+# iio-sensor-proxy looks for a Snapdragon's sensors once, as it starts, and udev starts it as soon as the DSP is there.
+# The sensor core answers only after hexagonrpcd has served it its settings, which is seconds later. Too early, libssc
+# either finds no sensor core and fails at once, or asks one that stays silent and waits without a limit: no rotation,
+# no automatic brightness and no dark screen at the ear until somebody restarts the service.
+#
+# So this runs before it (50-atoll.conf) and returns when the sensors answer. It asks as iio-sensor-proxy will, through
+# libssc, in a process of its own that is ended when no answer comes. It returns at once where nothing is to be waited
+# for: no DSP, no hexagonrpcd running, no libssc. It always succeeds: iio-sensor-proxy starts in any case, for the
+# sensors that are not a DSP's too.
+#
+# atoll-sensors-ready [--dev DIR] [--limit S] [--grace S] [--answer S]
+import argparse
+import ctypes
+import glob
+import os
+import subprocess
+import sys
+import time
+
+KINDS = ('accelerometer', 'proximity', 'light')
+FOUND, NONE, ERROR, NO_LIBRARY = 0, 10, 11, 12
+
+
+def probe(kind):
+    """Ask the sensor core for one sensor. Looking for it does not turn it on."""
+    try:
+        new_sync = getattr(ctypes.CDLL('libssc.so.2'), f'ssc_sensor_{kind}_new_sync')
+    except (OSError, AttributeError):
+        return NO_LIBRARY
+    new_sync.restype = ctypes.c_void_p
+    new_sync.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))
+    error = ctypes.c_void_p()
+    if new_sync(None, ctypes.byref(error)):
+        return FOUND
+    # without an error the sensor core has answered that it has none
+    return ERROR if error else NONE
+
+
+def ask(kind, seconds):
+    try:
+        return subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--probe', kind], timeout=seconds,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except subprocess.TimeoutExpired:
+        return ERROR
+
+
+def served():
+    return subprocess.run(['systemctl', 'is-active', '--quiet', 'hexagonrpcd.service']).returncode == 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dev', default='/dev')
+    parser.add_argument('--limit', type=float, default=60, help='seconds until iio-sensor-proxy starts without an answer')
+    parser.add_argument('--grace', type=float, default=5, help='seconds for the other sensors once the first is there')
+    parser.add_argument('--answer', type=float, default=5, help='seconds for one answer')
+    parser.add_argument('--probe', choices=KINDS)
+    options = parser.parse_args()
+    if options.probe:
+        # not through libssc's and Python's clean-up: the closed socket tells the sensor core
+        os._exit(probe(options.probe))
+
+    if not glob.glob(f'{options.dev}/fastrpc-[as]dsp*'):
+        return
+    start = time.monotonic()
+    end = start + options.limit
+    missing = list(KINDS)
+    answered = False
+    while missing:
+        if not served():
+            print('hexagonrpcd does not run: not waiting for the sensors')
+            return
+        for kind in list(missing):
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            result = ask(kind, min(options.answer, left))
+            if result == NO_LIBRARY:
+                print('no libssc: not waiting for the sensors')
+                return
+            if result == FOUND:
+                missing.remove(kind)
+            elif result != NONE:
+                break           # silent or not there: the others would be too
+            if not answered and result in (FOUND, NONE):
+                # a phone need not have all of them, and they do not all come at the same moment
+                answered = True
+                end = min(end, time.monotonic() + options.grace)
+        if missing:
+            if time.monotonic() >= end:
+                break
+            time.sleep(0.5)
+    waited = f'after {time.monotonic() - start:.1f} s'
+    if not answered:
+        print(f'the sensor core has not answered {waited}: iio-sensor-proxy starts without it')
+    else:
+        found = ', '.join(kind for kind in KINDS if kind not in missing) or 'none'
+        print(f'the sensor core answers {waited}: {found}' + (f'; not there: {", ".join(missing)}' if missing else ''))
+
+
+if __name__ == '__main__':
+    main()

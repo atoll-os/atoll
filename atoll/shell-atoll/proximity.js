@@ -47,6 +47,20 @@
 // iio-sensor-proxy going away during a call (a crash, a restart) takes the claim with it, and no reading comes any more:
 // the screen comes back at once, and the sensor is claimed again when the service is back and the call still on.
 //
+// While it rings near counts only where the phone may be in a pocket: with the lock screen up, whatever it was as the
+// ringing began, or with the screen off then. Unlocked and lit it is in somebody's hand, and what is near is a finger at
+// the top edge: an alarm's sound tried out in GNOME Clocks turned the screen off six times under one (the 6T, 2026-12-28).
+// So unlocking ends it, and locking, which the power key does, begins it. A phone put into a pocket unlocked and lit is
+// not guarded until it locks itself. A call at the ear is another matter: near counts there, locked or not.
+//
+// Near counts only once the sensor has read far since its service started. The 6T's said near at the first claims after a
+// restart, also where nothing can have been in front of it, and was right after its first far (its journal, 2026-12-26
+// to 28: a call rang for 22 s with the screen dark and deaf, and was missed). That near is the sensor core's own first
+// report: iio-sensor-proxy begins with far, and answers a claim only after a report. So nothing here tells it from a
+// true one. Until then the screen stays as without a sensor: cloth or a cheek may touch it in the first call after a
+// restart, if the phone is near something from the claim on. The same for a call that is dialed or answered: whoever
+// does that looks at the screen, and needs it to hang up. A sensor that is right reads far then, and counts at once.
+//
 // A phone without a usable sensor is left alone: no HasProximity, no iio-sensor-proxy, or a refused claim make the
 // part inert for that call, with ONE log line per reason, not one per call. The next call asks again, so a sensor that
 // shows up later is used.
@@ -203,6 +217,7 @@ export class ProximitySensor {
         this._name = name;
         this._proxy = null;
         this._claimed = false;
+        this._readFar = false;      // since its service started
         this._changedId = 0;
         this._ownerId = 0;
         this._hasId = 0;
@@ -230,6 +245,7 @@ export class ProximitySensor {
         const proxy = this._proxy;
         this._ownerId ||= proxy.connect('notify::g-name-owner', () => {
             const present = proxy.get_name_owner() !== null;
+            this._readFar = false;
             if (!present)
                 this._forget();
             for (const h of [...this._ownerHandlers])
@@ -255,10 +271,13 @@ export class ProximitySensor {
         if (proxy.get_name_owner() !== owner)
             return 'absent';        // gone right after it took the claim
         this._claimed = true;
+        this._read();
         this._changedId = proxy.connect('g-properties-changed', (_p, changed) => {
-            if (changed.lookup_value('ProximityNear', null) !== null)
-                for (const h of [...this._handlers])
-                    h();
+            if (changed.lookup_value('ProximityNear', null) === null)
+                return;
+            this._read();
+            for (const h of [...this._handlers])
+                h();
         });
         return 'ok';
     }
@@ -267,8 +286,20 @@ export class ProximitySensor {
         return this._why;
     }
 
-    get near() {
+    // iio-sensor-proxy answers a claim only after the sensor's first report, so what is read from then on is a reading
+    _read() {
+        if (this._proxy.get_cached_property('ProximityNear')?.unpack() === false)
+            this._readFar = true;
+    }
+
+    // what the sensor says
+    get saysNear() {
         return this._claimed && this._proxy?.get_cached_property('ProximityNear')?.unpack() === true;
+    }
+
+    // ... and what counts: near only from a sensor that has read far
+    get near() {
+        return this.saysNear && this._readFar;
     }
 
     onChanged(callback) {
@@ -480,24 +511,29 @@ export class Panel {
 
 export class Proximity {
     // calls   {active, onChanged(cb) => disconnect}
-    // sensor  {claim() => 'ok'|why, release(), near, onChanged(cb) => disconnect, onServiceChanged(cb) => disconnect}
+    // sensor  {claim() => 'ok'|why, release(), near, saysNear, onChanged(cb) => disconnect, onServiceChanged(cb) => disconnect}
     // speaker {loud, onChanged(cb) => disconnect} or null
     // screen  {blank(), restore(), wake(), leave()}: the panel off and the touch deaf, and back; wake() also turns on a
     //         panel that something else turned off; leave() only ends the deafness where the panel may stay off;
     //         onLit(callback) => disconnect: the panel was turned on
+    // lock    {active, onChanged(cb) => disconnect}: whether the lock screen is up, locked or not yet; or null
+    // isOff   () => the panel is off
     // later   (ms, callback) => cancel
     // log     (message) for the one line per reason
-    constructor({calls, sensor, speaker = null, screen, later = timeout, log = m => console.log(m)}) {
+    constructor({calls, sensor, speaker = null, screen, lock = null, isOff = () => false, later = timeout, log = m => console.log(m)}) {
         this._calls = calls;
         this._sensor = sensor;
         this._speaker = speaker;
         this._screen = screen;
+        this._lock = lock;
+        this._isOff = isOff;
         this._later = later;
         this._log = log;
         this._awayHandlers = new Set();
         this._ringing = [];         // what watchRinging() was given
         this._rang = false;         // it is ringing that the claim is for
         this._cancelEnd = null;     // it stopped ringing, and the claim is kept for a moment
+        this._beganOff = null;      // the screen was off as the ringing began, and nobody has unlocked since
         this._logged = new Set();
         this._claimed = false;
         this._pending = false;
@@ -508,6 +544,7 @@ export class Proximity {
         this._unwatch = [calls.onChanged(() => this._sync()), sensor.onChanged(() => this._sensorChanged()),
             sensor.onServiceChanged(present => this._serviceChanged(present)),
             speaker?.onChanged(() => this._apply()),
+            lock?.onChanged(() => this._lockChanged()),
             screen.onLit?.(() => {
                 if (this._dark)
                     screen.blank();
@@ -558,6 +595,7 @@ export class Proximity {
         this._cancelEnd?.();
         this._cancelEnd = null;
         this._rang = !this._calls.active;
+        this._beganOff ??= this._isOff();
         if (this._claimed)
             this._apply();          // whether the speaker counts may have changed
         if (this._claimed || this._pending)
@@ -586,8 +624,28 @@ export class Proximity {
             return;
         }
         this._claimed = true;
-        this._log(`Atoll: proximity: claimed for ${this._rang ? 'ringing' : 'a call'}, sensor ${this._sensor.near ? 'near' : 'far'}`);
+        this._log(`Atoll: proximity: claimed for ${this._rang ? 'ringing' : 'a call'}, sensor ${this._reading}`);
         this._apply();
+    }
+
+    // near, where that means something: at the ear, or in what may be a pocket
+    get _near() {
+        return this._sensor.near && (!this._rang || !!this._lock?.active || !!this._beganOff);
+    }
+
+    _lockChanged() {
+        if (!this._lock.active)
+            this._beganOff = false;
+        this._apply();
+    }
+
+    // for the log
+    get _reading() {
+        if (this._near)
+            return 'near';
+        if (this._sensor.near)
+            return 'near, which does not count unlocked while it rings';
+        return this._sensor.saysNear ? 'near, which does not count before it has read far once' : 'far';
     }
 
     // The power key: true when the press turned the dark screen on (and is taken), false when the screen was not dark
@@ -615,9 +673,8 @@ export class Proximity {
     _sensorChanged() {
         if (!this._claimed)
             return;
-        const near = this._sensor.near;
-        this._log(`Atoll: proximity: sensor ${near ? 'near' : 'far'}`);
-        if (!near)
+        this._log(`Atoll: proximity: sensor ${this._reading}`);
+        if (!this._sensor.near)
             this._woken = false;
         this._apply();
     }
@@ -627,7 +684,7 @@ export class Proximity {
         if (this._destroyed || (this._cancelEnd && !this._woken))
             return;
         const loud = !this._rang && this._speaker?.loud;
-        const dark = this._claimed && this._sensor.near && !loud && !this._woken;
+        const dark = this._claimed && this._near && !loud && !this._woken;
         if (dark === this._dark)
             return;
         this._dark = dark;
@@ -645,6 +702,7 @@ export class Proximity {
         this._cancelEnd?.();
         this._cancelEnd = null;
         this._rang = false;
+        this._beganOff = null;
         this._woken = false;
         if (this._claimed) {
             this._claimed = false;

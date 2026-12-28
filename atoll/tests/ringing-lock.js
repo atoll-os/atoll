@@ -11,14 +11,15 @@
 //   H  an alarm that rings while the screen gets locked: over the lock screen; unlocked: back among the other windows
 //   I  the screen off, not locked yet (the lock delay): the alarm locks it, shows and turns the screen on
 //   J  Calls quits during a call, then Clocks while it rings: the lock screen is back
+//   K  a player's long title, or two notifications of one app, on the lock screen: the taps reach the window
 // In B, G and J also the watchdog: its shorter limit is for a call, not for an alarm.
 import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
-    ACTIVE, INCOMING, NONE, ask, automation, behind, check, close, describe, find, lock, lockScreenBack, locked, open, over,
-    overlays, pokeEverywhere, setCall, shield, sleep, start, type, unlock, until,
+    ACTIVE, INCOMING, NONE, ask, automation, behind, check, checkWideLockScreen, close, describe, find, lock,
+    lockScreenBack, locked, open, over, overlays, pokeEverywhere, setCall, shield, sleep, start, type, unlock, until,
 } from './lock-window.js';
 
 const inFront = () => shield()._lockDialogGroup.translation_x === -360 && overlays().translation_x === 0;
@@ -136,6 +137,12 @@ async function cases() {
     check('H: unlocked again, it is back among the others', find('clocks', 'ringing') === ringing && behind(ringing) &&
         overlays().get_n_children() === 0);
     await close('clocks', 'ringing');
+
+    // K
+    await lock();
+    await checkWideLockScreen('K', () => open('clocks', 'ringing'), async () => (await ask('clocks', 'Counts')).ringing);
+    await close('clocks', 'ringing');
+    await unlock();
 
     // I
     shield().activate(false);

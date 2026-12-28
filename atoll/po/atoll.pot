@@ -16,29 +16,43 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: shell-atoll/bootloader.js:83
+#: shell-atoll/android.js:30
+msgid "Restart to Android…"
+msgstr ""
+
+#: shell-atoll/android.js:31
+msgid "Restart to Android"
+msgstr ""
+
+#: shell-atoll/android.js:32
+msgid ""
+"The phone restarts into the Android beside Atoll. A restart there leads back "
+"to Atoll. Unsaved work is lost."
+msgstr ""
+
+#: shell-atoll/bootloader.js:39
 msgid "Restart to Bootloader…"
 msgstr ""
 
-#: shell-atoll/bootloader.js:109
+#: shell-atoll/bootloader.js:40
 msgid "Restart to Bootloader"
 msgstr ""
 
-#: shell-atoll/bootloader.js:110
+#: shell-atoll/bootloader.js:41
 msgid ""
 "The phone restarts into its bootloader (fastboot mode), where it can be "
 "flashed from a computer. Unsaved work is lost."
 msgstr ""
 
-#: shell-atoll/bootloader.js:113 shell-atoll/sessionswitch.js:181
+#: shell-atoll/restartto.js:91 shell-atoll/sessionswitch.js:181
 msgid "Cancel"
 msgstr ""
 
-#: shell-atoll/bootloader.js:115
+#: shell-atoll/restartto.js:93
 msgid "Restart"
 msgstr ""
 
-#: shell-atoll/bootloader.js:137
+#: shell-atoll/restartto.js:115
 msgid "Could not restart"
 msgstr ""
 
@@ -427,4 +441,32 @@ msgstr ""
 
 #: shell-atoll/outputs.js
 msgid "Headset"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Emergency Alert"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Extreme Danger"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Severe Danger"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Safety Information"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Child Abduction"
+msgstr ""
+
+#: shell-atoll/cellbroadcast.js
+msgid "Test Alert"
+msgstr ""
+
+#: phone/org.freedesktop.cbd.desktop
+msgid "Emergency Alerts"
 msgstr ""
