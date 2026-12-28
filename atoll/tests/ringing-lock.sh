@@ -15,7 +15,9 @@ export CHASSIS=handset SHELL_MONITOR=360x780
 shell_setup
 cp "$here/lock-window.js" "$here/lock-window-client.js" "$t/"
 SHELL_TIMEOUT=${SHELL_TIMEOUT:-240}
-shell_run "$here/ringing-lock.js"
+# K is mended in +atoll26. WIDE_LOCK_SCREEN=1 checks it on an older package too (with G_RESOURCE_OVERLAYS, say)
+[ -n "${WIDE_LOCK_SCREEN:-}" ] || ! shell_before 51.2.mobile.8-0+atoll26 || WIDE_LOCK_SCREEN=0
+shell_run "$here/ringing-lock.js" "export WIDE_LOCK_SCREEN=${WIDE_LOCK_SCREEN:-1}"
 grep -q ': TEST SKIP' "$t/shell.log" && { echo "  skipped: this shell does not show the ringing window"; exit 77; }
 shell_report
 [ $FAILS -eq 0 ] && echo "all ok" || { grep 'lock-window-client' "$t/shell.log" | head -10 || true; echo "$FAILS failed"; }

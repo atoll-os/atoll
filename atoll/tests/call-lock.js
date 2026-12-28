@@ -13,14 +13,16 @@
 //   I  the screen off, not locked yet (the lock delay): the call locks it, shows and turns the screen on
 //   J  the emergency button: Calls' numbers, not its main window; the call to one of them shows
 //   K  unlocked with a call on: the window is back among the others, and the next lock starts clean
+//   L  a player's long title, or two notifications of one app, on the lock screen: the taps reach the call window
 import Clutter from 'gi://Clutter';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {
-    ACTIVE, DISCONNECTED, INCOMING, NONE, ask, automation, behind, check, close, describe, find, keys, lock, lockScreenBack, locked, now,
-    open, over, overlays, pokeEverywhere, setCall, shield, sleep, start, touch, type, unlock, until,
+    ACTIVE, DISCONNECTED, INCOMING, NONE, ask, automation, behind, check, checkWideLockScreen, close,
+    describe, find, keys, lock, lockScreenBack, locked, now, open, over, overlays, pokeEverywhere, setCall, shield,
+    sleep, start, touch, type, unlock, until,
 } from './lock-window.js';
 
 async function cases() {
@@ -129,6 +131,12 @@ async function cases() {
     await setCall(NONE);
     await lock();
     check('K: the next lock starts on the lock screen', lockScreenBack() && behind(call), describe());
+    await close('calls', 'call');
+
+    // L
+    await setCall(ACTIVE);
+    await checkWideLockScreen('L', () => open('calls', 'call'), async () => (await ask('calls', 'Counts')).call);
+    await setCall(NONE);
     await close('calls', 'call');
 
     // I
