@@ -1,7 +1,7 @@
 # GNOME's apps on a phone: what to fork, and in which order
 
 A decision basis, as of 2026-12-23. It replaces `adaptive-apps.md`. Contacts is the pilot and is worked on
-apart from this, so it is not judged here.
+apart from this, so it is not judged here. It is built in 51.0-1+b1+atoll7 (`atoll/contacts`).
 
 **Update 2026-12-24**: every app of the ranking is now built, as a fork or, for the viewers, as a patch. How they
 compare side by side, what they still do differently, and the rules for further work are in

@@ -58,6 +58,11 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
     in the row. Atoll runs on desktops too, and nobody looks for a swipe with a mouse. Bind the button to the narrow
     window, not to the build with Priel. The keyboard gets there as well: Menu key or Shift+F10 opens the row's menu
     (`Priel.ContextBin` does that).
+17. **Lists that scroll**: a row that gets another entry does no work that can wait. No menu before it opens, no question to the
+    system for each row (which app opens `sms:`), no picture read or decoded again, and none at its full size on the main
+    thread. A picture that arrives late must not show at the entry the row has by then. Contacts' menu was 84 % of what a row
+    cost; `tests/scroll-bench` in atoll-os/gnome-contacts measures an installed app, also on a phone. Priel's part is
+    [priel#62](https://github.com/atoll-os/priel/issues/62).
 
 Reasons: the thumb reaches the lower half; iOS and Android put main navigation at the bottom, and sheets, too. 44 px is
 iOS's size (Android's is 48), and fits GNOME's header bar of 46 px. GNOME's guidelines ask for undo rather than a question, and for
@@ -147,12 +152,12 @@ Next: rule 9 and the shared style for rule 2, both in Priel.
 
 ## Ready to build
 
-As of 2026-12-27, the round of packages after Atoll 0.1.39. Nothing waits on a branch any more:
+As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a branch any more:
 
 | App | Built from | Version |
 | --- | --- | --- |
 | Calls | `atoll-51` a98da21a | 51.1-1+b1+atoll13 |
-| Contacts | `atoll-51` 44a3e5ab | 51.0-1+b1+atoll6 |
+| Contacts | `atoll-51` a227ec33 | 51.0-1+b1+atoll7 |
 | Maps | `atoll-51` 3f8649f7 | 51.2-1+atoll5 |
 | Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
 | Clocks | `atoll-51` 1e65d6f2 | 51.0-1+atoll11 |
