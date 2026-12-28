@@ -1,8 +1,8 @@
 # libcamera 0.8.0-4+atoll3
 
-Debian's libcamera 0.8.0-4 and thirteen patches on top of it that make the OnePlus 6T's three Sony sensors (IMX371 front,
+Debian's libcamera 0.8.0-4 and fourteen patches on top of it that make the OnePlus 6T's three Sony sensors (IMX371 front,
 IMX376 and IMX519 rear) and the Xiaomi Mi 10T Pro's four (S5KHMX, OV13B10 and S5K5E9 rear, S5K3T2 front) work with the
-soft ISP. Against [+atoll1](../0.8.0-4+atoll1/) only the last two patches are new.
+soft ISP. Against [+atoll1](../0.8.0-4+atoll1/) only the last three patches are new.
 
 The 0.7.2-1 series ([+surya21+fajita14](../0.7.2-1+surya21+fajita14/)) is not carried over: 0.8 replaced the soft ISP's
 `src/ipa/simple` with a split between the soft ISP's own `src/ipa/softisp` algorithms and libipa's `src/ipa/libipa`
@@ -24,6 +24,7 @@ patches tune code that 0.8 no longer has. This series keeps what the 6T still ne
 | 0021 | Pascal Garber | the packed raw shader reads all 10 or 12 bits of each pixel, not only the high 8; ported to 0.8's new shader |
 | apollon-0001 | Pascal Garber, values from OmamobileApollo | helpers, properties and tuning files for the Mi 10T Pro's four sensors |
 | apollon-0002 | Pascal Garber, after VibeOS's | contrast autofocus, on for the Mi 10T Pro's main and macro camera |
+| apollon-0003 | Pascal Garber | pictures of another shape than the sensor come from its middle, not from a corner; the largest size is always offered |
 
 The patches, in the order `series` lists them:
 
@@ -40,6 +41,7 @@ The patches, in the order `series` lists them:
     fajita-0021-libcamera-shaders-Read-the-low-bits-of-packed-raw-pi.patch
     apollon-0001-ipa-softisp-Add-the-sensors-of-the-Xiaomi-Mi-10T-Pro.patch
     apollon-0002-ipa-softisp-Add-contrast-autofocus.patch
+    apollon-0003-libcamera-software_isp-Show-the-centre-and-the-whole-.patch
 
 They go after Debian's own `debian/patches/series`. The numbers are the ones the 0.7.2 series used, so the two folders
 can be read side by side; the numbers that are missing are the patches that were dropped.
@@ -238,6 +240,22 @@ dark the scan says that it found nothing. The macro lens moves too, back and for
 was not tried yet with something near.
 
 `softisp_tuning` (0020) loads these four files too.
+
+## The whole field
+
+`apollon-0003` changes the pictures of every phone with this library, the OnePlus 6T too. On the GPU path a picture
+of another shape than the sensor was cut from one corner of the frame. Measured with the Mi 10T Pro's front camera on
+2026-12-28, by finding the same points in two pictures: 1280x720 and 1920x1080 lay 12.5 % of the height off the
+middle, 1080x1080 12.5 % of the width. With the patch 1280x720 and 1080x1080 are 0.0 % off.
+
+Apps saw only common sizes, so the camera app's photos lost a part of the sensor too: 2560x2048 was the largest of
+3000x2256, 3840x2400 of 4200x3120, 5120x2880 of 5176x3880. The largest size is offered now. The Mi 10T Pro's four
+cameras run at it with 30 frames a second and no more CPU time than before. The 6T was not tried yet; its photos get
+larger, so look at its frame rate first.
+
+Not solved: for a small picture libcamera takes the smallest mode of the sensor that is large enough, and some modes
+show less. The OV13B10 has a 1364x768 mode that reads two thirds of the width (from its register table),
+and its driver does not tell. 1280x720 of the Mi 10T Pro's wide camera is therefore narrower than its 1920x1080.
 
 ## Base
 
