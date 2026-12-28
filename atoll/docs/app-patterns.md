@@ -60,8 +60,10 @@ They hold for a narrow window (a phone held upright). A wide window keeps GNOME'
     (`Priel.ContextBin` does that).
 17. **Lists that scroll**: a row that gets another entry does no work that can wait. No menu before it opens, no question to the
     system for each row (which app opens `sms:`), no picture read or decoded again, and none at its full size on the main
-    thread. A picture that arrives late must not show at the entry the row has by then. Contacts' menu was 84 % of what a row
-    cost; `tests/scroll-bench` in atoll-os/gnome-contacts measures an installed app, also on a phone. Priel's part is
+    thread. No search through all contacts for each row either: read their numbers once and look a number up. In Calls that search
+    parsed 150,050 numbers for 100 new rows and stopped the list for seconds (atoll-os/calls#27). A picture that arrives late must
+    not show at the entry the row has by then. Contacts' menu was 84 % of what a row cost; `tests/scroll-bench` in
+    atoll-os/gnome-contacts and atoll-os/calls measures an installed app, also on a phone. Priel's part is
     [priel#62](https://github.com/atoll-os/priel/issues/62).
 
 Reasons: the thumb reaches the lower half; iOS and Android put main navigation at the bottom, and sheets, too. 44 px is
@@ -156,7 +158,7 @@ As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a b
 
 | App | Built from | Version |
 | --- | --- | --- |
-| Calls | `atoll-51` a98da21a | 51.1-1+b1+atoll13 |
+| Calls | `atoll-51` 6caa7f6e | 51.1-1+b1+atoll14 |
 | Contacts | `atoll-51` 69fb47cc | 51.0-1+b1+atoll7 |
 | Maps | `atoll-51` 3f8649f7 | 51.2-1+atoll5 |
 | Calendar | `atoll-51` 8da06038 | 51.0-1+b1+atoll5 |
