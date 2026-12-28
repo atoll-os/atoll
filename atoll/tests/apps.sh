@@ -37,9 +37,6 @@ for r in settings software; do
 done
 dup=$(sed 's/#.*//' "$table" | awk '$1 != "hide" && NF {print $1}' | sort | uniq -d)
 [ -z "$dup" ] && ok "every role once" || fail "twice: $dup"
-for r in messaging; do
-	[ "$(rows later | awk -v r=$r '$1 == r' | wc -l)" = 1 ] && ok "$r stays VibeOS's (later)" || fail "$r is not a later row"
-done
 [ "$(rows switch | awk '$4 == "org.gnome.Epiphany.desktop"' | wc -l)" = 1 ] && ok "Epiphany is the browser" || fail "no browser row for Epiphany"
 rows switch | awk '$1 == "browser" {print $6}' | tr , '\n' | sort | tr '\n' ' ' | grep -qx 'text/html x-scheme-handler/http x-scheme-handler/https ' &&
 	ok "the browser is the default for text/html, http and https" || fail "the browser's default types"
@@ -70,6 +67,12 @@ nautilus files
 EOF
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(rows switch | awk '$1 == "maps" {print $4, $6}')" = "org.gnome.Maps.desktop x-scheme-handler/geo" ] && ok "GNOME Maps is the map, and opens geo: links" || fail "no maps row for GNOME Maps with geo:"
+[ "$(rows viewer | awk '$1 == "messaging" {print $4, $6}')" = "eu.jumplink.curlew.desktop x-scheme-handler/sms,x-scheme-handler/smsto" ] && ok "Curlew is the default for texts (sms: and smsto: links), and can be removed alone" || fail "no messaging row for Curlew with sms: and smsto:"
+# 0.4.0 is the first with SMS as a phone needs it. No fork of Atoll's, so not in the list above
+want=$(sed -nE 's/^(Recommends:)? +curlew \(>= ([^)]*)\),$/\2/p' "$ctl")
+dpkg --compare-versions "${want:-0}" ge 0.4.0-1 && ok "atoll-apps recommends curlew >= $want" || fail "atoll-apps recommends curlew ${want:-of any version}, not 0.4.0-1 or newer"
+img=$(awk '$1 == "pkg" && $2 == "curlew" { print $3 }' "$here/../image/archive-builds.atoll")
+dpkg --compare-versions "${img:-0}" ge "${want:-0.4.0-1}" && ok "the image has curlew $img" || fail "archive-builds.atoll has curlew at ${img:-no version}, atoll-apps recommends $want"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)
 for p in $(cat "$t/apps"); do
@@ -172,6 +175,13 @@ check "made again when GNOME's file changes" "grep -qx 'Name=Web 2' '$D/applicat
 entry Contacts gnome-contacts 'text/vcard;' > "$A/org.gnome.Contacts.desktop"
 run
 check "Contacts switched once installed, its default written" "[ -f '$D/applications/org.gnome.Contacts.desktop' ] && grep -qx 'text/vcard=org.gnome.Contacts.desktop;' '$L'"
+entry Messages vibeos-messaging 'x-scheme-handler/sms;x-scheme-handler/smsto;' > "$A/vibeos.Messaging.desktop"
+run
+check "without Curlew, sms: links have no default of Atoll's" "! grep -q 'scheme-handler/sms' '$L'"
+entry Curlew curlew 'x-scheme-handler/sms;x-scheme-handler/smsto;' > "$A/eu.jumplink.curlew.desktop"
+run
+check "with it, sms: and smsto: are Curlew's" "grep -qx 'x-scheme-handler/sms=eu.jumplink.curlew.desktop;' '$L' && grep -qx 'x-scheme-handler/smsto=eu.jumplink.curlew.desktop;' '$L'"
+check "and VibeOS's Messages, which has the older texts, stays shown" "[ ! -e '$D/applications/vibeos.Messaging.desktop' ]"
 rm "$A/org.gnome.Epiphany.desktop"
 run
 check "GNOME Web's copy and defaults go with it" "[ ! -e '$D/applications/org.gnome.Epiphany.desktop' ] && ! grep -q Epiphany '$L' '$c'"

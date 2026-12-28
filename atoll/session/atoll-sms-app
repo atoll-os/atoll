@@ -1,0 +1,47 @@
+#!/bin/sh
+# The app chosen for texts is the one that takes them off the modem. Which app that is, is the default app for sms:
+# links (GNOME Settings, Default Apps, "SMS"; freedesktop's mimeapps.list), as `gio mime` tells it. No standard says who
+# reads the modem: ModemManager hands every text to every client, and an app deletes it once it has it. So the apps
+# Atoll brings are told, each by the switch it has:
+#   VibeOS's Messages   its service, which asks for the choice itself when it starts (messaging-sms.conf)
+#   Curlew              its SMS setting: its daemon receives other messages too, and SMS is off after its installation
+# Any other app (Chatty) receives by its own means once it is chosen, and the two above stop.
+#
+# Run at the login and when the choice changes (atoll-sms-app.path). It acts once per choice, kept in
+# ~/.local/state/atoll/sms-app: SMS turned off in Curlew by hand stays off until another app is chosen.
+# Only on a phone (VibeOS's SMS service is there, or ModemManager has a modem).
+set -eu
+stamp=${XDG_STATE_HOME:-$HOME/.local/state}/atoll/sms-app
+chosen() { LC_ALL=C gio mime x-scheme-handler/sms | sed -n '1s/^Default application for .*: //p'; }
+
+[ "$(systemctl --user show -P LoadState vibeos-messaging-sms.service)" != not-found ] ||
+	mmcli -L 2> /dev/null | grep -q /Modem/ || exit 0
+app=$(chosen)
+[ -n "$app" ] || exit 0
+[ "$app" != "$(cat "$stamp" 2> /dev/null)" ] || exit 0
+
+# who may no longer read goes first
+if [ "$app" != vibeos.Messaging.desktop ]; then
+	systemctl --user stop vibeos-messaging-sms.service 2> /dev/null || true
+fi
+if [ "$app" = eu.jumplink.curlew.desktop ]; then
+	curlew backends enable sms > /dev/null
+	# whichever unit file is in force, the package's or one in ~/.config/systemd/user
+	systemctl --user enable curlew-daemon.service
+	systemctl --user restart curlew-daemon.service # it reads its settings only when it starts
+elif command -v curlew > /dev/null; then
+	curlew backends disable sms > /dev/null
+	systemctl --user try-restart curlew-daemon.service
+elif [ ! -e "$(systemctl --user show -P FragmentPath curlew-daemon.service)" ]; then
+	# removed with its unit while its daemon runs, which would go on reading until the logout
+	systemctl --user stop curlew-daemon.service 2> /dev/null || true
+fi
+if [ "$app" = vibeos.Messaging.desktop ]; then
+	# not waited for: at the login it is ordered after this
+	systemctl --user --no-block start vibeos-messaging-sms.service || true
+fi
+mkdir -p "${stamp%/*}"
+echo "$app" > "$stamp"
+echo "atoll-sms-app: $app is the app for texts"
+# chosen again meanwhile: the path unit does not look while this runs
+[ "$(chosen)" = "$app" ] || exec "$0"
