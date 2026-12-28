@@ -93,6 +93,9 @@ for p in gnome-sushi gnome-screenshot libreoffice-core libreoffice-writer; do
 	clean; pkg auto $p; check > "$t/out"
 	grep -q "FAIL: .*$p" "$t/out" && ok "an image with $p fails" || fail "an image with $p passes"
 done
+clean; pkg auto libwebkitgtk-6.0-4; check > "$t/out"
+grep -q 'FAIL: gir1.2-webkit-6.0 is not installed' "$t/out" && grep -q 'FAIL: gir1.2-javascriptcoregtk-6.0 is not installed' "$t/out" &&
+	ok "an image without the typelibs for signing in to a Wi-Fi fails" || fail "an image without WebKit's typelibs passes"
 
 echo "Files:"
 # the line of files/build.sh on Debian's control file; build.sh looks at the finished package too
