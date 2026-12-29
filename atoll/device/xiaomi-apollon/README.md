@@ -14,7 +14,7 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | Works | Found, not used yet | Off or not tried |
 | --- | --- | --- |
 | first start, the restart after it, two more; no service failed | touch: the driver loads its firmware, nobody noted a finger yet | charging: stays as the bootloader left it; the phone only reads that it is on the cable and charging |
-| the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem: network, mobile data and the connection for calls over LTE are there; no call was tried yet |
+| the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem (2026-12-29, one SIM of 1&1): calls both ways over LTE with the earpiece and the speaker, a text, mobile data over IPv4. Not tried: mute, a call to the sleeping phone, two SIMs, emergency calls |
 | both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth finds devices around it; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
 | all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them; a photo of the front one with Atoll's camera app | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
 | camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | proximity |
