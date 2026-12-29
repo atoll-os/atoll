@@ -22,6 +22,8 @@ system = 'linux'
 cpu_family = 'aarch64'
 cpu = 'aarch64'
 endian = 'little'
+[built-in options]
+c_std = 'gnu23'
 C
 
 # build NAME VERSION SHA256 URL LICENCE-FILE
@@ -31,9 +33,9 @@ build() {
 	mkdir "$W/$1"
 	tar xzf "$W/$1.tgz" -C "$W/$1" --strip-components=1
 	while read -r p; do patch -d "$W/$1" -p1 -s < "$PATCHES/$1/$2/$p"; done < "$PATCHES/$1/$2/series"
-	meson setup "$W/$1/b" "$W/$1" --cross-file "$W/cross" --prefix /usr --buildtype release --strip >/dev/null
-	ninja -C "$W/$1/b" >/dev/null
-	DESTDIR="$W/stage" meson install -C "$W/$1/b" >/dev/null
+	# quiet unless it fails: meson and ninja write their errors to standard output
+	{ meson setup "$W/$1/b" "$W/$1" --cross-file "$W/cross" --prefix /usr --buildtype release --strip &&
+		ninja -C "$W/$1/b" && DESTDIR="$W/stage" meson install -C "$W/$1/b"; } > "$W/log" 2>&1 || { cat "$W/log"; exit 1; }
 	cp "$W/stage/usr/bin/$1" "$OUT/$1"
 	cp "$W/$1/$5" "$OUT/COPYING.$1"
 	echo "$1 $2 with patches/$1/$2" >> "$OUT/SOURCE"
