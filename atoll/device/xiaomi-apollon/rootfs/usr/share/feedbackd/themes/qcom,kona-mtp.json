@@ -1,0 +1,60 @@
+{
+  "name": "qcom,kona-mtp",
+  "parent-name": "default",
+  "profiles": [
+    {
+      "name": "silent",
+      "feedbacks": [
+        {
+          "event-name": "battery-caution",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 20
+        },
+        {
+          "event-name": "phone-missed-call",
+          "type": "Led",
+          "color": "white",
+          "frequency": 1500,
+          "max-brightness": 40
+        },
+        {
+          "event-name": "message-missed-email",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 40
+        },
+        {
+          "event-name": "message-missed-instant",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 40
+        },
+        {
+          "event-name": "message-missed-sms",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 40
+        },
+        {
+          "event-name": "message-missed-notification",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 40
+        },
+        {
+          "event-name": "notification-missed-generic",
+          "type": "Led",
+          "color": "white",
+          "frequency": 500,
+          "max-brightness": 40
+        }
+      ]
+    }
+  ]
+}

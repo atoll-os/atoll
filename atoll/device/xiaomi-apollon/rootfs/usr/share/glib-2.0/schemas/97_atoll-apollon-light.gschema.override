@@ -1,0 +1,3 @@
+# the white light beside the earpiece; feedbackd's theme for this board says how it blinks
+[org.gnome.shell.extensions.atoll]
+notification-light=true

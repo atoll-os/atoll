@@ -1,0 +1,2 @@
+# feedbackd takes every white LED for a notification light (90-feedbackd.rules). The camera's flash is none.
+SUBSYSTEM=="leds", KERNEL=="white:flash", ENV{FEEDBACKD_TYPE}=""
