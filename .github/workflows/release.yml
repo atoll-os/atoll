@@ -21,6 +21,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
+          sh .github/ci/perl-openssl.sh
           apt-get install -y -qq --no-install-recommends build-essential lintian flatpak dpkg-dev ca-certificates curl gh
           apt-get build-dep -y -qq --no-install-recommends ./atoll
       - name: The tag is the changelog's version
