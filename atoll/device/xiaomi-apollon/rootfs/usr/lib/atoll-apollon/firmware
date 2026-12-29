@@ -6,7 +6,8 @@ After omamobile-apollo-firmware of Imdabossou/OmamobileApollo (MIT), which deriv
 
   modem (vfat)       audio DSP, sensor DSP, video codec
   bluetooth (vfat)   QCA6390 Bluetooth
-  vendor (in super)  GPU zap shader, speaker amplifiers, configuration of the sensors
+  vendor (in super)  GPU zap shader, speaker amplifiers, the wide camera's stabiliser, configuration of the
+                     sensors
   boot or recovery   touch firmware, which is inside the kernel of Xiaomi and of LineageOS
   persist (ext4)     what the factory measured: speakers, sensors. Read with debugfs, never mounted
 
@@ -20,7 +21,7 @@ its firmware; not when vibeos-device-setup is about to run, which ends with a re
 """
 import argparse, glob, hashlib, os, shutil, stat, struct, subprocess, sys, tempfile, time, zlib
 
-VERSION = "1"
+VERSION = "2"
 FW = "/usr/lib/firmware/updates"
 BOARD = FW + "/qcom/sm8250/xiaomi/apollo"
 STATE = "/var/lib/atoll-apollon"
@@ -172,6 +173,12 @@ def from_vendor():
                 install(fw + src, os.path.join(FW, "cirrus", dst))
             for p in glob.glob(fw + "*_delta.txt"):
                 install(p, os.path.join(STATE, "cirrus", os.path.basename(p)))
+            # the stabiliser's program and its coefficients; the camera works without them
+            for n in ("apollo_ois.prog", "apollo_ois.coeff"):
+                if os.path.exists(fw + n):
+                    install(fw + n, os.path.join(FW, n))
+                else:
+                    log("no", n, "in vendor: the wide camera is not stabilised")
             sns = m + "/etc/sensors/"
             for p in need(glob.glob(sns + "config/*.json"), "sensor configuration in vendor"):
                 install(p, os.path.join(STATE, "sensors/sensors/config", os.path.basename(p)))
