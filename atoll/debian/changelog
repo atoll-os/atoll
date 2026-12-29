@@ -8,6 +8,10 @@ atoll (0.1.43) unstable; urgency=medium
     and vibration, and on the lock screen. They come from GNOME Shell's own
     calendar server, not from VibeOS Calendar's. Needs atoll-mobile-shell
     +atoll27; with an older shell VibeOS's service rings as before.
+  * A phone with a notch or a camera hole: the clock, the status icons, the
+    windows and the notifications keep off it (atoll-mobile-shell +atoll27).
+  * A notification lights the lock screen also when its app has an older one
+    from before the lock, as a second message (atoll-mobile-shell +atoll27).
   * With an equalizer of the phone's own on the loudspeaker (Xiaomi Mi 10T
     Pro) an alarm is as loud as it should be. With the loudspeaker muted, the
     sound services no longer keep the processor busy with the screen off.
