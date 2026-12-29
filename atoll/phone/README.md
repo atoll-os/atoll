@@ -60,6 +60,7 @@ is that sink's, and the loudspeaker under it is at 100 %, so the ringtone and th
 - The loudspeaker is at 100 % only while a shell that knows this runs, it is the output, no call is on, and nothing plays
   on it but through the sinks. Media has its volume before that, and the loudspeaker has its own again before anything
   plays on it directly. `media-volume.lua` says how.
+  A phone's own equalizer before the loudspeaker (a smart filter of WirePlumber) is part of the loudspeaker.
 - Headphones, a car and other outputs are as before: media plays on them directly, each with the volume it had.
 - In a call the loudspeaker and the earpiece have the volumes WirePlumber keeps for them, and the keys change those.
 - WirePlumber never stores the 100 %. Without the package, or with the rule switched off, the loudspeaker has the volume
