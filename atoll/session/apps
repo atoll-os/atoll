@@ -63,7 +63,8 @@ maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.d
 # Texts: Curlew is only the default. The app chosen for sms: links (GNOME Settings, "SMS") opens them and takes the
 # texts off the modem (atoll-sms-app, messaging-sms.conf); Contacts and Calls open sms: links and know no app. Curlew
 # does SMS through ModemManager, no MMS and no texts to a group yet: a picture message stays on the modem unseen. It does
-# not read what VibeOS's Messages has stored, so older texts stay there.
+# not read what VibeOS's Messages has stored, so older texts stay there. Atoll's image has no Messages any more
+# (image/replaced.atoll); a phone that has it keeps it, shown next to Curlew.
 messaging  viewer  curlew            eu.jumplink.curlew.desktop    vibeos.Messaging.desktop   x-scheme-handler/sms,x-scheme-handler/smsto
 # The viewers: what opens a file tapped in Files. The types are the names GLib gives real files (a .heic is image/heif, a
 # .wav audio/vnd.wave), and only those that need a line: for pictures, PDFs and text Debian's own list

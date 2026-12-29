@@ -252,7 +252,8 @@ Mail matters more than all three. It is left out of the order because Curlew doe
 
 Atoll's default for texts is Curlew ([#135](https://github.com/atoll-os/atoll/issues/135)); `atoll-apps` recommends it, so
 it can be removed alone. It does **not** do MMS or texts to a group: a picture message stays on the modem and nothing
-says so. Older texts stay in VibeOS's Messages, which stays shown.
+says so. Older texts stay in VibeOS's Messages, which stays shown on a phone that has it; new images come without it.
+Removing `vibeos-messaging` leaves its texts in `~/.local/share/vibeos-messaging`.
 
 Which app it is, is freedesktop's default app for `x-scheme-handler/sms` (`mimeapps.list`), chosen in Settings under
 Default Apps, "SMS", or with `gio mime x-scheme-handler/sms APP.desktop`. Contacts and Phone open `sms:` links and know
