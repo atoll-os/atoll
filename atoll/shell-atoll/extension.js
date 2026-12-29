@@ -51,6 +51,7 @@ import {ScreenshotChordKeys} from './screenshotchordkeys.js';
 import {SessionSwitch} from './sessionswitch.js';
 import {Charger, MediaPlayers, StayAwake, pluggedSettings} from './stayawake.js';
 import {StayAwakeToggle, blankPanel, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
+import {MissedLight, feedbackdLight} from './missedlight.js';
 import {DisplayPanel, PowerKeyWake} from './powerkey.js';
 import {PrivacySwitches} from './privacy.js';
 import {PrivacyIndicator} from './privacyindicator.js';
@@ -63,6 +64,13 @@ import {WakeScreen, wakeForUser, wakeLocked} from './wakescreen.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
+// @callback at the next touch or key; returns what cancels it
+function onceUsed(callback) {
+    const monitor = global.backend.get_core_idle_monitor();
+    const id = monitor.add_user_active_watch(callback);
+    return () => monitor.remove_watch(id);
+}
+
 // The parts, in the order they start: [name, make]. make(extension) returns the running part (anything with destroy()).
 // A part that does not start is logged and left out; the others run.
 //
@@ -71,7 +79,7 @@ import {resetStackLeftovers} from './workspaces.js';
 // keyboard's words (wordsuggestions) and its letters above the finger (keypreview), the restarts to
 // Android and to the bootloader, the session switch,
 // the first PIN, the torch, the screen at the ear (proximity), the screenshot chord, the volume keys for
-// an app (volumekeys) and the screen while it rings (ringscreen). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
+// an app (volumekeys), the notification light (missedlight) and the screen while it rings (ringscreen). The other parts (the on-screen keyboard's focus, the keys' haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known here.
 //
 // Left out of VibeOS's, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -407,13 +415,26 @@ const PARTS = [
             blank: blankPanel,
             atEar: () => !!part('proximity')?.dark,
             byKey: () => !!part('powerkey')?.asking,
-            onceUsed: callback => {
-                const monitor = global.backend.get_core_idle_monitor();
-                const id = monitor.add_user_active_watch(callback);
-                return () => monitor.remove_watch(id);
-            },
+            onceUsed,
         });
     }],
+    // Atoll's own: the notification light while the screen is off and a notification waits, where the phone's package has
+    // the key on (missedlight.js)
+    ['missedlight', extension => {
+        if (!Main.screenShield)
+            return {destroy() {}};
+        return new MissedLight({
+            shield: Main.screenShield,
+            tray: Main.messageTray,
+            low: MessageTray.Urgency.LOW,
+            panel: new DisplayPanel(),
+            settings: extension.getSettings(),
+            notifications: new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}),
+            atEar: () => !!extension._parts[extension._running.indexOf('proximity')]?.dark,
+            onceUsed,
+            blink: feedbackdLight(Gio.DBus.session, GLib),
+        });
+    }, {phoneOnly: true}],
     // Atoll's own: Android's screenshot chord, volume down and power within 150 ms, one screenshot as GNOME's Print key
     // takes it (screenshotchord.js; VibeOS's chord.js is tied to its flash and keys.js). Its filter goes before the
     // power key's handlers, so a chord's power press reaches none of them

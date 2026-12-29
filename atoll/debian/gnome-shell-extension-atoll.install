@@ -8,6 +8,7 @@ shell-atoll/keyhaptics.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/keypreview.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/cellbroadcast.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/framelog.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/missedlight.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mipmaps.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/mixer.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/chargesound.js usr/share/gnome-shell/extensions/shell@atoll

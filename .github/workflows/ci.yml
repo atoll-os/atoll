@@ -71,6 +71,8 @@ jobs:
         run: sh atoll/tests/powerkey.sh
       - name: wakescreen.sh (shell@atoll lights the lock screen for a notification, with stand-ins for the panel and gsd-power)
         run: sh atoll/tests/wakescreen.sh
+      - name: missedlight.sh (shell@atoll's notification light, with stand-ins for the panel and feedbackd)
+        run: sh atoll/tests/missedlight.sh
       - name: ringscreen.sh (shell@atoll keeps the screen on while the phone rings, with the same stand-ins)
         run: sh atoll/tests/ringscreen.sh
       - name: screenshotchord.sh (shell@atoll's screenshot chord and accelerator filters, with stand-ins)

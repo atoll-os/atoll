@@ -26,6 +26,11 @@
       <summary>Charging sounds</summary>
       <description>Play the sound theme's sounds when the charger is connected or disconnected.</description>
     </key>
+    <key name="notification-light" type="b">
+      <default>false</default>
+      <summary>Notification light</summary>
+      <description>Blink the phone's notification light while the screen is off and a notification waits. Not in Do Not Disturb. The package of a phone that has such a light turns this on.</description>
+    </key>
     <key name="lock-sounds" type="b">
       <default>false</default>
       <summary>Lock sounds</summary>
