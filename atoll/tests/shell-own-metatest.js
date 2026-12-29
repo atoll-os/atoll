@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: The Atoll authors
 // SPDX-License-Identifier: MIT
 // shell-own.sh's stand-in for MetaTest's TestMonitor. The shell has one virtual monitor from the start, and that is the
-// one a test gets; for the same size on its side it is turned. As with mutter's own, the stage has the new size when
-// new() returns.
+// one a test gets; for the same size on its side it is turned, and for one more of the size it has, turned upside down:
+// a test may wait for monitors-changed. As with mutter's own, the stage has the new size when new() returns.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -34,12 +34,17 @@ function turn(transform, width, height) {
         throw new Error(`The screen did not turn to ${width}x${height}, it is ${global.stage.width}x${global.stage.height}`);
 }
 
+let transform = null;       // null: the shell's own monitor, not given to the test yet
+
 export const TestMonitor = {
     new(_context, width, height) {
         if (!(width === WIDTH && height === HEIGHT) && !(width === HEIGHT && height === WIDTH))
             throw new Error(`A monitor of ${width}x${height}, but the shell has one of ${WIDTH}x${HEIGHT}`);
-        if (width !== global.stage.width || height !== global.stage.height)
-            turn(width === WIDTH ? 'normal' : '90', width, height);
+        const [upright, reversed] = width === WIDTH ? ['normal', '180'] : ['90', '270'];
+        const first = transform === null && width === global.stage.width && height === global.stage.height;
+        transform = transform === upright ? reversed : upright;
+        if (!first)
+            turn(transform, width, height);
         return {destroy() {}};
     },
 };

@@ -53,7 +53,7 @@ for test; do
 			GNOME_SHELL_SESSION_MODE=user DBUS_SYSTEM_BUS_ADDRESS="unix:path=$t/system_bus" \
 			LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=1
 		timeout -k 10 "${SHELL_TIMEOUT:-300}" dbus-run-session -- python3 "$d/bin/tool" --headless "$d/$name.js"
-	) > "$d/log" 2>&1; then
+	) > "$d/log" 2>&1 && ! grep -q 'Assertion failed' "$d/log"; then	# console.assert() only logs
 		echo "  ok: $name ($size)"
 	else
 		echo "  FAIL: $name ($size)"; tail -n 60 "$d/log"; FAILS=$((FAILS + 1))
