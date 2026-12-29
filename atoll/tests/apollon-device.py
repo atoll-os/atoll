@@ -3,7 +3,7 @@
 (a super with a vendor in two extents, a boot image with a touch firmware in its packed kernel) and refuses damaged
 ones; the power menu hears of an Android only when the recovery partition holds one; every program, unit and link the settings name is in the folder; the boot image has the footer the bootloader
 wants in the recovery partition."""
-import contextlib, gzip, hashlib, importlib.machinery, importlib.util, io, os, re, shutil, struct, subprocess, sys, tempfile, unittest
+import contextlib, gzip, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, struct, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True
 D = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../device/xiaomi-apollon/rootfs')
@@ -258,6 +258,38 @@ class Settings(unittest.TestCase):
             if f.startswith(units) or '/udev/' in f:
                 for u in re.findall(r'\b(?:atoll-apollon|apollo)-[a-z-]+@?(?=(?:%k)?\.(?:service|timer|path))', text(f)):
                     self.assertTrue([n for n in os.listdir(units) if n.startswith(u + '.')], '%s in %s' % (u, f))
+
+    def test_the_mixer_state_loses_only_the_amplifiers_insides(self):
+        one = "\tcontrol.%d {\n\t\tiface MIXER\n\t\tname '%s'\n\t\tvalue 1\n\t}\n"
+        names = ['SPK Digital PCM Volume', 'SPK DSP1 Protection cd CAL_R', 'RCV DSP1 Preload Switch',
+                 'RCV DSP1 Protection 400a4 HALO_STATE', 'ADC1 Volume']
+        state = lambda ns: 'state.X10T {\n%s}\n' % ''.join(one % (i, n) for i, n in enumerate(names) if n in ns)
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, 'asound.state')
+            for given, want in ((state(names), state([n for n in names if 'Protection' not in n])),
+                                (state(names[:1]), state(names[:1])),
+                                (state(names)[:-6], state(names)[:-6])):  # cut off: left alone
+                with open(f, 'w') as o:
+                    o.write(given)
+                subprocess.run(['sh', D + '/usr/lib/atoll-apollon/apollo-alsa-state', f])
+                self.assertEqual(text(f), want)
+                self.assertEqual(os.listdir(d), ['asound.state'])
+
+    def test_pipewire_waits_for_the_amplifiers(self):
+        flag = '/run/atoll-apollon/speakers-done'
+        self.assertIn(flag, text(D + '/usr/lib/systemd/system/atoll-apollon-speakers.service'))
+        wait = D + '/usr/lib/atoll-apollon/apollo-sound-wait'
+        self.assertIn(flag, text(wait))
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['sh', wait, d], check=True, timeout=5)                    # there
+            subprocess.run(['sh', wait, d + '/no', '2'], check=True, timeout=5)       # never comes: starts all the same
+
+    def test_the_cameras_flash_is_no_notification_light(self):
+        self.assertIn('KERNEL=="white:flash", ENV{FEEDBACKD_TYPE}=""',
+                      text(D + '/usr/lib/udev/rules.d/91-atoll-apollon-light.rules'))
+        theme = json.loads(text(D + '/usr/share/feedbackd/themes/qcom,kona-mtp.json'))
+        lights = {f['event-name']: f for p in theme['profiles'] for f in p['feedbacks']}
+        self.assertEqual(lights['message-missed-notification']['color'], 'white')
 
     def test_shared_folders_move_nothing_over_another(self):
         with tempfile.TemporaryDirectory() as t:

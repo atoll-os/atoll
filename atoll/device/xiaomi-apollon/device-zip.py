@@ -43,8 +43,7 @@ HEADER = dict(header_version=2, page_size=4096, kernel_addr=0x8000, ramdisk_addr
               tags_addr=0x100, dtb_addr=0x1f00000)
 OS_VERSION = 11 << 25 | (2023 - 2000) << 4 | 6
 BOOT_PARTITION = 128 << 20
-CMDLINE = ('console=tty0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=10 loglevel=4 '
-           'fw_devlink.sync_state=timeout')
+CMDLINE = 'console=tty0 panic=10 loglevel=4 fw_devlink.sync_state=timeout'
 DEBS = ['hexagonrpcd', 'libhexagonrpc0.4', 'qrtr-tools', 'libqrtr1']
 HEXAGONRPC = ['hexagonrpcd', 'libhexagonrpc.so.0.5']
 FIRMWARE = {

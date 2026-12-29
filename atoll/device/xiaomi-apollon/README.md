@@ -18,7 +18,14 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth finds devices around it; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
 | all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them; a photo of the front one with Atoll's camera app | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
 | camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | proximity |
+| the notification light, for a notification that comes while the screen is off (2026-12-29) | the main camera's stabiliser: its program loads, no picture compared | |
 | accelerometer, light sensor, compass, 21 seconds after the start, 3 after their service | | |
+
+**Sleep:** 6 hours 20 minutes without the cable took about 410 mAh, 1.3 % an hour (2026-12-28, kernel `apollon-7.2.0-4`).
+The chip never reached its deepest state: `aosd`, `cxsd` and `ddr` in `/sys/kernel/debug/qcom_stats` stay at 0. With
+`apollon-7.2.0-5` they do so too, but the audio DSP now sleeps while nothing plays. Three starts of 2026-12-29, one sleep of 40
+seconds each, made no difference: with the clocks the bootloader left on, without them, and without its power domains and
+regulators too. The phone runs well without all of these, so the command line no longer keeps them.
 
 With the kernel `apollon-7.2.0-3` libcamera also gives all four cameras' full size at about 30 frames a second: 3000x2256,
 5176x3880 (front), 2584x1944 and 4200x3120. Atoll's camera app takes photos of 5120x2880 (front), 2560x2048
@@ -79,7 +86,7 @@ tree the compatible `qcom,kona-mtp` and no other of the phone's; from `recovery`
 
 The zip holds none of Xiaomi's. At the first start `usr/lib/atoll-apollon/firmware` copies it from the phone's own
 Android partitions and opens all of them read-only: DSPs and video codec, Bluetooth, GPU zap shader, speaker amplifiers,
-touch controller, and the calibration of speakers and sensors. The touch firmware is inside the kernel of Android's boot
+touch controller, the main camera's stabiliser, and the calibration of speakers and sensors. The touch firmware is inside the kernel of Android's boot
 and recovery; MIUI 14 and LineageOS 24 have the same one. GPU and WLAN firmware comes from Debian's packages of
 linux-firmware.
 
