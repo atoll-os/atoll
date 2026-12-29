@@ -16,7 +16,7 @@
 #   - no WebKitGTK or mutter of VibeOS's (+neoN, +gpN): Debian's, which get the security fixes
 #   - none of the packages of left-out.atoll (VibeOS's Vibe, Navi and Software), GNOME Maps installed
 #   - none of the packages of debian-out.atoll (gnome-sushi, gnome-screenshot) and nothing of LibreOffice
-#   - none of VibeOS's replaced apps (replaced.atoll); its Calendar (the reminders) and Messaging are there
+#   - none of VibeOS's replaced apps (replaced.atoll); its Calendar (the reminders) is there
 #   - Plymouth's theme atoll chosen, /etc/os-release saying ID=atoll
 #   - /var/lib/atoll/screen-lock/user says "first" (root's, 0644): the owner has no PIN of their own yet, so the
 #     session asks for one before its lock screen takes the password the image carries
@@ -85,7 +85,7 @@ if [ -z "$lo" ]; then ok "nothing of LibreOffice is in the image"; else fail "Li
 for p in $(sed 's/#.*//' "$here/replaced.atoll"); do
 	case "$(status "$p")" in ""|un*|rc*) ok "$p is not in the image" ;; *) fail "$p is in the image (replaced.atoll)" ;; esac
 done
-for p in vibeos-calendar vibeos-messaging; do
+for p in vibeos-calendar; do
 	if [ "$(status "$p")" = "ii " ]; then ok "$p is there"; else fail "$p is missing"; fi
 done
 if [ "$(status vibeos-mobile-shell)" = "ii " ]; then fail "vibeos-mobile-shell is still installed"; else ok "vibeos-mobile-shell is not installed"; fi

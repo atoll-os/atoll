@@ -9,12 +9,14 @@
 #
 # Run at the login and when the choice changes (atoll-sms-app.path). It acts once per choice, kept in
 # ~/.local/state/atoll/sms-app: SMS turned off in Curlew by hand stays off until another app is chosen.
-# Only on a phone (VibeOS's SMS service is there, or ModemManager has a modem).
+# Only on a phone: VibeOS's SMS service is there, the device says it is a phone, or ModemManager has a modem. The
+# modem alone would not do: it can come up after the login, and nothing starts this again then.
 set -eu
 stamp=${XDG_STATE_HOME:-$HOME/.local/state}/atoll/sms-app
 chosen() { LC_ALL=C gio mime x-scheme-handler/sms | sed -n '1s/^Default application for .*: //p'; }
 
 [ "$(systemctl --user show -P LoadState vibeos-messaging-sms.service)" != not-found ] ||
+	[ "$(hostnamectl chassis 2> /dev/null)" = handset ] ||
 	mmcli -L 2> /dev/null | grep -q /Modem/ || exit 0
 app=$(chosen)
 [ -n "$app" ] || exit 0

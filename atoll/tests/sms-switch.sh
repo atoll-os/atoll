@@ -2,7 +2,7 @@
 # The app chosen for texts (the default for sms: links) is the one that reads the modem: VibeOS's SMS service runs only
 # while VibeOS's Messages is chosen, and atoll-sms-app turns Curlew's SMS on or off with the choice, also when a third
 # app is chosen or an app is removed. The choice is GLib's own (gio, with made-up desktop files, the session's defaults
-# as atoll-hide-replaced-apps makes them, and mimeapps.list); systemctl, mmcli and curlew are stubs. Not checked: a
+# as atoll-hide-replaced-apps makes them, and mimeapps.list); systemctl, hostnamectl, mmcli and curlew are stubs. Not checked: a
 # modem, a real daemon, that the path unit fires.
 #
 # sms-switch.sh [DIR|PKG.deb]  the files in DIR (session/ next to tests/ by default), or as the .deb installs them
@@ -69,6 +69,10 @@ cat > "$B/mmcli" <<'E'
 #!/bin/sh
 [ ! -e "$S/modem" ] || echo '    /org/freedesktop/ModemManager1/Modem/0 [made up]'
 E
+cat > "$B/hostnamectl" <<'E'
+#!/bin/sh
+cat "$S/chassis"
+E
 cat > "$B/curlew.real" <<'E'
 #!/bin/sh
 echo "curlew $*" >> "$S/log"
@@ -93,7 +97,7 @@ export HOME=$t/home XDG_CURRENT_DESKTOP=GNOME XDG_CONFIG_DIRS=$t/atoll/xdg:$t/et
 # only these and the stubs for what is tested: an app installed on this computer is not seen, and never run
 for x in sh gio sed grep cat mkdir; do ln -s "$(command -v $x)" "$B/$x"; done
 stamp=$HOME/.local/state/atoll/sms-app
-fresh() { rm -rf "$S" "$HOME"; mkdir -p "$S" "$HOME/.config" "$HOME/.local/share"; : > "$S/log"; echo loaded > "$S/load"; echo /nonexistent/curlew-daemon.service > "$S/fragment"; apps "$@"; }
+fresh() { rm -rf "$S" "$HOME"; mkdir -p "$S" "$HOME/.config" "$HOME/.local/share"; : > "$S/log"; echo loaded > "$S/load"; echo desktop > "$S/chassis"; echo /nonexistent/curlew-daemon.service > "$S/fragment"; apps "$@"; }
 choose() { PATH=$B gio mime x-scheme-handler/sms "$1.desktop" > /dev/null; }
 cond=$(sed -n "s/^ExecCondition=\/bin\/sh -c '\(.*\)'$/\1/p" "$dropin")
 check "the drop-in has an ExecCondition" "[ -n \"\$cond\" ]"
@@ -140,7 +144,9 @@ fresh curlew; echo not-found > "$S/load"
 acts; did "a computer without a modem: nothing" ""
 check "and it is not taken as done" "[ ! -e '$stamp' ]"
 : > "$S/modem"
-acts; did "a phone without VibeOS's Messages: Curlew's SMS on" "$TO_CURLEW"
+acts; did "a computer with a modem, without VibeOS's Messages: Curlew's SMS on" "$TO_CURLEW"
+fresh curlew; echo not-found > "$S/load"; echo handset > "$S/chassis"
+acts; did "a phone without VibeOS's Messages whose modem is not up yet: Curlew's SMS on" "$TO_CURLEW"
 fresh vibeos curlew; : > "$S/broken"
 acts; check "Curlew's daemon cannot start: a failure, tried again at the next login" "[ $r != 0 ] && [ ! -e '$stamp' ]"
 [ $FAILS = 0 ] || { echo "$FAILS failed"; exit 1; }
