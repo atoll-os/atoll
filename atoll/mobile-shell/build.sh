@@ -16,7 +16,7 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_COMMIT=142436cc7c7eac945872d6bbdc40fd05dcf345a7
+SHELL_COMMIT=73958d5d8611f4f38719ba7833b5e9124fc698d7
 SHELL_REF=$SHELL_COMMIT
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
@@ -24,7 +24,10 @@ CHANGES="  * Reminders of calendar events ring on time also when the phone sleep
     vibeos.Wakeup, and its timer follows the wall clock. A new time zone counts at once, a reminder that is a sound is
     shown, and the texts are in the phone's language (patches/gnome-shell 0001).
   * The login page of a Wi-Fi network no longer depends on chance: the package brings WebKit for it, and ModemManager's
-    and gmobile's libraries (gir1.2-webkit-6.0, gir1.2-modemmanager-1.0, gir1.2-gm-0)."
+    and gmobile's libraries (gir1.2-webkit-6.0, gir1.2-modemmanager-1.0, gir1.2-gm-0).
+  * On a phone with a notch or a camera hole the clock, the status icons, the windows and the notifications keep off it.
+    Icons without room beside a notch move closer together, then before it; the battery, the network and what says that
+    somebody listens, watches or follows always stay in sight (#58)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
