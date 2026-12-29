@@ -22,6 +22,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
+          sh .github/ci/perl-openssl.sh
           apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps e2fsprogs gpg-agent \
             build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
@@ -389,6 +390,7 @@ jobs:
           image) pkgs="build-essential dpkg-dev devscripts quilt patch gdisk systemd xz-utils zstd curl python3" ;;
           po) pkgs="gettext python3" ;;
           esac
+          [ ${{ matrix.group }} != image ] || sh .github/ci/perl-openssl.sh
           apt-get install -y -qq --no-install-recommends ca-certificates $pkgs
       - name: Run
         run: sh .github/ci/headless-tests.sh ${{ matrix.group }}
