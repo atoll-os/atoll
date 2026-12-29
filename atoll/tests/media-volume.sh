@@ -11,12 +11,14 @@
 #  5 media muted, and the ringtone and the alarm still heard
 #  6 the mobile network's highest warnings: at 100 % on the loudspeaker whatever is set, at 40 % or more on headphones,
 #    whose own volume is back afterwards, unless somebody changed it meanwhile; a call's volume stays
+#  7 a filter of the phone's own before its loudspeaker (an equalizer); a stream that stays on the loudspeaker, with that
+#    muted: WirePlumber comes to rest
 #  and that a loudspeaker of no built-in card stays as it was. Not here: a phone's sound card, a real call.
 #
 # The parts run side by side, each with a PipeWire of its own.
 #
 # media-volume.sh PHONE.deb [beside] [PART]   beside: VibeOS's WirePlumber files are installed too ("" : not);
-#                                             PART: first, calls, outputs, warning or back alone
+#                                             PART: first, calls, outputs, warning, back or filter alone
 set -u
 for b in fbcli pipewire pipewire-pulse wireplumber pw-cli pw-cat pw-dump pw-link pw-metadata pactl python3 cc dbus-run-session; do
 	command -v "$b" > /dev/null || { echo "media-volume.sh: no $b here" >&2; exit 2; }
@@ -24,12 +26,12 @@ done
 if [ -z "${3:-}" ]; then
 	out=$(mktemp -d)
 	trap 'rm -rf "${out:?}"' EXIT
-	for part in first calls outputs warning back; do
+	for part in first calls outputs warning back filter; do
 		MEDIA_VOLUME_BUS=1 dbus-run-session -- sh "$0" "$1" "${2:-}" $part > "$out/$part" 2>&1 &
 		eval "part_$part=$!"
 	done
 	failed=
-	for part in first calls outputs warning back; do
+	for part in first calls outputs warning back filter; do
 		eval "wait \$part_$part" || failed="$failed $part"
 		cat "$out/$part"
 	done
@@ -233,6 +235,12 @@ shell_on() {
 	exec 6> "$t/shell"
 }
 shell_off() { kill "$shell"; wait "$shell" 2> /dev/null; exec 6>&-; }
+# how often a sink changes in two seconds: WirePlumber that answers itself does it hundreds of times
+rests() { # WHAT
+	timeout 2 pactl subscribe > "$t/changes" 2> /dev/null
+	n=$(grep -c "'change' on sink " "$t/changes")
+	if [ "$n" -lt 10 ]; then ok "$1"; else bad "$1: the sinks changed $n times in 2 s"; fi
+}
 at_100() { gets "$1" 100% "the loudspeaker is at 100 %"; until_ keys_are multimedia; }
 
 pipewire > "$t/pipewire.log" 2>&1 & pids="$pids $!"
@@ -612,6 +620,44 @@ for way in "switched off" "the package goes"; do
 	is "$(pactl list short sinks | grep -c $media)" 0 "there is no sink for media"
 	if grep -q ' 1\.0000 ' "$t/card.$cards.log"; then bad "the loudspeaker was at 100 %"; else ok "from the first moment"; fi
 done
+;;
+filter)
+pw-loopback -n equalizer --capture-props '{ node.name = equalizer media.class = Audio/Sink audio.position = [ FL FR ]
+	filter.smart = true filter.smart.name = equalizer filter.smart.target = { node.name = speaker } }' \
+	--playback-props '{ node.name = equalizer.output audio.position = [ FL FR ] node.passive = true }' \
+	> "$t/equalizer.log" 2>&1 5>&- 6>&- & pids="$pids $!"
+until_ linked equalizer.output speaker
+echo "# 7 an equalizer before the loudspeaker"
+begin
+plays_on output.loopback.sink.role.multimedia equalizer "media goes through it"
+plays_on equalizer.output speaker "and it plays on the loudspeaker"
+is "$(now speaker)" 0.03 "media is heard at its volume"
+shell_off
+gets speaker 50% "the loudspeaker has its own volume"
+pactl set-sink-mute speaker 1
+sleep 0.5
+shell_on
+at_100 speaker
+is "$(volume $media)" "30% muted" "muted: media is, the loudspeaker is not"
+rests "and then nothing changes any more"
+pactl set-sink-mute $media 0
+is "$(now speaker)" 0.03 "media is heard again"
+
+echo "# 7 a stream that stays on the loudspeaker"
+shell_off
+gets speaker 50% "the loudspeaker has its own volume"
+pw-cat --playback --raw --rate 48000 --channels 1 --format s16 --target 0 -P '{ node.name = stays }' /dev/zero \
+	> /dev/null 2>&1 5>&- 6>&- & pids="$pids $!"
+until_ pw-link stays:output_MONO speaker:playback_FL
+pactl set-sink-mute speaker 1
+sleep 0.5
+shell_on
+sleep 2
+is "$(volume speaker)" "50% muted" "the loudspeaker stays as it is"
+rests "and nothing changes any more"
+pactl set-sink-mute speaker 0
+sleep 1
+is "$(volume $media)" 30% "not muted any more: nor is media"
 ;;
 esac
 
