@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Files for the modem: the networks' settings from its partition
+After=atoll-apollon-firmware.service
+
+[Service]
+ExecStart=/usr/lib/atoll-apollon/tqftpserv
+# the SDX55M looks for version 3 of the service
+Environment=TQFTP_QRTR_VERSION=3
+Restart=always
+StateDirectory=tqftpserv
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# The SDX55M: ModemManager drives it with QMI over QRTR (the qcom-soc plugin);
+# the modem never answers on the QMUX/MBIM channels, and the sahara and EFS
+# ports belong to the loader and apollo-efs-sync. The MHI data port is
+# grouped with the QRTR device. (After Clap404/pmos-xiaomi-apollo.)
+SUBSYSTEM=="wwan", ENV{ID_MM_PORT_IGNORE}="1"
+SUBSYSTEM=="net", KERNEL=="mhi_hwip0", ENV{ID_MM_QCOM_SOC}="1", ENV{ID_MM_PHYSDEV_UID}="qcom-soc"
+SUBSYSTEM=="net", KERNEL=="mhi_swip0", ENV{ID_MM_PORT_IGNORE}="1"
+# mhi_pci_generic allows runtime PM again at every mission mode (boot and
+# crash recovery): keep the modem's PCIe device on while the phone is awake.
+# IPv6 off on the new link each time, too (why: /usr/lib/atoll-apollon/modem)
+SUBSYSTEM=="net", KERNEL=="mhi_hwip0", ACTION=="add", RUN+="/bin/sh -c 'echo on > /sys/bus/pci/devices/0002:01:00.0/power/control; echo 1 > /proc/sys/net/ipv6/conf/mhi_hwip0/disable_ipv6'"

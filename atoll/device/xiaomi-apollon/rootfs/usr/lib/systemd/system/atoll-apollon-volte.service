@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Calls over LTE: the modem's connection for them
+After=atoll-apollon-modem.service ModemManager.service
+Requires=atoll-apollon-modem.service
+
+[Service]
+ExecStartPre=-/usr/lib/atoll-apollon/modem volte
+ExecStart=/usr/lib/atoll-apollon/81voltd
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

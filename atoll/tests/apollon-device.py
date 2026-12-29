@@ -172,6 +172,74 @@ class Sensors(unittest.TestCase):
             self.assertEqual(os.listdir(R + '/sensors/persist/registry'), ['a'])
 
 
+    def test_the_modems_programs_and_the_calls_sound_are_carried(self):
+        for n in Z.MODEM:
+            self.write(n, self.elf)
+            self.write('COPYING.' + n, b'c')
+        Z.modem_tools(self.P, self.d)
+        Z.call_sound(self.P)
+        for n in ('usr/lib/atoll-apollon/tqftpserv', 'usr/lib/atoll-apollon/81voltd', 'usr/libexec/vibeos-q6voiced'):
+            self.assertTrue(os.access(os.path.join(self.P, n), os.X_OK), n)
+        self.assertTrue(os.path.exists(self.P + '/usr/lib/systemd/system/ModemManager.service.wants/vibeos-q6voiced.service'))
+
+
+class Modem(unittest.TestCase):
+    SCRIPT = D + '/usr/lib/atoll-apollon/modem'
+    PARTS = 'modemst1 modemst2 fsg fsc mdm1m9kefs1 mdm1m9kefs2 mdm1m9kefs3 mdm1m9kefsc mdmddr persist persistbak modem'.split()
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.t = t.name
+        for d in ('bin', 'parts'):
+            os.mkdir(os.path.join(self.t, d))
+        for p in self.PARTS:
+            with open(os.path.join(self.t, 'parts', p), 'wb') as f:
+                f.write(p.encode() * 100)
+
+    def run_it(self, *args, ro='1'):
+        # blockdev: what it was asked to protect, and an answer
+        with open(self.t + '/bin/blockdev', 'w') as f:
+            f.write('#!/bin/sh\n[ "$1" = --setro ] && echo "$2" >> %s/ro\n[ "$1" = --getro ] && echo %s\nexit 0\n' % (self.t, ro))
+        os.chmod(self.t + '/bin/blockdev', 0o755)
+        env = dict(os.environ, PATH=self.t + '/bin:' + os.environ['PATH'], STATE=self.t + '/state', PARTS=self.t + '/parts')
+        return subprocess.run(['sh', self.SCRIPT, *args], env=env, capture_output=True, text=True)
+
+    def test_the_copies_are_made_once_and_belong_to_the_modem_then(self):
+        self.assertEqual(self.run_it('copies').returncode, 0)
+        self.assertEqual(sorted(os.listdir(self.t + '/state')), ['m9kefs1', 'm9kefs2', 'm9kefs3', 'mdmddr'])
+        self.assertEqual(os.stat(self.t + '/state/m9kefs1').st_mode & 0o777, 0o600)
+        with open(self.t + '/state/m9kefs1', 'w') as f:
+            f.write('the modem has written this')
+        self.assertEqual(self.run_it('copies').returncode, 0)
+        self.assertEqual(text(self.t + '/state/m9kefs1'), 'the modem has written this')
+        with open(self.t + '/ro') as f:
+            self.assertEqual({os.path.basename(p) for p in f.read().split()}, set(self.PARTS))
+
+    def test_without_the_guard_nothing_starts(self):
+        r = self.run_it('copies', ro='0')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(os.path.exists(self.t + '/state'))
+
+    def test_udev_guards_the_same_partitions(self):
+        rule = text(D + '/usr/lib/udev/rules.d/60-atoll-apollon-read-only.rules')
+        self.assertEqual(sorted(re.search(r'PARTNAME}=="([^"]+)"', rule).group(1).split('|')), sorted(self.PARTS))
+
+    def test_its_storage_goes_into_copies_only(self):
+        E = {}
+        exec(compile(text(D + '/usr/lib/atoll-apollon/apollo-efs-sync'), 'efs', 'exec'), dict(E, __name__='efs'), E)
+        os.mkdir(self.t + '/s')
+        with open(self.t + '/s/m9kefs1', 'wb') as f:
+            f.write(b'old' * 10)
+        store = E['store']
+        store.__globals__.update(E)
+        self.assertIsNone(store(self.t + '/s', 'm9kefs1', b'new'))
+        with open(self.t + '/s/m9kefs1', 'rb') as f:
+            self.assertEqual(f.read(), b'new' + b'old' * 9)
+        for name, data in (('m9kefs2', b'x'), ('../x', b'x'), ('persist', b'x'), ('m9kefs1', bytes(30)), ('m9kefs1', b'y' * 31)):
+            self.assertIsNotNone(store(self.t + '/s', name, data), name)
+
+
 def text(path):
     with open(path, encoding='utf-8') as f:
         return f.read()
@@ -244,11 +312,12 @@ class Settings(unittest.TestCase):
         named = set()
         for f in self.files:
             if not os.path.islink(f):
-                named |= set(re.findall(r'/usr/lib/atoll-apollon/[a-z-]+', text(f)))
+                named |= set(re.findall(r'/usr/lib/atoll-apollon/[a-z0-9-]+', text(f)))
         self.assertGreater(len(named), 7)
         # built, not in rootfs/
         built = {'/usr/lib/atoll-apollon/' + n for n in Z.HEXAGONRPC}
         self.assertIn('/usr/lib/atoll-apollon/hexagonrpcd', named & built)
+        built |= {'/usr/lib/atoll-apollon/' + n for n in Z.MODEM}
         for n in named - built:
             self.assertTrue(os.path.isfile(D + n), n)
 
@@ -335,7 +404,7 @@ class Settings(unittest.TestCase):
 
     def test_what_writes_for_good_stays_off(self):
         off = re.findall(r'^blacklist (\w+)$', text(D + '/usr/lib/modprobe.d/atoll-apollon.conf'), re.M)
-        # the modem writes to its partitions, the secure world to the storage chip; the charge pump needs its own test
+        # the modem starts from copies of its partitions only, which its own script makes first; the secure world to the storage chip; the charge pump needs its own test
         for m in ('sdx55m_pon', 'mhi_sahara', 'qseecom_user', 'fpc1020_tee', 'bq25970_charger'):
             self.assertIn(m, off)
         # tried on the phone, 2026-12-25

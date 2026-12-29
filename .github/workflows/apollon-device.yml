@@ -10,6 +10,8 @@ on:
       - "atoll/tests/apollon-boot.sh"
       - "image/nura/**"
       - "patches/hexagonrpc/**"
+      - "patches/tqftpserv/**"
+      - "patches/81voltd/**"
       - ".github/workflows/apollon-device.yml"
   workflow_dispatch:
 
@@ -35,21 +37,25 @@ jobs:
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates curl git gh python3 \
             dpkg-dev zip unzip xz-utils zstd gpgv openssl debian-archive-keyring meson ninja-build gcc libc6-dev \
-            gcc-aarch64-linux-gnu libc6-dev-arm64-cross make e2fsprogs gdisk qemu-system-arm > /dev/null
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross make e2fsprogs gdisk qemu-system-arm patch pkgconf > /dev/null
+          # the modem's helpers are built against arm64 libraries
+          dpkg --add-architecture arm64
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libqrtr-dev:arm64 libzstd-dev:arm64 \
+            libqmi-glib-dev:arm64 libmm-glib-dev:arm64 > /dev/null
       - uses: actions/checkout@v4
       - name: Inputs (kernel, LineageOS's updater, the sensor DSP's file server)
         run: sh atoll/device/xiaomi-apollon/fetch.sh "$RUNNER_TEMP/in"
       - name: Device zip
         run: |
           make -s -C image/nura/initramfs
+          sh atoll/device/xiaomi-apollon/modem-tools.sh "$RUNNER_TEMP/in/modem"
           python3 -I atoll/device/xiaomi-apollon/device-zip.py --kernel "$RUNNER_TEMP/in/kernel" \
-            --hexagonrpc "$RUNNER_TEMP/in/hexagonrpc" --update-binary "$RUNNER_TEMP/in/update-binary" \
+            --hexagonrpc "$RUNNER_TEMP/in/hexagonrpc" --modem "$RUNNER_TEMP/in/modem" --update-binary "$RUNNER_TEMP/in/update-binary" \
             --version "0.0.${{ github.run_number }}-ci" --out out
           cat out/device-report.txt
       - name: The boot image starts in qemu and finds its root
         run: |
-          dpkg --add-architecture arm64
-          apt-get update -qq
           (cd "$RUNNER_TEMP" && apt-get download busybox-static:arm64)
           bash atoll/tests/apollon-boot.sh out/atoll-*-device-apollon-boot.img "$RUNNER_TEMP"/busybox-static_*_arm64.deb
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=The modem's storage, kept in files instead of its partitions
+After=local-fs.target
+
+[Service]
+ExecStartPre=/usr/lib/atoll-apollon/modem copies
+ExecStart=/usr/lib/atoll-apollon/apollo-efs-sync
+# its port goes away when the modem starts again
+Restart=always
+RestartSec=2
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/atoll-apollon

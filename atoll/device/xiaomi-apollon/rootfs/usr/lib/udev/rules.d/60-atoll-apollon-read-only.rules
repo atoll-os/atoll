@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: MIT
+# the radio's calibration and identity (IMEI), and persist: nothing here has to write them, and nobody can replace them
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{PARTNAME}=="modemst1|modemst2|fsg|fsc|mdm1m9kefs1|mdm1m9kefs2|mdm1m9kefs3|mdm1m9kefsc|mdmddr|persist|persistbak|modem", RUN+="/usr/sbin/blockdev --setro $devnode"

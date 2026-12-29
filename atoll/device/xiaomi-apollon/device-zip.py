@@ -2,7 +2,7 @@
 """device-zip.py: the Xiaomi Mi 10T Pro's device zip and boot image. Installed from LineageOS recovery after Atoll's
 system zip, as the OnePlus 6T's.
 
-  device-zip.py --kernel DIR --hexagonrpc DIR --update-binary FILE --version V --out DIR [--cache DIR]
+  device-zip.py --kernel DIR --hexagonrpc DIR --modem DIR --update-binary FILE --version V --out DIR [--cache DIR]
 
 There is no Nura build for this phone, so nothing is converted: the settings are rootfs/ beside this script. VibeOS's
 converter (image/nura/nura-to-vibeos) is loaded for what both need: its initramfs, the zip and its install script.
@@ -10,6 +10,7 @@ converter (image/nura/nura-to-vibeos) is loaded for what both need: its initramf
 --kernel DIR: Image, sm8250-xiaomi-apollon.dtb, SOURCE, SHA256SUMS and config-RELEASE
 of a release of linux-apollon, and its modules unpacked (RELEASE/).
 --hexagonrpc DIR: what hexagonrpc.sh beside this script made, the sensor DSP's file server.
+--modem DIR: what modem-tools.sh beside this script made, the modem's file server and the connection for LTE calls.
 --update-binary: LineageOS's updater, META-INF/com/google/android/update-binary of its build for this phone.
 
 The zip carries NO firmware of Xiaomi: /usr/lib/atoll-apollon/firmware copies it from the phone's own partitions at the
@@ -46,6 +47,7 @@ BOOT_PARTITION = 128 << 20
 CMDLINE = 'console=tty0 panic=10 loglevel=4 fw_devlink.sync_state=timeout'
 DEBS = ['hexagonrpcd', 'libhexagonrpc0.4', 'qrtr-tools', 'libqrtr1']
 HEXAGONRPC = ['hexagonrpcd', 'libhexagonrpc.so.0.5']
+MODEM = ['tqftpserv', '81voltd']
 FIRMWARE = {
     'firmware-qcom-soc': re.compile(r'usr/lib/firmware/qcom/(a650_sqe\.fw|a650_gmu\.bin)$'),
     'firmware-atheros': re.compile(r'usr/lib/firmware/ath11k/QCA6390/hw2\.0/[^/]+$'),
@@ -153,18 +155,40 @@ def payload(P, kernel):
     put(P, S + 'kernel/config-' + kver, kernel['config'])
 
 
-def sensor_server(P, d):
-    """hexagonrpcd that lets the DSP write its registry; the unit and the user are those of Debian's package"""
-    for n in HEXAGONRPC:
+def programs(P, d, option, names, licences):
+    """what hexagonrpc.sh or modem-tools.sh built, with its licences"""
+    for n in names:
         body = C.extract.read_nofollow(os.path.join(d, n))
         # ELF, 64 bit, little endian; at 18 the machine: 183 is arm64
         if body[:6] != b'\x7fELF\x02\x01' or body[18:20] != b'\xb7\0':
-            C.die('--hexagonrpc: %s is no arm64 program' % n)
+            C.die('%s: %s is no arm64 program' % (option, n))
         put(P, 'usr/lib/atoll-apollon/' + n, body, 0o755)
     source = C.extract.read_nofollow(os.path.join(d, 'SOURCE'))
-    put(P, 'usr/share/doc/vibeos-device-%s/copyright.hexagonrpc' % DEVICE,
-        source + b'\n' + C.extract.read_nofollow(os.path.join(d, 'COPYING')))
-    return source.decode().strip()
+    put(P, 'usr/share/doc/vibeos-device-%s/copyright.%s' % (DEVICE, option[2:]),
+        source + b''.join(b'\n' + C.extract.read_nofollow(os.path.join(d, n)) for n in licences))
+    return source.decode().strip().replace('\n', ', ')
+
+
+def sensor_server(P, d):
+    """hexagonrpcd that lets the DSP write its registry; the unit and the user are those of Debian's package"""
+    return programs(P, d, '--hexagonrpc', HEXAGONRPC, ['COPYING'])
+
+
+def modem_tools(P, d):
+    return programs(P, d, '--modem', MODEM, ['COPYING.' + n for n in MODEM])
+
+
+def call_sound(P):
+    """VibeOS's service that opens the call's sound on the audio DSP while a call is on"""
+    src = os.path.join(ROOT, 'image/nura/data/q6voice/vibeos-q6voiced')
+    units = 'usr/lib/systemd/system/'
+    for ext, dst, mode in (('', 'usr/libexec/vibeos-q6voiced', 0o755), ('.service', units + 'vibeos-q6voiced.service', 0o644),
+                           ('.sysusers', 'usr/lib/sysusers.d/vibeos-q6voiced.conf', 0o644)):
+        with open(src + ext, 'rb') as f:
+            put(P, dst, f.read(), mode)
+    wants = os.path.join(P, units, 'ModemManager.service.wants')
+    os.makedirs(wants, exist_ok=True)
+    os.symlink('../vibeos-q6voiced.service', os.path.join(wants, 'vibeos-q6voiced.service'))
 
 
 def write_deb(P, version, kver, regdb, out):
@@ -287,7 +311,7 @@ def zip_tree(Z, deb, debs, kernel, img, update_binary, version, work):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for a in ('kernel', 'hexagonrpc', 'update-binary', 'version', 'out'):
+    for a in ('kernel', 'hexagonrpc', 'modem', 'update-binary', 'version', 'out'):
         ap.add_argument('--' + a, required=True)
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/nura-to-vibeos'), help='Debian package cache')
     a = ap.parse_args()
@@ -312,6 +336,8 @@ def main():
     carried = debian_debs(cache, debs)
     payload(P, kernel)
     sensors = sensor_server(P, a.hexagonrpc)
+    modem = modem_tools(P, a.modem)
+    call_sound(P)
     firmware = carry_firmware(P, firmware_debs(cache, os.path.join(work, 'fw')), work)
     regdb = C.regdb_signers(kernel['moddir'], kernel['image'])
     deb = os.path.join(debs, 'vibeos-device-%s_%s_arm64.deb' % (DEVICE, a.version))
@@ -332,7 +358,8 @@ def main():
               '  command line: ' + CMDLINE, '  initramfs: %d modules' % len(info['modules']),
               'zip: %d bytes, sha256 %s' % (os.path.getsize(base + '.zip'), C.sha256f(base + '.zip')),
               'regulatory database signed by: %s' % regdb,
-              'sensor DSP served by: ' + sensors, 'packages for the first start: ' + ', '.join(carried), 'firmware from Debian:']
+              'sensor DSP served by: ' + sensors, 'modem served by: ' + modem,
+              'packages for the first start: ' + ', '.join(carried), 'firmware from Debian:']
     report += ['  %s (%s)' % x for x in firmware]
     report += ['firmware of Xiaomi: none; the phone copies its own at the first start']
     with open(os.path.join(a.out, 'device-report.txt'), 'w') as f:

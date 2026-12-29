@@ -1,0 +1,96 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# modem: starts the Mi 10T Pro's SDX55M modem (calls, SMS, mobile data, GPS). After OmamobileApollo's apollo-modem (MIT).
+#
+# The modem keeps its IMEI, its calibration and its settings in the partitions mdm1m9kefs1-3 and offers them back every so
+# often. Those partitions are never written here: it starts from copies in /var/lib/atoll-apollon/modem, which
+# apollo-efs-sync keeps current, and Android goes on with the partitions as it left them.
+set -eu
+
+STATE=${STATE:-/var/lib/atoll-apollon/modem}
+PARTS=${PARTS:-/dev/disk/by-partlabel}
+# partition:copy:number the modem asks for it by
+COPIES='mdm1m9kefs1:m9kefs1:16 mdm1m9kefs2:m9kefs2:17 mdm1m9kefs3:m9kefs3:20 mdmddr:mdmddr:34'
+READ_ONLY='modemst1 modemst2 fsg fsc mdm1m9kefs1 mdm1m9kefs2 mdm1m9kefs3 mdm1m9kefsc mdmddr persist persistbak modem'
+QMI=/usr/lib/atoll-apollon/apollo-qrtr-seq
+PCI=/sys/bus/pci/devices/0002:01:00.0
+
+die() { echo "modem: $*" >&2; exit 1; }
+
+guard() {
+	for p in $READ_ONLY; do
+		[ -e "$PARTS/$p" ] || die "no partition $p"
+		blockdev --setro "$PARTS/$p"
+		[ "$(blockdev --getro "$PARTS/$p")" = 1 ] || die "$p can be written: not starting the modem"
+	done
+}
+
+# once: the copies are the modem's own from then on
+copies() {
+	install -d -m 700 "$STATE"
+	for c in $COPIES; do
+		from=${c%%:*} to=${c#*:} to=${to%:*}
+		[ -s "$STATE/$to" ] && continue
+		cat "$PARTS/$from" > "$STATE/$to.new"
+		cmp -s "$PARTS/$from" "$STATE/$to.new" || die "the copy of $from is not the same"
+		chmod 600 "$STATE/$to.new"
+		sync "$STATE/$to.new"
+		mv "$STATE/$to.new" "$STATE/$to"
+		echo "modem: copied $from"
+	done
+}
+
+images() {
+	out=
+	for c in $COPIES; do
+		to=${c#*:}
+		out=$out${out:+,}${c##*:}:$STATE/${to%:*}
+	done
+	echo "$out"
+}
+
+start() {
+	guard
+	copies
+	modprobe sdx55m_pon
+	modprobe mhi_sahara images="$(images)"
+	i=0
+	until [ -e /sys/class/net/mhi_hwip0 ]; do
+		i=$((i + 1))
+		[ "$i" -le 300 ] || die 'it did not start (journalctl -k | grep -iE "mhi|sahara|sdx55m")'
+		sleep 0.2
+	done
+	# awake: no power saving on the link. In sleep the driver parks the modem itself
+	echo on > "$PCI/power/control"
+	# mobile data has links of its own on top of this one. IPv6 here would only queue requests for a router that the modem
+	# never takes, and with those waiting it cannot be parked
+	echo 1 > /proc/sys/net/ipv6/conf/mhi_hwip0/disable_ipv6 || true
+	ip link set mhi_hwip0 up
+}
+
+# Calls over LTE. Without the packet network as the first choice for voice the modem leaves IMS off, and a change of IMS
+# counts only after the radio was off. Both are settings the modem keeps, so this changes something once
+volte() {
+	i=0
+	until qrtr-lookup | awk '$1 == 18 && $4 == 3 { f = 1 } END { exit !f }'; do
+		i=$((i + 1))
+		[ "$i" -le 60 ] || die 'no IMS settings on the modem'
+		sleep 1
+	done
+	"$QMI" 3 3 0033:23040003000000 > /dev/null
+	if "$QMI" 3 18 0098:01040000000000 0090 | grep -q 'TLV 0x19: 00'; then
+		"$QMI" 3 18 0098:01040000000000 008f:18010001 > /dev/null
+		"$QMI" 3 2 002e:01010001 > /dev/null
+		sleep 2
+		"$QMI" 3 2 002e:01010000 > /dev/null
+		echo 'modem: calls over LTE switched on'
+	fi
+}
+
+case ${1:-} in
+guard) guard ;;
+copies) guard; copies ;;
+start) start ;;
+volte) volte ;;
+*) echo "usage: modem start | volte | copies | guard" >&2; exit 2 ;;
+esac

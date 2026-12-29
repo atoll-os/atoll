@@ -4,10 +4,10 @@
 
 After omamobile-apollo-firmware of Imdabossou/OmamobileApollo (MIT), which derives from Clap404/pmos-xiaomi-apollo.
 
-  modem (vfat)       audio DSP, sensor DSP, video codec
+  modem (vfat)       audio DSP, sensor DSP, video codec; the modem's own programs and the networks' settings
   bluetooth (vfat)   QCA6390 Bluetooth
-  vendor (in super)  GPU zap shader, speaker amplifiers, the wide camera's stabiliser, configuration of the
-                     sensors
+  vendor (in super)  GPU zap shader, speaker amplifiers, the wide camera's stabiliser, the sound of calls,
+                     configuration of the sensors
   boot or recovery   touch firmware, which is inside the kernel of Xiaomi and of LineageOS
   persist (ext4)     what the factory measured: speakers, sensors. Read with debugfs, never mounted
 
@@ -21,12 +21,13 @@ its firmware; not when vibeos-device-setup is about to run, which ends with a re
 """
 import argparse, glob, hashlib, os, shutil, stat, struct, subprocess, sys, tempfile, time, zlib
 
-VERSION = "2"
+VERSION = "3"
 FW = "/usr/lib/firmware/updates"
 BOARD = FW + "/qcom/sm8250/xiaomi/apollo"
 STATE = "/var/lib/atoll-apollon"
 STAMP = STATE + "/firmware.stamp"
 REBOOTED = STATE + "/firmware.rebooted"
+VOICECAL = "/usr/lib/atoll-apollon/apollo-voicecal"
 SETUP = "/var/lib/vibeos/device/debs"  # what vibeos-device-setup has still to install
 # known builds of the touch firmware: size, sha256, first 16 bytes. MIUI 14 and LineageOS 24 have the same one
 TOUCH = [(139264, "102440f51fe67920afef3362820746172cb43dc1f4a67502b459cfad3ac488b7",
@@ -94,6 +95,13 @@ def install(src, dst):
         write(dst, f.read())
 
 
+def tree(src, dst):
+    for folder, _, files in os.walk(src):
+        for f in files:
+            p = os.path.join(folder, f)
+            install(p, os.path.join(dst, os.path.relpath(p, src)))
+
+
 def need(files, what):
     if not files:
         raise RuntimeError("no " + what)
@@ -108,6 +116,11 @@ def from_modem():
                 install(p, os.path.join(BOARD, os.path.basename(p)))
         for p in glob.glob(m + "/image/adsp*.jsn") + glob.glob(m + "/image/slpi*.jsn"):
             install(p, os.path.join(BOARD, os.path.basename(p)))
+        # what the modem starts from, and the settings of the networks (VoLTE), which it asks for by its file server.
+        # The efs*.bin here are empty: its storage comes from the copies the script modem makes
+        need(glob.glob(m + "/image/sdx55m/sbl1.mbn"), "sdx55m/sbl1.mbn on the modem partition")
+        tree(m + "/image/sdx55m", os.path.join(FW, "qcom/sdx55m"))
+        tree(m + "/image/modem_pr", os.path.join(BOARD, "modem_pr"))
 
 
 def from_bluetooth():
@@ -173,6 +186,15 @@ def from_vendor():
                 install(fw + src, os.path.join(FW, "cirrus", dst))
             for p in glob.glob(fw + "*_delta.txt"):
                 install(p, os.path.join(STATE, "cirrus", os.path.basename(p)))
+            # how a call sounds at the earpiece and on the speaker. Without it a call still has sound
+            sets = {os.path.dirname(p) for p in glob.glob(m + "/etc/acdbdata/*/*_Global_cal.acdb")}
+            if len(sets) == 1:
+                try:
+                    run(sys.executable, "-I", VOICECAL, sets.pop(), BOARD)
+                except RuntimeError as e:
+                    log("no calibration for calls:", e)
+            else:
+                log("no calibration for calls: %d sets in vendor" % len(sets))
             # the stabiliser's program and its coefficients; the camera works without them
             for n in ("apollo_ois.prog", "apollo_ois.coeff"):
                 if os.path.exists(fw + n):
