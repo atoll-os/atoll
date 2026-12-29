@@ -1,0 +1,203 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+"""apollo-ultrasound: the Mi 10T Pro's proximity sensor works while a call is on.
+
+The phone has no proximity chip. The audio DSP plays a pattern of 20 to 30 kHz through the earpiece, listens with the
+top microphone and says near or far; the driver q6afe-mius hands that on as an IIO sensor, which iio-sensor-proxy
+gives to the shell (atoll/shell-atoll/proximity.js turns the screen off). The DSP needs two audio links that run
+and a few routes, and only a call's sound gives it a clock. So this switches them on with the call's sound and off
+after it. Asleep without a call: it waits for ModemManager's signals and polls only while a call is live.
+
+On the speaker, or with the call volume at 0, the earpiece plays no pattern and the DSP would keep its last word.
+The engine is off then, which reads far, and starts again with the earpiece.
+
+  apollo-ultrasound            the service
+  apollo-ultrasound test [S]   S seconds (20) without a call, printing what the sensor says
+
+Routes and values: OmamobileApollo's apollo-proximityd (MIT), after the phone's own mixer settings."""
+import glob, os, subprocess, sys, time
+
+CARD = 'X10T'
+VOICE, PLAY, RECORD = 2, 3, 4   # VoiceMMode1; MultiMedia3 to the earpiece's second slot; MultiMedia4 from the top mic
+LIVE = {1, 2, 4, 5}             # MMCallState as in vibeos-q6voiced: dialing, ringing out, active, held
+PERIOD_MS = 500
+SECOND_INPUT = ('RCV DSP RX2 Source', 'ASPRX2', 'ASPRX1')
+# control, in a call, after it. "ADC3 Switch" is not here: it counts only if it is on before the call's microphone
+# starts, so the UCM's Mic devices set it
+ROUTES = (
+    ('TERT_TDM_RX_1 Audio Mixer MultiMedia3', '1', '0'),
+    ('MultiMedia4 Mixer TX_CODEC_DMA_TX_4', '1', '0'),
+    SECOND_INPUT,
+    ('TX DEC2 MUX', 'SWR_MIC', 'MSM_DMIC'),
+    ('TX SMIC MUX2', 'ADC2', 'ZERO'),
+    ('HDR34 MUX', 'HDR34', 'NO_HDR34'),
+    ('TX_AIF2_CAP Mixer DEC2', '1', '0'),
+    ('ADC3_MIXER Switch', '1', '0'),
+    ('ADC3 Volume', '12', None),
+)
+
+
+def log(*m):
+    print(*m, flush=True)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+class Phone:
+    """the sound card and the sensor"""
+
+    def __init__(self):
+        self.links = []
+
+    def put(self, name, value):
+        if subprocess.run(['amixer', '-q', '-c', CARD, 'cset', 'name=' + name, value],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            log('mixer: %s = %s refused' % (name, value))
+
+    def get(self, name):
+        out = subprocess.run(['amixer', '-c', CARD, 'cget', 'name=' + name], capture_output=True, text=True).stdout
+        return next((l.split('=', 1)[1] for l in out.splitlines() if l.startswith('  : values=')), '')
+
+    def sounding(self):
+        """vibeos-q6voiced has the call's sound open"""
+        return read('/proc/asound/%s/pcm%dp/sub0/status' % (CARD, VOICE)).split('\n')[0] in ('state: RUNNING', 'state: PREPARED')
+
+    def start_links(self):
+        """they carry nothing: silence out, what comes in is thrown away"""
+        for tool, dev, end in (('aplay', PLAY, '/dev/zero'), ('arecord', RECORD, '/dev/null')):
+            self.links.append(subprocess.Popen([tool, '-q', '-D', 'hw:%s,%d' % (CARD, dev), '-t', 'raw', '-f', 'S16_LE',
+                                                '-c', '1', '-r', '96000', end], stdin=subprocess.DEVNULL))
+        time.sleep(0.3)
+
+    def links_run(self):
+        return bool(self.links) and all(p.poll() is None for p in self.links)
+
+    def stop_links(self):
+        for p in self.links:
+            p.terminate()
+        for p in self.links:
+            p.wait()
+        self.links.clear()
+
+    def sensor(self):
+        return next((os.path.dirname(n) for n in glob.glob('/sys/bus/iio/devices/iio:device*/name')
+                     if read(n) == 'ultrasound-proximity'), None)
+
+    def engine(self, on):
+        d = self.sensor()
+        try:
+            with open(os.path.join(d or '/nonexistent', 'enable'), 'w') as f:
+                f.write('1' if on else '0')
+            return True
+        except OSError as e:
+            log('engine %s: %s' % ('on' if on else 'off', e if d else 'no sensor'))
+            return False
+
+
+class Ultrasound:
+    def __init__(self, phone):
+        self.phone, self.on, self.playing, self.ticks = phone, False, None, 0
+
+    def tick(self):
+        """every PERIOD_MS while a call is live"""
+        p = self.phone
+        if not p.sounding():
+            self.stop()
+            return
+        if self.on and not p.links_run():
+            log('an audio link ended by itself')
+            self.stop()
+        if not self.on:
+            self.start()
+        elif self.ticks % 2 == 0:
+            p.put(*SECOND_INPUT[:2])   # the UCM's switch to the call's profile sets it back
+        self.ticks += 1
+        playing = p.get('VoiceMMode1 Calibration') != '2' and p.get('RCV Digital PCM Volume') != '0'
+        if playing != self.playing:
+            self.playing = playing
+            log('the earpiece plays: near and far' if playing else 'the earpiece is silent: always far')
+            p.engine(playing)
+
+    def start(self):
+        for name, value, _ in ROUTES:
+            self.phone.put(name, value)
+        self.phone.start_links()
+        self.on, self.playing, self.ticks = True, None, 0
+
+    def stop(self):
+        if not self.on:
+            return
+        self.on, self.playing = False, None
+        self.phone.engine(False)
+        self.phone.stop_links()
+        for name, _, value in ROUTES:
+            if value is not None:
+                self.phone.put(name, value)
+        log('off')
+
+
+def serve():
+    import signal
+    from gi.repository import Gio, GLib
+    us, live, timer, loop = Ultrasound(Phone()), set(), [], GLib.MainLoop()
+
+    def tick():
+        us.tick()
+        if live or us.on:
+            return GLib.SOURCE_CONTINUE
+        timer.clear()
+        return GLib.SOURCE_REMOVE
+
+    def on_state(path, new):
+        (live.add if new in LIVE else live.discard)(path)
+        if live and not timer:
+            timer.append(GLib.timeout_add(PERIOD_MS, tick))
+
+    # a call deleted without its last state must not keep the timer
+    def on_deleted(path):
+        live.discard(path)
+
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    mm, none = 'org.freedesktop.ModemManager1', Gio.DBusSignalFlags.NONE
+    bus.signal_subscribe(mm, mm + '.Call', 'StateChanged', None, None, none,
+                         lambda c, s, path, i, n, p: on_state(path, p.unpack()[1]))
+    bus.signal_subscribe(mm, mm + '.Modem.Voice', 'CallDeleted', None, None, none,
+                         lambda c, s, path, i, n, p: on_deleted(p.unpack()[0]))
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, loop.quit)
+    loop.run()
+    us.stop()
+
+
+def test(seconds):
+    """a call's sound without a call: the earpiece and the microphone run, silent"""
+    phone = Phone()
+    phone.sounding = lambda: True
+    phone.put('ADC3 Switch', '1')
+    own = [subprocess.Popen([t, '-q', '-D', 'hw:%s,%d' % (CARD, d), '-t', 'raw', '-f', 'S16_LE', '-c', c, '-r', '48000', e])
+           for t, d, c, e in (('aplay', 0, '2', '/dev/zero'), ('arecord', 1, '1', '/dev/null'))]
+    us = Ultrasound(phone)
+    try:
+        for _ in range(seconds * 2):
+            us.tick()
+            d = phone.sensor() or ''
+            log(time.strftime('%T'), read(d + '/in_proximity_raw'), read(d + '/last_event'))
+            time.sleep(0.5)
+    finally:
+        us.stop()
+        for p in own:
+            p.terminate()
+            p.wait()
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['test']:
+        test(int((sys.argv[2:] or ['20'])[0]))
+    else:
+        serve()

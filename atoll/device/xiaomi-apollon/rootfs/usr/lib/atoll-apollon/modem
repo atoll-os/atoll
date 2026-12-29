@@ -87,10 +87,23 @@ volte() {
 	fi
 }
 
+# The modem's GPS answers no program on the phone while its engine is locked, and it comes locked. Unlocked it still runs
+# only when ModemManager asks, which GeoClue does for an app. The modem keeps the setting
+gps() {
+	i=0
+	until qrtr-lookup | awk '$1 == 16 && $4 == 3 { f = 1 } END { exit !f }'; do
+		i=$((i + 1))
+		[ "$i" -le 60 ] || die 'no GPS on the modem'
+		sleep 1
+	done
+	"$QMI" 3 16 003a:01040001000000 | grep -q 'TLV 0x02: 00000000' || die 'the GPS stays locked'
+}
+
 case ${1:-} in
 guard) guard ;;
 copies) guard; copies ;;
 start) start ;;
 volte) volte ;;
-*) echo "usage: modem start | volte | copies | guard" >&2; exit 2 ;;
+gps) gps ;;
+*) echo "usage: modem start | volte | gps | copies | guard" >&2; exit 2 ;;
 esac

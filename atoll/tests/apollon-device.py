@@ -225,6 +225,23 @@ class Modem(unittest.TestCase):
         rule = text(D + '/usr/lib/udev/rules.d/60-atoll-apollon-read-only.rules')
         self.assertEqual(sorted(re.search(r'PARTNAME}=="([^"]+)"', rule).group(1).split('|')), sorted(self.PARTS))
 
+    def test_the_gps_is_unlocked_or_says_so(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (('qrtr-lookup', 'echo "  16  2  0  3  28  Location service"'),
+                               ('qmi', 'echo "$@" >> %s/asked; echo "   TLV 0x02: $(cat %s/answer)"' % (d, d))):
+                with open(os.path.join(d, name), 'w') as f:
+                    f.write('#!/bin/sh\n' + body + '\n')
+                os.chmod(os.path.join(d, name), 0o755)
+            script = os.path.join(d, 'modem')
+            with open(script, 'w') as f:
+                f.write(text(D + '/usr/lib/atoll-apollon/modem').replace('QMI=/usr/lib/atoll-apollon/apollo-qrtr-seq', 'QMI=%s/qmi' % d))
+            for answer, right in (('00000000', True), ('01000100', False)):
+                with open(d + '/answer', 'w') as f:
+                    f.write(answer)
+                r = subprocess.run(['sh', script, 'gps'], env={'PATH': d + ':' + os.environ['PATH']}, capture_output=True, timeout=20)
+                self.assertEqual(r.returncode == 0, right, answer)
+            self.assertEqual(text(d + '/asked').split('\n')[0], '3 16 003a:01040001000000')
+
     def test_its_storage_goes_into_copies_only(self):
         E = {}
         exec(compile(text(D + '/usr/lib/atoll-apollon/apollo-efs-sync'), 'efs', 'exec'), dict(E, __name__='efs'), E)
@@ -359,6 +376,57 @@ class Settings(unittest.TestCase):
         theme = json.loads(text(D + '/usr/share/feedbackd/themes/qcom,kona-mtp.json'))
         lights = {f['event-name']: f for p in theme['profiles'] for f in p['feedbacks']}
         self.assertEqual(lights['message-missed-notification']['color'], 'white')
+
+    def test_the_ultrasound_runs_with_the_calls_sound_only(self):
+        loader = importlib.machinery.SourceFileLoader('ultrasound', D + '/usr/lib/atoll-apollon/apollo-ultrasound')
+        U = importlib.util.module_from_spec(importlib.util.spec_from_loader('ultrasound', loader))
+        loader.exec_module(U)
+        U.log = lambda *m: None
+
+        class Phone:
+            def __init__(self):
+                self.call, self.links, self.on, self.starts = False, False, False, 0
+                self.mixer = {'VoiceMMode1 Calibration': '1', 'RCV Digital PCM Volume': '700'}
+            def put(self, name, value): self.mixer[name] = value
+            def get(self, name): return self.mixer.get(name, '')
+            def sounding(self): return self.call
+            def start_links(self): self.links = True; self.starts += 1
+            def links_run(self): return self.links
+            def stop_links(self): self.links = False
+            def engine(self, on): self.on = on; return True
+        p = Phone()
+        u = U.Ultrasound(p)
+        u.tick()
+        self.assertEqual((p.links, p.on, len(p.mixer)), (False, False, 2))       # no sound: nothing is touched
+        p.call = True
+        u.tick()
+        self.assertEqual((p.links, p.on), (True, True))
+        p.mixer['RCV DSP RX2 Source'] = 'ASPRX1'                                # the UCM's switch of the profile
+        u.tick(); u.tick()
+        self.assertEqual(p.mixer['RCV DSP RX2 Source'], 'ASPRX2')
+        for name, silent, plays in (('VoiceMMode1 Calibration', '2', '1'), ('RCV Digital PCM Volume', '0', '600')):
+            p.mixer[name] = silent
+            u.tick()
+            self.assertFalse(p.on, name)                                        # a deaf engine keeps its last word
+            p.mixer[name] = plays
+            u.tick()
+            self.assertTrue(p.on, name)
+        p.links = False                                                         # a link that broke off starts again
+        u.tick()
+        self.assertEqual((p.links, p.on, p.starts), (True, True, 2))
+        p.call = False
+        u.tick()
+        self.assertEqual((p.links, p.on), (False, False))
+        for name, _, after in U.ROUTES:
+            if after is not None:
+                self.assertEqual(p.mixer[name], after)
+
+    def test_the_top_microphone_is_ready_before_a_call(self):
+        ucm = D + '/usr/share/alsa/ucm2/Xiaomi/apollo/'
+        for verb in ('HiFi.conf', 'VoiceCall.conf'):
+            mic = text(ucm + verb).split('SectionDevice."Mic" {')[1].split('SectionDevice')[0]
+            self.assertIn("'ADC3 Switch' 1", mic, verb)
+            self.assertNotIn("'ADC3 Switch' 0", mic, verb)
 
     def test_shared_folders_move_nothing_over_another(self):
         with tempfile.TemporaryDirectory() as t:

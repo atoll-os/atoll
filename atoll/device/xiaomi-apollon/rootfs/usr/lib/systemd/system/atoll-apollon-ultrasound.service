@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=The proximity sensor of the Mi 10T Pro works in calls
+After=ModemManager.service sound.target atoll-apollon-speakers.service
+
+[Service]
+ExecStart=/usr/lib/atoll-apollon/apollo-ultrasound
+Restart=on-failure
+RestartSec=2
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
