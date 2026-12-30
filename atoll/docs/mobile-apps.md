@@ -291,7 +291,9 @@ in GJS and TypeScript, and takes the place of VibeOS's (`vibeos-compass`) on new
 - The sensor is claimed only while the window is seen. GeoClue is asked only for true north or when you ask for the
   position, and the position is not stored.
 
-iio-sensor-proxy reports no accuracy: the hint to calibrate goes by how much the heading jumps. Tested with a stand-in for
+How far the sensor trusts its heading comes from `CompassAccuracy`, which iio-sensor-proxy has only with a patch: at 0 Compass
+shows no direction but how to calibrate, at 1 that it is imprecise. Without the property the hint goes by how much the heading
+jumps. A heading counts only once the service has answered the claim: before that it is an old one. Tested with a stand-in for
 the sensor service. Not yet tested on a phone.
 
 ## Vocalis: the sound recorder
