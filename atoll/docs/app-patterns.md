@@ -169,7 +169,7 @@ As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Console | `atoll-51` 2ece199a | 51.0-2+atoll4 |
 | Web | `atoll-51` 88ffe5cf | 51.3-1+atoll7 |
 | Camera | `atoll-51` 788f193b | 51.0-2+atoll5 |
-| Settings | `atoll-51` 1f45c19c | 51.1-2+atoll12 |
+| Settings | `atoll-51` 2a215afb | 51.1-2+atoll13 |
 | Software | `atoll-51` be5e935f | 51.1-1+next202612262219 |
 | Loupe | `patches/loupe/51.2-1+atoll4` | 51.2-1+atoll4 |
 | Papers | `patches/papers/51.1-2+atoll3` | 51.1-2+atoll3 |
