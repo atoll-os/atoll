@@ -13,7 +13,9 @@ on:
     paths:
       - "patches/gjs/**"
       - "patches/gtk4/**"
+      - "patches/iio-sensor-proxy/**"
       - "patches/libcamera/**"
+      - "patches/libssc/**"
       - "patches/network-manager/**"
       - "patches/modemmanager/**"
       - "patches/vte2.91/**"
@@ -111,6 +113,18 @@ jobs:
           else
             echo "::warning::sid has libgjs0 $(dpkg-query -W -f '${Version}' libgjs0), not $v: the deadlock test runs on the build only"
           fi
+      - name: Debian's iio-sensor-proxy does not say how good the compass is
+        if: matrix.source == 'iio-sensor-proxy'
+        run: |
+          # as for gjs: a newer version in sid says nothing about the patches
+          apt-get install -y -qq --no-install-recommends iio-sensor-proxy gcc pkgconf libglib2.0-dev umockdev gir1.2-umockdev-1.0 \
+            python3-dbusmock python3-gi dbus dbus-daemon
+          v=$(awk '$1 == "iio-sensor-proxy" { print $2 }' atoll/patched-packages/sets.list)
+          if [ "$(dpkg-query -W -f '${source:Version}' iio-sensor-proxy)" = "$v" ]; then
+            EXPECT=none sh atoll/patched-packages/tests/iio-compass.sh
+          else
+            echo "::warning::sid has iio-sensor-proxy $(dpkg-query -W -f '${Version}' iio-sensor-proxy), not $v: the compass test runs on the build only"
+          fi
       - name: Debian's VTE is deaf to a finger
         if: matrix.source == 'vte2.91'
         run: |
@@ -173,6 +187,20 @@ jobs:
           set -- $(awk '$1 == "modemmanager" { print $3, $4 }' atoll/patched-packages/sets.list)
           dpkg-source --no-check -x "out/modemmanager_$1.dsc" "$RUNNER_TEMP/modemmanager"
           sh atoll/patched-packages/tests/modemmanager-loc.sh "$RUNNER_TEMP/modemmanager" patches/"$2"
+      - name: iio-sensor-proxy says how good the compass is, to those that claimed it
+        if: matrix.source == 'iio-sensor-proxy'
+        run: |
+          apt-get install -y -qq --allow-downgrades --no-install-recommends ./out/iio-sensor-proxy_*.deb
+          dpkg-query -W iio-sensor-proxy
+          sh atoll/patched-packages/tests/iio-compass.sh
+      - name: libssc passes the compass's accuracy on, against made-up reports
+        if: matrix.source == 'libssc'
+        run: |
+          apt-get install -y -qq --no-install-recommends patch python3-gi python3-protobuf libqrtr1
+          # out/ has Debian's .dsc next to ours
+          set -- $(awk '$1 == "libssc" { print $3, $4 }' atoll/patched-packages/sets.list)
+          dpkg-source --no-check -x "out/libssc_$1.dsc" "$RUNNER_TEMP/libssc"
+          sh atoll/patched-packages/tests/libssc-accuracy.sh "$RUNNER_TEMP/libssc" patches/"$2"
       - name: No deadlock of garbage collection and D-Bus signals
         if: matrix.source == 'gjs'
         run: |
