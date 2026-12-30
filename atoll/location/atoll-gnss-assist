@@ -44,7 +44,7 @@ LOCATION = "org.freedesktop.ModemManager1.Modem.Location"
 PROPERTIES = "org.freedesktop.DBus.Properties"
 
 # the modem names http://xtrapathN.xtracloud.net, names that do not exist any more; pathN has the files, with TLS
-SERVER = re.compile(r"https?://(?:xtra)?(path[1-9])\.xtracloud\.net(?::\d+)?/(xtra[0-9a-z]{0,12}\.bin)")
+SERVER = re.compile(r"https?://(?:xtra)?(path[1-9])\.xtracloud\.net(?::\d+)?/(xtra[0-9A-Za-z]{0,12}\.bin)")
 
 
 def say(text):
