@@ -11,9 +11,11 @@ vibeos-browser
 vibeos-calculator
 vibeos-camera
 vibeos-clock
+vibeos-compass
 vibeos-contacts
 vibeos-dialer
 vibeos-files
+vibeos-messaging
 vibeos-terminal
 vibeos-video
 vibeos-weather

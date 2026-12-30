@@ -44,7 +44,7 @@ bad=; for p in $L; do ! grep -qi "\"vibeos\.${p#vibeos-}\.desktop\"" "$j" || bad
 [ -z "$bad" ] && ok "the home screen of VibeOS's session names none of them" || fail "the home screen names$bad"
 grep -q '"org.gnome.Showtime.desktop"' "$j" && grep -q '"org.gnome.Calls.desktop"' "$j" && grep -q '"vibeos.Calendar.desktop"' "$j" &&
 	ok "it names the apps that have the places" || fail "the home screen: $(tr -d '\n ' < "$j")"
-fresh; echo vibeos-messaging > "$t/extra"
+fresh; echo vibeos-dictate > "$t/extra"
 if run; then fail "a further package in apt's plan passes"
 elif [ -e "$t/st/vibeos-dialer" ]; then ok "a further package in apt's plan stops the build, nothing is gone"
 else fail "stopped after the removal"; fi

@@ -277,7 +277,8 @@ Description: Atoll's shell extension
 Package: atoll-apps
 Architecture: all
 Multi-Arch: foreign
-Depends: epiphany-browser (>= 51.3-1+atoll5),
+Depends: atoll-compass (>= 0.1.0-1),
+         epiphany-browser (>= 51.3-1+atoll5),
          firefox-esr,
          firefox-esr-mobile-config,
          gnome-calculator,
@@ -303,8 +304,9 @@ Recommends: curlew (>= 0.4.0-1),
 Description: GNOME's apps and two browsers, in place of VibeOS's apps
  GNOME Web (Epiphany) and Firefox ESR with postmarketOS's mobile
  configuration as the browsers, and GNOME's Calculator, Calls, Console,
- Contacts, Files (Nautilus), Maps, Software and Weather, and Atoll's fork of
- GNOME Settings (gnome-control-center, which replaces VibeOS Settings). The
+ Contacts, Files (Nautilus), Maps, Software and Weather, Atoll's own Compass,
+ and Atoll's fork of GNOME Settings (gnome-control-center, which replaces
+ VibeOS Settings). The
  Atoll session shows these instead of VibeOS's apps of the same roles
  (/usr/share/atoll/apps lists the roles); VibeOS's own session keeps its
  apps.

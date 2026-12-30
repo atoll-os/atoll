@@ -155,7 +155,7 @@ jobs:
         run: sh atoll/tests/fajita-ssc.sh "$(ls atoll-session_*_all.deb)"
       - name: apollon-device.py (the Mi 10T Pro's settings are whole, its firmware script reads only and follows no link)
         run: python3 -I atoll/tests/apollon-device.py
-      - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration, from a made-up persist)
+      - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration and chip number, from a made-up persist)
         run: sh atoll/tests/sensor-calibration.sh "$(ls atoll-session_*_all.deb)"
       - name: sensors-ready.sh on the package (iio-sensor-proxy waits for the sensor core, with a made-up libssc)
         run: sh atoll/tests/sensors-ready.sh "$(ls atoll-session_*_all.deb)"
@@ -280,7 +280,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
             pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3 \
-            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse evolution-data-server
+            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse evolution-data-server gettext desktop-file-utils
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -289,6 +289,8 @@ jobs:
         run: sh atoll/tests/gestures.sh /opt/gnome-mobile/bin/gnome-shell
       - name: app-grid.sh
         run: sh atoll/tests/app-grid.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: defaultnames.sh (the app chosen for texts is "Messenger" in the shell, the search finds it by its own name too)
+        run: sh atoll/tests/defaultnames.sh /opt/gnome-mobile/bin/gnome-shell
       - name: bootloader.sh
         run: sh atoll/tests/bootloader.sh /opt/gnome-mobile/bin/gnome-shell
       - name: session-switch.sh

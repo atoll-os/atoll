@@ -231,6 +231,7 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 | Translator | dialect 2.6.1 | GPL-3+ | 1.9 MB | yes; at 150 % the close button and the second language are cut |
 | QR codes | gnome-decoder 0.10.0 | GPL-3+ | 1.8 MB | yes, both; one label is cut at 150 % |
 | SMS | chatty 0.9.0~rc1 | GPL-3+ | 0.7 MB | yes, both. Not needed: [Curlew](https://github.com/JumpLink/curlew) is Atoll's default ([below](#texts-curlew-or-the-app-you-choose)); Chatty can be chosen instead |
+| Compass | none found | - | - | Atoll has its own ([below](#compass-an-app-of-atolls-own)) |
 | Mail | geary 51.0 | LGPL-2.1+ | 3.5 MB | only its account window was seen: just 360 px wide, in an older look. [Curlew](https://github.com/JumpLink/curlew), which is for messages already, does mail too |
 | Wallet (tickets, cards) | none found | - | - | - |
 | Alarm widgets | none found | - | - | - |
@@ -248,11 +249,57 @@ The three most worthwhile, in this order:
 
 Mail matters more than all three. It is left out of the order because Curlew does mail too.
 
+## Names: the chosen app has the name of its job
+
+The app chosen for a job is shown under the job's name in the shell: the app grid, the dash, the search, the overview,
+notifications (`atoll/shell-atoll/defaultnames.js`). Curlew is "Messenger" while it is the app for texts.
+
+| Default app for | Name | German |
+| --- | --- | --- |
+| `x-scheme-handler/tel` | Phone | Telefon |
+| `x-scheme-handler/sms` | Messenger | Messenger |
+| `x-scheme-handler/http` | Web, GNOME's | Web |
+| `x-scheme-handler/mailto` | Mail | E-Mail |
+| `text/calendar` | Calendar, GNOME's | Kalender |
+| `text/vcard` | Contacts, GNOME's | Kontakte |
+| `x-scheme-handler/geo` | Maps, GNOME's | Karten |
+| `video/x-ogm+ogg` | Video | Video |
+| `audio/x-vorbis+ogg` | Music | Musik |
+| `image/jpeg` | Pictures | Bilder |
+| `application/pdf` | Documents | Dokumente |
+
+- An app with several jobs has the name of the first one in this table. The search finds it by the others too.
+- "GNOME's": GNOME's own app keeps its name, and another app that is chosen gets that name in every language. GNOME's is
+  then "GNOME Web", so that there are no two "Web". The other names need a translation in `atoll/po`; without one the
+  app keeps its own name.
+- Only the shell shows the names. No desktop entry is written, so Settings, Open With and Software show each app's own.
+- An entry of your own in `~/.local/share/applications` that renames an installed app wins.
+- A new job is a line in `ROLES`, once it has a default app. A recorder, a compass and an authenticator have none yet.
+
+## Compass: an app of Atoll's own
+
+No maintained GTK 4 and libadwaita compass turned up in GNOME Circle, GNOME's World group, Flathub, postmarketOS or Phosh
+(December 2026), so there was nothing to fork. [Compass](https://github.com/atoll-os/compass) (GPL-3.0-or-later) is new,
+in GJS and TypeScript, and takes the place of VibeOS's (`vibeos-compass`) on new images. `atoll-apps` depends on it;
+[`atoll/compass`](../compass/README.md) builds the package.
+
+- The heading comes from `net.hadess.SensorProxy.Compass`: degrees clockwise from **magnetic** north to the phone's **own
+  top edge**, however the screen is turned. The app takes the turn of the screen off, as Mutter reports it. The number
+  holds for a phone lying flat.
+- True north adds the declination of the World Magnetic Model 2025 for the phone's rough place, without a network. The
+  model ends with 2029.
+- The sensor is claimed only while the window is seen. GeoClue is asked only for true north or when you ask for the
+  position, and the position is not stored.
+
+iio-sensor-proxy reports no accuracy: the hint to calibrate goes by how much the heading jumps. Tested with a stand-in for
+the sensor service. Not yet tested on a phone.
+
 ## Texts: Curlew, or the app you choose
 
 Atoll's default for texts is Curlew ([#135](https://github.com/atoll-os/atoll/issues/135)); `atoll-apps` recommends it, so
 it can be removed alone. It does **not** do MMS or texts to a group: a picture message stays on the modem and nothing
-says so. Older texts stay in VibeOS's Messages, which stays shown.
+says so. Older texts stay in VibeOS's Messages, which stays shown on a phone that has it; new images come without it.
+Removing `vibeos-messaging` leaves its texts in `~/.local/share/vibeos-messaging`.
 
 Which app it is, is freedesktop's default app for `x-scheme-handler/sms` (`mimeapps.list`), chosen in Settings under
 Default Apps, "SMS", or with `gio mime x-scheme-handler/sms APP.desktop`. Contacts and Phone open `sms:` links and know

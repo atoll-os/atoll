@@ -3,6 +3,30 @@ atoll (0.1.44) unstable; urgency=medium
   * A phone with a notification light can blink it while the screen is off and
     a notification waits that nobody has seen. Off by default: the package of
     the phone turns it on, so far that of the Xiaomi Mi 10T Pro.
+  * image: no Messages of VibeOS any more, Curlew has its place. A phone that
+    has Messages keeps it, and its texts.
+  * Curlew receives texts on a phone without VibeOS's Messages also when the
+    modem comes up after the first login.
+  * atoll-gnss-assist: a modem whose file of satellite orbits has a capital
+    letter in its name (the SDX55M of the Xiaomi Mi 10T Pro) gets it too.
+  * The app you choose in Settings, Default Apps has the name of its job in the
+    app grid and in notifications: Curlew is "Messenger" while it is the app
+    for texts, and Curlew again when you choose another one. The search finds
+    it by both names, and wherever you choose or manage apps it has its own.
+    In English and German so far; Web, Maps, Calendar and Contacts in every
+    language GNOME's apps have.
+  * atoll-phone: headphones that were muted are muted again after one of the
+    highest warnings, also when they were muted at the same moment. Muted while
+    it is heard, they have the volume from before once they are unmuted, not
+    the louder one of the warning.
+  * OnePlus 6 and 6T: the sensor core learns which chip it runs on and leaves
+    out the settings of other chips, which had turned off everything it
+    computes from several sensors. The 6T offers a compass to apps now.
+  * On a phone the names of the apps have the whole width of a tile, so that
+    most are no longer cut (atoll-mobile-shell +atoll28).
+  * A compass of Atoll's own takes the place of VibeOS's: magnetic or true
+    north without a network, your position only when you ask for it, and a
+    direction to keep. Not yet tested on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Tue, 29 Dec 2026 22:05:00 +0100
 

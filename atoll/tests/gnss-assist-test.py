@@ -209,6 +209,7 @@ def directory(days=None):
 # the addresses
 for server, wanted in ((SERVERS[1], "https://path2.xtracloud.net/xtra3grc.bin"),
                        ("https://path1.xtracloud.net:443/xtra2.bin", "https://path1.xtracloud.net/xtra2.bin"),
+                       ("https://path1.xtracloud.net/xtra3Mgrbeji.bin", "https://path1.xtracloud.net/xtra3Mgrbeji.bin"),
                        ("http://xtrapath1.xtracloud.net.example.org/xtra3grc.bin", None),
                        ("http://example.org/xtrapath1.xtracloud.net/xtra3grc.bin", None),
                        ("http://xtrapath1.xtracloud.net/../xtra3grc.bin", None), ("file:///etc/passwd", None)):

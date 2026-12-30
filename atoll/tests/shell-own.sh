@@ -35,6 +35,17 @@ for test; do
 	else
 		curl -fsSL --retry 5 --retry-delay 5 -o "$d/orig.js" "https://raw.githubusercontent.com/${url#https://github.com/}/$commit/tests/shell/$name.js"
 	fi
+	# the apps that a test with tests/data/app-grid wants (tests/meson.build sets that directory for it): it names them itself
+	data=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+	if grep -q 'tests/data/app-grid' "$d/orig.js"; then
+		mkdir -p "$d/apps/applications"
+		for a in $(sed -n "/^const [A-Z]*_NAMES = /,/;/p" "$d/orig.js" | grep -o "'[^']*'" | tr -d "'"); do
+			f=data/app-grid/applications/org.gnome.Shell.Test.$a.desktop
+			if [ -n "${SHELL_TESTS:-}" ]; then cp "$SHELL_TESTS/../$f" "$d/apps/applications/"
+			else (cd "$d/apps/applications" && curl -fsSLO --retry 5 --retry-delay 5 "https://raw.githubusercontent.com/${url#https://github.com/}/$commit/tests/$f"); fi
+		done
+		data=$d/apps:$data
+	fi
 	size=
 	[ "$name" = "$test" ] || size=${test#*:}
 	[ -n "$size" ] || size=$(sed -n 's/.*MetaTest\.TestMonitor\.new(global\.context, \([0-9]*\), \([0-9]*\),.*/\1x\2/p' "$d/orig.js")
@@ -49,7 +60,7 @@ for test; do
 	ln -s "$bin/gnome-shell" "$d/bin/gnome-shell"
 	# G_RESOURCE_OVERLAYS stays: with it a changed file can be tried without a build
 	if (
-		export HOME="$d" XDG_RUNTIME_DIR="$d/run" XDG_CACHE_HOME="$d/cache" XDG_DATA_HOME="$d/data" LANG=C.UTF-8 \
+		export HOME="$d" XDG_RUNTIME_DIR="$d/run" XDG_CACHE_HOME="$d/cache" XDG_DATA_HOME="$d/data" XDG_DATA_DIRS="$data" LANG=C.UTF-8 \
 			GNOME_SHELL_SESSION_MODE=user DBUS_SYSTEM_BUS_ADDRESS="unix:path=$t/system_bus" \
 			LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=1
 		timeout -k 10 "${SHELL_TIMEOUT:-300}" dbus-run-session -- python3 "$d/bin/tool" --headless "$d/$name.js"
