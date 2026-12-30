@@ -13,7 +13,7 @@ patch series.
 | --- | --- | --- |
 | `0001-compose-phone-page` | New Message and `mailto:` show the composer on a phone, with the cursor in it | file by hand |
 | `0002-compose-phone-header` | "Send" stays on the screen, whatever the language and the text size | file by hand |
-| `0003-reader-phone-width` | the reader is no wider than the phone before a message is opened | file by hand |
+| `0003-reader-phone-width` | the reader is no wider than the phone from the first message on | file by hand |
 | `0004-sidebar-phone-width` | with large text the window is no wider than the phone | file by hand |
 | `0005-reader-large-text` | the same for the reader, and for a long account address | file by hand |
 | `0006-welcome-phone-width` | the first-run window fits, with Back and Close | file by hand |

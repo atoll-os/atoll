@@ -1,9 +1,9 @@
-Description: fit a phone before a message is opened
- The remote content bar took its two rows when first drawn, but it is on the
- hidden page of the reader's stack until a message opens, and its width counts
- there too: in German the reader was 422 pixels wide.
+Description: fit a phone from the first message on
+ The remote content bar took its two rows when it was first drawn, but the
+ reader counts its width before that too: in German every message was 422
+ pixels wide until one with remote content had been opened.
 Author: The Atoll authors
-Upstream (hylki, file by hand): fix(reader): fit a phone before a message is opened (#728)
+Upstream (hylki, file by hand): fix(reader): fit a phone from the first message on (#728)
 
 diff --git a/src/ui/message_view/component.rs b/src/ui/message_view/component.rs
 index 7906ffeb..b69d1b8d 100644
@@ -14,9 +14,9 @@ index 7906ffeb..b69d1b8d 100644
          }
      };
 -    bar.connect_realize(move |bar| {
-+    // Once in the window, not when first drawn: with no message open yet the
-+    // bar is on the hidden page of the reader's stack, which still counts its
-+    // width, and one row there drew the whole reader past a phone's edge.
++    // Once in the window, not when first drawn: until a message has remote
++    // content the bar is not shown, but the reader still counts its width,
++    // and one row of it drew the whole reader past a phone's edge.
 +    bar.connect_root_notify(move |bar| {
          let Some(root) = bar.root() else {
              return;
