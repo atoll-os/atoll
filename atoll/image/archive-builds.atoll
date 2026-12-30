@@ -48,6 +48,8 @@ pkg libvte-2.91-common 0.84.3-2+atoll1
 pkg gnome-software 51.1-1+next202612241955
 pkg gnome-software-common 51.1-1+next202612241955
 pkg gnome-software-plugin-flatpak 51.1-1+next202612241955
+# Curlew, the app for texts (its own releases, in Atoll's archive; Debian has none)
+pkg curlew 0.4.0-1
 pkg loupe 51.2-1+atoll1
 pkg papers 51.1-2+atoll1
 pkg papers-common 51.1-2+atoll1

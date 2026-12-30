@@ -7,8 +7,8 @@
 #   shows GNOME's app and opens the role's file types with it (atoll-hide-replaced-apps). The VibeOS app stays shown
 #   next to it until it is removed, so that what is left of VibeOS can be seen. A role switches when GNOME's app reads
 #   the data VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
-# state "viewer": the same, for an app that opens files: atoll-apps recommends the first package, so that it can be removed
-#   alone. The VibeOS column is - where VibeOS has no app of the role.
+# state "viewer": the same, for an app that opens files or links: atoll-apps recommends the first package, so that it can
+#   be removed alone. The VibeOS column is - where VibeOS has no app of the role.
 # state "later": stays VibeOS's for now; nothing reads these rows but people and tests/apps.sh.
 # "hide ROLE" (two columns): the role's VibeOS app is hidden in the Atoll session (atoll-hide-replaced-apps writes a
 # NoDisplay copy of its entry there; VibeOS's own session still shows it). Only for a role whose GNOME app is meant to
@@ -32,8 +32,9 @@ settings   switch  gnome-control-center,gnome-control-center-data  org.gnome.Set
 hide settings
 dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      x-scheme-handler/tel
 
-# The Calendar's reminders stay VibeOS's: vibeos-calendar-reminders, a user service apart from the app, reads them
-# from evolution-data-server and wakes the phone for them (vibeos-wakeup) in either session.
+# The Calendar's reminders are GNOME Shell's: its calendar server reads them from evolution-data-server, and
+# atoll-mobile-shell's wakes the phone for them through vibeos.Wakeup (atoll-calendar-server.service). VibeOS's
+# vibeos-calendar-reminders is skipped then (calendar-reminders.conf); its own session keeps it.
 # VibeOS's Software looks for updates in the background too, and sends its store the list of installed packages for it:
 # skipped in this session (software-updates.conf). It is hidden: the "System update" it shows first is VibeOS's next
 # release, which would go over Atoll's packages and take GNOME Software off the phone (atoll-updates refuses it too).
@@ -59,8 +60,11 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 # car: no spoken turn-by-turn guidance. Navi's saved routes stay in Navi. Atoll's image has no Navi any more
 # (image/left-out.atoll); a phone that has it keeps it, shown next to Maps. Not yet tried on the 6T.
 maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        x-scheme-handler/geo
-# later: SMS is the phone's own (ModemManager)
-messaging  later   -                 -                             vibeos.Messaging.desktop   -
+# Texts: Curlew is only the default. The app chosen for sms: links (GNOME Settings, "SMS") opens them and takes the
+# texts off the modem (atoll-sms-app, messaging-sms.conf); Contacts and Calls open sms: links and know no app. Curlew
+# does SMS through ModemManager, no MMS and no texts to a group yet: a picture message stays on the modem unseen. It does
+# not read what VibeOS's Messages has stored, so older texts stay there.
+messaging  viewer  curlew            eu.jumplink.curlew.desktop    vibeos.Messaging.desktop   x-scheme-handler/sms,x-scheme-handler/smsto
 # The viewers: what opens a file tapped in Files. The types are the names GLib gives real files (a .heic is image/heif, a
 # .wav audio/vnd.wave), and only those that need a line: for pictures, PDFs and text Debian's own list
 # (gnome-session-common's gnome-mimeapps.list) names these apps already. For videos and sound VibeOS's

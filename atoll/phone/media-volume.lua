@@ -243,14 +243,32 @@ local function controlled ()
   return controls_om:get_n_objects () > 0
 end
 
--- something else than the roles' sinks plays on the node
-local function played_on_directly (node_id)
+-- the sink of WirePlumber's smart filter whose output has these properties, such as a phone's own equalizer before its
+-- loudspeaker: what plays on the loudspeaker goes through it. nil: no such filter
+local function filter_sink (props)
+  local group = props ["node.link-group"]
+  return group and nodes_om:lookup {
+    Constraint { "node.link-group", "=", group, type = "pw" },
+    Constraint { "filter.smart", "=", "true", type = "pw" },
+    Constraint { "media.class", "=", "Audio/Sink" },
+  }
+end
+
+-- something else than the roles' sinks plays on the node, or on a filter before it
+local function played_on_directly (node_id, depth)
+  depth = depth or 0
   for link in links_om:iterate () do
     local p = link.properties
     if tonumber (p ["link.input.node"]) == node_id then
       local from = by_id (nodes_om, tonumber (p ["link.output.node"]))
-      if not from or not (from.properties ["node.name"] or ""):find ("^output%.loopback%.sink%.role%.") then
+      if not from then
         return true
+      end
+      if not (from.properties ["node.name"] or ""):find ("^output%.loopback%.sink%.role%.") then
+        local filter = depth < 8 and filter_sink (from.properties)
+        if not filter or played_on_directly (filter ["bound-id"], depth + 1) then
+          return true
+        end
       end
     end
   end
@@ -502,13 +520,16 @@ evaluate = function ()
   local own = load (speaker.key)
   local wanted = load ("media")
   local taken = false
+  -- then the loudspeaker does not go to 100 % yet and keeps its mute: media would stay muted after it
+  local direct = played_on_directly (speaker.node_id)
+  local muted = speaker.now.mute and not direct
   if first and own and wanted then
     log:debug ("the loudspeaker's route starts at media's volume")
   elseif not own or not wanted or not same_volume (own.volumes, speaker.now.volumes) then
-    wanted = { volumes = speaker.now.volumes, mute = speaker.now.mute }
+    wanted = { volumes = speaker.now.volumes, mute = muted }
     own = { volumes = speaker.now.volumes, mute = false }
     taken = true
-  elseif speaker.now.mute and not own.mute then
+  elseif muted and not own.mute then
     wanted.mute = true
     taken = true
   end
@@ -532,7 +553,7 @@ evaluate = function ()
     end
     return
   end
-  if played_on_directly (speaker.node_id) then
+  if direct then
     tries = tries + 1
     if tries <= TRIES then
       rescan ("linking")
@@ -623,7 +644,7 @@ SimpleEventHook {
       look_again (0)
     end
     if target and cutils.getTargetDirection (si_props) == "input" and
-        not (si_props ["node.name"] or ""):find ("^output%.loopback%.sink%.role%.") then
+        not (si_props ["node.name"] or ""):find ("^output%.loopback%.sink%.role%.") and not filter_sink (si_props) then
       target = through_media (event, om, si, si_props, si_flags, target, call)
       leave_media (si, si_props, si_flags, target)
     end
@@ -818,7 +839,7 @@ controls_om:connect ("object-removed", control_changed)
 links_om:connect ("object-removed", function () rescan ("media-role-volume") end)
 links_om:connect ("object-added", function (_, link)
   rescan ("media-role-volume")
-  if raised and tonumber (link.properties ["link.input.node"]) == raised.node_id then
+  if raised then
     look_again (0)
   end
 end)

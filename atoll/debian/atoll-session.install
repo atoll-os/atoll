@@ -6,7 +6,10 @@ session/50-mobile.conf usr/lib/systemd/user/org.gnome.Shell@atoll.service.d
 session/55-watchdog.conf usr/lib/systemd/user/org.gnome.Shell@atoll.service.d
 session/50-atoll.conf usr/lib/systemd/user/vibeos-clock-alarms.service.d
 session/atoll-migrate-alarms.service usr/lib/systemd/user
+session/atoll-sms-app.service usr/lib/systemd/user
+session/atoll-sms-app.path usr/lib/systemd/user
 session/atoll-shell-watch.service usr/lib/systemd/user
+session/atoll-calendar-server.service usr/lib/systemd/user
 system/zz-atoll-keep-earlier-boots.conf usr/lib/systemd/journald.conf.d
 system/atoll-clock-after-rtc usr/libexec
 system/atoll-clock-after-rtc.service usr/lib/systemd/system
@@ -18,6 +21,7 @@ system/atoll-sensors-ready usr/libexec
 session/apps usr/share/atoll
 session/atoll-hide-replaced-apps usr/libexec
 session/atoll-migrate-alarms usr/libexec
+session/atoll-sms-app usr/libexec
 session/atoll-shell-watch usr/libexec
 session/atoll-shell-watchdog usr/libexec
 session/atoll-wait-session-end usr/libexec

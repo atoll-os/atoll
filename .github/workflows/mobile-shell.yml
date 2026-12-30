@@ -33,7 +33,13 @@ on:
       - "atoll/tests/ringing-lock*"
       - "atoll/tests/alarm-buttons*"
       - "atoll/tests/lock-delay*"
+      - "atoll/tests/startup-sleep*"
       - "atoll/tests/lock-window*"
+      - "atoll/tests/shell-typelibs.sh"
+      - "atoll/tests/reminders.*"
+      - "atoll/tests/reminders-clock.c"
+      - "atoll/tests/reminders-lock*"
+      - "atoll/shell-atoll/reminderfeedback.js"
       - "atoll/tests/shell-watchdog-*"
       - "atoll/tests/shell-own*"
       - ".github/workflows/mobile-shell.yml"
@@ -115,10 +121,12 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates ./out/atoll-mobile-shell_*.deb \
-            gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
+            gnome-settings-daemon-common gjs gir1.2-gtk-4.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
+      - name: shell-typelibs.sh (the package depends on every library its scripts load)
+        run: sh atoll/tests/shell-typelibs.sh
       - name: session-mode.sh
         run: sh atoll/tests/session-mode.sh /opt/gnome-mobile/bin/gnome-shell
       - name: gestures.sh
@@ -161,6 +169,8 @@ jobs:
         run: sh atoll/tests/oskkeys.sh /opt/gnome-mobile/bin/gnome-shell
       - name: unlock-pending.sh
         run: sh atoll/tests/unlock-pending.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: startup-sleep.sh (a sleep while the session starts still ends on the lock screen)
+        run: sh atoll/tests/startup-sleep.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keypreview.sh (the letter above the finger, and shift tapped twice)
         run: sh atoll/tests/keypreview.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-delay.sh
@@ -182,11 +192,21 @@ jobs:
       - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
         # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
         run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
-      - name: shell-own.sh (the shell's own tests of the top bar on a narrow screen, of large text on the keys and of the minute before the lock)
+      - name: reminders.sh (calendar reminders across a suspend, a restart and a change of the time zone)
+        run: |
+          apt-get install -y -qq --no-install-recommends evolution-data-server gcc libc6-dev python3-gi tzdata locales
+          localedef -i de_DE -f UTF-8 de_DE.UTF-8
+          # Debian's calendar server, which ours takes over from; its package would bring a second shell
+          mkdir /tmp/debian && (cd /tmp/debian && apt-get download -qq gnome-shell && dpkg-deb -x gnome-shell_*.deb .)
+          DEBIAN_SERVER=/tmp/debian/usr/libexec/gnome-shell-calendar-server ATOLL_TEST_THROWAWAY=1 \
+            sh atoll/tests/reminders.sh /opt/gnome-mobile/libexec/gnome-shell-calendar-server
+      - name: reminders-lock.sh (a calendar event's reminder on the lock screen, heard, snoozed)
+        run: sh atoll/tests/reminders-lock.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: shell-own.sh (the shell's own tests of the top bar on a narrow screen and around a notch, of large text on the keys, of the minute before the lock and of notifications on it)
         run: |
           apt-get install -y -qq --no-install-recommends curl python3 python3-gi
           sh atoll/tests/shell-own.sh /opt/gnome-mobile/bin/gnome-shell topBarFit keyboardLabels:360x780 \
-            lockBeforeWaking:360x780 resumeWithinLockDelay:360x780
+            lockBeforeWaking:360x780 resumeWithinLockDelay:360x780 displayCutout lockScreenNotifications:360x780
       - name: shell-watchdog-shell.sh (the shell tells systemd that it runs, and an endless loop ends it)
         run: |
           apt-get install -y -qq --no-install-recommends python3-minimal

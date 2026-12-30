@@ -12,7 +12,8 @@ later, and the package asks for at least the version it was built with. Then it 
 against a sha256), adds a changelog entry and builds with the fork's tests, as Debian does. Debian's one patch switches
 off the test of the file chooser; another patch stops the build, to be looked at. The subproject `libgxdp` comes from
 Debian's upstream tarball (sha256 too). The packages have Debian's names and dependencies, at Debian's version plus
-`+atollN`.
+`+atollN`. One differs: `gnome-sushi` is suggested, not recommended. It previews a file with the space bar of a keyboard,
+and since 51 it needs LibreOffice.
 
 Without Priel the fork still builds, with popovers for menus. `build.sh` therefore passes `-Dpriel=enabled`, and checks that
 the package depends on `libpriel-0-0` and that `nautilus` is linked to it.

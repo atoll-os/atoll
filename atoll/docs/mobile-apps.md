@@ -230,7 +230,7 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 | To-do lists | errands 46.2.10 | MIT (Expat) | 4.4 MB | yes, both |
 | Translator | dialect 2.6.1 | GPL-3+ | 1.9 MB | yes; at 150 % the close button and the second language are cut |
 | QR codes | gnome-decoder 0.10.0 | GPL-3+ | 1.8 MB | yes, both; one label is cut at 150 % |
-| SMS | chatty 0.9.0~rc1 | GPL-3+ | 0.7 MB | yes, both. Today VibeOS's Messaging; the plan is Curlew, [#135](https://github.com/atoll-os/atoll/issues/135) |
+| SMS | chatty 0.9.0~rc1 | GPL-3+ | 0.7 MB | yes, both. Not needed: [Curlew](https://github.com/JumpLink/curlew) is Atoll's default ([below](#texts-curlew-or-the-app-you-choose)); Chatty can be chosen instead |
 | Mail | geary 51.0 | LGPL-2.1+ | 3.5 MB | only its account window was seen: just 360 px wide, in an older look. [Curlew](https://github.com/JumpLink/curlew), which is for messages already, does mail too |
 | Wallet (tickets, cards) | none found | - | - | - |
 | Alarm widgets | none found | - | - | - |
@@ -246,7 +246,31 @@ The three most worthwhile, in this order:
 3. **Iotas**: notes are used daily, and these synchronise with Nextcloud. Third because it takes 234 MB installed and
    the large-text overflow has to be fixed first.
 
-SMS and mail matter more than all three. They are left out of the order because Curlew is the plan for SMS.
+Mail matters more than all three. It is left out of the order because Curlew does mail too.
+
+## Texts: Curlew, or the app you choose
+
+Atoll's default for texts is Curlew ([#135](https://github.com/atoll-os/atoll/issues/135)); `atoll-apps` recommends it, so
+it can be removed alone. It does **not** do MMS or texts to a group: a picture message stays on the modem and nothing
+says so. Older texts stay in VibeOS's Messages, which stays shown.
+
+Which app it is, is freedesktop's default app for `x-scheme-handler/sms` (`mimeapps.list`), chosen in Settings under
+Default Apps, "SMS", or with `gio mime x-scheme-handler/sms APP.desktop`. Contacts and Phone open `sms:` links and know
+no app by name. All these apps reach the modem through ModemManager.
+
+**No standard says who takes a text off the modem.** ModemManager shows every text to every client, and VibeOS's
+Messages, Curlew and Chatty each delete it once they have it, so only one may read. Atoll lets that follow the choice:
+
+| Chosen for `sms:` | VibeOS's SMS service | Curlew's SMS setting |
+| --- | --- | --- |
+| Curlew | skipped (`session/messaging-sms.conf`) | turned on, its daemon enabled |
+| VibeOS's Messages | runs | turned off, the daemon goes on for its other accounts |
+| another app, such as Chatty | skipped | turned off; the app receives by its own means |
+
+`atoll-sms-app` does this at the login and when `mimeapps.list` changes, so a change in Settings needs no new login. It
+acts once per choice: SMS that you turn off in Curlew yourself stays off, and then no app receives until you turn it on or
+choose another. An app Atoll does not bring cannot be kept from the modem: Chatty reads it whenever it runs, chosen or
+not. Use it as the app for texts, or remove it.
 
 ## What the container cannot show
 

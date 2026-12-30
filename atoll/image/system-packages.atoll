@@ -8,6 +8,10 @@
 # Debian's replaces it afterwards.
 pkg libwebkitgtk-6.0-4 2.54.5-1
 pkg libjavascriptcoregtk-6.0-1 2.54.5-1
+# their typelibs: the shell's window for signing in to a Wi-Fi (gnome-shell-portal-helper) does not start without them, and
+# atoll-mobile-shell does not name them. The base has them, but they go when VibeOS's build comes in.
+pkg gir1.2-webkit-6.0 2.54.5-1
+pkg gir1.2-javascriptcoregtk-6.0 2.54.5-1
 # mutter: the same with VibeOS's 51.0-3+gp1. The login screen and the plain GNOME session use it, Atoll's session has its
 # own in /opt/gnome-mobile.
 pkg libmutter-51-0 51.0-3

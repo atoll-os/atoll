@@ -1,0 +1,9 @@
+[Unit]
+Description=Let the app chosen for texts receive them, and no other
+# after it, as VibeOS's service: the user's systemd has the session's XDG_CONFIG_DIRS then
+After=graphical-session.target
+Before=vibeos-messaging-sms.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-sms-app

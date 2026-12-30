@@ -15,7 +15,7 @@ COMMIT=fb3c4e1459efa07499010ecdf035db9d78baaa75
 DEBIAN=51.0.1-3
 DEBIAN_SHA=adaa0bb216a9690a2d5347e5c55a9672002b58902777669a9dec704a97307168
 ORIG_SHA=a00db908fd65026cbd5dc634e12d189de8eba2b03f105d2425341768a5ee92fb
-VERSION=51.0.1-3+atoll5
+VERSION=51.0.1-3+atoll6
 PACKAGES="nautilus nautilus-data libnautilus-extension4 libnautilus-extension-dev gir1.2-nautilus-4.1"
 # Debian's patches we know: this one switches off the file chooser's test, which aborts under Xvfb
 PATCHES=debian/test-Disable-portal-file-chooser-test.patch
@@ -86,7 +86,8 @@ rm debian/patches/series
 	printf '  * Menus are sheets in a narrow window, with Priel (atoll-os/nautilus#5).\n'
 	printf '  * A finger scrolls on empty space, too; buttons are 44 px to touch.\n'
 	printf '  * The main menu in its sheet is shorter.\n'
-	printf '  * The path of a narrow window begins with a whole name and is 44 px to touch.\n\n'
+	printf '  * The path of a narrow window begins with a whole name and is 44 px to touch.\n'
+	printf '  * gnome-sushi is only suggested: it previews with the space bar of a keyboard\n    and needs LibreOffice.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
@@ -95,6 +96,8 @@ sed -i 's/^\t\t-Ddocs=true \\$/&\n\t\t-Dpriel=enabled \\/' debian/rules
 grep -q -- '-Dpriel=enabled' debian/rules || { echo "Debian's rules changed: Priel is not in them" >&2; exit 1; }
 sed -i 's/^ libportal-gtk4-dev .*,$/&\n libpriel-0-dev (>= 0.0.9),/' debian/control
 grep -q '^ libpriel-0-dev' debian/control || { echo "Debian's control changed: Priel is not in it" >&2; exit 1; }
+# gnome-sushi, the preview on the space bar, depends on LibreOffice since 51: a phone gets it only when asked for
+sed -i '/^Recommends:$/,/^[A-Z]/{/^ gnome-sushi,$/d}; s/^Recommends:$/Suggests:\n gnome-sushi,\n&/' debian/control
 
 # build dependencies from Debian's control file
 apt-get build-dep -y -qq --no-install-recommends ./
@@ -117,6 +120,10 @@ done
 # without Priel the menus are popovers and nothing says so: look at what was built
 dpkg-deb -f "$out/nautilus_${VERSION}_$arch.deb" Depends | grep -q 'libpriel-0-0' ||
 	{ echo "the deb does not depend on libpriel-0-0" >&2; exit 1; }
+for r in Depends:no Recommends:no Suggests:yes; do
+	if dpkg-deb -f "$out/nautilus_${VERSION}_$arch.deb" "${r%:*}" | grep -qw gnome-sushi; then has=yes; else has=no; fi
+	[ $has = "${r#*:}" ] || { echo "gnome-sushi in the deb's ${r%:*}: $has, not ${r#*:}" >&2; exit 1; }
+done
 dpkg-deb -x "$out/nautilus_${VERSION}_$arch.deb" "$W/deb"
 objdump -p "$W/deb/usr/bin/nautilus" | grep -q 'NEEDED *libpriel-0\.so' ||
 	{ echo "nautilus is not linked to libpriel-0.so" >&2; exit 1; }

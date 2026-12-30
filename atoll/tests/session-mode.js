@@ -12,8 +12,8 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
 const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
-    'framelog', 'oskfocus', 'chargesound', 'locksound', 'cellbroadcast', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'android', 'bootloader',
-    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen',
+    'framelog', 'oskfocus', 'chargesound', 'locksound', 'cellbroadcast', 'reminderfeedback', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'android', 'bootloader',
+    'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen', 'missedlight',
     'screenshotchord', 'volumekeys', 'rolevolumes', 'ringscreen', 'outputs'];
 // the parts that need a phone ({phoneOnly: true} in shell-atoll/extension.js): they are left out on a computer
 const PHONE_ONLY = ['keyboardshell', 'keypreview', 'wordsuggestions', 'android', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight', 'hotspot',

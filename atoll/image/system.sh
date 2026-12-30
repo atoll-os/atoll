@@ -20,6 +20,7 @@
 #     (settings/repack-vibeos-settings.sh), then the fork and atoll-apps in one apt run
 #   - the packages of system-packages.atoll at Debian's version, at least the one named there (WebKitGTK and mutter,
 #     in place of VibeOS's +neoN and +gpN)
+#   - gnome-sushi and LibreOffice leave the base first (debian-out.atoll)
 #   - VibeOS's apps that session/apps replaces are removed (replaced.atoll), as the last step with packages
 #   - Plymouth's theme is atoll (atoll-branding's, /etc/plymouth/plymouthd.conf), os-release says ID=atoll
 #     (atoll-os-release's diversion, from the package itself)
@@ -58,6 +59,8 @@ resize2fs "$O/system/rootfs.img" > /dev/null 2>&1
 mount -o loop "$O/system/rootfs.img" "$M"
 chroot "$M" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive \
 	apt-get -y -q remove gnome-software-plugin-deb
+# GNOME's preview and the LibreOffice it needs (debian-out.atoll), before build-system.sh marks them manual
+sh "$here/debian-out.sh" "$M"
 # build-base.sh's Debian has a newer WebKitGTK than VibeOS's +neoN, and build-system.sh installs without
 # --allow-downgrades; the r7 base it was written for held +neo1, and it lifts a hold on these two itself
 # (the base has no apt lists: update first, with the host's resolv.conf, and no service starts)

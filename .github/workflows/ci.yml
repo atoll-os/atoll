@@ -22,6 +22,7 @@ jobs:
       - name: Build dependencies
         run: |
           apt-get update -qq
+          sh .github/ci/perl-openssl.sh
           apt-get install -y -qq --no-install-recommends unattended-upgrades pkexec python3-apt desktop-file-utils procps e2fsprogs gpg-agent \
             build-essential debhelper lintian gpg systemd apt apt-utils flatpak binutils zstd xz-utils curl ca-certificates \
             librsvg2-bin libxml2-utils meson libglib2.0-dev libjson-glib-dev pkgconf gnome-shell gjs libglib2.0-bin gsettings-desktop-schemas dbus dbus-daemon python3 gettext pipewire-bin \
@@ -70,6 +71,8 @@ jobs:
         run: sh atoll/tests/powerkey.sh
       - name: wakescreen.sh (shell@atoll lights the lock screen for a notification, with stand-ins for the panel and gsd-power)
         run: sh atoll/tests/wakescreen.sh
+      - name: missedlight.sh (shell@atoll's notification light, with stand-ins for the panel and feedbackd)
+        run: sh atoll/tests/missedlight.sh
       - name: ringscreen.sh (shell@atoll keeps the screen on while the phone rings, with the same stand-ins)
         run: sh atoll/tests/ringscreen.sh
       - name: screenshotchord.sh (shell@atoll's screenshot chord and accelerator filters, with stand-ins)
@@ -168,6 +171,10 @@ jobs:
         run: sh atoll/tests/vibe-login.sh "$(ls atoll-session_*_all.deb)"
       - name: calls-switch.sh on the package (one call service per session)
         run: sh atoll/tests/calls-switch.sh "$(ls atoll-session_*_all.deb)"
+      - name: sms-switch.sh on the package (the app chosen for texts is the one that reads the modem)
+        run: sh atoll/tests/sms-switch.sh "$(ls atoll-session_*_all.deb)"
+      - name: reminders-switch.sh on the package (one service for calendar reminders per session)
+        run: sh atoll/tests/reminders-switch.sh "$(ls atoll-session_*_all.deb)"
       - name: screensaver-proxy.sh on the package (apps keep the screen on in the atoll session)
         run: sh atoll/tests/screensaver-proxy.sh "$(ls atoll-session_*_all.deb)"
       - name: software-updates.sh on the package (VibeOS Software's package list stays on the phone)
@@ -203,6 +210,8 @@ jobs:
         run: sh atoll/tests/leave-out.sh
       - name: remove-replaced.sh (VibeOS's apps that others have replaced)
         run: sh atoll/tests/remove-replaced.sh
+      - name: debian-out.sh (gnome-sushi and LibreOffice)
+        run: sh atoll/tests/debian-out.sh
       - name: settings-launch.sh (the extension's modules are its own and installed; none opens VibeOS Settings)
         run: sh atoll/tests/settings-launch.sh
       - name: repack-settings.sh (vibeos-settings beside the GNOME Settings fork, on VibeOS's released package)
@@ -271,7 +280,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends "$f" gnome-settings-daemon-common gjs gir1.2-gtk-4.0 gir1.2-modemmanager-1.0 libglib2.0-bin \
             gsettings-desktop-schemas dbus dbus-daemon procps \
             pipewire pipewire-bin pipewire-pulse wireplumber pulseaudio-utils gcc libc6-dev pkgconf libpipewire-0.3-dev python3 \
-            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse
+            cellbroadcastd python3-dbusmock python3-gi feedbackd libcanberra-pulse evolution-data-server
           /opt/gnome-mobile/bin/gnome-shell --version
           mkdir -p /run/systemd/seats
       - name: session-mode.sh
@@ -290,6 +299,8 @@ jobs:
         run: sh atoll/tests/pin-indicator.sh /opt/gnome-mobile/bin/gnome-shell
       - name: unlock-pending.sh
         run: sh atoll/tests/unlock-pending.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: startup-sleep.sh (a sleep while the session starts still ends on the lock screen)
+        run: sh atoll/tests/startup-sleep.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lock-delay.sh
         run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: stayawake-shell.sh
@@ -303,6 +314,9 @@ jobs:
       - name: alarm-buttons.sh (Stop and Snooze in the notification of an alarm, without the PIN)
         # 77: a shell before gnome-shell-mobile's "messageList: Stop an alarm on the lock screen"
         run: sh atoll/tests/alarm-buttons.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
+      - name: reminders-lock.sh (a calendar event's reminder on the lock screen, heard, snoozed)
+        # 77: a shell before +atoll27, whose calendar server does not have the phone woken
+        run: sh atoll/tests/reminders-lock.sh /opt/gnome-mobile/bin/gnome-shell || [ $? = 77 ]
       - name: lock-screen-keyboard.sh (the keypad, the password entry and the on-screen keyboard)
         run: sh atoll/tests/lock-screen-keyboard.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
@@ -387,6 +401,7 @@ jobs:
           image) pkgs="build-essential dpkg-dev devscripts quilt patch gdisk systemd xz-utils zstd curl python3" ;;
           po) pkgs="gettext python3" ;;
           esac
+          [ ${{ matrix.group }} != image ] || sh .github/ci/perl-openssl.sh
           apt-get install -y -qq --no-install-recommends ca-certificates $pkgs
       - name: Run
         run: sh .github/ci/headless-tests.sh ${{ matrix.group }}
