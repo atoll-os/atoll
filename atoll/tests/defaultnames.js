@@ -114,9 +114,11 @@ async function test() {
     const ids = [...grid()._items.values()].filter(i => i instanceof AppIcon)
         .map(i => [i.icon.label, i.icon.label.connect('notify::text', () => written++)]);
     GLib.file_set_contents(`${data}/applications/late.desktop`, '[Desktop Entry]\nType=Application\nName=Late\nExec=true\n');
-    await until(() => icon('late'));
+    // GNOME Shell reads the apps again five seconds after the last change (DEFAULT_TIMEOUT_SECONDS in shell-app-cache.c),
+    // on whole seconds: here it took up to six
+    check('G an app comes', await until(() => icon('late'), 20000));
     await sleep(600);
-    check('G an app comes: no other icon changes', !!icon('late') && written === 0, `${written}`);
+    check('G and no other icon changes', written === 0, `${written}`);
     ids.forEach(([l, id]) => l.disconnect(id));
 
     // how long the shell waits for it
