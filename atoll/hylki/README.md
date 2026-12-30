@@ -33,7 +33,8 @@ the largest part that could go, and that is a change in Hylki, not a setting.
 `test.sh` installs upstream's package first and sees that a message cannot be sent with it on a phone in German, then ours,
 where it can (`phone.sh`, 360x780 on a headless sway). Nothing is sent, and the account is invented.
 
-Not yet tested on a phone.
+Not yet tested on a phone. `measure-phone.sh` says there within a minute what Hylki costs with its window closed (memory,
+processor, wake-ups, the battery's draw), and with `night` what the battery lost between two calls. It changes nothing.
 
 ## Build and test locally
 
