@@ -14,18 +14,25 @@ On one phone, 2026-12-26, installed with both zips, Atoll 0.1.40 from the archiv
 | Works | Found, not used yet | Off or not tried |
 | --- | --- | --- |
 | first start, the restart after it, two more; no service failed | touch: the driver loads its firmware, nobody noted a finger yet | charging: stays as the bootloader left it; the phone only reads that it is on the cable and charging |
-| the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem (2026-12-29, one SIM of 1&1): calls both ways over LTE with the earpiece and the speaker, a text, mobile data over IPv4. Not tried: mute, a call to the sleeping phone, two SIMs, emergency calls |
+| the session on the display (1080x2400), the GPU | WLAN finds networks; not connected | modem (2026-12-29, one SIM of 1&1): calls both ways over LTE with the earpiece and the speaker, mute, a text, mobile data over IPv4. On 2026-12-30 a call woke the phone after 18 minutes of sleep and it rang 0.4 s later. All with kernel `apollon-7.2.0-5`, none yet with `-6`. Not tried: two SIMs, emergency calls |
 | both speakers, bottom microphone, vibration (each heard by the microphone) | Bluetooth finds devices around it; not connected | battery use while asleep; sleep itself: once for 6 minutes, the power key woke it and USB came back |
 | all four cameras through libcamera, 1280x960 at 30 frames a second, the ultra wide one at 60; PipeWire offers them; a photo of the front one with Atoll's camera app | NFC and infrared: the drivers are there, no tag and no receiver yet | fingerprint |
-| camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | proximity |
+| camera light, video decoder (2026-12-25), battery reading, hardware watchdog | | |
 | the notification light, for a notification that comes while the screen is off (2026-12-29) | the main camera's stabiliser: its program loads, no picture compared | |
 | accelerometer, light sensor, compass, 21 seconds after the start, 3 after their service | | |
+| the ear in a call: the screen goes dark within a second and comes back (2026-12-30, by ultrasound) | | |
 
 **Sleep:** 6 hours 20 minutes without the cable took about 410 mAh, 1.3 % an hour (2026-12-28, kernel `apollon-7.2.0-4`).
 The chip never reached its deepest state: `aosd`, `cxsd` and `ddr` in `/sys/kernel/debug/qcom_stats` stay at 0. With
 `apollon-7.2.0-5` they do so too, but the audio DSP now sleeps while nothing plays. Three starts of 2026-12-29, one sleep of 40
 seconds each, made no difference: with the clocks the bootloader left on, without them, and without its power domains and
 regulators too. The phone runs well without all of these, so the command line no longer keeps them.
+
+**Storage:** a start with the first build of `apollon-7.2.0-6` hung after a minute: changing the storage's clock and a command to
+it waited for each other. `apollon-7.2.0-5` has the same fault and never showed it here. The released `-6` has mainline's fix
+(2327df6d2a29): 209 bursts of reading in three runs, with the storage's own clock set every 20 ms, went through (2026-12-30).
+It also has mainline's 389a0144c511: under load the chip's `cx` supply now goes to the level the storage asks for, 256
+instead of 48, and back to 48 when it rests.
 
 With the kernel `apollon-7.2.0-3` libcamera also gives all four cameras' full size at about 30 frames a second: 3000x2256,
 5176x3880 (front), 2584x1944 and 4200x3120. Atoll's camera app takes photos of 5120x2880 (front), 2560x2048
