@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: The Atoll authors
+#
+# iio-sensor-proxy for the sensors that are not the DSP's, while iio-sensor-proxy.service waits for those: the Xiaomi
+# Mi 10T Pro's proximity sensor is the audio DSP's, and a call that wakes the phone needs it at once.
+# atoll-sensors-ready starts and stops it. It cannot talk to the sensor core (no AF_QIPCRTR below), as a core that does
+# not answer yet would block it: libssc gives up at once then.
+[Unit]
+Description=Sensors that need no sensor DSP, until the DSP's answer
+Documentation=file:///usr/libexec/atoll-sensors-ready
+# a stop of the real one, such as before a sleep, ends this too
+PartOf=iio-sensor-proxy.service
+
+[Service]
+# not Type=dbus: the name on the bus is iio-sensor-proxy.service's, and only one unit can have it
+Type=exec
+ExecStart=/usr/libexec/iio-sensor-proxy
+ProtectSystem=strict
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelModules=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+MemoryDenyWriteExecute=true
+RestrictRealtime=true

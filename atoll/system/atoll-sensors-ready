@@ -12,20 +12,33 @@
 # for: no DSP, no hexagonrpcd running, no libssc. It always succeeds: iio-sensor-proxy starts in any case, for the
 # sensors that are not a DSP's too.
 #
-# The compass is computed from the others and can come after them. It is waited for only where a magnetometer answers, and
-# no longer than for the others: a phone without one is not to start its sensors later for it.
+# The compass is computed from the others and can come after them. It is waited for only where a magnetometer answers,
+# and no longer than for the others: a phone without one is not to start its sensors later for it.
 #
-# atoll-sensors-ready [--dev DIR] [--limit S] [--grace S] [--answer S]
+# A phone can have a proximity sensor that is not the sensor DSP's (the Xiaomi Mi 10T Pro: ultrasound, an IIO sensor of
+# the audio DSP), and its sensor DSP can start anew after each sleep. A call that wakes it needs that sensor at once,
+# not seconds later, and the core is not asked for one. There atoll-iio-sensor-proxy-early.service has it meanwhile,
+# and the change to the real service, which drops every claim, waits until no call is on. Nothing is missing then, so
+# there is no limit either.
+#
+# atoll-sensors-ready [--dev DIR] [--iio DIR] [--limit S] [--grace S] [--answer S] [--pause S]
 import argparse
 import ctypes
 import glob
+import json
+import math
 import os
+import socket
 import subprocess
 import sys
 import time
 
 KINDS = ('accelerometer', 'proximity', 'light')
 MAGNETOMETER, COMPASS = 'magnetometer', 'compass'
+EARLY = 'atoll-iio-sensor-proxy-early.service'
+MM = 'org.freedesktop.ModemManager1'
+CALL_TERMINATED = 7     # MMCallState; 0 is a call not started yet
+SELDOM = 30             # seconds between two questions once the limit is over
 FOUND, NONE, ERROR, NO_LIBRARY = 0, 10, 11, 12
 
 
@@ -56,23 +69,82 @@ def served():
     return subprocess.run(['systemctl', 'is-active', '--quiet', 'hexagonrpcd.service']).returncode == 0
 
 
+def systemctl(*arguments):
+    return subprocess.run(['systemctl', *arguments]).returncode == 0
+
+
+def busctl(*arguments):
+    """What a D-Bus call to ModemManager gives, or None."""
+    try:
+        out = subprocess.run(['busctl', '--json=short', '--auto-start=no', '--timeout=5', *arguments],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+        return json.loads(out.stdout)['data'] if out.returncode == 0 else None
+    except (subprocess.TimeoutExpired, ValueError, KeyError):
+        return None
+
+
+def in_call():
+    """Whether a call rings, is dialed, on or held. A ModemManager that runs and does not answer may have one."""
+    if not systemctl('is-active', '--quiet', 'ModemManager.service'):
+        return False
+    modems = busctl('call', MM, '/org/freedesktop/ModemManager1', 'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects')
+    if modems is None:
+        return True
+    for modem in modems[0].values():
+        for call in modem.get(f'{MM}.Modem.Voice', {}).get('Calls', {}).get('data', []):
+            # None: it is gone meanwhile
+            if busctl('get-property', MM, call, f'{MM}.Call', 'State') not in (None, 0, CALL_TERMINATED):
+                return True
+    return False
+
+
+def longer():
+    """systemd's TimeoutStartSec counts from now on again."""
+    path = os.environ.get('NOTIFY_SOCKET')
+    if path:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+            notify.sendto(b'EXTEND_TIMEOUT_USEC=120000000', '\0' + path[1:] if path[0] == '@' else path)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dev', default='/dev')
+    parser.add_argument('--iio', default='/sys/bus/iio/devices')
     parser.add_argument('--limit', type=float, default=60, help='seconds until iio-sensor-proxy starts without an answer')
     parser.add_argument('--grace', type=float, default=5, help='seconds for the other sensors once the first is there')
     parser.add_argument('--answer', type=float, default=5, help='seconds for one answer')
+    parser.add_argument('--pause', type=float, default=2, help='seconds between two looks for a call')
     parser.add_argument('--probe', choices=(*KINDS, MAGNETOMETER, COMPASS))
     options = parser.parse_args()
     if options.probe:
         # not through libssc's and Python's clean-up: the closed socket tells the sensor core
         os._exit(probe(options.probe))
 
-    if not glob.glob(f'{options.dev}/fastrpc-[as]dsp*'):
-        return
+    other = glob.glob(f'{options.iio}/*/in_proximity*_raw')
+    early = False
+    try:
+        if glob.glob(f'{options.dev}/fastrpc-[as]dsp*'):
+            if other and served():
+                early = systemctl('start', EARLY)
+            wait(options, [k for k in KINDS if k != 'proximity' or not other], early)
+            waited = False
+            while early and in_call():
+                if not waited:
+                    print('a call is on: the sensors that are there stay until it ends', flush=True)
+                waited = True
+                longer()
+                time.sleep(options.pause)
+    finally:
+        # also one that an earlier start left
+        if other:
+            systemctl('stop', EARLY)
+
+
+def wait(options, kinds, early):
+    """Until the sensor core answers, or nothing is to be waited for."""
     start = time.monotonic()
-    end = start + options.limit
-    missing = list(KINDS)
+    end = math.inf if early else start + options.limit
+    missing = list(kinds)
     answered = False
     while missing:
         if not served():
@@ -97,8 +169,9 @@ def main():
         if missing:
             if time.monotonic() >= end:
                 break
-            time.sleep(0.5)
-    kinds = list(KINDS)
+            if early:
+                longer()
+            time.sleep(0.5 if answered or time.monotonic() < start + options.limit else SELDOM)
     if answered and ask(MAGNETOMETER, options.answer) == FOUND:
         kinds.append(COMPASS)
         # once in any case: the others may have taken all of the time
