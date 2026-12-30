@@ -9,6 +9,12 @@ atoll (0.1.46) unstable; urgency=medium
     Displays open, holding Night Light stayed on Displays. The percentage
     beside "Vibration Strength" is rounded (gnome-control-center
     51.1-2+atoll14). Not yet tested on a phone.
+  * Compass (atoll-compass 0.1.1-1) shows no direction while the sensor says
+    that it does not know it, as after a start of the OnePlus 6T, but asks for
+    a figure of eight. It says so when the direction is imprecise. That needs
+    an iio-sensor-proxy that tells the accuracy; with today's all is as
+    before. It no longer shows an old direction when it opens. Not yet tested
+    on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 15:00:00 +0100
 

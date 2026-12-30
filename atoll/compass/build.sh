@@ -7,8 +7,8 @@ set -eu
 
 # VERSION is the app's own, with the Debian revision that gjsify gives it
 URL=${COMPASS_URL:-https://github.com/atoll-os/compass.git}
-COMMIT=ace1ad13545632c0f78a9d16f480e5da69e979a2
-VERSION=0.1.0-1
+COMMIT=7fabcc17a059928431a9e74689b8166417a96de9
+VERSION=0.1.1-1
 # the version of package.json's @gjsify/cli
 GJSIFY=0.66.5
 
