@@ -15,7 +15,14 @@ echo "$("$shell" --version), the shade collapsed and expanded in the atoll mode:
 . "$here/headless-shell.sh"
 export CHASSIS=handset SHELL_MONITOR=${SHELL_MONITOR:-360x780}
 shell_setup
-shell_run "$here/shade-collapse.js"
+# GNOME Settings stands in: every page that is opened is a line in $t/opened, from a panel's desktop file or launch-panel
+mkdir -p "$t/share/applications"
+: > "$t/opened"
+cp "$here/settings-standin.js" "$t/"
+printf '[Desktop Entry]\nType=Application\nName=Settings\nExec=true\n' > "$t/share/applications/org.gnome.Settings.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Wi-Fi\nNoDisplay=true\nExec=sh -c "echo file:wifi >> %s"\n' "$t/opened" \
+	> "$t/share/applications/gnome-wifi-panel.desktop"
+shell_run "$here/shade-collapse.js" "gjs -m '$t/settings-standin.js' '$t/opened' &"
 grep -q ': TEST SKIP' "$t/shell.log" && { echo "  skipped: not GNOME Shell Mobile"; exit 77; }
 shell_report
 [ $FAILS -eq 0 ] && echo "all ok" || echo "$FAILS failed"

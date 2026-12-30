@@ -15,7 +15,8 @@ import GLib from 'gi://GLib';
 import * as Keyboard from 'resource:///org/gnome/shell/ui/keyboard.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-function tick() {
+// one tick under the finger, for other parts, too
+export function tick() {
     Gio.DBus.session.call('org.sigxcpu.Feedback', '/org/sigxcpu/Feedback', 'org.sigxcpu.Feedback',
         'TriggerFeedback', new GLib.Variant('(ssa{sv}i)', ['org.gnome.Shell', 'button-released', {}, -1]),
         null, Gio.DBusCallFlags.NONE, -1, null, null);

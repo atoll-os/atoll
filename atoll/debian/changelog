@@ -1,3 +1,13 @@
+atoll (0.1.46) unstable; urgency=medium
+
+  * Hold a tile of the quick settings to open its page in Settings: Wi-Fi,
+    Bluetooth, mobile data, Night Light, Do Not Disturb and most others, in
+    the row of buttons and in the whole shade. The menu of a tile is behind
+    its arrow. On the lock screen, and for the flashlight, all is as before.
+    Not yet tested on a phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 15:00:00 +0100
+
 atoll (0.1.45) unstable; urgency=medium
 
   * A sound recorder, Vocalis, takes the place of VibeOS's Dictate: a large

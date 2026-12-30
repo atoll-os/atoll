@@ -156,9 +156,15 @@ phone. A desktop running the extension follows the keys but has no editor in thi
   of the grid, so an extension's tile and its signal handlers are never reparented.
 - **A tap does what a tap on the tile's label half does expanded.** For Wi-Fi, Bluetooth and Hotspot
   that is on and off. The same icon never does two things depending on the state of the shade.
-- **A menu never opens over the collapsed row.** A long press on a collapsed button (a long-press gesture of the extension's: the
-  existing `popup-menu` signal does not fire under touch), or any tile that opens its menu by itself, expands the shade first and opens
-  the menu there. The menu's overlay is placed relative to the grid, so this is also the only place
+- **A long press opens the tile's page in Settings**, collapsed and expanded, on its arrow, too, and closes the shade (since
+  2026-12-30, the owner's wish; until then it opened the tile's menu, and only collapsed). The page is the tile's own entry
+  for Settings where its menu shows one, else `tilesettings.js`'s table by tile id. It is a long-press gesture of the
+  extension's: the existing `popup-menu` signal does not fire under touch. The menu stays behind the arrow of the expanded
+  tile, which a screen reader and a keyboard reach as before.
+- **Without a page nothing changes**: the flashlight, and every tile on the lock screen, where Settings never opens. A long
+  press on a collapsed button expands the shade and opens the tile's menu; on an expanded tile it is a tap.
+- **A menu never opens over the collapsed row.** That long press, or any tile that opens its menu by itself, expands the shade
+  first and opens the menu there. The menu's overlay is placed relative to the grid, so this is also the only place
   it can sit correctly. The extension connects to each tile menu's `open-state-changed`, which
   covers every tile, Hotspot included.
 - **The sliders and the system row show only expanded.** The volume has its keys; brightness and
@@ -168,7 +174,7 @@ How the related issues fit:
 
 - #146 Hotspot: a `QuickMenuToggle` in `shell@atoll` with `tileId` `atoll.hotspot`. Collapsed, a tap
   turns it on or off (or opens Settings when no hotspot is set up, as the issue says); a long press
-  expands and shows its menu. The default order decides whether it is in the first row.
+  opens Settings' Wi-Fi page, and its menu is behind the arrow of the expanded tile. The default order decides whether it is in the first row.
 - #55 audio output chooser: it belongs to the volume slider's menu in the expanded shade, not to a
   tile, so it takes no tile room and does not show collapsed. If the owner later wants it one tap
   away, it becomes a tile with a menu and follows the rules above without further work.

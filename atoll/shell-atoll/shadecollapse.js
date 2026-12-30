@@ -9,6 +9,10 @@
 // shade expands it, a push up collapses it, the next push up closes it as the shell does. The handle under the tiles
 // toggles by tap or Enter.
 //
+// A long press on a tile, collapsed or expanded, opens its page in Settings (tilesettings.js). A tile without one, and every
+// tile on the lock screen, does what it did before: collapsed the shade expands and the tile's menu opens, expanded the
+// touch is a tap.
+//
 // Everything here reaches into private fields of GNOME Shell Mobile's QuickSettingsMenu. A shape check at the start looks
 // for each of them; if one is missing this part stays off, the log names the field, and the shade is the shell's own.
 // Outside the XSMALL size class (a desktop, Debian's gnome-shell, which has no size classes) the part does nothing either.
@@ -35,6 +39,7 @@ import {pageAt} from './shademorph.js';
 import {Spring} from './shademotion.js';
 import {ShadePager, rowsPerPage} from './shadepages.js';
 import {isTile} from './shadetiles.js';
+import {tileSettings} from './tilesettings.js';
 
 // a release faster than this (px/ms) goes on in its direction: the number the shell's closing uses
 const FLICK = 0.9;
@@ -101,12 +106,14 @@ export function shadeShape(menu) {
 
 export class ShadeCollapse {
     // @menu: the quick settings' menu; @settings: shell@atoll's Gio.Settings (the tile keys, to follow the row); @gettext;
-    // @systemShows(tile): whether the system shows a tile, whatever the keys say
-    constructor({menu, settings, gettext, systemShows = tile => tile.visible}) {
+    // @systemShows(tile): whether the system shows a tile, whatever the keys say; @tick(): felt under the finger as a long press
+    // opens Settings
+    constructor({menu, settings, gettext, systemShows = tile => tile.visible, tick = () => {}}) {
         this._menu = menu;
         this._settings = settings;
         this._ = gettext;
         this._systemShows = systemShows;
+        this._tick = tick;
         this._shape = null;
         this._active = false;
         this._ids = [];
@@ -358,7 +365,7 @@ export class ShadeCollapse {
         const row = this._expansion === 0 ? this.rowTiles : [];
         const shaped = expanded ? [] : this._layout.shapedTiles(this._menu._grid);
         for (const [child, {morph}] of this._tiles)
-            morph?.setState(shaped.includes(child), row.includes(child));
+            morph?.setState(shaped.includes(child), expanded || row.includes(child));
         this._handle.accessible_name = expanded ? this._('Collapse Quick Settings') : this._('Expand Quick Settings');
     }
 
@@ -602,14 +609,27 @@ export class ShadeCollapse {
         }
         let morph = null;
         if (isTile(this._menu._grid, child)) {
-            // a long press on a button of the collapsed row expands the shade and opens the tile's menu there
-            morph = new TileMorph(child, () => this.expand(() => {
-                if (child.menuEnabled !== false && child.menu)
-                    child.menu.open(true);
-            }));
+            morph = new TileMorph(child, {
+                onLongPress: () => this._onLongPress(child),
+                takesLongPress: () => this._expansion === 0 || tileSettings(child) !== null,
+            });
             this._layout.morphs.set(child, morph);
         }
         this._tiles.set(child, {morph, ids});
+    }
+
+    // on TILE: its page in Settings, or, as a button of the collapsed row, the expanded shade with the tile's menu
+    _onLongPress(tile) {
+        const openSettings = tileSettings(tile);
+        if (openSettings) {
+            this._tick();
+            openSettings();
+            return;
+        }
+        this.expand(() => {
+            if (tile.menuEnabled !== false && tile.menu)
+                tile.menu.open(true);
+        });
     }
 
     _rebuild() {
