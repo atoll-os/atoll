@@ -60,6 +60,10 @@ static void *answer (const char *kind, void **error)
 void *ssc_sensor_accelerometer_new_sync (void *c, void **e) { return answer ("accelerometer", e); }
 void *ssc_sensor_proximity_new_sync (void *c, void **e) { return answer ("proximity", e); }
 void *ssc_sensor_light_new_sync (void *c, void **e) { return answer ("light", e); }
+void *ssc_sensor_magnetometer_new_sync (void *c, void **e) { return answer ("magnetometer", e); }
+#ifndef NO_COMPASS
+void *ssc_sensor_compass_new_sync (void *c, void **e) { return answer ("compass", e); }
+#endif
 C
 cc -shared -fPIC -o "$t/lib/libssc.so.2" "$t/ssc.c"
 # hexagonrpcd runs for as many questions as $STUB/runs says
@@ -72,7 +76,7 @@ echo $((n - 1)) >"$STUB/runs"
 S
 chmod 755 "$t/bin/systemctl"
 
-# sensors ACCELEROMETER PROXIMITY LIGHT  their answers in order, with commas
+# sensors ACCELEROMETER PROXIMITY LIGHT [MAGNETOMETER COMPASS]  their answers in order, with commas
 sensors() {
 	STUB=$t/stub
 	export STUB
@@ -83,6 +87,8 @@ sensors() {
 	echo "$1" | tr , '\n' >"$STUB/accelerometer"
 	echo "$2" | tr , '\n' >"$STUB/proximity"
 	echo "$3" | tr , '\n' >"$STUB/light"
+	echo "${4:-none}" | tr , '\n' >"$STUB/magnetometer"
+	echo "${5:-none}" | tr , '\n' >"$STUB/compass"
 }
 dev=$t/dev
 lib=$t/lib
@@ -102,7 +108,8 @@ echo "A: the sensors come late"
 sensors found found found
 run
 is "all there: no waiting" 'answers.*: accelerometer, proximity, light$'
-[ "$(wc -l <"$STUB/asked")" = 3 ] || fail "asked more than once each"
+[ "$(asked compass)" = 0 ] || fail "asked for a compass without a magnetometer"
+[ "$(wc -l <"$STUB/asked")" = 4 ] || fail "asked more than once each"
 sensors error,error,found found found
 run
 is "no sensor core at first: asked again until there is one" 'answers.*: accelerometer, proximity, light$'
@@ -128,7 +135,37 @@ run --grace 1
 is "a phone without an accelerometer waits a moment, not to the limit" 'proximity, light; not there: accelerometer$'
 [ $ms -lt 6000 ] || fail "$ms ms with a moment of 1 s"
 
-echo "C: nothing to wait for"
+echo "C: the compass"
+sensors found found found found none,error,found
+run
+is "a compass later than its magnetometer is waited for" 'answers.*: accelerometer, proximity, light, compass$'
+[ "$(asked compass)" = 3 ] || fail "asked for it $(asked compass) times, not 3"
+sensors found found found found none
+run --grace 2
+is "a magnetometer without a compass waits a moment, not to the limit" 'accelerometer, proximity, light; not there: compass$'
+[ $ms -lt 7000 ] || fail "$ms ms with a moment of 2 s"
+sensors found found found found silent
+run --grace 1 --answer 1
+is "nor for a compass that never answers" 'accelerometer, proximity, light; not there: compass$'
+[ $ms -lt 6000 ] || fail "$ms ms with a moment of 1 s"
+sensors none found found found found
+run --grace 1
+is "asked for also when another one is missing to the end" 'proximity, light, compass; not there: accelerometer$'
+sensors found found found found none
+echo 4 >"$STUB/runs"
+run
+is "hexagonrpcd ends meanwhile: no more waiting" 'not there: compass$'
+[ $ms -lt 4000 ] || fail "$ms ms after hexagonrpcd ended"
+sensors found found found found found
+mkdir "$t/old"
+cc -shared -fPIC -DNO_COMPASS -o "$t/old/libssc.so.2" "$t/ssc.c"
+lib=$t/old
+run
+is "a libssc that knows none: at once" 'accelerometer, proximity, light; not there: compass$'
+[ $ms -lt 3000 ] || fail "$ms ms"
+lib=$t/lib
+
+echo "D: nothing to wait for"
 sensors silent silent silent
 dev=$t/no-dsp
 run
@@ -148,7 +185,7 @@ echo broken >"$t/lib/libssc.so.2"
 run
 is "no libssc that loads: at once" 'no libssc'
 
-echo "D: the unit"
+echo "E: the unit"
 has() { if grep -qxF -- "$1" "$dropin"; then ok "$1"; else fail "not in the drop-in: $1"; fi; }
 has 'After=hexagonrpcd.service'
 has 'ExecStartPre=-/usr/libexec/atoll-sensors-ready'
