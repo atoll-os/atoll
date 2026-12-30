@@ -31,6 +31,7 @@ clock      switch  gnome-clocks      org.gnome.clocks.desktop      vibeos.Clock.
 settings   switch  gnome-control-center,gnome-control-center-data  org.gnome.Settings.desktop  vibeos.Settings.desktop  -
 hide settings
 compass    switch  atoll-compass     eu.jumplink.Compass.desktop   vibeos.Compass.desktop     -
+recorder   switch  vocalis           app.drey.Vocalis.desktop      vibeos.Dictate.desktop     -
 dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer.desktop      x-scheme-handler/tel
 
 # The Calendar's reminders are GNOME Shell's: its calendar server reads them from evolution-data-server, and
@@ -63,6 +64,9 @@ dialer     switch  gnome-calls       org.gnome.Calls.desktop       vibeos.Dialer
 maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.desktop        x-scheme-handler/geo
 # The compass is Atoll's own (atoll/compass, atoll-os/compass): GNOME has none. Like VibeOS's it reads the heading from
 # iio-sensor-proxy. VibeOS's keeps nothing worth taking along. Not yet tested on a phone.
+# The recorder is Atoll's fork of Vocalis (atoll/vocalis). It records and plays, it does not write down what is said as
+# Dictate does: in this session the keyboard hears (atoll-speech). Dictate's one document stays where it is. Vocalis opens
+# no sound files of others, that is Gapless. Not yet tested on a phone.
 # Texts: Curlew is only the default. The app chosen for sms: links (GNOME Settings, "SMS") opens them and takes the
 # texts off the modem (atoll-sms-app, messaging-sms.conf); Contacts and Calls open sms: links and know no app. Curlew
 # does SMS through ModemManager, no MMS and no texts to a group yet: a picture message stays on the modem unseen. It does

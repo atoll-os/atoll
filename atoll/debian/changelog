@@ -1,3 +1,14 @@
+atoll (0.1.45) unstable; urgency=medium
+
+  * A sound recorder, Vocalis, takes the place of VibeOS's Dictate: a large
+    button at the bottom, swipe to delete with "Undo", a waveform to drag. A
+    recording keeps the phone awake, pauses for a call, and stays when
+    the storage is full. It does not write down what is said; the keyboard
+    does. A phone that has Dictate keeps it, and its text. Not yet tested on a
+    phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 11:00:00 +0100
+
 atoll (0.1.44) unstable; urgency=medium
 
   * A phone with a notification light can blink it while the screen is off and

@@ -1,0 +1,60 @@
+Source: vocalis
+Section: gnome
+Priority: optional
+Maintainer: Pascal Garber <pascal@artandcode.studio>
+Build-Depends: appstream <!nocheck>,
+               debhelper-compat (= 14),
+               desktop-file-utils <!nocheck>,
+               gettext,
+               gir1.2-adw-1 <!nocheck>,
+               gir1.2-gst-plugins-bad-1.0 <!nocheck>,
+               gir1.2-gst-plugins-base-1.0 <!nocheck>,
+               gir1.2-gtk-4.0 <!nocheck>,
+               gir1.2-priel-0 (>= 0.0.9) <!nocheck>,
+               gjs <!nocheck>,
+               gobject-introspection,
+               gstreamer1.0-plugins-base <!nocheck>,
+               gstreamer1.0-plugins-good <!nocheck>,
+               libadwaita-1-dev (>= 1.6),
+               libgirepository1.0-dev,
+               libgjs-dev,
+               libglib2.0-dev,
+               libgstreamer-plugins-bad1.0-dev,
+               libgstreamer-plugins-base1.0-dev,
+               libgstreamer1.0-dev,
+               libgtk-4-dev (>= 4.15.2),
+               libpriel-0-dev (>= 0.0.9),
+               meson,
+               node-typescript,
+               pkgconf,
+               xauth <!nocheck>,
+               xvfb <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/atoll-os/vocalis
+
+Package: vocalis
+Architecture: all
+Multi-Arch: foreign
+Depends: dconf-gsettings-backend | gsettings-backend,
+         gir1.2-adw-1 (>= 1.6),
+         gir1.2-gst-plugins-bad-1.0,
+         gir1.2-gst-plugins-base-1.0,
+         gir1.2-gstreamer-1.0,
+         gir1.2-gtk-4.0 (>= 4.15.2),
+         gir1.2-priel-0 (>= 0.0.9),
+         gjs,
+         gstreamer1.0-plugins-base,
+         gstreamer1.0-plugins-good,
+         ${misc:Depends},
+Recommends: xdg-desktop-portal,
+Description: sound recorder for GNOME that fits a phone
+ Vocalis records with the microphone, keeps the recordings in a list and plays
+ them. This is Atoll's fork: a large button for the thumb, swipe to delete with
+ undo, a waveform to drag, sharing through the portals. A call pauses the
+ recording, the phone stays awake for it, and what was recorded stays when the
+ storage is full or the app ends in the middle.
+ .
+ It is the successor of GNOME Sound Recorder (gnome-sound-recorder), with an
+ application ID and a folder of its own: both can be installed, and neither
+ shows the recordings of the other.
