@@ -53,13 +53,16 @@ def matrix():
     return {name: (0.7, 1.3) if name[0] == name[2] else (-0.3, 0.3) for name in MATRIX}
 
 
+GROUP = (0, 0, 'grp')                                   # no number: a file of its own has them
+
+
 def bias(limit):
     return {name: (-limit, limit) for name in BIAS}
 
 
 # What is taken: the end of the file's name (before it the chip's), and for every number its range. Files of one group
-# belong together: all of them or none. Not taken: what the sensor core learns by itself (sns_gyro_cal_persist), the
-# chips' wiring and axes, and calibrations whose unit is not known (light sensors of Sensortek and others)
+# belong together: all of them or none. Not taken: the chips' wiring and axes, and calibrations whose unit is not known
+# (light sensors of Sensortek and others)
 GROUPS = {
     # the offset of the proximity sensor: a register of 8 bits and its sign
     'prox.pfac_cal': {'prox.pfac_cal': {'poffsetl': (0, 255), 'poffseth': (0, 1), 'crosstalk': (0, 255)}},
@@ -72,6 +75,28 @@ GROUPS = {
     'gyro.fac_cal': {'gyro.fac_cal.bias': bias(0.5), 'gyro.fac_cal.corr_mat': matrix()},
     'mag.fac_cal': {'mag.fac_cal.bias': bias(200), 'mag.fac_cal.corr_mat': matrix()},
 }
+
+# What the sensor core learns by itself and cannot keep here, for hexagonrpcd writes nothing: what it had learned when the
+# phone last ran the factory's system is a far better start than another phone's, or than none. By their whole names; the
+# package need not have them. An offset is in the axes the factory has the chips in: the magnetometer has the same here,
+# the gyroscope only once it is turned to them (AXES).
+# rad/s; a matrix or a scale of zeros means there is none
+GYRO, MAG = 'sns_gyro_cal_persist_s0', 'sns_mag_fusion'
+START = {
+    'gyroscope, learned': {
+        GYRO: {'timestamp': (0, 2**63 - 1, 'int'), 'accuracy': (1, 3, 'int'), 'bias': GROUP, 'scale_factor': GROUP,
+               'compensation_matrix': GROUP},
+        f'{GYRO}.bias': {f'bias_{axis}': (-0.5, 0.5) for axis in range(3)},
+        f'{GYRO}.scale_factor': {f'sf_{axis}': (-0.5, 1.5) for axis in range(3)},
+        f'{GYRO}.compensation_matrix': {f'cm_{row}{column}': (-0.5, 1.5) for row in range(3) for column in range(3)},
+    },
+    # OnePlus's own. The iron in the phone, in gauss: the sensor core takes it times 100, for µT. The earth's field is 0.5
+    'magnetometer, learned': {
+        MAG: {'bias': GROUP},
+        f'{MAG}.bias': {'accuracy': (1, 3, 'int'), **{f'bias_{axis}': (-10, 10) for axis in range(3)}},
+    },
+}
+OPTIONAL = {MAG}                                        # taken if it is there, not missed if not
 
 
 def say(text):
@@ -94,34 +119,41 @@ def item(raw, name):
 
 
 def merged(own, factory, name, ranges):
-    """The package's file with the numbers of the factory's, and whether they differ."""
-    mine, theirs = item(own, name), item(factory, name)
+    """The package's file with the numbers of the factory's, and whether they differ. Without one, the factory's."""
+    theirs = item(factory, name)
+    mine = item(own if own is not None else factory, name)
+    if not isinstance(theirs.get('owner'), str) or not re.fullmatch(r'\w{1,40}', theirs['owner'], re.ASCII):
+        raise Unusable('no owner')
     if mine.keys() != theirs.keys() or mine.get('owner') != theirs.get('owner'):
         raise Unusable('other fields')
     if set(mine) - {'owner'} != set(ranges):
         raise Unusable('fields this does not know')
-    changed = False
-    for field, (low, high) in ranges.items():
+    changed = own is None
+    for field, (low, high, *kind) in ranges.items():
+        kind = kind[0] if kind else 'flt'
         old, new = mine[field], theirs[field]
         for entry in (old, new):
-            if not isinstance(entry, dict) or set(entry) != {'type', 'ver', 'data'} or entry['type'] != 'flt' \
+            if not isinstance(entry, dict) or set(entry) != {'type', 'ver', 'data'} or entry['type'] != kind \
                     or not all(isinstance(value, str) for value in entry.values()):
                 raise Unusable(f'{field} is no number')
         # this also keeps out nan, inf and exponents
-        if not re.fullmatch(r'-?[0-9]{1,9}(\.[0-9]{1,9})?', new['data']) or not re.fullmatch(r'[0-9]{1,9}', new['ver']):
+        form = {'flt': r'-?[0-9]{1,9}(\.[0-9]{1,9})?', 'int': r'[0-9]{1,19}', 'grp': ''}[kind]
+        if not re.fullmatch(form, new['data']) or not re.fullmatch(r'[0-9]{1,9}', new['ver']):
             raise Unusable(f'{field} is no number')
-        number = float(new['data'])
+        number = float(new['data'] or 0)
         if not low <= number <= high:
             raise Unusable(f'{field} is out of range')      # not the value: this is in the journal
-        changed = changed or number != float(old['data'])
-        mine[field] = {'type': 'flt', 'ver': new['ver'], 'data': new['data']}
+        changed = changed or number != float(old['data'] or 0)
+        mine[field] = {'type': kind, 'ver': new['ver'], 'data': new['data']}
+    if name == f'{MAG}.bias' and not any(float(mine[f'bias_{axis}']['data']) for axis in range(3)):
+        raise Unusable('nothing learned')
     if 'near_threshold' in ranges and float(mine['near_threshold']['data']) <= float(mine['far_threshold']['data']):
         raise Unusable('near is not above far')
     return json.dumps({name: mine}, separators=(',', ':')).encode(), changed
 
 
-def candidates(registry):
-    """[(chip, group, {file: ranges})] for the calibrations the device's folder has."""
+def candidates(registry, axes):
+    """[(chip, group, {file: ranges})] for the calibrations the device's folder has, and what the core learns."""
     there = set(os.listdir(registry))
     found = []
     for group, files in GROUPS.items():
@@ -131,8 +163,8 @@ def candidates(registry):
                 continue
             names = {f'{chip}_platform.{end}': ranges for end, ranges in files.items()}
             if names.keys() <= there:
-                found.append((chip, group, names))
-    return found
+                found.append((f'{chip} ', group, names))
+    return found + [('', group, files) for group, files in START.items() if axes or GYRO not in files]
 
 
 def from_persist(device, names, into):
@@ -212,7 +244,8 @@ def turned(fw_dir, compatible):
 
 
 def put(path, content, like):
-    os.unlink(path)
+    if os.path.lexists(path):
+        os.unlink(path)
     with open(path, 'wb') as file:
         file.write(content)
     # the sensor core sees the times too
@@ -235,7 +268,8 @@ def build(fw_dir, new, out, soc0, config):
         put(os.path.join(fw, CONFIG, AXES_IN), config, os.path.join(fw_dir, CONFIG, AXES_IN))
     link_all(registry, os.path.join(fw, REGISTRY), None)
     for name, content in new.items():
-        put(os.path.join(fw, REGISTRY, name), content, os.path.join(registry, name))
+        own = os.path.join(registry, name)
+        put(os.path.join(fw, REGISTRY, name), content, own if os.path.exists(own) else registry)
     with open(os.path.join(out, 'env'), 'w', encoding='ascii') as file:
         file.write(f'hexagonrpcd_fw_dir={fw}\n')
     if config:
@@ -252,12 +286,12 @@ def clear(out):
             os.unlink(path)
 
 
-def calibrations(registry, persist, into):
+def calibrations(registry, persist, into, axes):
     """{name: content} of the files that this phone's calibration changes."""
     if not os.path.exists(persist):
         say("no partition persist: the package's calibration stays")
         return {}
-    groups = candidates(registry)
+    groups = candidates(registry, axes)
     factory = from_persist(persist, [name for _chip, _group, names in groups for name in names],
                            into)
     new = {}
@@ -268,16 +302,21 @@ def calibrations(registry, persist, into):
             files, changed = {}, False
             for name, ranges in names.items():
                 if name not in factory:
+                    if name in OPTIONAL:
+                        continue
                     raise Unusable('a file of it is missing')
-                with open(os.path.join(registry, name), 'rb') as file:
-                    files[name], differs = merged(file.read(), factory[name], name, ranges)
+                own = None
+                if os.path.exists(os.path.join(registry, name)):
+                    with open(os.path.join(registry, name), 'rb') as file:
+                        own = file.read()
+                files[name], differs = merged(own, factory[name], name, ranges)
                 changed = changed or differs
         except Unusable as why:
-            say(f'{chip} {group}: not taken, {why}')
+            say(f'{chip}{group}: not taken, {why}')
             continue
         if changed:
             new.update(files)
-            say(f"{chip} {group}: this phone's")
+            say(f"{chip}{group}: this phone's")
     if not new:
         say("nothing to replace: the package's calibration stays")
     return new
@@ -311,13 +350,13 @@ def main():
     if not fw_dir.startswith('/') or not os.path.isdir(registry):
         say('no registry of a device package: nothing to do')
         return
+    config = turned(fw_dir, args.compatible)
     try:
-        new = calibrations(registry, args.persist, os.path.join(args.out, 'persist'))
+        new = calibrations(registry, args.persist, os.path.join(args.out, 'persist'), config is not None)
     except (OSError, subprocess.SubprocessError) as error:
         say(f"the package's calibration stays: {error}")
         new = {}
     soc0 = chip(fw_dir, args.soc0, args.soc0_wait)
-    config = turned(fw_dir, args.compatible)
     if new or soc0 or config:
         build(fw_dir, new, args.out, soc0, config)
 

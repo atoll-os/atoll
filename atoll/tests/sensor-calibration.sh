@@ -347,6 +347,100 @@ rm "$config"
 package=$(state)
 left "nor without the file"
 
+name=I
+axes +y -x +z
+gyro=sns_gyro_cal_persist_s0
+mag=sns_mag_fusion
+one=$(echo "$one" | sed 's/\([0-9]\)_\([0-9]\)=/cm_\1\2=/g')
+# whole NAME FIELD=TYPE:VALUE...  an entry whose fields are not all numbers with a point
+whole() {
+	printf '{"%s":{"owner":"NA"' "$1"
+	shift
+	for f; do v=${f#*=}; printf ',"%s":{"type":"%s","ver":"%s","data":"%s"}' "${f%%=*}" "${v%%:*}" "$ver" "${v#*:}"; done
+	printf '}}'
+}
+groups='bias=grp: scale_factor=grp: compensation_matrix=grp:'
+# the package has another phone's gyroscope, and nothing of the magnetometer
+ver=7
+whole $gyro timestamp=int:2147483647 accuracy=int:3 $groups >"$reg/$gyro"
+entry $gyro.bias NA bias_0=0.010000 bias_1=0.010000 bias_2=0.010000 >"$reg/$gyro.bias"
+entry $gyro.scale_factor NA sf_0=0.000000 sf_1=0.000000 sf_2=0.000000 >"$reg/$gyro.scale_factor"
+entry $gyro.compensation_matrix NA $one >"$reg/$gyro.compensation_matrix"
+touch -d '2020-01-02 03:04:05' "$reg" "$reg"/*
+package=$(state)
+learned() {
+	good
+	ver=5
+	whole $gyro timestamp=int:99999999999999 accuracy=int:2 $groups >"$p/$gyro"
+	entry $gyro.bias NA bias_0=-0.021000 bias_1=0.031000 bias_2=0.000000 >"$p/$gyro.bias"
+	entry $gyro.scale_factor NA sf_0=0.000000 sf_1=0.000000 sf_2=0.000000 >"$p/$gyro.scale_factor"
+	entry $gyro.compensation_matrix NA $one >"$p/$gyro.compensation_matrix"
+	magnet accuracy=int:3 bias_0=flt:1.700000 bias_1=flt:-0.900000 bias_2=flt:0.300000 >"$p/$mag.bias"
+}
+magnet() { whole $mag.bias "$@"; }
+quiet() { if grep -Eq '0\.021|0\.031|1\.7|0\.9000|77\.' "$t/log"; then fail "I: a value in the log: $(cat "$t/log")"; fi; }
+learned
+run
+for f in $gyro $gyro.bias $gyro.scale_factor $gyro.compensation_matrix; do is $f persist "$f is this phone's"; done
+is $mag.bias persist "the magnetometer's offset too, which the package has not"
+quiet
+if [ "$(stat -c '%Y %a' "$out/fw/sensors/registry/$mag.bias")" = "$(stat -c %Y "$reg") 644" ]; then
+	ok "I: as old as the package's folder, for everybody to read"
+else fail "I: time or mode of $mag.bias"; fi
+if [ ! -e "$out/fw/sensors/registry/$mag" ]; then ok "I: no entry above it, for persist has none"; else fail "I: $mag from nowhere"; fi
+learned
+whole $mag bias=grp: >"$p/$mag"
+run
+is $mag persist "and the one above it where there is one"
+echo oneplus,enchilada | tr '\n' '\0' >"$tree"
+run "$persist.img"
+is $gyro.bias package "where the chip is not turned to the factory's axes, not the gyroscope's"
+is $mag.bias persist "but the magnetometer's"
+printf 'oneplus,fajita\0qcom,sdm845\0' >"$tree"
+# worse WHAT FILE: FILE as on standard input: no offset of the magnetometer, or the package's of the gyroscope; the rest stays
+worse() {
+	learned
+	cat >"$p/$2"
+	run
+	quiet
+	case $2 in
+	$mag*)
+		if [ ! -e "$out/fw/sensors/registry/$mag.bias" ] && [ ! -e "$out/fw/sensors/registry/$mag" ]; then ok "I: $1"; else fail "I: $1"; fi
+		is $gyro.bias persist "but the gyroscope's"
+		;;
+	*)
+		is $gyro.bias package "$1"
+		[ "$(seen $gyro)" = "$(cat "$reg/$gyro")" ] || fail "I: $1: half of the group"
+		is $mag.bias persist "but the magnetometer's"
+		;;
+	esac
+}
+ver=5
+magnet accuracy=int:3 bias_0=flt:77.000000 bias_1=flt:0.000000 bias_2=flt:0.000000 >"$t/in"
+worse "no offset of more than 1000 µT" $mag.bias <"$t/in"
+magnet accuracy=int:0 bias_0=flt:1.700000 bias_1=flt:0.000000 bias_2=flt:0.000000 >"$t/in"
+worse "nor one the sensor core did not trust" $mag.bias <"$t/in"
+magnet accuracy=int:3 bias_0=flt:0.000000 bias_1=flt:0.000000 bias_2=flt:0.000000 >"$t/in"
+worse "nor one of zeros" $mag.bias <"$t/in"
+magnet accuracy=int:3 bias_0=flt:inf bias_1=flt:0.000000 bias_2=flt:0.000000 >"$t/in"
+worse "nor inf" $mag.bias <"$t/in"
+magnet accuracy=flt:3 bias_0=flt:1.700000 bias_1=flt:0.000000 bias_2=flt:0.000000 >"$t/in"
+worse "nor with another type" $mag.bias <"$t/in"
+magnet accuracy=int:3 bias_0=flt:1.700000 bias_1=flt:0.000000 >"$t/in"
+worse "nor with a field less" $mag.bias <"$t/in"
+magnet accuracy=int:3 bias_0=flt:1.700000 bias_1=flt:0.000000 bias_2=flt:0.000000 | sed 's/"NA"/"a b"/' >"$t/in"
+worse "nor with an odd owner" $mag.bias <"$t/in"
+whole $mag other=grp: >"$t/in"
+worse "nor below an entry that does not fit" $mag <"$t/in"
+entry $gyro.bias NA bias_0=0.021000 bias_1=0.900000 bias_2=0.000000 >"$t/in"
+worse "no gyroscope that turns by 50 degrees a second at rest" $gyro.bias <"$t/in"
+whole $gyro timestamp=int:-1 accuracy=int:2 $groups >"$t/in"
+worse "nor a time before the first" $gyro <"$t/in"
+whole $gyro timestamp=int:1e9 accuracy=int:2 $groups >"$t/in"
+worse "nor a whole number written otherwise" $gyro <"$t/in"
+: >"$t/in"
+worse "nor with a file of it empty" $gyro.scale_factor <"$t/in"
+
 name=G
 has() { if grep -qxF -- "$2" "$1"; then ok "G: $2"; else fail "G: not in $(basename "$1"): $2"; fi; }
 has "$unit" 'ConditionFirmware=device-tree-compatible(qcom,sdm845)'
