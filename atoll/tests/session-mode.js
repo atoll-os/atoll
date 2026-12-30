@@ -11,7 +11,7 @@ import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
-const PARTS = ['componentsync', 'keyboardshell', 'gc', 'mipmaps',
+const PARTS = ['componentsync', 'defaultnames', 'keyboardshell', 'gc', 'mipmaps',
     'framelog', 'oskfocus', 'chargesound', 'locksound', 'cellbroadcast', 'reminderfeedback', 'keypreview', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'android', 'bootloader',
     'sessionswitch', 'firstpin', 'shadetiles', 'shadecollapse', 'flashlight', 'hotspot', 'location', 'privacy', 'onlineaccounts', 'powerkey', 'stayawake', 'callpause', 'proximity', 'wakescreen', 'missedlight',
     'screenshotchord', 'volumekeys', 'rolevolumes', 'ringscreen', 'outputs'];

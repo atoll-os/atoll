@@ -248,6 +248,33 @@ The three most worthwhile, in this order:
 
 Mail matters more than all three. It is left out of the order because Curlew does mail too.
 
+## Names: the chosen app has the name of its job
+
+The app chosen for a job is shown under the job's name in the shell: the app grid, the dash, the search, the overview,
+notifications (`atoll/shell-atoll/defaultnames.js`). Curlew is "Messenger" while it is the app for texts.
+
+| Default app for | Name | German |
+| --- | --- | --- |
+| `x-scheme-handler/tel` | Phone | Telefon |
+| `x-scheme-handler/sms` | Messenger | Messenger |
+| `x-scheme-handler/http` | Web, GNOME's | Web |
+| `x-scheme-handler/mailto` | Mail | E-Mail |
+| `text/calendar` | Calendar, GNOME's | Kalender |
+| `text/vcard` | Contacts, GNOME's | Kontakte |
+| `x-scheme-handler/geo` | Maps, GNOME's | Karten |
+| `video/x-ogm+ogg` | Video | Video |
+| `audio/x-vorbis+ogg` | Music | Musik |
+| `image/jpeg` | Pictures | Bilder |
+| `application/pdf` | Documents | Dokumente |
+
+- An app with several jobs has the name of the first one in this table. The search finds it by the others too.
+- "GNOME's": GNOME's own app keeps its name, and another app that is chosen gets that name in every language. GNOME's is
+  then "GNOME Web", so that there are no two "Web". The other names need a translation in `atoll/po`; without one the
+  app keeps its own name.
+- Only the shell shows the names. No desktop entry is written, so Settings, Open With and Software show each app's own.
+- An entry of your own in `~/.local/share/applications` that renames an installed app wins.
+- A new job is a line in `ROLES`, once it has a default app. A recorder, a compass and an authenticator have none yet.
+
 ## Texts: Curlew, or the app you choose
 
 Atoll's default for texts is Curlew ([#135](https://github.com/atoll-os/atoll/issues/135)); `atoll-apps` recommends it, so

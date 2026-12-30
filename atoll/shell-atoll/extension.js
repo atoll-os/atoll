@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as InputSources from 'resource:///org/gnome/shell/ui/status/keyboard.js';
+import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
@@ -21,6 +22,7 @@ import {CallPause, appCalls, ringingCalls} from './callpause.js';
 import {CellBroadcast, feedbackdRinger, wakeForWarning} from './cellbroadcast.js';
 import {ChargingSounds} from './chargesound.js';
 import {ComponentSync} from './componentsync.js';
+import {DefaultNames, shellIcons} from './defaultnames.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
@@ -104,6 +106,17 @@ const PARTS = [
     // prompts after the automatic login). componentsync.js turns the components the mode does not list off, has the
     // shell's prompter (off: every prompt cancelled) own the name, and ends a standalone prompter.
     ['componentsync', () => new ComponentSync(Main.componentManager, Main.sessionMode)],
+    // Atoll's own: the app chosen for texts is "Messenger" in the shell, the one for music "Music" (defaultnames.js)
+    ['defaultnames', extension => new DefaultNames({
+        App: Shell.App,
+        AppSystem: Shell.AppSystem,
+        icons: () => shellIcons({
+            stage: global.stage,
+            appDisplay: Main.overview._overview?.controls?.appDisplay,
+            AppIcon: AppDisplay.AppIcon,
+        }),
+        gettext: s => extension.gettext(s),
+    })],
     // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1)
     ['keyboardshell', () => new KeyboardShell(), {phoneOnly: true}],
     // GJS's collection of the whole heap moved to a moment the screen is still, out of the next gesture's animation
