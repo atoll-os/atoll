@@ -16,10 +16,13 @@
 # cannot look up counts as met: without socinfo it took them all, and the one that turns "amd" off for two other chips
 # took with it all that is computed from several sensors, the compass and gravity among them.
 #
-# If there is neither a calibration to take nor a chip number to show, there is no "env", and hexagonrpcd reads the
-# package's folder as before.
+# On the OnePlus 6T it also turns the accelerometer and the gyroscope to the phone's axes, see AXES. The sensor core
+# reckons the compass from them and the magnetometer. The file "axes" says that it was done: udev then has another
+# ACCEL_MOUNT_MATRIX for iio-sensor-proxy (99-atoll-fajita-sensor-axes.rules). One without the other turns the screen wrong.
 #
-# atoll-sensor-calibration [--fw-dir DIR] [--persist DEVICE] [--out DIR] [--soc0 DIR] [--soc0-wait S]
+# If there is nothing of all this to do, there is no "env", and hexagonrpcd reads the package's folder as before.
+#
+# atoll-sensor-calibration [--fw-dir DIR] [--persist DEVICE] [--out DIR] [--soc0 DIR] [--soc0-wait S] [--compatible FILE]
 import argparse
 import json
 import os
@@ -32,9 +35,18 @@ import time
 
 REGISTRY = 'sensors/registry'                           # in the device's folder
 FACTORY = '/sensors/registry/registry'                  # on persist
+CONFIG = 'sensors/config'                               # in the device's folder
 SOCINFO = 'socinfo'                                     # in the device's folder, for /sys/devices/soc0
 BIAS = ('x', 'y', 'z')
 MATRIX = [f'{row}_{column}' for row in range(3) for column in range(3)]
+# How the chip with accelerometer and gyroscope sits in the OnePlus 6T: which axis of the phone its x, y and z are.
+# The config file, which the sensor core takes at every start, has it lying on its back; the factory's registry, on
+# persist and in the package, has it so. Measured: with the first, both are turned by 180 degrees about x against the
+# magnetometer, and the compass runs backwards. Not measured on the OnePlus 6, which has the same files.
+AXES_OF = b'oneplus,fajita'
+AXES_IN = 'sdm845_lsm6ds3c_0.json'                      # in sensors/config
+AXES_CHIP = 'lsm6ds3c_0_platform'
+AXES = {'x': ('+y', '-y'), 'y': ('-x', '-x'), 'z': ('+z', '-z')}        # as it is, as it has to be
 
 
 def matrix():
@@ -148,7 +160,7 @@ def link_all(source, target, leave_out):
 
 def chip(fw_dir, soc0, wait):
     """The folder with the chip's number, if the device's folder lacks it and the kernel has it."""
-    if os.path.lexists(os.path.join(fw_dir, SOCINFO)) or not os.path.isdir(os.path.join(fw_dir, 'sensors/config')):
+    if os.path.lexists(os.path.join(fw_dir, SOCINFO)) or not os.path.isdir(os.path.join(fw_dir, CONFIG)):
         return None
     end = time.monotonic() + wait
     while True:
@@ -166,29 +178,73 @@ def chip(fw_dir, soc0, wait):
         time.sleep(0.1)
 
 
-def build(fw_dir, new, out, soc0):
-    """The device's folder once more in `out`/fw, with `new` in place of its files, the chip's number, and "env" last."""
+def axes_of(raw):
+    """How the config file has the chip sit, or None."""
+    try:
+        orient = json.loads(raw.decode('ascii'))[AXES_CHIP]['.orient']
+        return {axis: orient[axis]['data'] for axis in AXES}
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return None
+
+
+def turned(fw_dir, compatible):
+    """The config file with the 6T's axes put right, or None: another phone, or not the file this was measured with."""
+    try:
+        with open(compatible, 'rb') as file:
+            if AXES_OF not in file.read(4096).split(b'\0'):
+                return None
+        with open(os.path.join(fw_dir, CONFIG, AXES_IN), 'rb') as file:
+            raw = file.read(65536)
+    except OSError:
+        return None
+    if axes_of(raw) == {axis: old for axis, (old, _new) in AXES.items()}:
+        # only these letters: the rest stays as the sensor core has always read it
+        head, orient, rest = raw.partition(b'".orient"')
+        for axis, (old, new) in AXES.items():
+            orient_of = re.compile(rb'("%s"\s*:\s*\{[^{}]*"data"\s*:\s*")%s"' % (axis.encode(), re.escape(old.encode())))
+            rest = orient_of.sub(rb'\g<1>' + new.encode() + b'"', rest, count=1)
+        raw = head + orient + rest
+        if axes_of(raw) == {axis: new for axis, (_old, new) in AXES.items()}:
+            say("accelerometer and gyroscope: turned to the phone's axes")
+            return raw
+    say('accelerometer and gyroscope: other axes than expected, left as they are')
+    return None
+
+
+def put(path, content, like):
+    os.unlink(path)
+    with open(path, 'wb') as file:
+        file.write(content)
+    # the sensor core sees the times too
+    times = os.stat(like)
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+
+
+def build(fw_dir, new, out, soc0, config):
+    """The device's folder once more in `out`/fw, with `new` and `config` in place of its files, the chip's number, and
+    "env" last."""
     fw = os.path.join(out, 'fw')
     registry = os.path.join(fw_dir, REGISTRY)
     link_all(fw_dir, fw, 'sensors')
     if soc0:
         os.symlink(soc0, os.path.join(fw, SOCINFO))
     link_all(os.path.join(fw_dir, 'sensors'), os.path.join(fw, 'sensors'), 'registry')
+    if config:
+        os.unlink(os.path.join(fw, CONFIG))
+        link_all(os.path.join(fw_dir, CONFIG), os.path.join(fw, CONFIG), None)
+        put(os.path.join(fw, CONFIG, AXES_IN), config, os.path.join(fw_dir, CONFIG, AXES_IN))
     link_all(registry, os.path.join(fw, REGISTRY), None)
     for name, content in new.items():
-        path = os.path.join(fw, REGISTRY, name)
-        os.unlink(path)
-        with open(path, 'wb') as file:
-            file.write(content)
-        # the sensor core sees the times too
-        times = os.stat(os.path.join(registry, name))
-        os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+        put(os.path.join(fw, REGISTRY, name), content, os.path.join(registry, name))
     with open(os.path.join(out, 'env'), 'w', encoding='ascii') as file:
         file.write(f'hexagonrpcd_fw_dir={fw}\n')
+    if config:
+        with open(os.path.join(out, 'axes'), 'wb'):
+            pass
 
 
 def clear(out):
-    for name in ('env', 'fw', 'persist'):
+    for name in ('axes', 'env', 'fw', 'persist'):
         path = os.path.join(out, name)
         if os.path.isdir(path) and not os.path.islink(path):
             shutil.rmtree(path)
@@ -245,6 +301,7 @@ def main():
     parser.add_argument('--out', default='/run/atoll-sensor-calibration')
     parser.add_argument('--soc0', default='/sys/devices/soc0', help="the kernel's folder with the chip's number")
     parser.add_argument('--soc0-wait', type=float, default=5, help='seconds until it is there')
+    parser.add_argument('--compatible', default='/proc/device-tree/compatible', help='which phone this is')
     args = parser.parse_args()
     os.umask(0o022)
     os.makedirs(args.out, exist_ok=True)
@@ -260,8 +317,9 @@ def main():
         say(f"the package's calibration stays: {error}")
         new = {}
     soc0 = chip(fw_dir, args.soc0, args.soc0_wait)
-    if new or soc0:
-        build(fw_dir, new, args.out, soc0)
+    config = turned(fw_dir, args.compatible)
+    if new or soc0 or config:
+        build(fw_dir, new, args.out, soc0, config)
 
 
 try:

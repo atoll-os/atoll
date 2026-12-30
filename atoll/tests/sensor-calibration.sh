@@ -4,7 +4,8 @@
 #
 # atoll-sensor-calibration: hexagonrpcd gets this phone's factory calibration from the partition persist, and the device
 # package's folder whenever anything about it is wrong; and the sensor core gets the chip's number (socinfo) where that
-# folder does not have it. Against a real ext4 image; every number in it is made up.
+# folder does not have it; and the 6T's accelerometer and gyroscope the phone's axes, together with udev's matrix for
+# iio-sensor-proxy. Against a real ext4 image; every number in it is made up.
 # Needs mke2fs and debugfs (e2fsprogs) and python3, no root.
 #
 # sensor-calibration.sh [DIR|PKG.deb]  the files in DIR (system/ next to tests/ by default), or as the .deb installs them
@@ -27,11 +28,15 @@ case $src in
 	install -D -m 755 "$src/atoll-sensor-calibration" "$t/root/usr/libexec/atoll-sensor-calibration"
 	install -D -m 644 "$src/atoll-sensor-calibration.service" "$t/root/usr/lib/systemd/system/atoll-sensor-calibration.service"
 	install -D -m 644 "$src/hexagonrpcd-calibration.conf" "$t/root/usr/lib/systemd/system/hexagonrpcd.service.d/50-atoll.conf"
+	install -D -m 644 "$src/atoll-sensor-axes.service" "$t/root/usr/lib/systemd/system/atoll-sensor-axes.service"
+	install -D -m 644 "$src/99-atoll-fajita-sensor-axes.rules" "$t/root/usr/lib/udev/rules.d/99-atoll-fajita-sensor-axes.rules"
 	install -D -m 644 "$src/persist-device.conf" "$t/root/usr/lib/systemd/system/$device.d/50-atoll.conf"
 	;;
 esac
 helper=$t/root/usr/libexec/atoll-sensor-calibration
 unit=$t/root/usr/lib/systemd/system/atoll-sensor-calibration.service
+axes=$t/root/usr/lib/systemd/system/atoll-sensor-axes.service
+rules=$t/root/usr/lib/udev/rules.d/99-atoll-fajita-sensor-axes.rules
 dropin=$t/root/usr/lib/systemd/system/hexagonrpcd.service.d/50-atoll.conf
 
 # entry NAME OWNER FIELD=VALUE...  a registry file as the sensor core writes it
@@ -88,6 +93,7 @@ out=$t/run
 # A to E are about the calibration alone: no chip number
 soc0=$t/no-soc0
 wait=0
+tree=$t/no-device-tree
 run() { # [DEVICE]
 	img=${1-}
 	if [ -z "$img" ]; then
@@ -98,7 +104,7 @@ run() { # [DEVICE]
 		before=$(sha256sum <"$img")
 	fi
 	rc=0
-	"$helper" --fw-dir "$fw" --persist "$img" --out "$out" --soc0 "$soc0" --soc0-wait "$wait" >"$t/log" 2>&1 || rc=$?
+	"$helper" --fw-dir "$fw" --persist "$img" --out "$out" --soc0 "$soc0" --soc0-wait "$wait" --compatible "$tree" >"$t/log" 2>&1 || rc=$?
 	if [ -z "${1-}" ] && [ "$before" != "$(sha256sum <"$img")" ]; then fail "$name: persist was written to"; fi
 	[ "$package" = "$(state)" ] || fail "$name: the package's folder was changed"
 	# no number of the phone in the journal
@@ -198,7 +204,7 @@ good
 for f in $prox $als $acc.bias $acc.corr_mat $ps; do cat "$reg/$f" >"$p/$f"; done
 run
 if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "E: and when they are the same"; else fail "E: a folder for nothing"; fi
-if "$helper" --fw-dir "" --persist "$persist.img" --out "$out" --soc0 "$soc0" >/dev/null && [ ! -e "$out/env" ]; then
+if "$helper" --fw-dir "" --persist "$persist.img" --out "$out" --soc0 "$soc0" --compatible "$tree" >/dev/null && [ ! -e "$out/env" ]; then
 	ok "E: and where no device package names a folder"
 else fail "E: no device package"; fi
 
@@ -247,6 +253,100 @@ wait=5
 run "$t/no-such-partition"
 if [ "$(number)" = 321 ]; then ok "F: waited for the number"; else fail "F: a late number: $(number), $(cat "$t/log")"; fi
 
+name=H
+soc0=$t/no-soc0
+wait=0
+tree=$t/compatible
+config=$fw/sensors/config/sdm845_lsm6ds3c_0.json
+# axes X Y Z: the config file as the device's package has it, line breaks and all, with these axes and others beside them
+axes() {
+	cat >"$config" <<-EOF
+		{
+		  "config":{ "soc_id": ["321"] },
+		  "lsm6ds3c_0_platform":{
+		    "owner": "lsm6ds3c",
+		    ".config":{ "owner": "lsm6ds3c",
+		      "bus_type":{ "type": "int", "ver": "0",
+		        "data": "1"
+		      }
+		    },
+		    ".orient":{
+		      "owner": "lsm6ds3c",
+		      "x":{ "type": "str", "ver": "0",
+		        "data": "$1"
+		      },
+		      "y":{ "type": "str", "ver": "0",
+		        "data": "$2"
+		      },
+		      "z":{ "type": "str", "ver": "0",
+		        "data": "$3"
+		      }
+		    },
+		    ".accel":{ ".fac_cal":{ ".bias":{
+		      "x":{ "type": "flt", "ver": "0", "data": "0.0" }, "z":{ "type": "flt", "ver": "0", "data": "0.0" }
+		    } } },
+		    ".other":{ "x":{ "type": "str", "ver": "0", "data": "+y" } }
+		  }
+		}
+	EOF
+	touch -d '2020-01-02 03:04:05' "$config"
+	package=$(state)
+}
+left() { # WHAT: neither the axes nor the matrix
+	run "$t/no-such-partition"
+	if [ $rc = 0 ] && [ ! -e "$out/axes" ] && [ ! -e "$out/env" ]; then ok "H: $1"; else fail "H: $1: rc $rc, $(ls "$out")"; fi
+}
+axes +y -x +z
+printf 'oneplus,fajita\0qcom,sdm845\0' >"$tree"
+run "$t/no-such-partition"
+mine=$out/fw/sensors/config/sdm845_lsm6ds3c_0.json
+if [ $rc = 0 ] && [ -e "$out/axes" ] && [ -e "$out/env" ]; then ok "H: the 6T's axes are turned, and udev is told"; else fail "H: rc $rc, $(cat "$t/log")"; fi
+if [ "$(diff "$config" "$mine" | grep '^[<>]' | tr -d ' \t\n')" = '<"data":"+y">"data":"-y"<"data":"+z">"data":"-z"' ]; then
+	ok "H: x and z of the accelerometer's and gyroscope's chip, and no other byte"
+else fail "H: $(diff "$config" "$mine")"; fi
+if [ "$(stat -c '%Y %a' "$mine")" = "$(stat -c %Y "$config") 644" ] && [ "$(cat "$out/fw/sensors/config/a.json")" = config ]; then
+	ok "H: with the time of the package's, beside the other files"
+else fail "H: time, mode or the other files"; fi
+good
+run
+is $prox persist "with a calibration"
+[ -e "$out/axes" ] && [ "$(cat "$mine")" != "$(cat "$config")" ] || fail "H: with a calibration, but without the axes"
+# the screen: what iio-sensor-proxy gets of the chip has to be the same before and after; and by the new axes it is what
+# it wants of x right, y top edge, z out of the screen: -x, -y, z
+if python3 -I - "$config" "$mine" "$rules" <<-'EOF'; then
+	import json, re, sys
+	def phone(file):        # rows: the phone's x, y, z; columns: the chip's
+	    orient = json.load(open(file))['lsm6ds3c_0_platform']['.orient']
+	    m = [[0] * 3 for _ in range(3)]
+	    for i, axis in enumerate('xyz'):
+	        sign, to = orient[axis]['data']
+	        m['xyz'.index(to)][i] = 1 if sign == '+' else -1
+	    return m
+	def times(a, b):
+	    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+	package = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]]           # of the device's package, for its axes
+	new = re.search(r'ENV\{ACCEL_MOUNT_MATRIX\}="([^"]*)"', open(sys.argv[3]).read())[1]
+	new = [[int(n) for n in row.split(',')] for row in new.split(';')]
+	assert new == [[-1, 0, 0], [0, -1, 0], [0, 0, 1]], new
+	assert times(package, phone(sys.argv[1])) == times(new, phone(sys.argv[2])), 'the screen would turn another way'
+EOF
+	ok "H: with udev's matrix the screen turns as before"
+else fail "H: axes and matrix do not belong together"; fi
+printf 'oneplus,enchilada\0qcom,sdm845\0' >"$tree"
+left "not on the OnePlus 6, also after a run that did"
+rm "$tree"
+left "nor without a device tree"
+printf 'oneplus,fajita\0qcom,sdm845\0' >"$tree"
+axes -y -x -z
+left "nor where the package has them right"
+axes +x +y +z
+left "nor with axes nobody has measured"
+axes +y -x '+z" , "'
+left "nor with a file that is cut or odd"
+rm "$config"
+package=$(state)
+left "nor without the file"
+
 name=G
 has() { if grep -qxF -- "$2" "$1"; then ok "G: $2"; else fail "G: not in $(basename "$1"): $2"; fi; }
 has "$unit" 'ConditionFirmware=device-tree-compatible(qcom,sdm845)'
@@ -258,8 +358,16 @@ has "$unit" 'DeviceAllow=/dev/disk/by-partlabel/persist r'
 has "$unit" 'ProtectSystem=strict'
 has "$unit" 'RuntimeDirectory=atoll-sensor-calibration'
 has "$unit" 'RemainAfterExit=yes'
-has "$dropin" 'Wants=atoll-sensor-calibration.service'
-has "$dropin" 'After=atoll-sensor-calibration.service'
+has "$rules" 'SUBSYSTEM=="misc", KERNEL=="fastrpc-*", TEST=="/run/atoll-sensor-calibration/axes", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"'
+has "$axes" 'ConditionPathExists=/run/atoll-sensor-calibration/axes'
+has "$axes" 'After=atoll-sensor-calibration.service'
+has "$axes" 'Before=hexagonrpcd.service iio-sensor-proxy.service'
+has "$axes" 'ExecStart=/usr/bin/udevadm trigger --action=change --settle --subsystem-match=misc --sysname-match=fastrpc-*'
+if command -v udevadm >/dev/null 2>&1; then
+	if udevadm verify --no-summary "$rules"; then ok "G: udevadm verify"; else fail "G: udevadm verify"; fi
+else echo "  skip: no udevadm"; fi
+has "$dropin" 'Wants=atoll-sensor-calibration.service atoll-sensor-axes.service'
+has "$dropin" 'After=atoll-sensor-calibration.service atoll-sensor-axes.service'
 has "$dropin" 'EnvironmentFile=-/run/atoll-sensor-calibration/env'
 if [ "$(grep -c '^DeviceAllow' "$unit")" = 1 ]; then ok "G: no other device"; else fail "G: other devices"; fi
 

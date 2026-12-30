@@ -1,0 +1,4 @@
+# The OnePlus 6T's accelerometer once atoll-sensor-calibration has turned it to the phone's axes (x to the right, y to the
+# top edge, z out of the screen; the file "axes" says so): iio-sensor-proxy wants x and y the other way round. The device's
+# package has the matrix for the axes as they were. After its rules, whatever their number.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-*", TEST=="/run/atoll-sensor-calibration/axes", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"

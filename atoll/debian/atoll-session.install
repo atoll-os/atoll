@@ -15,7 +15,9 @@ system/atoll-clock-after-rtc usr/libexec
 system/atoll-clock-after-rtc.service usr/lib/systemd/system
 system/61-atoll-clock-after-rtc.rules usr/lib/udev/rules.d
 system/82-atoll-fajita-ssc.rules usr/lib/udev/rules.d
+system/99-atoll-fajita-sensor-axes.rules usr/lib/udev/rules.d
 system/atoll-sensor-calibration usr/libexec
+system/atoll-sensor-axes.service usr/lib/systemd/system
 system/atoll-sensor-calibration.service usr/lib/systemd/system
 system/atoll-sensors-ready usr/libexec
 system/atoll-iio-sensor-proxy-early.service usr/lib/systemd/system
