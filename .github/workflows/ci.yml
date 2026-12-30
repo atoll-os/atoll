@@ -153,7 +153,7 @@ jobs:
         run: sh atoll/tests/clock-after-rtc.sh "$(ls atoll-session_*_all.deb)"
       - name: fajita-ssc.sh on the package (the 6T's accelerometer and proximity sensor, only on the 6T)
         run: sh atoll/tests/fajita-ssc.sh "$(ls atoll-session_*_all.deb)"
-      - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration and chip number, from a made-up persist)
+      - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration, chip number and axes, from a made-up persist)
         run: sh atoll/tests/sensor-calibration.sh "$(ls atoll-session_*_all.deb)"
       - name: sensors-ready.sh on the package (iio-sensor-proxy waits for the sensor core, other sensors do not, with a made-up libssc)
         run: sh atoll/tests/sensors-ready.sh "$(ls atoll-session_*_all.deb)"

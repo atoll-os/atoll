@@ -1,0 +1,13 @@
+[Unit]
+Description=The mount matrix that belongs to the sensors' axes
+Documentation=file:///usr/lib/udev/rules.d/99-atoll-fajita-sensor-axes.rules
+# Only where atoll-sensor-calibration has turned them. udev may have named the DSP's devices before that, with the matrix of
+# the device's package; so it looks at its rules once more, and is done before iio-sensor-proxy reads the matrix
+ConditionPathExists=/run/atoll-sensor-calibration/axes
+After=atoll-sensor-calibration.service
+Before=hexagonrpcd.service iio-sensor-proxy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/udevadm trigger --action=change --settle --subsystem-match=misc --sysname-match=fastrpc-*
+TimeoutStartSec=15

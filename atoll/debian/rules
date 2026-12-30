@@ -89,7 +89,7 @@ execute_after_dh_install:
 override_dh_installsystemd:
 	dh_installsystemd -Natoll-updates -Natoll-location -Natoll-session
 	dh_installsystemd -patoll-session atoll-clock-after-rtc.service
-	# atoll-sensor-calibration.service is hexagonrpcd's to start, at the next boot: the sensor core reads its registry once
+	# atoll-sensor-calibration.service and atoll-sensor-axes.service are hexagonrpcd's to start, at the next boot: the sensor core reads its registry once
 	# for the login at boot: started from the postinst it can wait 90 s for a session
 	dh_installsystemd -patoll-session --no-start atoll-logind-user-refresh.service
 	dh_installsystemd -patoll-updates atoll-updates-check.timer atoll-updates-count.path
