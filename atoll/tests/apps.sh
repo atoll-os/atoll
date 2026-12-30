@@ -73,6 +73,14 @@ want=$(sed -nE 's/^(Recommends:)? +curlew \(>= ([^)]*)\),$/\2/p' "$ctl")
 dpkg --compare-versions "${want:-0}" ge 0.4.0-1 && ok "atoll-apps recommends curlew >= $want" || fail "atoll-apps recommends curlew ${want:-of any version}, not 0.4.0-1 or newer"
 img=$(awk '$1 == "pkg" && $2 == "curlew" { print $3 }' "$here/../image/archive-builds.atoll")
 dpkg --compare-versions "${img:-0}" ge "${want:-0.4.0-1}" && ok "the image has curlew $img" || fail "archive-builds.atoll has curlew at ${img:-no version}, atoll-apps recommends $want"
+[ "$(rows switch | awk '$1 == "compass" {print $3, $4, $5}')" = "atoll-compass eu.jumplink.Compass.desktop vibeos.Compass.desktop" ] && ok "Atoll's Compass has the place of VibeOS's" || fail "no compass row for atoll-compass"
+# no fork, so not in the list of forks above
+want=$(sed -nE 's/^(Depends:)? +?atoll-compass \(>= ([^)]*)\),$/\2/p' "$ctl")
+[ -n "$want" ] && ok "atoll-apps wants atoll-compass >= $want" || fail "no versioned atoll-compass Depends"
+v=$(sed -n 's/^VERSION=//p' "$here/../compass/build.sh")
+dpkg --compare-versions "${v:-0}" ge "${want:-1}" && ok "compass/build.sh builds $v, not older" || fail "compass/build.sh's VERSION ${v:-(none)} is older than the Depends $want"
+img=$(awk '$1 == "pkg" && $2 == "atoll-compass" { print $3 }' "$here/../image/archive-builds.atoll")
+dpkg --compare-versions "${img:-0}" ge "${want:-1}" && ok "the image has atoll-compass $img" || fail "archive-builds.atoll has atoll-compass at ${img:-no version}, atoll-apps wants $want"
 [ "$(field atoll-apps Architecture)" = all ] && ok "atoll-apps is Architecture: all" || fail "atoll-apps is not Architecture: all"
 d=$(field atoll-apps Depends | tr ',' '\n' | sed 's/^ *//; s/ *(.*//; s/ *$//' | grep -v '^\${' | sed '/^$/d' | sort -u)
 for p in $(cat "$t/apps"); do
@@ -225,10 +233,14 @@ check "another session named like it: nothing" "[ \"\$(dirs XDG_SESSION_DESKTOP=
 
 if [ "${1:-}" = --apt ]; then
 	echo "apt (Debian sid):"
-	apps=$(cat "$t/apps" | tr '\n' ' ')
+	# Debian has neither of these: with one of them apt stops, and the checks below would see an empty plan
+	own='curlew|atoll-compass'
+	apps=$(grep -vxE "$own" "$t/apps" | tr '\n' ' ')
 	p=$(apt-get -s install --no-install-recommends $apps firefox-esr firefox-esr-mobile-config | sed -n 's/^Inst \([^ ]*\).*/\1/p' | tr '\n' ' ')
 	[ -n "$p" ] || [ -n "$(apt-cache policy firefox-esr-mobile-config | sed -n 's/ *Candidate: //p')" ] && ok "apt resolves the apps and Firefox ESR" || fail "apt cannot resolve them"
-	need=$(apt-get -s install --no-install-recommends $(tr "\n" " " < "$t/switched") firefox-esr firefox-esr-mobile-config | sed -n 's/^Inst \([^ ]*\).*/\1/p' | sort -u)
+	apt-get -s install --no-install-recommends $(grep -vxE "$own" "$t/switched") firefox-esr firefox-esr-mobile-config > "$t/plan" &&
+		ok "apt resolves them with the companions and viewers" || fail "apt cannot resolve the companions and viewers"
+	need=$(sed -n 's/^Inst \([^ ]*\).*/\1/p' "$t/plan" | sort -u)
 	hit=$(echo "$need" | grep -xF -f "$t/kit/ourapps-remove" | grep -vxF -f "$t/switched" || true)
 	[ -z "$hit" ] && ok "none of the packages apt installs for them is on the image's removal list" || fail "removed by the image, but needed: $hit"
 fi
