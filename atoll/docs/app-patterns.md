@@ -93,6 +93,7 @@ their forks have now, which may be ahead of the packages. What is built from whi
 | Loupe | yes | yes | 3 groups, 44 px | - | between the pictures | undo |
 | Papers | yes, the document menu too | yes | search, page, zoom, 48 px | button at the bottom, entry on top | - | - |
 | Sound Recorder | yes | yes | Record | none | none seen | undo |
+| Vocalis | yes | yes | Record, 64 px | none | in the list; in an open row the waveform moves | undo |
 | Text Editor | yes | yes | none | from the menu, at the bottom | none seen | - |
 | Calculator | yes | yes | keypad | none | between the pages of keys | "Clear History" at once, without undo |
 | Showtime | yes | yes, also on a video | on a video: sound, speed, position | none | none seen | - |
@@ -175,10 +176,11 @@ As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Text Editor | `patches/gnome-text-editor/51.0-1+atoll2` | 51.0-1+atoll2 |
 | Calculator | `patches/gnome-calculator/51.1-1+atoll2` | 51.1-1+atoll2 |
 | Sound Recorder, Showtime | `patches/` | `+atoll1`, new |
+| Vocalis | `phone` 2a6b07c9 | 1.0.0+git20261226-0+atoll1, new |
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
 `+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Calendar, Calls, Clocks,
-Console, Contacts, Files, Maps, Settings, Software, Weather and Web need Priel 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
+Console, Contacts, Files, Maps, Settings, Software, Vocalis, Weather and Web need Priel 0.0.9; it has to be in Atoll's archive before them. The top bar (B13) and the strip around the home bar (B7) come with atoll-mobile-shell
 `+atoll20`, labels that fit on the keyboard's keys at large text with `+atoll21`, an app that opened while the
 screen was locked is in front after the unlock with `+atoll22`, a lock screen
 that fits at large text and sideways with `+atoll23`, with `+atoll24` nothing but the user opens the session in the

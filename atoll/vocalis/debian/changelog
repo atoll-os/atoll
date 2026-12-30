@@ -1,0 +1,14 @@
+vocalis (1.0.0+git20261226-0+atoll1) unstable; urgency=medium
+
+  * Vocalis 1.0.0 with the translations up to 1fde924, for a phone
+    (atoll-os/vocalis, PATCHES.md).
+  * A large button at the bottom; nothing is wider than 360 px with large
+    text, and a phone can be held sideways.
+  * Swipe to delete, one toast undoes all of it; long press for the menu.
+  * Drag or tap the waveform to go to a place, rename, send by email or open
+    with another app, choose the microphone.
+  * What was recorded stays when the app ends in the middle, when the storage
+    is nearly full and when a call comes in. The phone stays awake, and a
+    notification shows a recording that is not in front.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 10:00:00 +0100

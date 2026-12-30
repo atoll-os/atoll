@@ -64,6 +64,7 @@ gnome-control-center settings
 gnome-maps maps
 gnome-weather weather
 nautilus files
+vocalis vocalis
 EOF
 [ "$(rows switch | awk '$1 == "dialer" {print $4, $6}')" = "org.gnome.Calls.desktop x-scheme-handler/tel" ] && ok "Calls is the phone, and opens tel: links" || fail "no dialer row for Calls with tel:"
 [ "$(rows switch | awk '$1 == "maps" {print $4, $6}')" = "org.gnome.Maps.desktop x-scheme-handler/geo" ] && ok "GNOME Maps is the map, and opens geo: links" || fail "no maps row for GNOME Maps with geo:"
@@ -74,6 +75,7 @@ dpkg --compare-versions "${want:-0}" ge 0.4.0-1 && ok "atoll-apps recommends cur
 img=$(awk '$1 == "pkg" && $2 == "curlew" { print $3 }' "$here/../image/archive-builds.atoll")
 dpkg --compare-versions "${img:-0}" ge "${want:-0.4.0-1}" && ok "the image has curlew $img" || fail "archive-builds.atoll has curlew at ${img:-no version}, atoll-apps recommends $want"
 [ "$(rows switch | awk '$1 == "compass" {print $3, $4, $5}')" = "atoll-compass eu.jumplink.Compass.desktop vibeos.Compass.desktop" ] && ok "Atoll's Compass has the place of VibeOS's" || fail "no compass row for atoll-compass"
+[ "$(rows switch | awk '$1 == "recorder" {print $3, $4, $5}')" = "vocalis app.drey.Vocalis.desktop vibeos.Dictate.desktop" ] && ok "Vocalis has the place of VibeOS's Dictate" || fail "no recorder row for vocalis"
 # no fork, so not in the list of forks above
 want=$(sed -nE 's/^(Depends:)? +?atoll-compass \(>= ([^)]*)\),$/\2/p' "$ctl")
 [ -n "$want" ] && ok "atoll-apps wants atoll-compass >= $want" || fail "no versioned atoll-compass Depends"
@@ -233,8 +235,8 @@ check "another session named like it: nothing" "[ \"\$(dirs XDG_SESSION_DESKTOP=
 
 if [ "${1:-}" = --apt ]; then
 	echo "apt (Debian sid):"
-	# Debian has neither of these: with one of them apt stops, and the checks below would see an empty plan
-	own='curlew|atoll-compass'
+	# Debian has none of these: with one of them apt stops, and the checks below would see an empty plan
+	own='curlew|atoll-compass|vocalis'
 	apps=$(grep -vxE "$own" "$t/apps" | tr '\n' ' ')
 	p=$(apt-get -s install --no-install-recommends $apps firefox-esr firefox-esr-mobile-config | sed -n 's/^Inst \([^ ]*\).*/\1/p' | tr '\n' ' ')
 	[ -n "$p" ] || [ -n "$(apt-cache policy firefox-esr-mobile-config | sed -n 's/ *Candidate: //p')" ] && ok "apt resolves the apps and Firefox ESR" || fail "apt cannot resolve them"

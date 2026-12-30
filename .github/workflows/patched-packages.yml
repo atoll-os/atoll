@@ -35,7 +35,7 @@ on:
       - "!pkg/atoll-calendar/**"
       - "!pkg/atoll-calls/**"
       - "!pkg/atoll-clocks/**"
-      # compass.yml, console.yml, contacts.yml, maps.yml, priel.yml, snapshot.yml and weather.yml publish theirs too
+      # compass.yml, console.yml, contacts.yml, maps.yml, priel.yml, snapshot.yml, vocalis.yml and weather.yml publish theirs too
       - "!pkg/atoll-compass/**"
       - "!pkg/atoll-console/**"
       - "!pkg/atoll-contacts/**"
@@ -48,6 +48,7 @@ on:
       - "!pkg/atoll-snapshot/**"
       - "!pkg/atoll-software-next/**"
       - "!pkg/atoll-speech-models/**"
+      - "!pkg/atoll-vocalis/**"
       - "!pkg/atoll-weather/**"
       - "!pkg/atoll-web/**"
   workflow_dispatch:

@@ -1,0 +1,80 @@
+name: Vocalis
+
+# Vocalis, the sound recorder (the atoll-os/vocalis fork) built from a pinned commit in a Debian sid container
+# (atoll/vocalis/build.sh does the build). The package is for all architectures: built once, on arm64. The test
+# wants Priel's package of its own architecture, which this build makes for arm64: it installs and records there.
+#   pull request  builds the deb, installs it in a fresh container and records a tone with it
+#   tag pkg/atoll-vocalis/<version>   (<version> is VERSION in build.sh) publishes the deb, SHA256SUMS and the
+#                                          source tarball (the GPL asks for it) as the tag's GitHub release
+on:
+  pull_request:
+    paths:
+      - "atoll/vocalis/**"
+      - "atoll/priel/**"
+      - ".github/workflows/vocalis.yml"
+  push:
+    tags: ["pkg/atoll-vocalis/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04-arm
+    container: debian:sid
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n 's/^VERSION=//p' atoll/vocalis/build.sh)
+          [ "${GITHUB_REF_NAME#pkg/atoll-vocalis/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, build.sh $v"; exit 1; }
+      - name: Build
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates
+          sh atoll/vocalis/build.sh "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocalis
+          path: out/*
+          compression-level: 0
+
+  test:
+    # the deb as a phone installs it, in a fresh container
+    name: Install
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    container: debian:sid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vocalis
+          path: out
+      - name: Install and start vocalis
+        run: sh atoll/vocalis/test.sh out
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vocalis
+          path: out
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        # Priel's packages have a release of their own (pkg/atoll-priel)
+        run: |
+          rm -rf priel
+          sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
+            --notes "Vocalis (the atoll-os/vocalis fork) built from the pinned commit of atoll/vocalis/build.sh at $GITHUB_SHA, by the Vocalis workflow. The tarball is the source of this package (the GPL asks for it)." \
+            *

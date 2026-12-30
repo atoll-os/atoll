@@ -224,7 +224,7 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 | For | Candidate in Debian sid | Licence | Download | Fits 360 px |
 | --- | --- | --- | --- | --- |
 | Codes for two-step sign-in | gnome-authenticator 4.6.2 | GPL-3 | 4.8 MB | the list, yes; in "+" at 150 % "Add" is cut off. Patch: `patches/gnome-authenticator/`, not built: Debian's source fails to build in sid |
-| Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both; "Record" is at the top, stop and pause at the bottom. Patches: `patches/gnome-sound-recorder/` |
+| Voice memos | gnome-sound-recorder 43~beta | LGPL-2+ | 0.1 MB | yes, both. Not needed: Atoll has its successor [Vocalis](#vocalis-the-sound-recorder), which Debian does not. Patches: `patches/gnome-sound-recorder/` |
 | Notes | iotas 2026.10 | GPL-3+ | 99 MB | yes, and the editor has its keys above the keyboard; at 150 % the menu and close buttons are outside the window |
 | Passwords (KeePass) | secrets 13.0.1 | GPL-3 | 5.7 MB | yes, both |
 | To-do lists | errands 46.2.10 | MIT (Expat) | 4.4 MB | yes, both |
@@ -243,7 +243,7 @@ The three most worthwhile, in this order:
 
 1. **Authenticator**: sign-in codes are one of the things that keep people on their old phone, and one small patch
    makes it fit. An account typed in by hand gave the right code. Scanning needs the camera, so try that on a phone.
-2. **Sound Recorder**: 0.1 MB. Patches put "Record" at the bottom, make "Undo" bring back all that was deleted, and the menu a sheet.
+2. **Sound Recorder**: done, with [Vocalis](#vocalis-the-sound-recorder).
 3. **Iotas**: notes are used daily, and these synchronise with Nextcloud. Third because it takes 234 MB installed and
    the large-text overflow has to be fixed first.
 
@@ -293,6 +293,23 @@ in GJS and TypeScript, and takes the place of VibeOS's (`vibeos-compass`) on new
 
 iio-sensor-proxy reports no accuracy: the hint to calibrate goes by how much the heading jumps. Tested with a stand-in for
 the sensor service. Not yet tested on a phone.
+
+## Vocalis: the sound recorder
+
+[Vocalis](https://github.com/atoll-os/vocalis) (GPL-2.0-or-later) is GNOME's successor of Sound Recorder. Atoll's fork takes
+the place of VibeOS's Dictate (`vibeos-dictate`) on new images, `atoll-apps` depends on it, and
+[`atoll/vocalis`](../vocalis/README.md) builds the package. It does not write down what is said: the keyboard hears
+(`atoll-speech`).
+
+- Upstream's 1.0.0 needs a window 480 px high, so a phone held sideways had no pause and no stop, and killed after 7 s it
+  left 0 bytes. The fork fits, and keeps what was recorded.
+- A call of GNOME Calls pauses the recording, and only a person lets it go on. Call routing does not take a recording for a
+  call: it has the role `production`, and records alone.
+- It asks the session not to suspend while it records or plays. While the window is not in front, a notification says that the
+  microphone is on.
+- `gnome-sound-recorder` can stay installed beside it. Neither shows the recordings of the other.
+
+Tested in a container with a tone as the microphone, and with a finger in Atoll's shell. Not yet tested on a phone.
 
 ## Texts: Curlew, or the app you choose
 
