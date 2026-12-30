@@ -1,0 +1,35 @@
+Source: hylki
+Section: mail
+Priority: optional
+Maintainer: Pascal Garber <pascal@artandcode.studio>
+Build-Depends: cargo:native,
+               debhelper-compat (= 13),
+               gettext,
+               libadwaita-1-dev (>= 1.7),
+               libclang-dev,
+               libgtk-4-dev (>= 4.18),
+               libpoppler-glib-dev,
+               libssl-dev,
+               libwebkitgtk-6.0-dev,
+               pkgconf,
+               rustc:native (>= 1.95),
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/hyprlab/hylki
+Vcs-Git: https://github.com/atoll-os/atoll.git
+Vcs-Browser: https://github.com/atoll-os/atoll
+
+Package: hylki
+Architecture: any
+Depends: glycin-loaders | librsvg2-common, ${misc:Depends}, ${shlibs:Depends}
+Recommends: gnome-keyring, gnupg
+Suggests: gpgsm, python3-nautilus
+Description: email client for GNOME that fits a phone
+ Hylki reads and writes mail over IMAP, POP3, JMAP and Microsoft 365, with the
+ accounts of GNOME Online Accounts or its own. Remote content is blocked until
+ it is allowed.
+ .
+ This is Atoll's build of the release, with small patches for a phone's width.
+ It keeps running for new mail when its window is closed, and leaves the
+ calendar and the contacts to GNOME's apps. It gets its updates from Atoll's
+ archive: unlike upstream's package it adds no apt source of its own.

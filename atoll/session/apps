@@ -9,6 +9,8 @@
 #   the data VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
 # state "viewer": the same, for an app that opens files or links: atoll-apps recommends the first package, so that it can
 #   be removed alone. The VibeOS column is - where VibeOS has no app of the role.
+# state "trial": opens its links and files where it is installed and nothing else was chosen, as a viewer does, but
+#   atoll-apps does not name it and no image has it, until it has been used on a phone.
 # state "later": stays VibeOS's for now; nothing reads these rows but people and tests/apps.sh.
 # "hide ROLE" (two columns): the role's VibeOS app is hidden in the Atoll session (atoll-hide-replaced-apps writes a
 # NoDisplay copy of its entry there; VibeOS's own session still shows it). Only for a role whose GNOME app is meant to
@@ -73,6 +75,9 @@ maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.d
 # not read what VibeOS's Messages has stored, so older texts stay there. Atoll's image has no Messages any more
 # (image/replaced.atoll); a phone that has it keeps it, shown next to Curlew.
 messaging  viewer  curlew            eu.jumplink.curlew.desktop    vibeos.Messaging.desktop   x-scheme-handler/sms,x-scheme-handler/smsto
+# Email: Hylki, Atoll's build of it (atoll/hylki), on trial. Curlew does mail too, but stays the app for texts. Without the
+# row GNOME Web opens a message file (.eml).
+mail       trial   hylki             co.hyprlab.Hylki.desktop      -                          x-scheme-handler/mailto,message/rfc822
 # The viewers: what opens a file tapped in Files. The types are the names GLib gives real files (a .heic is image/heif, a
 # .wav audio/vnd.wave), and only those that need a line: for pictures, PDFs and text Debian's own list
 # (gnome-session-common's gnome-mimeapps.list) names these apps already. For videos and sound VibeOS's

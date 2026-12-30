@@ -232,7 +232,7 @@ container of [app-patterns.md](app-patterns.md). "Fits" is the first page at 360
 | QR codes | gnome-decoder 0.10.0 | GPL-3+ | 1.8 MB | yes, both; one label is cut at 150 % |
 | SMS | chatty 0.9.0~rc1 | GPL-3+ | 0.7 MB | yes, both. Not needed: [Curlew](https://github.com/JumpLink/curlew) is Atoll's default ([below](#texts-curlew-or-the-app-you-choose)); Chatty can be chosen instead |
 | Compass | none found | - | - | Atoll has its own ([below](#compass-an-app-of-atolls-own)) |
-| Mail | geary 51.0 | LGPL-2.1+ | 3.5 MB | only its account window was seen: just 360 px wide, in an older look. [Curlew](https://github.com/JumpLink/curlew), which is for messages already, does mail too |
+| Mail | geary 51.0 | LGPL-2.1+ | 3.5 MB | only its account window was seen: just 360 px wide, in an older look. [Curlew](https://github.com/JumpLink/curlew), which is for messages already, does mail too. [Hylki](#email-hylki-on-trial) is on trial |
 | Wallet (tickets, cards) | none found | - | - | - |
 | Alarm widgets | none found | - | - | - |
 
@@ -247,7 +247,7 @@ The three most worthwhile, in this order:
 3. **Iotas**: notes are used daily, and these synchronise with Nextcloud. Third because it takes 234 MB installed and
    the large-text overflow has to be fixed first.
 
-Mail matters more than all three. It is left out of the order because Curlew does mail too.
+Mail matters more than all three. It is left out of the order because Hylki is on trial for it.
 
 ## Names: the chosen app has the name of its job
 
@@ -310,6 +310,24 @@ the place of VibeOS's Dictate (`vibeos-dictate`) on new images, `atoll-apps` dep
 - `gnome-sound-recorder` can stay installed beside it. Neither shows the recordings of the other.
 
 Tested in a container with a tone as the microphone, and with a finger in Atoll's shell. Not yet tested on a phone.
+
+## Email: Hylki, on trial
+
+[Hylki](https://github.com/hyprlab/hylki) is an email client for GNOME with a layout for phones since its 2.0 (December 2026).
+`atoll/hylki` builds its release with a short patch series, as upstream's own package does not let you send a message
+from a phone in German: "New Message" shows nothing, and "Send" is past the edge of the screen. It is not in any image,
+and `atoll-apps` does not name it: the role is a `trial` row in `atoll/session/apps`, so `mailto:` links and message files
+open in it where it is installed and nothing else was chosen. Curlew stays the app for texts.
+
+Seen in a container at 360x780, with an invented account on a local server, not yet on a phone:
+
+- Written upright with the on-screen keyboard, and sent; answered; saved as a draft.
+- New mail is announced within 3 s while the app is open or in the background; the lock screen names the sender only.
+- 500 MB open. In the background, which Atoll's build has on, 350 MB: it is the price of being told of new mail.
+- Without upstream's apt source it asks no server but those of the accounts. Pictures from the net wait for "Load".
+
+To measure on a phone before it can be the default: the battery over a night with the app in the background, and whether
+mail comes in after a real suspend. Nothing in Hylki wakes a sleeping phone.
 
 ## Texts: Curlew, or the app you choose
 

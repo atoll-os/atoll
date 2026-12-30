@@ -25,8 +25,8 @@ rows viewer | awk '{ print $3 }' | sort -u > "$t/viewers"
 rows switch | awk '{ n = split($3, p, ","); print p[1] }' | sort -u > "$t/apps"
 
 echo "the role table:"
-bad=$(sed 's/#.*//' "$table" | awk 'NF && $1 != "hide" && (NF != 6 || ($2 != "switch" && $2 != "viewer" && $2 != "later"))')
-[ -z "$bad" ] && ok "every row has six columns and the state switch, viewer or later" || fail "malformed rows: $bad"
+bad=$(sed 's/#.*//' "$table" | awk 'NF && $1 != "hide" && (NF != 6 || ($2 != "switch" && $2 != "viewer" && $2 != "trial" && $2 != "later"))')
+[ -z "$bad" ] && ok "every row has six columns and the state switch, viewer, trial or later" || fail "malformed rows: $bad"
 bad=$(sed 's/#.*//' "$table" | awk '$1 == "hide" && NF != 2')
 [ -z "$bad" ] && ok "every hide line names one role" || fail "malformed hide lines: $bad"
 for r in $(sed 's/#.*//' "$table" | awk '$1 == "hide" { print $2 }'); do
@@ -99,6 +99,11 @@ for p in $(cat "$t/viewers"); do
 	cat "$here/../image/system-packages.atoll" "$here/../image/archive-builds.atoll" | grep -q "^pkg $p " && ok "the image installs $p" ||
 		fail "neither system-packages.atoll nor archive-builds.atoll has $p: system.sh installs no Recommends"
 done
+for p in $(rows trial | awk '{ print $3 }'); do
+	{ echo "$d"; echo "$r"; } | grep -qx "$p" && fail "atoll-apps names $p, which is on trial" || ok "atoll-apps does not name $p, which is on trial"
+	cat "$here"/../image/*.atoll | sed 's/#.*//' | grep -qwF -- "$p" && fail "a list of the image names $p, which is on trial" || ok "no list of the image names $p"
+done
+[ "$(rows trial | awk '$1 == "mail" {print $4, $6}')" = "co.hyprlab.Hylki.desktop x-scheme-handler/mailto,message/rfc822" ] && ok "Hylki is on trial for mailto: links and message files" || fail "no mail row for Hylki with mailto: and message/rfc822"
 extra=$(echo "$r" | grep -vxF -f "$t/viewers" | tr '\n' ' ')
 [ "$extra" = "gstreamer1.0-libav " ] && ok "besides the viewers: gstreamer1.0-libav" || fail "other Recommends: $extra"
 n=$(grep -E '^(Depends|Recommends|Suggests|Pre-Depends):' -A8 "$ctl" | grep -c 'atoll-apps' || true)
@@ -191,6 +196,10 @@ check "without Curlew, sms: links have no default of Atoll's" "! grep -q 'scheme
 entry Curlew curlew 'x-scheme-handler/sms;x-scheme-handler/smsto;' > "$A/eu.jumplink.curlew.desktop"
 run
 check "with it, sms: and smsto: are Curlew's" "grep -qx 'x-scheme-handler/sms=eu.jumplink.curlew.desktop;' '$L' && grep -qx 'x-scheme-handler/smsto=eu.jumplink.curlew.desktop;' '$L'"
+check "without Hylki, mailto: links and message files have no default of Atoll's" "! grep -q 'mailto\|rfc822' '$L'"
+entry Hylki hylki 'x-scheme-handler/mailto;message/rfc822;' > "$A/co.hyprlab.Hylki.desktop"
+run
+check "with it, both are Hylki's" "grep -qx 'x-scheme-handler/mailto=co.hyprlab.Hylki.desktop;' '$L' && grep -qx 'message/rfc822=co.hyprlab.Hylki.desktop;' '$L'"
 check "and VibeOS's Messages, which has the older texts, stays shown" "[ ! -e '$D/applications/vibeos.Messaging.desktop' ]"
 rm "$A/org.gnome.Epiphany.desktop"
 run
