@@ -10,26 +10,20 @@
 # Settings: JOBS (the container's cores), ATOLL_VERSION_SUFFIX (appended to the .deb's version; none for a release).
 set -eu
 
-VERSION=51.2.mobile.8-0+atoll27
+VERSION=51.2.mobile.8-0+atoll28
 TAG=51.2.mobile.8
 MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_COMMIT=8aa38c5025f09855ae3f751e48326a865196cf8a
+SHELL_COMMIT=c82362481c38b1db70c7bc3000837e003755bd01
 SHELL_REF=$SHELL_COMMIT
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
-CHANGES="  * Reminders of calendar events ring on time also when the phone sleeps: GNOME Shell's calendar server tells
-    vibeos.Wakeup, and its timer follows the wall clock. A new time zone counts at once, a reminder that is a sound is
-    shown, and the texts are in the phone's language (patches/gnome-shell 0001).
-  * The login page of a Wi-Fi network no longer depends on chance: the package brings WebKit for it, and ModemManager's
-    and gmobile's libraries (gir1.2-webkit-6.0, gir1.2-modemmanager-1.0, gir1.2-gm-0).
-  * On a phone with a notch or a camera hole the clock, the status icons, the windows and the notifications keep off it.
-    Icons without room beside a notch move closer together, then before it; the battery, the network and what says that
-    somebody listens, watches or follows always stay in sight (#58).
-  * Lock screen: a notification lights the screen also when its app has an older one from before the lock, as a second
-    message or a reminder. It stayed dark (#59)."
+CHANGES="  * App grid, folders and search on a phone: an app's name has the whole width of its tile instead of the icon's, so
+    that Messenger or Einstellungen are no longer cut. The icons are further apart; columns, rows and icon size stay (#61).
+  * The network menu keeps its entry for mobile data after a suspend: a modem that ModemManager had dropped for a moment
+    was an error there (#60)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
 # anything but a tag, "~ci<run>.<commit>") a suffix that sorts below the release. Otherwise a rebuilt, unreleased +atollN with
 # new pins keeps its version, and apt on a phone that has an earlier build of it says "already the newest version" (#114)
