@@ -493,3 +493,48 @@ msgstr "Testwarnung"
 #: phone/org.freedesktop.cbd.desktop
 msgid "Emergency Alerts"
 msgstr "Notfallwarnungen"
+
+#. Translators: the names of the default apps in the app grid, whatever the app is called itself. Short ones
+#: shell-atoll/defaultnames.js
+msgid "Phone"
+msgstr "Telefon"
+
+#: shell-atoll/defaultnames.js
+msgid "Messenger"
+msgstr "Messenger"
+
+#: shell-atoll/defaultnames.js
+msgid "Web"
+msgstr "Web"
+
+#: shell-atoll/defaultnames.js
+msgid "Mail"
+msgstr "E-Mail"
+
+#: shell-atoll/defaultnames.js
+msgid "Calendar"
+msgstr "Kalender"
+
+#: shell-atoll/defaultnames.js
+msgid "Contacts"
+msgstr "Kontakte"
+
+#: shell-atoll/defaultnames.js
+msgid "Maps"
+msgstr "Karten"
+
+#: shell-atoll/defaultnames.js
+msgid "Video"
+msgstr "Video"
+
+#: shell-atoll/defaultnames.js
+msgid "Music"
+msgstr "Musik"
+
+#: shell-atoll/defaultnames.js
+msgid "Pictures"
+msgstr "Bilder"
+
+#: shell-atoll/defaultnames.js
+msgid "Documents"
+msgstr "Dokumente"
