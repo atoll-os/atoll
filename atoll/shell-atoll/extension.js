@@ -34,7 +34,7 @@ import {HotspotToggle, NetworkManagerHotspots, openSettingsPage} from './hotspot
 import {isHandset} from './chassis.js';
 import {CollectWhenStill} from './gc.js';
 import {KeyboardShell} from './keyboardshell.js';
-import {KeyHaptics} from './keyhaptics.js';
+import {KeyHaptics, tick} from './keyhaptics.js';
 import {KeyPreview} from './keypreview.js';
 import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
@@ -224,6 +224,7 @@ const PARTS = [
         gettext: s => extension.gettext(s),
         // what the system hides: the shadetiles part knows (without it, what does not show)
         systemShows: tile => extension._parts[extension._running.indexOf('shadetiles')]?.wants(tile) ?? tile.visible,
+        tick,
     })],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)

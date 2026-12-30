@@ -15,7 +15,10 @@
 //   H  neither state changes the shell's action mode or adds a grab (what the power key's handlers depend on)
 //   I  with a private field gone, the part stays off, says which field, and the shade still opens and closes
 //   J  disabling the extension leaves the shell's shade: its layout manager, the column spans, its pan handlers
-//   K  over the lock screen: the same stages; after closing the shade a swipe up brings up the unlock prompt
+//   M  a long press on a tile opens its page in Settings, collapsed and expanded, and closes the shade: from the tile's own
+//      entry for Settings, or by its id. It is no tap, a finger that moves is no long press, and a tile without a page keeps
+//      what it did (D)
+//   K  over the lock screen: the same stages; a long press opens no Settings; after closing the shade a swipe up brings up the unlock prompt
 // On a large monitor:
 //   L  no collapse: no row, no handle, the shell's layout manager, the grid shows when the shade opens
 import Clutter from 'gi://Clutter';
@@ -113,6 +116,14 @@ async function swipeOn(actor, dy, ms = 300, from = null) {
     await sleep(100);
     await until(() => !part().settling && !menu().box.get_transition('translation-y'), 3000);
     await sleep(300);
+}
+
+// the pages of Settings opened since the last call (shade-collapse.sh's stand-in writes them), and forget them
+function opened() {
+    const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('opened');
+    const text = new TextDecoder().decode(file.load_contents(null)[1]).trim();
+    file.replace_contents('', null, false, Gio.FileCreateFlags.NONE, null);
+    return text;
 }
 
 const indicators = [];
@@ -422,8 +433,107 @@ async function phone() {
         await sleep(500);
     });
 
+    await step('M', async () => {
+        const own = addTile('test.own', QuickMenuToggle);
+        own.menu.addAction('Item', () => {});
+        const ownEntry = own.menu.addSettingsAction('Settings', 'gnome-wifi-panel.desktop');
+        const byClass = name => grid().get_children().find(c => c.constructor.name === name);
+        const dark = byClass('DarkModeToggle');
+        // the Location tile's id: a machine without GeoClue has none
+        const location = addTile('atoll.location');
+        settings().set_strv('quick-settings-tile-order', ['test.own', 'dark-style', 'atoll.location', 'test.t0', 'test.menu']);
+        await sleep(500);
+        let clicks = 0;
+        let ticks = 0;
+        part()._tick = () => ticks++;
+        for (const tile of [own, dark, location, plain[0]])
+            tile.connectObject('clicked', () => clicks++, part().handle);
+        // the shade open in STAGE, then a touch on ACTOR of MS: what it opened, and what the shade is after it
+        const hold = async (stage, actor, ms = 1200) => {
+            if (!menu().isOpen)
+                await pullDown();
+            if (stage === 'expanded')
+                part().expand();
+            else
+                part().collapse();
+            await settled();
+            clicks = ticks = 0;
+            opened();
+            await press(centre(actor), ms);
+            await sleep(700);
+            return opened();
+        };
+        for (const stage of ['collapsed', 'expanded']) {
+            for (const [name, actor, page] of [
+                ['a tile with an entry of its own', own, 'file:wifi'],
+                ['Dark Style', dark, 'background'],
+                ['Location', location, 'privacy location'],
+                ...stage === 'expanded' ? [['the arrow of a tile', own._menuButton, 'file:wifi']] : [],
+            ]) {
+                const was = own.checked;
+                const got = await hold(stage, actor);
+                check(`M: ${stage}, a long press on ${name} opens its page, once`, got === page, `'${got}'`);
+                check('M: and closes the shade, with one tick and without a tap', !menu().isOpen && ticks === 1 &&
+                    clicks === 0 && own.checked === was && !own.menu.isOpen,
+                `open ${menu().isOpen} ticks ${ticks} clicks ${clicks} menu ${own.menu.isOpen}`);
+            }
+        }
+
+        let got = await hold('expanded', own, 60);
+        check('M: a tap expanded still toggles', got === '' && clicks === 1 && menu().isOpen, `'${got}' clicks ${clicks}`);
+        got = await hold('expanded', own._menuButton, 60);
+        check('M: a tap on the arrow still opens the menu', got === '' && own.menu.isOpen, `'${got}' menu ${own.menu.isOpen}`);
+        own.menu.close(false);
+
+        // a finger that rests shorter than a long press and then moves
+        for (const [stage, dx, dy] of [['expanded', 0, -120], ['expanded', -120, 0], ['collapsed', 0, 120]]) {
+            if (!menu().isOpen)
+                await pullDown();
+            part()[stage === 'expanded' ? 'expand' : 'collapse']();
+            await settled();
+            clicks = ticks = 0;
+            opened();
+            const [x, y] = centre(own);
+            touchscreen().notify_touch_down(now(), 0, x, y);
+            await sleep(250);
+            for (let i = 1; i <= 8; i++) {
+                touchscreen().notify_touch_motion(now(), 0, Math.max(2, x + dx * i / 8), Math.max(2, y + dy * i / 8));
+                await sleep(16);
+            }
+            await sleep(900);
+            touchscreen().notify_touch_up(now(), 0);
+            await sleep(500);
+            got = opened();
+            check(`M: ${stage}, a finger that moves by ${dx},${dy} opens nothing`, got === '' && ticks === 0 && clicks === 0,
+                `'${got}' ticks ${ticks} clicks ${clicks}`);
+        }
+
+        // no page: as before
+        got = await hold('expanded', plain[0]);
+        check('M: expanded, a long press on a tile without a page is a tap', got === '' && ticks === 0 && clicks === 1 &&
+            menu().isOpen, `'${got}' ticks ${ticks} clicks ${clicks} open ${menu().isOpen}`);
+        ownEntry.visible = false;
+        got = await hold('collapsed', own);
+        await settled();
+        check('M: an entry that does not show is no page: the menu opens', got === '' && ticks === 0 && own.menu.isOpen,
+            `'${got}' ticks ${ticks} menu ${own.menu.isOpen}`);
+        dark.disconnectObject(part().handle);
+        await closeMenu();
+
+        // the shell's own tiles by their class, the ones this machine hides, too
+        const {tileSettings} = await import(ext().dir.get_child('tilesettings.js').get_uri());
+        for (const [name, page] of [['NightLightToggle', 'display night-light'], ['RotationToggle', 'display'],
+            ['RfkillToggle', 'wifi'], ['DoNotDisturbToggle', 'notifications']]) {
+            opened();
+            tileSettings(byClass(name))?.();
+            await sleep(500);
+            const page_ = opened();
+            check(`M: the page of ${name}`, page_ === page, `'${page_}'`);
+        }
+    });
+
     // tiles of this test away before the lock screen
-    settings().reset('quick-settings-tile-order');
+    settings().set_strv('quick-settings-tile-order', ['dark-style']);
     for (const indicator of indicators.splice(0)) {
         indicator.quickSettingsItems.forEach(i => i.destroy());
         indicator.destroy();
@@ -442,6 +552,23 @@ async function phone() {
         check('K: a pull down expands it', part().state === 'expanded', part().state);
         await swipeOn(grid(), -250, 400, [centre(grid())[0], extents(grid()).y + extents(grid()).h * 0.7]);
         check('K: a push up collapses it', part().state === 'collapsed' && menu().isOpen, part().state);
+        const dark = part().rowTiles.find(t => t.constructor.name === 'DarkModeToggle');
+        opened();
+        let clicks = 0;
+        dark.connectObject('clicked', () => clicks++, part().handle);
+        await press(centre(dark), 1200);
+        await settled();
+        check('K: a long press on a tile with a page expands as before', part().state === 'expanded' && clicks === 0,
+            `${part().state} clicks ${clicks}`);
+        await press(centre(dark), 1200);
+        await sleep(700);
+        const got = opened();
+        check('K: and expanded it is a tap: no Settings over the lock screen', got === '' && clicks === 1 && menu().isOpen &&
+            Main.screenShield.locked && !Main.sessionMode.allowSettings, `'${got}' clicks ${clicks} open ${menu().isOpen}`);
+        await press(centre(dark), 60);
+        dark.disconnectObject(part().handle);
+        part().collapse();
+        await settled();
         // the notifications of G make the sheet as high as the screen: a slow push from the tiles moves a sixth of it,
         // too little for the shell's closing, so a flick
         await swipeOn(part().handle, -110, 60);

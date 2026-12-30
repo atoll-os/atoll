@@ -47,6 +47,7 @@ shell-atoll/shademorph.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadepages.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shademotion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/shadetiles.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/tilesettings.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/powerkey.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/callpause.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawake.js usr/share/gnome-shell/extensions/shell@atoll

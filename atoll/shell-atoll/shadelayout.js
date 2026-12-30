@@ -371,8 +371,9 @@ const TEXT_END = 9;
 // arrow fade in once the tile has room for them. A tile with a menu is two buttons side by side, each with one round end: the
 // first one gets the whole tile and both ends round, the arrow's lies over its end.
 export class TileMorph {
-    // @tile: a QuickToggle or a QuickMenuToggle; @onLongPress: a long press on it as a button of the collapsed row
-    constructor(tile, onLongPress) {
+    // @tile: a QuickToggle or a QuickMenuToggle; @onLongPress: a long press anywhere on it, while the shade is at rest;
+    // @takesLongPress(): whether it is one now. If not, the touch stays a tap
+    constructor(tile, {onLongPress, takesLongPress}) {
         this.tile = tile;
         this._reveal = 1;
         this._shaped = false;
@@ -397,6 +398,7 @@ export class TileMorph {
         }
 
         this._longPress = new Clutter.LongPressGesture({enabled: false});
+        this._longPress.connect('may-recognize', () => takesLongPress());
         this._longPress.connect('recognize', () => onLongPress());
         tile.add_action(this._longPress);
     }
@@ -486,10 +488,11 @@ export class TileMorph {
         this._text.set_clip(rtl ? width - room - TEXT_END : 0, 0, room + TEXT_END, text.get_height());
     }
 
-    // SHAPED: the tile is a round button or on its way from one; COLLAPSED: it is one at rest. Changes the style, so it is for
-    // the steps between the states and not for every frame.
-    setState(shaped, collapsed) {
-        this._longPress.enabled = collapsed;
+    // SHAPED: the tile is a round button or on its way from one; REST: it can be pressed, as a button of the collapsed row or
+    // as a tile of the expanded grid, and is not on its way between them. Changes the style, so it is for the steps between the
+    // states and not for every frame.
+    setState(shaped, rest) {
+        this._longPress.enabled = rest;
         if (shaped === this._shaped)
             return;
         this._shaped = shaped;
