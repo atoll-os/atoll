@@ -3,7 +3,8 @@
 # SPDX-FileCopyrightText: The Atoll authors
 #
 # atoll-sensor-calibration: hexagonrpcd gets this phone's factory calibration from the partition persist, and the device
-# package's folder whenever anything about it is wrong. Against a real ext4 image; every number in it is made up.
+# package's folder whenever anything about it is wrong; and the sensor core gets the chip's number (socinfo) where that
+# folder does not have it. Against a real ext4 image; every number in it is made up.
 # Needs mke2fs and debugfs (e2fsprogs) and python3, no root.
 #
 # sensor-calibration.sh [DIR|PKG.deb]  the files in DIR (system/ next to tests/ by default), or as the .deb installs them
@@ -84,6 +85,9 @@ good() {
 	echo '{"sns_gyro_cal_persist":{"owner":"NA","bias":7}}' >"$p/sns_gyro_cal_persist"
 }
 out=$t/run
+# A to E are about the calibration alone: no chip number
+soc0=$t/no-soc0
+wait=0
 run() { # [DEVICE]
 	img=${1-}
 	if [ -z "$img" ]; then
@@ -94,7 +98,7 @@ run() { # [DEVICE]
 		before=$(sha256sum <"$img")
 	fi
 	rc=0
-	"$helper" --fw-dir "$fw" --persist "$img" --out "$out" >"$t/log" 2>&1 || rc=$?
+	"$helper" --fw-dir "$fw" --persist "$img" --out "$out" --soc0 "$soc0" --soc0-wait "$wait" >"$t/log" 2>&1 || rc=$?
 	if [ -z "${1-}" ] && [ "$before" != "$(sha256sum <"$img")" ]; then fail "$name: persist was written to"; fi
 	[ "$package" = "$(state)" ] || fail "$name: the package's folder was changed"
 	# no number of the phone in the journal
@@ -194,12 +198,57 @@ good
 for f in $prox $als $acc.bias $acc.corr_mat $ps; do cat "$reg/$f" >"$p/$f"; done
 run
 if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "E: and when they are the same"; else fail "E: a folder for nothing"; fi
-if "$helper" --fw-dir "" --persist "$persist.img" --out "$out" >/dev/null && [ ! -e "$out/env" ]; then
+if "$helper" --fw-dir "" --persist "$persist.img" --out "$out" --soc0 "$soc0" >/dev/null && [ ! -e "$out/env" ]; then
 	ok "E: and where no device package names a folder"
 else fail "E: no device package"; fi
 
 name=F
-has() { if grep -qxF -- "$2" "$1"; then ok "F: $2"; else fail "F: not in $(basename "$1"): $2"; fi; }
+soc0=$t/soc0
+mkdir "$soc0"
+echo 321 >"$soc0/soc_id"
+number() { cat "$(sed -n 's/^hexagonrpcd_fw_dir=//p' "$out/env" 2>/dev/null)/socinfo/soc_id" 2>/dev/null || echo none; }
+good
+run
+is $prox persist "with a calibration"
+if [ "$(number)" = 321 ]; then ok "F: and the chip's number"; else fail "F: the chip's number: $(number)"; fi
+if [ "$(ls "$out/fw/sensors/registry")" = "$(ls "$reg")" ] && [ "$(cat "$out/fw/sensors/config/a.json")" = config ]; then
+	ok "F: the rest is the package's"
+else fail "F: the rest"; fi
+run "$t/no-such-partition"
+if [ $rc = 0 ] && [ "$(number)" = 321 ]; then ok "F: the number also without the partition"; else fail "F: no partition: rc $rc, $(number)"; fi
+is $prox package "then with the package's calibration"
+run "$t/empty.img"
+if [ "$(number)" = 321 ]; then ok "F: and with a partition that is no file system"; else fail "F: no file system: $(number)"; fi
+# a device package that brings its own
+mkdir "$fw/socinfo"
+echo 339 >"$fw/socinfo/soc_id"
+package=$(state)
+run "$t/no-such-partition"
+if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "F: a package with a socinfo of its own keeps its folder"; else fail "F: own socinfo: $(number)"; fi
+good
+run
+if [ "$(number)" = 339 ]; then ok "F: and its number beside a calibration"; else fail "F: own number: $(number)"; fi
+rm -r "${fw:?}/socinfo"
+mv "$fw/sensors/config" "$t/config"
+package=$(state)
+run "$t/no-such-partition"
+if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "F: without config files nobody needs it"; else fail "F: no config files: $(number)"; fi
+mv "$t/config" "$fw/sensors/config"
+package=$(state)
+for n in '' 0 none; do
+	echo "$n" >"$soc0/soc_id"
+	run "$t/no-such-partition"
+	if [ $rc = 0 ] && [ ! -e "$out/env" ]; then ok "F: '$n' is no number"; else fail "F: '$n': rc $rc, $(number)"; fi
+done
+# the kernel's driver comes late
+rm "$soc0/soc_id"
+wait=5
+(sleep 1 && echo 321 >"$t/soc_id" && mv "$t/soc_id" "$soc0/soc_id") &
+run "$t/no-such-partition"
+if [ "$(number)" = 321 ]; then ok "F: waited for the number"; else fail "F: a late number: $(number), $(cat "$t/log")"; fi
+
+name=G
+has() { if grep -qxF -- "$2" "$1"; then ok "G: $2"; else fail "G: not in $(basename "$1"): $2"; fi; }
 has "$unit" 'ConditionFirmware=device-tree-compatible(qcom,sdm845)'
 has "$unit" "Wants=$device"
 has "$unit" "After=$device"
@@ -212,7 +261,7 @@ has "$unit" 'RemainAfterExit=yes'
 has "$dropin" 'Wants=atoll-sensor-calibration.service'
 has "$dropin" 'After=atoll-sensor-calibration.service'
 has "$dropin" 'EnvironmentFile=-/run/atoll-sensor-calibration/env'
-if [ "$(grep -c '^DeviceAllow' "$unit")" = 1 ]; then ok "F: no other device"; else fail "F: other devices"; fi
+if [ "$(grep -c '^DeviceAllow' "$unit")" = 1 ]; then ok "G: no other device"; else fail "G: other devices"; fi
 
 [ "$FAILS" = 0 ] || { echo "sensor-calibration.sh: $FAILS failed"; exit 1; }
 echo "sensor-calibration.sh: ok"

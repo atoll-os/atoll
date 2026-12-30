@@ -12,6 +12,9 @@
 # for: no DSP, no hexagonrpcd running, no libssc. It always succeeds: iio-sensor-proxy starts in any case, for the
 # sensors that are not a DSP's too.
 #
+# The compass is computed from the others and can come after them. It is waited for only where a magnetometer answers, and
+# no longer than for the others: a phone without one is not to start its sensors later for it.
+#
 # atoll-sensors-ready [--dev DIR] [--limit S] [--grace S] [--answer S]
 import argparse
 import ctypes
@@ -22,6 +25,7 @@ import sys
 import time
 
 KINDS = ('accelerometer', 'proximity', 'light')
+MAGNETOMETER, COMPASS = 'magnetometer', 'compass'
 FOUND, NONE, ERROR, NO_LIBRARY = 0, 10, 11, 12
 
 
@@ -58,7 +62,7 @@ def main():
     parser.add_argument('--limit', type=float, default=60, help='seconds until iio-sensor-proxy starts without an answer')
     parser.add_argument('--grace', type=float, default=5, help='seconds for the other sensors once the first is there')
     parser.add_argument('--answer', type=float, default=5, help='seconds for one answer')
-    parser.add_argument('--probe', choices=KINDS)
+    parser.add_argument('--probe', choices=(*KINDS, MAGNETOMETER, COMPASS))
     options = parser.parse_args()
     if options.probe:
         # not through libssc's and Python's clean-up: the closed socket tells the sensor core
@@ -94,11 +98,19 @@ def main():
             if time.monotonic() >= end:
                 break
             time.sleep(0.5)
+    kinds = list(KINDS)
+    if answered and ask(MAGNETOMETER, options.answer) == FOUND:
+        kinds.append(COMPASS)
+        # once in any case: the others may have taken all of the time
+        while (result := ask(COMPASS, options.answer)) in (NONE, ERROR) and time.monotonic() < end and served():
+            time.sleep(0.5)
+        if result != FOUND:
+            missing.append(COMPASS)
     waited = f'after {time.monotonic() - start:.1f} s'
     if not answered:
         print(f'the sensor core has not answered {waited}: iio-sensor-proxy starts without it')
     else:
-        found = ', '.join(kind for kind in KINDS if kind not in missing) or 'none'
+        found = ', '.join(kind for kind in kinds if kind not in missing) or 'none'
         print(f'the sensor core answers {waited}: {found}' + (f'; not there: {", ".join(missing)}' if missing else ''))
 
 

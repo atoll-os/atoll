@@ -9,10 +9,17 @@
 # This puts a second folder together before hexagonrpcd starts: links to the package's files, and in place of the
 # calibrations below a copy with this phone's values. hexagonrpcd takes it by the file "env" (50-atoll.conf). persist is
 # read with debugfs, which does not mount it and opens it for reading only; the unit allows nothing else. Nothing is
-# taken unless it is the same as the package's file in all but its numbers, and those are in range. If nothing is taken
-# there is no "env", and hexagonrpcd reads the package's folder as before.
+# taken unless it is the same as the package's file in all but its numbers, and those are in range.
 #
-# atoll-sensor-calibration [--fw-dir DIR] [--persist DEVICE] [--out DIR]
+# The second folder also gets "socinfo", where the package's has none: hexagonrpcd shows it to the sensor core as
+# /sys/devices/soc0. The core reads there which chip it is on and leaves out the settings of other chips. A condition it
+# cannot look up counts as met: without socinfo it took them all, and the one that turns "amd" off for two other chips
+# took with it all that is computed from several sensors, the compass and gravity among them.
+#
+# If there is neither a calibration to take nor a chip number to show, there is no "env", and hexagonrpcd reads the
+# package's folder as before.
+#
+# atoll-sensor-calibration [--fw-dir DIR] [--persist DEVICE] [--out DIR] [--soc0 DIR] [--soc0-wait S]
 import argparse
 import json
 import os
@@ -21,9 +28,11 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 REGISTRY = 'sensors/registry'                           # in the device's folder
 FACTORY = '/sensors/registry/registry'                  # on persist
+SOCINFO = 'socinfo'                                     # in the device's folder, for /sys/devices/soc0
 BIAS = ('x', 'y', 'z')
 MATRIX = [f'{row}_{column}' for row in range(3) for column in range(3)]
 
@@ -137,11 +146,33 @@ def link_all(source, target, leave_out):
             os.symlink(os.path.join(source, name), os.path.join(target, name))
 
 
-def build(fw_dir, new, out):
-    """The device's folder once more in `out`/fw, with `new` in place of its files, and "env" last."""
+def chip(fw_dir, soc0, wait):
+    """The folder with the chip's number, if the device's folder lacks it and the kernel has it."""
+    if os.path.lexists(os.path.join(fw_dir, SOCINFO)) or not os.path.isdir(os.path.join(fw_dir, 'sensors/config')):
+        return None
+    end = time.monotonic() + wait
+    while True:
+        try:
+            with open(os.path.join(soc0, 'soc_id'), encoding='ascii') as file:
+                if re.fullmatch(r'[1-9][0-9]{0,5}\n', file.read(16)):
+                    return soc0
+            say('the chip has no number: the sensor core is not told')
+            return None
+        except (OSError, ValueError):
+            # the kernel's driver for it can be a module that is loaded about now
+            if time.monotonic() >= end:
+                say('no chip number from the kernel: the sensor core is not told')
+                return None
+        time.sleep(0.1)
+
+
+def build(fw_dir, new, out, soc0):
+    """The device's folder once more in `out`/fw, with `new` in place of its files, the chip's number, and "env" last."""
     fw = os.path.join(out, 'fw')
     registry = os.path.join(fw_dir, REGISTRY)
     link_all(fw_dir, fw, 'sensors')
+    if soc0:
+        os.symlink(soc0, os.path.join(fw, SOCINFO))
     link_all(os.path.join(fw_dir, 'sensors'), os.path.join(fw, 'sensors'), 'registry')
     link_all(registry, os.path.join(fw, REGISTRY), None)
     for name, content in new.items():
@@ -165,37 +196,14 @@ def clear(out):
             os.unlink(path)
 
 
-def device_folder():
-    """hexagonrpcd's folder, as the device's package sets it."""
-    shown = subprocess.run(['systemctl', 'show', 'hexagonrpcd.service', '--property=Environment', '--value'],
-                           capture_output=True, text=True, check=False, timeout=20).stdout
-    for word in shlex.split(shown):
-        name, _, value = word.partition('=')
-        if name == 'hexagonrpcd_fw_dir':
-            return value
-    return ''
-
-
-def main():
-    parser = argparse.ArgumentParser(description="hexagonrpcd's folder with this phone's factory calibration")
-    parser.add_argument('--fw-dir', help="the device's folder (default: as hexagonrpcd.service has it)")
-    parser.add_argument('--persist', default='/dev/disk/by-partlabel/persist')
-    parser.add_argument('--out', default='/run/atoll-sensor-calibration')
-    args = parser.parse_args()
-    os.umask(0o022)
-    os.makedirs(args.out, exist_ok=True)
-    clear(args.out)
-    fw_dir = args.fw_dir if args.fw_dir is not None else device_folder()
-    registry = os.path.join(fw_dir, REGISTRY)
-    if not fw_dir.startswith('/') or not os.path.isdir(registry):
-        say('no registry of a device package: nothing to do')
-        return
-    if not os.path.exists(args.persist):
+def calibrations(registry, persist, into):
+    """{name: content} of the files that this phone's calibration changes."""
+    if not os.path.exists(persist):
         say("no partition persist: the package's calibration stays")
-        return
+        return {}
     groups = candidates(registry)
-    factory = from_persist(args.persist, [name for _chip, _group, names in groups for name in names],
-                           os.path.join(args.out, 'persist'))
+    factory = from_persist(persist, [name for _chip, _group, names in groups for name in names],
+                           into)
     new = {}
     for chip, group, names in groups:
         if not names.keys() & factory.keys():
@@ -214,10 +222,46 @@ def main():
         if changed:
             new.update(files)
             say(f"{chip} {group}: this phone's")
-    if new:
-        build(fw_dir, new, args.out)
-    else:
+    if not new:
         say("nothing to replace: the package's calibration stays")
+    return new
+
+
+def device_folder():
+    """hexagonrpcd's folder, as the device's package sets it."""
+    shown = subprocess.run(['systemctl', 'show', 'hexagonrpcd.service', '--property=Environment', '--value'],
+                           capture_output=True, text=True, check=False, timeout=20).stdout
+    for word in shlex.split(shown):
+        name, _, value = word.partition('=')
+        if name == 'hexagonrpcd_fw_dir':
+            return value
+    return ''
+
+
+def main():
+    parser = argparse.ArgumentParser(description="hexagonrpcd's folder with this phone's factory calibration")
+    parser.add_argument('--fw-dir', help="the device's folder (default: as hexagonrpcd.service has it)")
+    parser.add_argument('--persist', default='/dev/disk/by-partlabel/persist')
+    parser.add_argument('--out', default='/run/atoll-sensor-calibration')
+    parser.add_argument('--soc0', default='/sys/devices/soc0', help="the kernel's folder with the chip's number")
+    parser.add_argument('--soc0-wait', type=float, default=5, help='seconds until it is there')
+    args = parser.parse_args()
+    os.umask(0o022)
+    os.makedirs(args.out, exist_ok=True)
+    clear(args.out)
+    fw_dir = args.fw_dir if args.fw_dir is not None else device_folder()
+    registry = os.path.join(fw_dir, REGISTRY)
+    if not fw_dir.startswith('/') or not os.path.isdir(registry):
+        say('no registry of a device package: nothing to do')
+        return
+    try:
+        new = calibrations(registry, args.persist, os.path.join(args.out, 'persist'))
+    except (OSError, subprocess.SubprocessError) as error:
+        say(f"the package's calibration stays: {error}")
+        new = {}
+    soc0 = chip(fw_dir, args.soc0, args.soc0_wait)
+    if new or soc0:
+        build(fw_dir, new, args.out, soc0)
 
 
 try:
