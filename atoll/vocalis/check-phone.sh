@@ -14,8 +14,19 @@ done
 check "Priel is 0.0.9 or newer" 'dpkg --compare-versions "$(dpkg-query -W -f "\${Version}" gir1.2-priel-0)" ge 0.0.9'
 # id3tag (plugins-bad) is for MP3
 for e in pulseaudio level encoding opus ogg vorbis flac lame id3tag; do check "GStreamer has its plugin $e" "ls /usr/lib/*/gstreamer-1.0/libgst$e.so"; done
-check "there is a sound server" 'pactl info'
-n=$(pactl list short sources 2> /dev/null | grep -vc '\.monitor')
+# PipeWire's own tool first: a phone has it, pactl (pulseaudio-utils) it may not have. In PipeWire what an output plays
+# is no node of its own, so the sources are microphones only
+if nodes=$(pw-dump 2> /dev/null); then
+	ok "there is a sound server, PipeWire"
+	n=$(echo "$nodes" | grep -c '"media.class": "Audio/Source"')
+elif pactl info > /dev/null 2>&1; then
+	ok "there is a sound server"
+	n=$(pactl list short sources 2> /dev/null | grep -vc '\.monitor')
+else
+	fail "no sound server answers pw-dump or pactl"
+	n=0
+fi
+check "PulseAudio's socket, through which Vocalis records (pipewire-pulse)" '[ -S "$XDG_RUNTIME_DIR/pulse/native" ]'
 [ "${n:-0}" -gt 0 ] && ok "$n microphones" || fail "no microphone"
 name() { gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus -m org.freedesktop.DBus.NameHasOwner "$1" | grep -q true; }
 check "the session manager, which keeps the phone awake" 'name org.gnome.SessionManager'
