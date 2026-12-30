@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Look for an Android beside this system, for the power menu
+Wants=dev-disk-by\x2dpartlabel-recovery.device
+After=local-fs.target dev-disk-by\x2dpartlabel-recovery.device
+# the shell reads the answer once, when it starts
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/atoll-apollon/android
+TimeoutStartSec=20

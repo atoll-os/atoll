@@ -153,6 +153,8 @@ jobs:
         run: sh atoll/tests/clock-after-rtc.sh "$(ls atoll-session_*_all.deb)"
       - name: fajita-ssc.sh on the package (the 6T's accelerometer and proximity sensor, only on the 6T)
         run: sh atoll/tests/fajita-ssc.sh "$(ls atoll-session_*_all.deb)"
+      - name: apollon-device.py (the Mi 10T Pro's settings are whole, its firmware script reads only and follows no link)
+        run: python3 -I atoll/tests/apollon-device.py
       - name: sensor-calibration.sh on the package (the sensors with this phone's factory calibration and chip number, from a made-up persist)
         run: sh atoll/tests/sensor-calibration.sh "$(ls atoll-session_*_all.deb)"
       - name: sensors-ready.sh on the package (iio-sensor-proxy waits for the sensor core, with a made-up libssc)

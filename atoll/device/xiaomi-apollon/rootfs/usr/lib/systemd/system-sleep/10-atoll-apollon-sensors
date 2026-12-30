@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The sensor DSP asks hexagonrpcd for files all the time. While that is frozen, the DSP crashes, so both rest during a
+# sleep. Starting the DSP starts the two services again (79-apollo-sensors.rules).
+dsp() { for r in /sys/class/remoteproc/*; do [ "$(cat "$r/name" 2>/dev/null)" != slpi ] || echo "$1" > "$r/state"; done; }
+case ${1:-} in
+pre) systemctl stop iio-sensor-proxy.service hexagonrpcd.service; dsp stop ;;
+post) dsp start ;;
+esac

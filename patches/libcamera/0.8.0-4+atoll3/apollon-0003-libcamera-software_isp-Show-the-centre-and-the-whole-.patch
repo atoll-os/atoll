@@ -1,0 +1,125 @@
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Mon, 28 Dec 2026 09:40:00 +0100
+Subject: libcamera: software_isp: Show the centre and the whole field
+
+On the GPU path a stream whose aspect ratio differs from the sensor's is
+cut from one corner of the frame. The projection scales towards the
+corner of the output buffer, so 1920x1080 of a 4:3 sensor shows its first
+three quarters and loses the last quarter, instead of an eighth at each
+side. Move the centre of the frame to the centre of the buffer, and take
+the statistics and the focus measure from the same region.
+
+StreamFormats::sizes() offers only sizes from a list of common ones. None
+of them has to show the whole sensor: 2992x2256 gets 2560x2048 as its
+largest, 5176x3880 gets 5120x2880. Always offer the largest size of the
+range as well.
+---
+diff --git a/src/libcamera/software_isp/debayer_egl.cpp b/src/libcamera/software_isp/debayer_egl.cpp
+--- a/src/libcamera/software_isp/debayer_egl.cpp
++++ b/src/libcamera/software_isp/debayer_egl.cpp
+@@ -331,25 +331,15 @@ int DebayerEGL::configure(const StreamConfiguration &inputCfg,
+ 	outputSize_ = outputCfg.size;
+ 	nativeOutputSize_ = outSizeRange.max;
+ 
+-	window_.x = ((inputCfg.size.width - outputCfg.size.width) / 2) &
+-		    ~(inputConfig_.patternSize.width - 1);
+-	window_.y = ((inputCfg.size.height - outputCfg.size.height) / 2) &
+-		    ~(inputConfig_.patternSize.height - 1);
+-	window_.width = outputCfg.size.width;
+-	window_.height = outputCfg.size.height;
+-
+ 	/*
+-	 * The EGL projection scales the native output while preserving its aspect
+-	 * ratio, then clips it against the output buffer. Calculate statistics over
+-	 * the same source region so AGC, AWB and AF describe the displayed image.
++	 * The part of the native output that is displayed: all of it, or, when the
++	 * aspect ratios differ, the largest part with the ratio of the output,
++	 * taken from the centre. Calculate statistics over the same region so that
++	 * AGC, AWB and AF describe the displayed image.
+ 	 */
+-	float scale = std::max(static_cast<float>(outputSize_.width) /
+-			       nativeOutputSize_.width,
+-			       static_cast<float>(outputSize_.height) /
+-			       nativeOutputSize_.height);
+-	Size statsSize(std::min(width_, static_cast<unsigned int>(outputSize_.width / scale)),
+-		       std::min(height_, static_cast<unsigned int>(outputSize_.height / scale)));
+-	stats_->setWindow(Rectangle(statsSize));
++	window_ = nativeOutputSize_.boundedToAspectRatio(outputSize_)
++			  .centeredTo(Rectangle(nativeOutputSize_).center());
++	stats_->setWindow(window_);
+ 
+ 	inputBufferCount_ = inputCfg.bufferCount;
+ 	outputBufferCount_ = outputCfg.bufferCount;
+@@ -407,16 +397,18 @@ void DebayerEGL::setShaderVariableValues(eGLImage &eglImageIn, const DebayerPara
+ 	/*
+ 	 * Scale the output size from the native size the algorithm produces for
+ 	 * the input size. Keep the aspect ratio and prefer cropping over black
+-	 * bars.
++	 * bars, and move the centre of the native output, not its corner, into
++	 * the output buffer. One pixel is 2 / width_ in clip space.
+ 	 */
+ 	GLfloat scale = std::max((GLfloat)outputSize_.width / nativeOutputSize_.width,
+ 				 (GLfloat)outputSize_.height / nativeOutputSize_.height);
+-	GLfloat trans = -(1.0f - scale);
++	GLfloat transX = -(1.0f - scale) - 2.0f * scale * window_.x / width_;
++	GLfloat transY = -(1.0f - scale) - 2.0f * scale * window_.y / height_;
+ 	GLfloat projMatrix[] = {
+ 		scale, 0, 0, 0,
+ 		0, scale, 0, 0,
+ 		0, 0, 1, 0,
+-		trans, trans, 0, 1
++		transX, transY, 0, 1
+ 	};
+ 	/* Static const coordinates */
+ 	static const GLfloat vcoordinates[4][2] = {
+diff --git a/src/libcamera/stream.cpp b/src/libcamera/stream.cpp
+--- a/src/libcamera/stream.cpp
++++ b/src/libcamera/stream.cpp
+@@ -124,7 +124,9 @@ std::vector<PixelFormat> StreamFormats::pixelformats() const
+  * If the sizes are described as a range, a list of discrete sizes are computed
+  * from a list of common resolutions that fit inside the described range. When
+  * computing the discrete list step values are considered but there are no
+- * guarantees that all sizes computed are supported.
++ * guarantees that all sizes computed are supported. The largest size of the
++ * range is always part of the list, as it is often the only one that shows the
++ * whole field of view of a camera.
+  *
+  * \return A list of frame sizes or an empty list on error
+  */
+@@ -222,6 +224,10 @@ std::vector<Size> StreamFormats::sizes(const PixelFormat &pixelformat) const
+ 		for (const Size &size : rangeDiscreteSizes)
+ 			if (limit.contains(size))
+ 				sizes.push_back(size);
++
++		if (limit.contains(limit.max) &&
++		    std::find(sizes.begin(), sizes.end(), limit.max) == sizes.end())
++			sizes.push_back(limit.max);
+ 	}
+ 
+ 	std::sort(sizes.begin(), sizes.end());
+diff --git a/test/stream/stream_formats.cpp b/test/stream/stream_formats.cpp
+--- a/test/stream/stream_formats.cpp
++++ b/test/stream/stream_formats.cpp
+@@ -91,9 +91,21 @@ protected:
+ 		if (testSizes("range 4", range.sizes(PixelFormat(4)), {
+ 			      Size(1024, 768), Size(1280, 1024),
+ 			      Size(2048, 1152), Size(2048, 1536),
+-			      Size(2560, 2048), Size(3200, 2048), }))
++			      Size(2560, 2048), Size(3200, 2048),
++			      Size(4096, 4096) }))
+ 			return TestFail;
+ 
++		/* The largest size of a range is offered, and only once */
++		if (range.sizes(PixelFormat(4)).back() != Size(4096, 4096)) {
++			cout << "The largest size of the range is missing" << endl;
++			return TestFail;
++		}
++
++		if (range.sizes(PixelFormat(2)).size() != 5) {
++			cout << "The largest size of the range is listed twice" << endl;
++			return TestFail;
++		}
++
+ 		return TestPass;
+ 	}
+ };

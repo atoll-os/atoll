@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Protection firmware and calibration of the Mi 10T Pro's speaker amplifiers
+# alsactl writes to the amplifiers too
+After=sound.target atoll-apollon-firmware.service alsa-restore.service
+# udev starts this one by itself: without the wish the order above means nothing
+Wants=alsa-restore.service
+Before=display-manager.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/atoll-apollon/speaker-cal
+# also when it failed: apollo-sound-wait holds PipeWire until this is there
+ExecStopPost=/usr/bin/install -D -m 644 /dev/null /run/atoll-apollon/speakers-done

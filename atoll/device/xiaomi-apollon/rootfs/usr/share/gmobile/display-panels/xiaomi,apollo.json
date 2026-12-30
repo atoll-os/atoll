@@ -1,0 +1,14 @@
+{
+  "name": "Xiaomi Mi 10T Pro",
+  "x-res": 1080,
+  "y-res": 2400,
+  "border-radius": 90,
+  "width": 70,
+  "height": 154,
+  "cutouts" : [
+    {
+      "name": "camera",
+      "path": "M 60,90  a 30,30 0 1 0 60,0  a 30,30 0 1 0 -60,0  Z"
+    }
+  ]
+}

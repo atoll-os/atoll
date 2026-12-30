@@ -1,8 +1,8 @@
 #!/bin/sh
-# libcamera-fajita-08-test.sh: patches/libcamera/0.8.0-4+atoll1 applies to Debian's libcamera 0.8.0-4 and its eleven
+# libcamera-fajita-08-test.sh: patches/libcamera/0.8.0-4+atoll3 applies to Debian's libcamera 0.8.0-4 and its fourteen
 # patches do what the README says. One tree is built: Debian's own series, then the folder's series one patch at a
-# time. Just before the first patch of each of seven steps the step's check runs and must FAIL (the tree is then what
-# the series was without that step); after the whole series is applied all seven checks run and must PASS. The seven
+# time. Just before the first patch of each of ten steps the step's check runs and must FAIL (the tree is then what
+# the series was without that step); after the whole series is applied all ten checks run and must PASS. The ten
 # checks, in series order:
 #   sensors          0001-0004  imx371, imx376, imx519 get a camera sensor helper (Sony gain model 1024 / (1024 - code),
 #                               10-bit black level 64); imx371 and imx376 get sensor properties
@@ -12,6 +12,12 @@
 #   pdaf pixels      0017       the IMX376's phase-detection pixels are replaced by their neighbours' mean
 #   tuning files     0020       imx371/imx376/imx519.yaml are installed and the soft ISP reads every key they hold
 #   low bits         0021       the packed raw shader reads all 10 or 12 bits of each pixel
+#   apollon          a0001      the Xiaomi Mi 10T Pro's four sensors have a helper, properties and a tuning file whose
+#                               every key the soft ISP reads
+#   autofocus        a0002      the patch's own test finds the sharpest place of a made-up lens, and the tuning files of the
+#                               two sensors with a focus motor switch autofocus on, no other does
+#   whole field      a0003      a picture of another shape than the sensor comes from the middle of the frame, and so do its
+#                               statistics; the largest size of a camera is among those it offers
 #
 # The checks of the 0.7.2 series that are gone, and why:
 #   awb dark (0005)      0.8's libipa clamps the white balance's gains to the range the platform reports; the code it
@@ -36,7 +42,7 @@
 # only the cache and a temporary directory.
 set -u
 T=$(cd "$(dirname "$0")/../.." && pwd)
-P=$T/patches/libcamera/0.8.0-4+atoll1
+P=$T/patches/libcamera/0.8.0-4+atoll3
 C=${LC_SRC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/atoll-test/libcamera-0.8.0-4}
 DSC=libcamera_0.8.0-4.dsc DSC_SHA256=76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
 CXX=${CXX:-c++}
@@ -44,7 +50,8 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 FAILS=0
 # the steps: FIRST-PATCH:CHECK:MINIMUM-MISSES (the misses the check must show on the tree before the step)
 STEPS="0001:check_sensors:4 0006:check_stats_window:1 0007:check_adjust:1 0010:check_contrast:1
-0017:check_pdaf:1 0020:check_tuning:1 0021:check_lowbits:1"
+0017:check_pdaf:1 0020:check_tuning:1 0021:check_lowbits:1 a0001:check_apollon:12 a0002:check_autofocus:2
+a0003:check_field:4"
 command -v "$CXX" >/dev/null || { echo "FAIL: no C++ compiler ($CXX)"; exit 1; }
 mkdir -p "$C"
 # get NAME SHA1: the file as snapshot.debian.org stores it, by its sha1
@@ -60,15 +67,19 @@ echo "$DSC_SHA256  $C/$DSC" | sha256sum -c --quiet - || { echo "FAIL: $DSC is no
 awk '/^Checksums-Sha256:/ { s = 1; next } /^[^ ]/ { s = 0 } s { print $1 "  " C "/" $3 }' C="$C" "$C/$DSC" |
 	sha256sum -c --quiet - || { echo "FAIL: the source tarballs do not match $DSC"; exit 1; }
 
-# the series: the GStreamer patch, then the OnePlus 6T patches numbered 0001 to 0021
+# the series: the GStreamer patch, the OnePlus 6T patches numbered 0001 to 0021, then the Mi 10T Pro's two
 [ "$(sed -n '1p' "$P/series")" = "gst-disconnect-request-completed.patch" ] &&
 	echo "  ok: series starts with the GStreamer patch" ||
 	{ echo "  FAIL: series does not start with the GStreamer patch"; FAILS=$((FAILS + 1)); }
-sed -n '2,$p' "$P/series" | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
+sed -n '2,$p' "$P/series" | grep -v '^apollon-' | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
 	if (length(n) != 4 || (prev != "" && n + 0 <= prev)) bad = 1; prev = n + 0 }
 	END { exit bad || NR != 10 }' &&
 	echo "  ok: then 10 patches, fajita-0001 to fajita-0021, in order" ||
 	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0021"; FAILS=$((FAILS + 1)); }
+[ "$(grep -n '^apollon-' "$P/series" | cut -c1-16 | paste -sd ' ')" = "12:apollon-0001- 13:apollon-0002- 14:apollon-0003-" ] &&
+	[ "$(wc -l < "$P/series")" = 14 ] &&
+	echo "  ok: apollon-0001 to apollon-0003 are the last ones" ||
+	{ echo "  FAIL: apollon-0001 to apollon-0003 are not the last patches"; FAILS=$((FAILS + 1)); }
 [ "$(LC_ALL=C ls "$P" | grep '\.patch$' | sort)" = "$(sort "$P/series")" ] &&
 	echo "  ok: series and the patch files match" ||
 	{ echo "  FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
@@ -110,21 +121,39 @@ EOF
 
 # stats window: the lines of DebayerEGL::configure() after the native output size is known, up to setWindow(), with
 # just enough around them to compile; it prints the statistics window as "WIDTHxHEIGHT"
-cat > "$W/stats_window.cpp" <<'EOF'
-#include <algorithm>
-#include <cstdio>
-#include <cstdlib>
+cat > "$W/geometry.inc" <<'EOF'
+struct Point { int x = 0, y = 0; };
+struct Rectangle;
 struct Size {
 	unsigned int width = 0, height = 0;
 	Size() = default;
 	Size(unsigned int w, unsigned int h) : width(w), height(h) {}
+	bool operator==(const Size &o) const { return width == o.width && height == o.height; }
+	Size boundedToAspectRatio(const Size &r) const
+	{
+		unsigned long a = (unsigned long)width * r.height, b = (unsigned long)r.width * height;
+		return a > b ? Size(b / r.height, height) : Size(width, a / r.width);
+	}
+	Rectangle centeredTo(const Point &c) const;
 };
 struct Rectangle {
 	int x = 0, y = 0; unsigned int width = 0, height = 0;
 	Rectangle() = default;
+	Rectangle(int l, int t, unsigned int w, unsigned int h) : x(l), y(t), width(w), height(h) {}
 	explicit Rectangle(const Size &s) : width(s.width), height(s.height) {}
 	Size size() const { return { width, height }; }
+	Point center() const { return { x + (int)(width / 2), y + (int)(height / 2) }; }
 };
+inline Rectangle Size::centeredTo(const Point &c) const
+{
+	return { c.x - (int)(width / 2), c.y - (int)(height / 2), width, height };
+}
+EOF
+cat > "$W/stats_window.cpp" <<'EOF'
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include "geometry.inc"
 struct Cfg { Size size; };
 struct InCfg { Size patternSize; };
 struct Stats { Rectangle w; void setWindow(const Rectangle &r) { w = r; } };
@@ -138,6 +167,20 @@ struct DebayerEGL {
 	{
 #include "snippet.inc"
 	}
+#ifdef PROJECTION
+	/* where the middle of the frame lands in the output, and where the middle of the statistics lies in the frame */
+	void middle()
+	{
+		typedef float GLfloat;
+#include "projection.inc"
+		float x = nativeOutputSize_.width / (float)width_ - 1, y = nativeOutputSize_.height / (float)height_ - 1;
+		std::printf("%.1f %.1f %.1f %.1f\n",
+			    (x * projMatrix[0] + projMatrix[12] + 1) / 2 * width_ - outputSize_.width / 2.0,
+			    (y * projMatrix[5] + projMatrix[13] + 1) / 2 * height_ - outputSize_.height / 2.0,
+			    s.w.x + s.w.width / 2.0 - nativeOutputSize_.width / 2.0,
+			    s.w.y + s.w.height / 2.0 - nativeOutputSize_.height / 2.0);
+	}
+#endif
 };
 int main(int, char **argv)
 {
@@ -149,16 +192,23 @@ int main(int, char **argv)
 	/* the debayer's largest output: the input less the 2 pixel border on each side */
 	d.nativeOutputSize_ = { in.size.width - 4, in.size.height - 4 };
 	d.configure(in, out);
+#ifdef PROJECTION
+	d.middle();
+#else
 	std::printf("%ux%u\n", d.s.w.width, d.s.w.height);
+#endif
 }
 EOF
 # the window must be the columns and lines the picture takes from the frame (output size / scale, the scale the larger
 # of the two output to native ratios), within 2
-check_stats_window() {
+window_snippet() {
 	e=$S/src/libcamera/software_isp/debayer_egl.cpp
 	awk 'f { print } /nativeOutputSize_ = outSizeRange\.max;/ { f = 1 } f && /stats_->setWindow\(/ { exit }' "$e" \
 		> "$W/snippet.inc"
 	grep -q 'stats_->setWindow(' "$W/snippet.inc" || { echo "FAIL: no setWindow() found in $e"; exit 1; }
+}
+check_stats_window() {
+	window_snippet
 	"$CXX" -std=c++17 -w -I"$W" -o "$W/stats_window" "$W/stats_window.cpp" ||
 		{ echo "FAIL: the harness does not compile from $e"; exit 1; }
 	n=0
@@ -505,33 +555,38 @@ EOF
 	return $n
 }
 
-# tuning files: the three tuning files in the tree $1 (default $S), against that tree's soft ISP. Every algorithm the
+# tuning_file NAME [TREE]: NAME.yaml in TREE (default $S), against that tree's soft ISP. Every algorithm the
 # file names must be one the soft ISP has, every key it sets must be one that algorithm reads (the soft ISP's
 # algorithms delegate to the shared libipa ones, so the key is looked for in the whole ipa source tree), the lens
 # shading grids must be 17x17 per channel and the exposure target must be a relative luminance the AGC can steer to
-check_tuning() {
-	n=0 d=${1:-$S}/src/ipa/softisp/data a=${1:-$S}/src/ipa/softisp/algorithms i=${1:-$S}/src/ipa
-	for f in imx371 imx376 imx519; do
-		y=$d/$f.yaml
-		[ -f "$y" ] || { echo "  FAIL: no $f.yaml"; n=$((n + 1)); continue; }
-		grep -q "'$f.yaml'" "$d/meson.build" || { echo "  FAIL: $f.yaml is not installed"; n=$((n + 1)); }
-		for algo in $(sed -n 's/^  - \([A-Za-z]*\):.*/\1/p' "$y"); do
-			src=$(grep -l "REGISTER_IPA_ALGORITHM([A-Za-z]*, \"$algo\")" "$a"/*.cpp)
-			[ -n "$src" ] || { echo "  FAIL: $f.yaml: the soft ISP has no $algo"; n=$((n + 1)); continue; }
-			for k in $(awk -v A="$algo" '/^  - / { on = ($0 ~ "^  - " A ":") }
-			    on && /^      [A-Za-z]+:/ { sub(/^ +/, ""); sub(/:.*/, ""); print }' "$y"); do
-				grep -rq "tuningData\[\"$k\"\]" "$i" ||
-					{ echo "  FAIL: $f.yaml: $algo does not read $k"; n=$((n + 1)); }
-			done
+tuning_file() {
+	tf=$1 tn=0
+	d=${2:-$S}/src/ipa/softisp/data a=${2:-$S}/src/ipa/softisp/algorithms i=${2:-$S}/src/ipa
+	y=$d/$tf.yaml
+	[ -f "$y" ] || { echo "  FAIL: no $tf.yaml"; return 1; }
+	grep -q "'$tf.yaml'" "$d/meson.build" || { echo "  FAIL: $tf.yaml is not installed"; tn=$((tn + 1)); }
+	for algo in $(sed -n 's/^  - \([A-Za-z]*\):.*/\1/p' "$y"); do
+		src=$(grep -l "REGISTER_IPA_ALGORITHM([A-Za-z]*, \"$algo\")" "$a"/*.cpp)
+		[ -n "$src" ] || { echo "  FAIL: $tf.yaml: the soft ISP has no $algo"; tn=$((tn + 1)); continue; }
+		for k in $(awk -v A="$algo" '/^  - / { on = ($0 ~ "^  - " A ":") }
+		    on && /^      [A-Za-z]+:/ { sub(/^ +/, ""); sub(/:.*/, ""); print }' "$y"); do
+			grep -rq "tuningData\[\"$k\"\]" "$i" ||
+				{ echo "  FAIL: $tf.yaml: $algo does not read $k"; tn=$((tn + 1)); }
 		done
-		g=$(awk '/^          [rgb]: \[/ { on = 1; c = 0; next } on && /\]/ { print c; on = 0; next }
-		    on { c += gsub(/[0-9]+/, "&") }' "$y")
-		[ -n "$g" ] && [ $(($(echo "$g" | wc -l) % 3)) = 0 ] && ! echo "$g" | grep -qv '^289$' ||
-			{ echo "  FAIL: $f.yaml: the lens shading grids are not 17x17 per channel"; n=$((n + 1)); }
-		awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      relativeLuminanceTarget:/ { t = $2 }
-		    END { exit !(t > 0 && t <= 1) }' "$y" ||
-			{ echo "  FAIL: $f.yaml: no relative luminance target in (0, 1]"; n=$((n + 1)); }
 	done
+	g=$(awk '/^          [rgb]: \[/ { on = 1; c = 0; next } on && /\]/ { print c; on = 0; next }
+	    on { c += gsub(/[0-9]+/, "&") }' "$y")
+	[ -n "$g" ] && [ $(($(echo "$g" | wc -l) % 3)) = 0 ] && ! echo "$g" | grep -qv '^289$' ||
+		{ echo "  FAIL: $tf.yaml: the lens shading grids are not 17x17 per channel"; tn=$((tn + 1)); }
+	awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      relativeLuminanceTarget:/ { t = $2 }
+	    END { exit !(t > 0 && t <= 1) }' "$y" ||
+		{ echo "  FAIL: $tf.yaml: no relative luminance target in (0, 1]"; tn=$((tn + 1)); }
+	return $tn
+}
+# tuning files: the OnePlus 6T's three, and the IPA module has the algorithms
+check_tuning() {
+	n=0
+	for f in imx371 imx376 imx519; do tuning_file "$f" "$@" || n=$((n + $?)); done
 	# the algorithms register themselves from static constructors that nothing references: linked from a static
 	# library with link_with the linker drops them, and the installed IPA knows no algorithm at all
 	awk '/^mod = shared_module\(/ { on = 1 } on && /link_whole *: *softisp_algo_lib/ { w = 1 } on && /\)$/ { on = 0 }
@@ -629,6 +684,128 @@ check_lowbits() {
 	return $n
 }
 
+# apollon: the Mi 10T Pro's four sensors. The gain of the Samsung ones is code / 32, of the OmniVision one code / 128
+check_apollon() {
+	n=0
+	H=$S/src/ipa/libipa/camera_sensor_helper.cpp PR=$S/src/libcamera/sensor/camera_sensor_properties.cpp
+	while read -r s c k; do
+		grep -q "^REGISTER_CAMERA_SENSOR_HELPER(\"$s\", $c)\$" "$H" &&
+			awk -v c="class $c :" 'index($0, c) == 1 { s = 1 } s { print } s && /^};/ { exit }' "$H" > "$W/h" &&
+			grep -q "gain_ = AnalogueGainLinear{ 1, 0, 0, $k };" "$W/h" && grep -q 'blackLevel_ = 4096;' "$W/h" &&
+			echo "  ok: $s has a helper: gain code / $k, black level 64" ||
+			{ echo "  FAIL: $s has no helper with gain code / $k"; n=$((n + 1)); }
+		props "$s" && echo "  ok: $s has sensor properties" || { echo "  FAIL: $s has no sensor properties"; n=$((n + 1)); }
+		tuning_file "$s" && echo "  ok: the soft ISP reads every key of $s.yaml" || n=$((n + $?))
+	done <<'EOF'
+s5khmx CameraSensorHelperS5khmx 32
+ov13b10 CameraSensorHelperOv13b10 128
+s5k5e9 CameraSensorHelperS5k5e9 32
+s5k3t2 CameraSensorHelperS5k3t2 32
+EOF
+	return $n
+}
+
+# autofocus: the patch's own test, compiled with just enough of libcamera around it
+mkdir -p "$W/af/libcamera/base"
+cat > "$W/af/libcamera/base/utils.h" <<'EOF'
+#pragma once
+#include <chrono>
+#include <utility>
+namespace libcamera::utils {
+using clock = std::chrono::steady_clock;
+using time_point = std::chrono::steady_clock::time_point;
+struct Duration : std::chrono::duration<double, std::nano> {
+	using BaseDuration = std::chrono::duration<double, std::nano>;
+	Duration() = default;
+	template<typename Rep, typename Period>
+	constexpr Duration(const std::chrono::duration<Rep, Period> &d) : BaseDuration(d) {}
+	template<typename Period> double get() const { return std::chrono::duration<double, Period>(*this).count(); }
+};
+}
+EOF
+cat > "$W/af/libcamera/base/log.h" <<'EOF'
+#pragma once
+#include <sstream>
+#define LOG_DEFINE_CATEGORY(name)
+#define LOG(category, severity) std::ostringstream{}
+EOF
+cat > "$W/af/test.h" <<'EOF'
+#pragma once
+enum { TestPass = 0, TestFail = -1 };
+struct Test { virtual ~Test() = default; virtual int run() = 0; int execute() { return run(); } };
+#define TEST_REGISTER(Class) int main() { return Class().execute() ? 1 : 0; }
+EOF
+check_autofocus() {
+	n=0
+	if "$CXX" -std=c++20 -O1 -I"$W/af" -o "$W/af/run" "$S/test/contrast-af.cpp" \
+		"$S/src/ipa/softisp/algorithms/contrast_af.cpp" 2> "$W/af/log" && "$W/af/run" 2>> "$W/af/log"; then
+		echo "  ok: autofocus finds the sharpest place of a made-up lens"
+	else
+		echo "  FAIL: autofocus does not find the sharpest place of a made-up lens"; head -n 5 "$W/af/log"; n=$((n + 1))
+	fi
+	with=$(grep -l '^  - Af:' "$S"/src/ipa/softisp/data/*.yaml | sed 's|.*/||' | paste -sd ' ')
+	if [ "$with" = "s5k5e9.yaml s5khmx.yaml" ]; then
+		echo "  ok: autofocus is on for the two sensors with a focus motor"
+	else
+		echo "  FAIL: autofocus is on for: ${with:-none}"; n=$((n + 1))
+	fi
+	return $n
+}
+
+# whole field: DebayerEGL's projection moves the middle of the frame to the middle of the picture, within 1.5 pixels, and
+# the statistics lie around the same middle; StreamFormats::sizes() offers the largest size of a range, once
+cat > "$W/sizes.cpp" <<'EOF'
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <vector>
+#include "geometry.inc"
+struct SizeRange {
+	Size min, max; unsigned int h = 4, v = 2;
+	bool contains(const Size &s) const
+	{
+		return s.width >= min.width && s.width <= max.width && s.height >= min.height && s.height <= max.height &&
+		       !((s.width - min.width) % h) && !((s.height - min.height) % v);
+	}
+};
+int main()
+{
+#include "list.inc"
+	for (Size m : { Size(3000, 2256), Size(1920, 1080) }) {
+		const SizeRange limit{ { 4, 2 }, m };
+		std::vector<Size> sizes;
+#include "sizes.inc"
+		std::printf("%d ", (int)std::count(sizes.begin(), sizes.end(), m));
+	}
+}
+EOF
+check_field() {
+	window_snippet
+	awk '/GLfloat scale = std::max/ { f = 1 } f { print } f && /^\t};/ { exit }' "$e" > "$W/projection.inc"
+	c=$S/src/libcamera/stream.cpp
+	awk '/std::array<Size, [0-9]*> rangeDiscreteSizes/ { f = 1 } f { print } f && /^\t};/ { exit }' "$c" > "$W/list.inc"
+	awk '/for \(const Size &size : rangeDiscreteSizes\)/ { f = 1 } f && /^\t}/ { exit } f { print }' "$c" > "$W/sizes.inc"
+	"$CXX" -std=c++20 -w -DPROJECTION -I"$W" -o "$W/projection" "$W/stats_window.cpp" &&
+		"$CXX" -std=c++20 -w -I"$W" -o "$W/sizes" "$W/sizes.cpp" ||
+		{ echo "FAIL: a harness does not compile from $e or $c"; exit 1; }
+	n=0
+	while IFS='|' read -r l m; do
+		got=$("$W/projection" $m)
+		if echo "$got" | awk '{ for (i = 1; i <= 4; i++) if ($i > 1.5 || $i < -1.5) exit 1 }'; then
+			echo "  ok: $l comes from the middle"
+		else echo "  FAIL: $l is off the middle (picture x y, statistics x y): $got"; n=$((n + 1)); fi
+	done <<'EOF'
+1080p of a 4:3 sensor|3008 2256 1920 1080
+a square of a 4:3 sensor|2592 1944 1080 1080
+4:3 of a 16:9 sensor|3840 2160 1280 960
+the whole frame|3008 2256 3004 2252
+EOF
+	got=$("$W/sizes")
+	if [ "$got" = "1 1 " ]; then echo "  ok: the largest size of a camera is offered once"
+	else echo "  FAIL: the largest sizes 3000x2256 and 1920x1080 are offered so many times: $got"; n=$((n + 1)); fi
+	return $n
+}
+
 # the tree -----------------------------------------------------------------------------------------------------------
 S=$W/libcamera-0.8.0
 mkdir "$S" && tar -C "$S" --strip-components=1 -xzf "$C/libcamera_0.8.0.orig.tar.gz" &&
@@ -652,7 +829,10 @@ before() {
 # the series one patch at a time
 while read -r PATCH <&3; do
 	NUM=
-	case $PATCH in fajita-*) NUM=${PATCH#fajita-}; NUM=${NUM%%-*};; esac
+	case $PATCH in
+	fajita-*) NUM=${PATCH#fajita-}; NUM=${NUM%%-*} ;;
+	apollon-*) NUM=${PATCH#apollon-}; NUM=a${NUM%%-*} ;;
+	esac
 	if [ -n "$NUM" ]; then
 		for STEP in $STEPS; do
 			[ "${STEP%%:*}" = "$NUM" ] && before "$STEP"

@@ -1,0 +1,2 @@
+# The infrared sender: whoever sits at the screen may use it. Below 73-seat-late.rules, which gives them the device.
+SUBSYSTEM=="lirc", TAG+="uaccess"
