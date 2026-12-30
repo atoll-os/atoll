@@ -11,7 +11,7 @@ set -eu
 # gi-types (TypeScript's description of the libraries). VERSION is debian/changelog's: 1.0.0, the day of upstream's
 # commit, and +atollN
 URL=https://github.com/atoll-os/vocalis.git
-COMMIT=45f105a300ce2b74f15906eb104aeb2869bd2cca
+COMMIT=ab49bec5e60c395fd3940b64d39b91da389ca7bd
 VERSION=1.0.0+git20261226-0+atoll1
 # the oldest Priel that has all of what the fork uses (ContextBin:sheet, MenuSheet)
 PRIEL=0.0.9

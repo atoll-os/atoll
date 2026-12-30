@@ -176,7 +176,7 @@ As of 2026-12-28, the round of packages after Atoll 0.1.39. Nothing waits on a b
 | Text Editor | `patches/gnome-text-editor/51.0-1+atoll2` | 51.0-1+atoll2 |
 | Calculator | `patches/gnome-calculator/51.1-1+atoll2` | 51.1-1+atoll2 |
 | Sound Recorder, Showtime | `patches/` | `+atoll1`, new |
-| Vocalis | `phone` 45f105a3 | 1.0.0+git20261226-0+atoll1, new |
+| Vocalis | `atoll-1` ab49bec5 | 1.0.0+git20261226-0+atoll1, new |
 | Authenticator | patch only: Debian's own source does not build in sid at the moment | - |
 
 `+b1` is sid's rebuild of Calls, Contacts and Calendar (rule in `AGENTS.md`). Calendar, Calls, Clocks,
