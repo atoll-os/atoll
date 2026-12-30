@@ -180,14 +180,14 @@ export class NetworkManagerHotspots {
     }
 }
 
-// a page of Settings, as network.js's launchSettingsPanel opens it; our fork keeps the pages' names
-export function openSettingsPage(page) {
+// a page of Settings, or the SUBPAGE of it, as network.js's launchSettingsPanel opens it; our fork keeps the pages' names
+export function openSettingsPage(page, ...subpage) {
     const app = Shell.AppSystem.get_default().lookup_app('org.gnome.Settings.desktop');
     if (!app) {
         console.error('Atoll: no GNOME Settings');
         return;
     }
-    const param = new GLib.Variant('av', [new GLib.Variant('(sav)', [page, []])]);
+    const param = new GLib.Variant('av', [new GLib.Variant('(sav)', [page, subpage.map(s => new GLib.Variant('s', s))])]);
     app.activate_action('launch-panel', param, 0, -1, null).catch(e =>
         console.error(`Atoll: Settings not opened: ${e.message ?? e}`));
     Main.panel.closeQuickSettings?.();
