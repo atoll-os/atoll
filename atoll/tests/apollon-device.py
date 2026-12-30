@@ -411,8 +411,11 @@ class Settings(unittest.TestCase):
             p.mixer[name] = plays
             u.tick()
             self.assertTrue(p.on, name)
-        p.links = False                                                         # a link that broke off starts again
+        p.links = False                                                         # a link that broke off starts again, not at once
         u.tick()
+        self.assertEqual((p.on, p.starts), (False, 1))
+        for _ in range(U.RETRY):
+            u.tick()
         self.assertEqual((p.links, p.on, p.starts), (True, True, 2))
         p.call = False
         u.tick()

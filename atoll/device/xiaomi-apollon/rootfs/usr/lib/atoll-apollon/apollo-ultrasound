@@ -21,6 +21,7 @@ CARD = 'X10T'
 VOICE, PLAY, RECORD = 2, 3, 4   # VoiceMMode1; MultiMedia3 to the earpiece's second slot; MultiMedia4 from the top mic
 LIVE = {1, 2, 4, 5}             # MMCallState as in vibeos-q6voiced: dialing, ringing out, active, held
 PERIOD_MS = 500
+RETRY = 20                      # ticks to leave the links alone after one broke off: something else may have them
 SECOND_INPUT = ('RCV DSP RX2 Source', 'ASPRX2', 'ASPRX1')
 # control, in a call, after it. "ADC3 Switch" is not here: it counts only if it is on before the call's microphone
 # starts, so the UCM's Mic devices set it
@@ -102,17 +103,22 @@ class Phone:
 
 class Ultrasound:
     def __init__(self, phone):
-        self.phone, self.on, self.playing, self.ticks = phone, False, None, 0
+        self.phone, self.on, self.playing, self.ticks, self.wait = phone, False, None, 0, 0
 
     def tick(self):
         """every PERIOD_MS while a call is live"""
         p = self.phone
         if not p.sounding():
             self.stop()
+            self.wait = 0
             return
         if self.on and not p.links_run():
             log('an audio link ended by itself')
             self.stop()
+            self.wait = RETRY
+        if self.wait:
+            self.wait -= 1
+            return
         if not self.on:
             self.start()
         elif self.ticks % 2 == 0:

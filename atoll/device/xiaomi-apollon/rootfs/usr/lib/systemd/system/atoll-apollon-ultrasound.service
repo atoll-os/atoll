@@ -5,6 +5,8 @@ After=ModemManager.service sound.target atoll-apollon-speakers.service
 
 [Service]
 ExecStart=/usr/lib/atoll-apollon/apollo-ultrasound
+# it switches the DSP's engine off before the audio links end; all at once can hang the DSP's sound
+KillMode=mixed
 Restart=on-failure
 RestartSec=2
 ProtectSystem=strict
