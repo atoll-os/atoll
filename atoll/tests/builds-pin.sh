@@ -60,8 +60,8 @@ FORKS="gnome-clocks=51.0-1+atoll11=51.0-1+b1 gnome-weather=50.0-3+atoll5=50.0-4 
 	loupe=51.2-1+atoll4=51.2-1+b1 gnome-text-editor=51.0-1+atoll2=51.1-1 papers=51.1-2+atoll3=51.1-2+b1
 	papers-common=51.1-2+atoll3=51.1-3 libppsdocument-4.0-6=51.1-2+atoll3=51.1-2+b1 libppsview-4.0-5=51.1-2+atoll3=51.1-2+b1
 	gnome-software=51.1-1+next202612262219=51.1-2
-	gnome-control-center=1:51.1-2+atoll12=1:51.1-2+b1
-	gnome-control-center-data=1:51.1-2+atoll12=1:51.1-3"
+	gnome-control-center=1:51.1-2+atoll13=1:51.1-2+b1
+	gnome-control-center-data=1:51.1-2+atoll13=1:51.1-3"
 FORKS="$FORKS gnome-snapshot=51.0-2+atoll5=51.0-2+b1
 	gnome-calculator=1:51.1-1+atoll2=1:51.1-1+b1 showtime=50.1.1-1+atoll1=50.1.1-2 gnome-sound-recorder=43~beta-6+atoll1=43~beta-7
 	vocalis=1.0.0+git20261226-0+atoll1=1.0.1-1"

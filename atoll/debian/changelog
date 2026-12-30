@@ -13,6 +13,9 @@ atoll (0.1.45) unstable; urgency=medium
   * OnePlus 6T: the compass turns the right way. The sensor core took the
     accelerometer and the gyroscope to lie the other way round than the
     magnetometer, so east and west were swapped. Not yet tested on a phone.
+  * Settings no longer closes when you move the "Vibration Strength" slider on
+    the Sound page (gnome-control-center 51.1-2+atoll13). Not yet tested on
+    a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 13:00:00 +0100
 
