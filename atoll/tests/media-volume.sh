@@ -10,7 +10,8 @@
 #  4 headphones with a sink of their own, on the loudspeaker's sink, and Bluetooth, in the middle of a song and back
 #  5 media muted, and the ringtone and the alarm still heard
 #  6 the mobile network's highest warnings: at 100 % on the loudspeaker whatever is set, at 40 % or more on headphones,
-#    whose own volume is back afterwards, unless somebody changed it meanwhile; a call's volume stays
+#    whose own volume is back afterwards, unless somebody changed it meanwhile; what was muted is muted afterwards, also
+#    when it was muted at the same moment; a call's volume stays
 #  7 a filter of the phone's own before its loudspeaker (an equalizer); a stream that stays on the loudspeaker, with that
 #    muted: WirePlumber comes to rest
 #  and that a loudspeaker of no built-in card stays as it was. Not here: a phone's sound card, a real call.
@@ -131,7 +132,7 @@ cards=0
 card() {
 	cards=$((cards + 1))
 	rm -f "$t/fifo"; mkfifo "$t/fifo"
-	"$t/card" built-in < "$t/fifo" > "$t/card.$cards.log" 2>&1 5>&- 6>&- & pids="$pids $!"
+	"$t/card" built-in < "$t/fifo" > "$t/card.$cards.log" 2>&1 5>&- 6>&- & pid_card=$!; pids="$pids $!"
 	exec 5> "$t/fifo"
 	until_ sh -c "pw-dump | grep -q '\"device.name\": \"built-in\"'"
 	card=$(id built-in)
@@ -167,6 +168,14 @@ volume() { # SINK: "50%" or "50% muted"
 	v=$(pactl get-sink-volume "$1" | sed -n 's/.*front-left:[^/]*\/ *\([0-9]*%\).*/\1/p')
 	case $(pactl get-sink-mute "$1") in *yes) v="$v muted" ;; esac
 	echo "$v"
+}
+stored() { # what WirePlumber has stored for the headphones: "muted" or "10%"
+	python3 -I -c '
+import json, sys
+for line in open(sys.argv[1]):
+    if ":output:" in line and "Headphones=" in line:
+        v = json.loads(line.split("=", 1)[1])
+        print("muted" if v.get("mute") else "%.0f%%" % (100 * v["channelVolumes"][0] ** (1 / 3)))' "$t/state/wireplumber/default-routes"
 }
 volume_is() { [ "$(volume "$1")" = "$2" ]; }
 gets() { # SINK VOLUME WHAT
@@ -525,6 +534,27 @@ play tone Emergency "$t/tone"
 gets headphones 40% "muted: heard as well"
 stop tone
 gets headphones "10% muted" "and muted again"
+# The card stands still, so it takes the mute and the warning's volume one right after the other, and WirePlumber hears of
+# the mute too late. Without that it takes a slow machine, now and then
+pactl set-sink-mute headphones 0; sleep 1.5
+kill -STOP "$pid_card"
+pactl set-sink-mute headphones 1 & muting=$!
+sleep 0.3; play tone Emergency "$t/tone"; sleep 0.7
+is "$(grep -c 'the output is turned up' "$t/wireplumber.$runs.log")" 3 "muted and a warning at once: WirePlumber did not know"
+kill -CONT "$pid_card"; wait "$muting"
+gets headphones 40% "heard as well"
+stop tone
+gets headphones "10% muted" "and muted afterwards"
+sleep 1.5
+is "$(stored)" muted "which is what the next start has"
+pactl set-sink-mute headphones 0; sleep 0.5
+play tone Emergency "$t/tone"
+gets headphones 40% "a warning"
+pactl set-sink-mute headphones 1
+stop tone
+gets headphones "10% muted" "muted while it is heard: muted afterwards, with the volume from before"
+pactl set-sink-mute headphones 0; sleep 1.5
+is "$(stored)" 10% "and unmuted no louder than that, also after the next start"
 pactl set-sink-volume headphones 60%; pactl set-sink-mute headphones 0
 play tone Emergency "$t/tone"; sleep 1
 is "$(volume headphones)" 60% "louder than that already: it stays"

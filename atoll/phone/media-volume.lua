@@ -23,8 +23,9 @@
 --
 -- One of the mobile network's highest warnings plays at 100 % into the output (role-volumes.lua), which on headphones or
 -- in a car can be nearly silent or muted. So while one is heard, such an output has at least OUTPUT_LEAST, and afterwards
--- what it had, unless somebody changed it meanwhile. That is not full volume: it is at somebody's ears. It is not stored
--- either, so WirePlumber's next start has the volume from before. In a call the volume stays as it is.
+-- what it had, unless somebody changed it meanwhile; what was muted is muted again in any case. That is not full volume:
+-- it is at somebody's ears. It is not stored either, so WirePlumber's next start has the volume from before. In a call the
+-- volume stays as it is.
 --
 -- Whose volume the keys are to change is in WirePlumber's own metadata, current.role-based.volume.control: the ringtone's
 -- or the alarm's while it sounds, the media volume, or nothing, which is the output's (in a call, on headphones).
@@ -117,12 +118,17 @@ local function volumes_of (props)
   end
 end
 
+-- without volumes, or without a mute, that one stays as it is
 local function props_pod (id, v)
-  local volumes = { "Spa:Float" }
-  for _, x in ipairs (v.volumes) do
-    table.insert (volumes, x)
+  local props = { "Spa:Pod:Object:Param:Props", id, mute = v.mute }
+  if v.volumes then
+    local volumes = { "Spa:Float" }
+    for _, x in ipairs (v.volumes) do
+      table.insert (volumes, x)
+    end
+    props.channelVolumes = Pod.Array (volumes)
   end
-  return Pod.Object { "Spa:Pod:Object:Param:Props", id, mute = v.mute, channelVolumes = Pod.Array (volumes) }
+  return Pod.Object (props)
 end
 
 local function by_id (om, id)
@@ -320,16 +326,58 @@ end
 
 local warned = nil          -- the output a warning is heard on; its "own" volume, if it was turned up for it
 local warning_end = nil
+local warning_check = nil
+
+local function route_now (at)
+  local device = by_id (devices_om, at.device_id)
+  local route = device and active_route (device, at.profile_device)
+  if route and route.index == at.index then
+    return route, volumes_of (route.props)
+  end
+end
+
+-- What WirePlumber knows of a route is a moment old. Somebody who mutes the output right before a warning has done so on
+-- the card, and nothing here says it yet: unmuted together with the new volume, that would be lost. So the volume goes
+-- first, alone, and what the card then says of the mute is what there was.
+local function unmute_for_warning (late)
+  local at = warned
+  if not at or not at.asked then
+    return
+  end
+  local _, now = route_now (at)
+  -- a headset may round what it is given, so nearer to it than to the volume from before is enough
+  if not now or not (late or loudest (now.volumes) * 2 > loudest (at.asked) + loudest (at.own.volumes)) then
+    return
+  end
+  if warning_check then
+    warning_check:destroy ()
+    warning_check = nil
+  end
+  at.asked = nil
+  at.set = now.volumes
+  at.lost = now.mute and not at.own.mute    -- WirePlumber has not stored it
+  at.own.mute = now.mute
+  if now.mute then
+    set_route (at, { mute = false }, false)
+  end
+end
 
 local function warning_over ()
   local at = warned
+  unmute_for_warning (true)
   warned = nil
+  local route, now = nil, nil
   if at and at.own then
-    local device = by_id (devices_om, at.device_id)
-    local route = device and active_route (device, at.profile_device)
-    -- "save": somebody set it. Another route has its own volume, and this one its stored one when it comes back
-    if route and route.index == at.index and route.save ~= true then
-      set_route (at, at.own, false)
+    route, now = route_now (at)
+  end
+  -- Another route has its own volume, and this one its stored one when it comes back
+  if now then
+    -- somebody who set another volume keeps it. "save": somebody set something, and WirePlumber stored it with the
+    -- volume of the warning. A mute from meanwhile stays, also one that is not known here yet
+    local v = { volumes = same_volume (now.volumes, at.set) and at.own.volumes or nil, mute = at.own.mute or nil }
+    log:info ("the warning is over: the output has its own volume" .. (v.mute and ", muted" or ""))
+    if v.volumes or v.mute then
+      set_route (at, v, route.save == true or at.lost)
     end
   end
 end
@@ -360,8 +408,17 @@ local function warning (on)
     if low or at.now.mute then
       log:info ("a warning: the output is turned up")
       at.own = at.now
-      set_route (at, { volumes = low and for_channels ({ OUTPUT_LEAST }, #at.now.volumes) or at.now.volumes,
-                       mute = false }, false)
+      at.asked = low and for_channels ({ OUTPUT_LEAST }, #at.now.volumes) or at.now.volumes
+      if low then
+        set_route (at, { volumes = at.asked }, false)
+        warning_check = Core.timeout_add (CHECK, function ()
+          warning_check = nil
+          unmute_for_warning (true)
+          return false
+        end)
+      else
+        unmute_for_warning (true)
+      end
     end
   end
 end
@@ -688,6 +745,7 @@ SimpleEventHook {
     },
   },
   execute = function (event)
+    unmute_for_warning (false)
     -- set in a call, by the keys: the loudspeaker's volume for calls, and not for media
     local speaker = not raised and default_loudspeaker ()
     if speaker and speaker.user_set and (speaker.voice or call_on ()) and load (speaker.key) then
