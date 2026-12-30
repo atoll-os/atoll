@@ -12,7 +12,8 @@ for p in vocalis gir1.2-priel-0; do
 	v=$(dpkg-query -W -f '${Version}' $p 2> /dev/null) && ok "$p $v" || fail "$p is not installed"
 done
 check "Priel is 0.0.9 or newer" 'dpkg --compare-versions "$(dpkg-query -W -f "\${Version}" gir1.2-priel-0)" ge 0.0.9'
-for e in pulseaudio level encoding opus ogg; do check "GStreamer has its plugin $e" "ls /usr/lib/*/gstreamer-1.0/libgst$e.so"; done
+# id3tag (plugins-bad) is for MP3
+for e in pulseaudio level encoding opus ogg vorbis flac lame id3tag; do check "GStreamer has its plugin $e" "ls /usr/lib/*/gstreamer-1.0/libgst$e.so"; done
 check "there is a sound server" 'pactl info'
 n=$(pactl list short sources 2> /dev/null | grep -vc '\.monitor')
 [ "${n:-0}" -gt 0 ] && ok "$n microphones" || fail "no microphone"
