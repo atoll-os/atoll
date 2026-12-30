@@ -16,12 +16,12 @@ MUTTER_URL=https://gitlab.gnome.org/World/MobileShell/mutter-mobile.git
 MUTTER_REF=refs/tags/$TAG
 MUTTER_COMMIT=075f63e26a4d4ce3bde904b78033982b772abbb7
 SHELL_URL=https://github.com/atoll-os/gnome-shell-mobile
-SHELL_COMMIT=c82362481c38b1db70c7bc3000837e003755bd01
+SHELL_COMMIT=1fd4ddf4e093d472db5302ac69c5d150781755ed
 SHELL_REF=$SHELL_COMMIT
 PKG=atoll-mobile-shell
 # what is new in VERSION, for the .deb's changelog (gnome-shell-mobile's pull requests)
 CHANGES="  * App grid, folders and search on a phone: an app's name has the whole width of its tile instead of the icon's, so
-    that Messenger or Einstellungen are no longer cut. The icons are further apart; columns, rows and icon size stay (#61).
+    that Messenger or Einstellungen are no longer cut. The icons are further apart; columns, rows and icon size stay (#61, #62).
   * The network menu keeps its entry for mobile data after a suspend: a modem that ModemManager had dropped for a moment
     was an error there (#60)."
 # the version of the .deb: VERSION, and for a build that is no release (ATOLL_VERSION_SUFFIX, set by the workflow for
