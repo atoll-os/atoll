@@ -1,5 +1,5 @@
 [Unit]
-Description=This phone's factory calibration and chip number for its sensors
+Description=This phone's factory calibration, chip number and axes for its sensors
 Documentation=file:///usr/libexec/atoll-sensor-calibration
 # the Snapdragon 845: OnePlus 6 and 6T and others. More only after somebody looked at the partition persist of one
 ConditionFirmware=device-tree-compatible(qcom,sdm845)
