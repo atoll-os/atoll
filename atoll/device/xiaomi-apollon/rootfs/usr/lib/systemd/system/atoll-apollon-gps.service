@@ -3,6 +3,8 @@
 Description=The modem's GPS answers when an app asks for the position
 After=atoll-apollon-modem.service
 Requires=atoll-apollon-modem.service
+# it asks the modem once, at its start, whether there is a GPS, and the modem's comes up some seconds after the rest
+Before=ModemManager.service
 
 [Service]
 Type=oneshot

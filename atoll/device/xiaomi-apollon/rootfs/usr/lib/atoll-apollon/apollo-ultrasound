@@ -144,7 +144,7 @@ class Ultrasound:
 
 def serve():
     import signal
-    from gi.repository import Gio, GLib
+    from gi.repository import Gio, GLib, GLibUnix
     us, live, timer, loop = Ultrasound(Phone()), set(), [], GLib.MainLoop()
 
     def tick():
@@ -170,7 +170,7 @@ def serve():
     bus.signal_subscribe(mm, mm + '.Modem.Voice', 'CallDeleted', None, None, none,
                          lambda c, s, path, i, n, p: on_deleted(p.unpack()[0]))
     for sig in (signal.SIGTERM, signal.SIGINT):
-        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, loop.quit)
+        GLibUnix.signal_add(GLib.PRIORITY_HIGH, sig, loop.quit)
     loop.run()
     us.stop()
 

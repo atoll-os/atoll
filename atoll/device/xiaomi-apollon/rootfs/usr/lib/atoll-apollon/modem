@@ -93,8 +93,8 @@ gps() {
 	i=0
 	until qrtr-lookup | awk '$1 == 16 && $4 == 3 { f = 1 } END { exit !f }'; do
 		i=$((i + 1))
-		[ "$i" -le 60 ] || die 'no GPS on the modem'
-		sleep 1
+		[ "$i" -le 150 ] || die 'no GPS on the modem'
+		sleep 0.2
 	done
 	"$QMI" 3 16 003a:01040001000000 | grep -q 'TLV 0x02: 00000000' || die 'the GPS stays locked'
 }
