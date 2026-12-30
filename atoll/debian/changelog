@@ -9,6 +9,10 @@ atoll (0.1.46) unstable; urgency=medium
     Displays open, holding Night Light stayed on Displays. The percentage
     beside "Vibration Strength" is rounded (gnome-control-center
     51.1-2+atoll14). Not yet tested on a phone.
+  * A phone with a Qualcomm sensor core tells apps how far its compass can be
+    trusted, from 0 (not at all) to 3: CompassAccuracy of iio-sensor-proxy
+    3.9-1+vibeos4+atoll1, from libssc 0.4.4-2.1+atoll1. Both come from Atoll's
+    archive now. Not yet tested on a phone.
 
  -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 15:00:00 +0100
 

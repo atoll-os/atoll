@@ -1,0 +1,36 @@
+From: Pascal Garber <1073989+JumpLink@users.noreply.github.com>
+Subject: compass: the accuracy is unknown again once nobody measures
+
+CompassAccuracy kept the last measurement's value after the last client had released the compass. The next one read it
+together with its claim: a 3 from before, though the sensor core had started anew at 0 meanwhile. It goes back to -1.
+
+Assisted-by: AI coding agent
+---
+diff --git a/src/iio-sensor-proxy.c b/src/iio-sensor-proxy.c
+index 1eb378e..276d1ec 100644
+--- a/src/iio-sensor-proxy.c
++++ b/src/iio-sensor-proxy.c
+@@ -478,6 +478,12 @@ client_release (SensorData            *data,
+ 		SensorDevice *sensor_device = DEVICE_FOR_TYPE(driver_type);
+ 		driver_set_polling (sensor_device, FALSE);
+ 	}
++
++	/* The accuracy was the last measurement's. Nobody measures now, so whoever comes next must not take it for theirs.
++	 * It also makes the first measurement after a claim a change, which that client is told of. (A claim can have come
++	 * in while the driver stopped.) */
++	if (driver_type == DRIVER_TYPE_COMPASS && g_hash_table_size (ht) == 0)
++		data->previous_heading_accuracy = -1;
+ }
+ 
+ static void
+@@ -1030,6 +1036,10 @@ compass_changed_func (SensorDevice *sensor_device,
+ 	SensorData *data = user_data;
+ 	CompassReadings *readings = (CompassReadings *) readings_data;
+ 
++	/* released while the driver was still opening the sensor: nobody's measurement */
++	if (g_hash_table_size (data->clients[DRIVER_TYPE_COMPASS]) == 0)
++		readings->accuracy = -1;
++
+ 	//FIXME handle errors
+ 	g_debug ("Heading sent by driver (quirk applied): %lf degrees, accuracy %d",
+ 	         readings->heading, readings->accuracy);
