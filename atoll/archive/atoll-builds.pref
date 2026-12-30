@@ -28,6 +28,9 @@
 # Calculator, Sound Recorder and Showtime (patches/gnome-calculator/, patches/gnome-sound-recorder/, patches/showtime/) as
 # these.
 # Vocalis (atoll/vocalis, Atoll's fork): Debian has none yet, and one of Debian's would not have what a phone needs.
+# iio-sensor-proxy and libssc, the sensors: together they tell apps how far the compass can be trusted (patches/iio-sensor-proxy/,
+# patches/libssc/). VibeOS's archive has an iio-sensor-proxy too (3.9-1+vibeos4, whose patches ours has), and a newer one of
+# either archive without that must not replace it. Each works without the other's patch: apps then read "unknown".
 # Not here on purpose: Authenticator (patches/gnome-authenticator/). It keeps sign-in codes, and Atoll's patch only moves a
 # button, so whatever is newer of Debian's, a rebuild with a fixed library too, replaces it.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
@@ -45,6 +48,7 @@ Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* li
          xdg-desktop-portal-gnome
          loupe gnome-text-editor gnome-calculator gnome-sound-recorder showtime vocalis
          papers papers-common libppsdocument-4.0-6 libppsview-4.0-5 libpapers-dev gir1.2-papers-4.0
+         iio-sensor-proxy libssc2 libssc-bin libssc-dev libssc-tests gir1.2-ssc-2
 Pin: release o=Atoll
 Pin-Priority: 1002
 

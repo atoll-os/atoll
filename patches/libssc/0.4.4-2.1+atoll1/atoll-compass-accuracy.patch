@@ -1,0 +1,203 @@
+From: Pascal Garber <1073989+JumpLink@users.noreply.github.com>
+Subject: compass: say how far the heading can be trusted
+
+The rotation vector report has a required accuracy field, 0 (unreliable) to 3 (high),
+which was thrown away. SSCSensorCompass gets it as the read-only property "accuracy",
+-1 before the first measurement, set before the "measurement" signal of the same report.
+No symbol and no signal changes, so programs built before go on working.
+
+The mocking server gave the wait status of the test to exit(), where every failure became 0
+("passed"). Newer versions of libssc have that part fixed already.
+
+Assisted-by: AI coding agent
+---
+diff --git a/mocking/ssc_server/ssc-server.in b/mocking/ssc_server/ssc-server.in
+index 07a973d..ec3779b 100755
+--- a/mocking/ssc_server/ssc-server.in
++++ b/mocking/ssc_server/ssc-server.in
+@@ -328,7 +328,7 @@ if __name__ == '__main__':
+             p.start()
+ 
+         code = ERROR_OK
+-        code = os.system(args.test)
++        code = os.waitstatus_to_exitcode(os.system(args.test))
+         if code != 0:
+             print(f'❌ Test {args.test} finished with exit code {code}')
+ 
+diff --git a/src/libssc-sensor-compass.c b/src/libssc-sensor-compass.c
+index 332d8ca..2f7275d 100644
+--- a/src/libssc-sensor-compass.c
++++ b/src/libssc-sensor-compass.c
+@@ -28,8 +28,16 @@ enum {
+ };
+ static guint signals[N_SIGNALS];
+ 
++enum {
++	PROP_0,
++	PROP_ACCURACY,
++	N_PROPERTIES
++};
++static GParamSpec *properties[N_PROPERTIES];
++
+ typedef struct _SSCSensorCompassPrivate {
+ 	guint report_id;
++	gint accuracy;
+ } SSCSensorCompassPrivate;
+ 
+ G_DEFINE_TYPE_WITH_CODE (SSCSensorCompass, ssc_sensor_compass, SSC_TYPE_SENSOR,
+@@ -38,6 +46,7 @@ G_DEFINE_TYPE_WITH_CODE (SSCSensorCompass, ssc_sensor_compass, SSC_TYPE_SENSOR,
+ typedef struct {
+ 	SSCSensorCompass *sensor;
+ 	gfloat azimuth;
++	gint accuracy;
+ } SignalContext;
+ 
+ static void
+@@ -83,6 +92,13 @@ calculate_azimuth (gfloat x, gfloat y, gfloat z, gfloat w)
+ static gboolean
+ emit_signal (gpointer user_data) {
+ 	SignalContext *ctx = user_data;
++	SSCSensorCompassPrivate *priv = ssc_sensor_compass_get_instance_private (ctx->sensor);
++
++	/* Before the signal: whoever handles it reads the accuracy of this very measurement */
++	if (priv->accuracy != ctx->accuracy) {
++		priv->accuracy = ctx->accuracy;
++		g_object_notify_by_pspec (G_OBJECT (ctx->sensor), properties[PROP_ACCURACY]);
++	}
+ 
+ 	g_signal_emit (ctx->sensor, signals[SIGNAL_MEASUREMENT], 0, ctx->azimuth);
+ 
+@@ -127,6 +143,7 @@ report_received (SSCClient *self, guint32 msg_id, guint64 uid_high, guint64 uid_
+ 			ctx = g_slice_new0 (SignalContext);
+ 			ctx->sensor = sensor;
+ 			ctx->azimuth = azimuth;
++			ctx->accuracy = CLAMP (msg->accuracy, 0, 3);
+ 			g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, emit_signal, ctx, (GDestroyNotify)signal_context_free);
+ 		}
+ 
+@@ -266,9 +283,35 @@ ssc_sensor_compass_open_sync (SSCSensorCompass *self, GCancellable *cancellable,
+ 
+ /*****************************************************************************/
+ 
++static void
++ssc_sensor_compass_get_property (GObject *object, guint property_id, GValue *value, GParamSpec *pspec)
++{
++	SSCSensorCompassPrivate *priv = ssc_sensor_compass_get_instance_private (SSC_SENSOR_COMPASS (object));
++
++	switch (property_id) {
++		case PROP_ACCURACY:
++			g_value_set_int (value, priv->accuracy);
++			break;
++		default:
++			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
++			break;
++	}
++}
++
+ static void
+ ssc_sensor_compass_class_init (SSCSensorCompassClass *klass)
+ {
++	GObjectClass *object_class = G_OBJECT_CLASS (klass);
++
++	object_class->get_property = ssc_sensor_compass_get_property;
++
++	properties[PROP_ACCURACY] = g_param_spec_int (SSC_SENSOR_COMPASS_ACCURACY,
++			"Accuracy",
++			"Accuracy of the last measurement: 0 unreliable, 1 low, 2 medium, 3 high, -1 none yet",
++			-1, 3, -1,
++			G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
++	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
++
+ 	signals[SIGNAL_MEASUREMENT] = g_signal_new ("measurement",
+ 		G_TYPE_FROM_CLASS (klass),
+ 		G_SIGNAL_RUN_FIRST,
+@@ -280,6 +323,9 @@ ssc_sensor_compass_class_init (SSCSensorCompassClass *klass)
+ static void
+ ssc_sensor_compass_init (SSCSensorCompass *self)
+ {
++	SSCSensorCompassPrivate *priv = ssc_sensor_compass_get_instance_private (self);
++
++	priv->accuracy = -1;
+ }
+ 
+ SSCSensorCompass *
+diff --git a/src/libssc-sensor-compass.h b/src/libssc-sensor-compass.h
+index 85cebca..8ea6d39 100644
+--- a/src/libssc-sensor-compass.h
++++ b/src/libssc-sensor-compass.h
+@@ -25,6 +25,9 @@
+ 
+ #define SSC_TYPE_SENSOR_COMPASS (ssc_sensor_compass_get_type())
+ 
++/* How far the heading can be trusted: 0 (unreliable) to 3 (high), -1 before the first measurement */
++#define SSC_SENSOR_COMPASS_ACCURACY "accuracy"
++
+ typedef struct _SSCSensorCompass {
+ 	SSCSensor parent;
+ } SSCSensorCompass;
+diff --git a/tests/compass.c b/tests/compass.c
+index 6958094..e3e519d 100644
+--- a/tests/compass.c
++++ b/tests/compass.c
+@@ -30,6 +30,9 @@ typedef struct {
+ 	GMainLoop *loop;
+ } SensorData;
+ 
++/* Accuracy read inside of the measurement signal */
++static GArray *accuracies;
++
+ static gboolean
+ compass_close_cb (SensorData *data)
+ {
+@@ -52,6 +55,15 @@ compass_close_cb (SensorData *data)
+ 	g_assert_cmpfloat_with_epsilon (g_array_index (measurements, gfloat, 6), 226.468811, 0.1);
+ 	g_assert_cmpfloat_with_epsilon (g_array_index (measurements, gfloat, 7), 226.468811, 0.1);
+ 
++	/* The accuracy belongs to the measurement of the same signal */
++	g_assert_cmpint (accuracies->len, ==, measurements->len);
++	g_assert_cmpint (g_array_index (accuracies, gint, 0), ==, 3);
++	g_assert_cmpint (accuracies->len, >=, 9);
++	g_assert_cmpint (g_array_index (accuracies, gint, 5), ==, 3);
++	g_assert_cmpint (g_array_index (accuracies, gint, 6), ==, 2);
++	g_assert_cmpint (g_array_index (accuracies, gint, 7), ==, 1);
++	g_assert_cmpint (g_array_index (accuracies, gint, 8), ==, 0);
++
+ 	g_main_loop_quit (loop);
+ 
+ 	return G_SOURCE_REMOVE;
+@@ -61,11 +73,15 @@ static void
+ compass_measurement (SSCSensorCompass *sensor, gfloat heading, gpointer user_data)
+ {
+ 	GArray *measurements = user_data;
++	gint accuracy = -2;
+ 
+ 	g_test_message("Compass: %f degrees", heading);
+ 
+ 	/* Collect measurement */
+ 	g_array_append_val (measurements, heading);
++
++	g_object_get (sensor, SSC_SENSOR_COMPASS_ACCURACY, &accuracy, NULL);
++	g_array_append_val (accuracies, accuracy);
+ }
+ 
+ static void
+@@ -75,6 +91,7 @@ test_libssc_sensor_compass(void)
+ 	GArray *measurements = g_array_new (FALSE, FALSE, sizeof (gfloat));
+ 	GMainLoop *loop = g_main_loop_new (NULL, FALSE);
+ 	SensorData data;
++	gint accuracy = -2;
+ 
+ 	/* Test information */
+ 	g_test_summary ("Test `compass sensor operations`");
+@@ -82,6 +99,11 @@ test_libssc_sensor_compass(void)
+ 	/* Create sensor */
+ 	SSCSensorCompass *sensor = ssc_sensor_compass_new_sync (NULL, &error);
+ 
++	/* Unknown before the first measurement */
++	g_object_get (sensor, SSC_SENSOR_COMPASS_ACCURACY, &accuracy, NULL);
++	g_assert_cmpint (accuracy, ==, -1);
++	accuracies = g_array_new (FALSE, FALSE, sizeof (gint));
++
+ 	/* Connect measurement signal */
+ 	g_signal_connect (sensor, "measurement", G_CALLBACK (compass_measurement), measurements);
+ 
