@@ -11,12 +11,24 @@ patch series.
 
 | Patch | For | Upstream |
 | --- | --- | --- |
-| `0001-compose-phone-page` | New Message and `mailto:` show the composer on a phone, with the cursor in it | file by hand |
-| `0002-compose-phone-header` | "Send" stays on the screen, whatever the language and the text size | file by hand |
-| `0003-reader-phone-width` | the reader is no wider than the phone from the first message on | file by hand |
-| `0004-sidebar-phone-width` | with large text the window is no wider than the phone | file by hand |
-| `0005-reader-large-text` | the same for the reader, and for a long account address | file by hand |
-| `0006-welcome-phone-width` | the first-run window fits, with Back and Close | file by hand |
+| `0001-compose-phone-page` | New Message and `mailto:` show the composer on a phone, with the cursor in it | [#924](https://github.com/hyprlab/hylki/pull/924) |
+| `0002-compose-phone-header` | "Send" stays on the screen, whatever the language and the text size | [#926](https://github.com/hyprlab/hylki/pull/926) |
+| `0003-reader-phone-width` | the reader is no wider than the phone from the first message on | [#925](https://github.com/hyprlab/hylki/pull/925) |
+| `0004-sidebar-phone-width` | with large text the window is no wider than the phone | [#928](https://github.com/hyprlab/hylki/pull/928) |
+| `0005-reader-large-text` | the same for the reader, and for a long account address | [#929](https://github.com/hyprlab/hylki/pull/929) |
+| `0006-welcome-phone-width` | the first-run window fits, with Back and Close | [#927](https://github.com/hyprlab/hylki/pull/927) |
+| `0007-dialogs-phone-width` | a question is no wider than the phone, such as where a file given to Hylki goes | to be filed |
+| `0008-message-window-phone` | a message file (`.eml`) in a window of its own fits | to be filed |
+| `0009-settings-rows-phone` | the values of the settings wrap, so the pages fit | to be filed |
+| `0010-group-headers-stack` | the buttons of a group of settings go under its text; Save and Close of the account editor stay on the screen | to be filed |
+| `0011-lightbox-phone-width` | the preview of a picture or a PDF fits | to be filed |
+| `0012-print-preview-phone` | the print preview fits, a page as wide as the phone | to be filed |
+| `0013-welcome-low` | the first-run window's button is in reach on a phone on its side | to be filed |
+| `0014-sheets-large-text` | sheets and the list of shortcuts fit with large text | to be filed |
+| `0015-attachments-touch` | a tap opens an attachment, and its Download button is large enough for a finger | to be filed |
+| `0016-select-by-touch` | "Select" in the menu of a held message, then taps select more | to be filed |
+| `0017-compose-text-size` | the composer fits after the text size changed while it is open | to be filed, on top of #926 |
+| `0018-reader-bar-text-size` | the same for the reader | to be filed, on top of #929 |
 | `atoll-1-run-in-background` | goes on for new mail when its window is closed | Atoll's own |
 | `atoll-2-no-calendar-contacts` | no Calendar and Contacts pages: GNOME's apps have them | Atoll's own |
 
@@ -30,12 +42,13 @@ memory is given back already (`malloc_trim` finds nothing), and a single malloc 
 window (`hylki --hidden`) it is 182 MB, 21 MB and 102 MB for a WebKit process: the window that was once drawn is
 the largest part that could go, and that is a change in Hylki, not a setting.
 
-`test.sh` installs upstream's package first and sees that a message cannot be sent with it on a phone in German, then ours,
-where it can (`phone.sh`, 360x780 on a headless sway). Nothing is sent, and the account is invented.
+`test.sh` installs upstream's package first and sees that a message cannot be sent with it on a phone in German and a
+message file is cut off, then ours, where both fit (`phone.sh`, 360x780 on a headless sway). Nothing is sent, and the
+account is invented.
 
-This build is not yet tested on a phone; upstream's Flatpak was used on the OnePlus 6T, where the first-run window was cut off
-on both sides. `measure-phone.sh` says there within a minute what Hylki costs with its window closed (memory,
-processor, wake-ups, the battery's draw), and with `night` what the battery lost between two calls. It changes nothing.
+2.4.0 is not yet tested on a phone. 2.3.2-1+atoll1 is in use on a OnePlus 6T. `measure-phone.sh` says there within a minute
+what Hylki costs with its window closed (memory, processor, wake-ups, the battery's draw), and with `night` what the battery
+lost between two calls. It changes nothing.
 
 ## Build and test locally
 

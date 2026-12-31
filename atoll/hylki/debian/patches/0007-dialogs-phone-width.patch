@@ -1,0 +1,100 @@
+Description: questions fit a phone
+ The question where a file given to Hylki goes was 699 pixels wide in German,
+ its buttons past the edge. Long choices wrap, and a question is never wider
+ than its window.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/app/hand_off.rs b/src/app/hand_off.rs
+index 450d0088..455d260c 100644
+--- a/src/app/hand_off.rs
++++ b/src/app/hand_off.rs
+@@ -45,7 +45,7 @@ fn hand_off_size(files: &[std::path::PathBuf]) -> u64 {
+ /// The "remember this" check a hand-off dialog carries: on, the answer
+ /// becomes the Settings → System → GNOME Files preference.
+ fn remember_check() -> gtk::CheckButton {
+-    let check = gtk::CheckButton::with_label(&i18n(
++    let check = crate::ui::dialog::wrapping_check(&i18n(
+         "Always do this (change it in Settings → System → GNOME Files)",
+     ));
+     check.set_halign(gtk::Align::Start);
+diff --git a/src/app/unsubscribe.rs b/src/app/unsubscribe.rs
+index 85998f92..dc58dc20 100644
+--- a/src/app/unsubscribe.rs
++++ b/src/app/unsubscribe.rs
+@@ -197,7 +197,7 @@ impl AppModel {
+             .mail_from_address(message.account_id, &message.from_addr)
+             .len();
+         let delete_too = (n > 0).then(|| {
+-            let check = gtk::CheckButton::with_label(&ni18n_f(
++            let check = crate::ui::dialog::wrapping_check(&ni18n_f(
+                 "Also delete the message from {addr}",
+                 "Also delete the {n} messages from {addr}",
+                 n as u32,
+diff --git a/src/ui/dialog.rs b/src/ui/dialog.rs
+index a4c7646d..3341cbe0 100644
+--- a/src/ui/dialog.rs
++++ b/src/ui/dialog.rs
+@@ -23,8 +23,35 @@ use crate::i18n::i18n;
+ const HEADING_MAX_CHARS: i32 = 24;
+ /// The dialog's width when its text is long.
+ const DIALOG_WIDTH: i32 = 372;
+-/// The room a heading has: the dialog's 372 less 24 each side.
+-const HEADING_WIDTH: i32 = DIALOG_WIDTH - 48;
++/// The dialog's padding at each side.
++const PADDING: i32 = 24;
++/// The room a heading has: the dialog's width less the padding.
++const HEADING_WIDTH: i32 = DIALOG_WIDTH - 2 * PADDING;
++
++/// Lower the width `widget`, or anything in it, asks for to `room`.
++fn cap_width(widget: &gtk::Widget, room: i32) {
++    if widget.width_request() > room {
++        widget.set_width_request(room);
++    }
++    let mut child = widget.first_child();
++    while let Some(c) = child {
++        cap_width(&c, room);
++        child = c.next_sibling();
++    }
++}
++
++/// A check for a dialog's extra child. Its label wraps: on one line a
++/// sentence made the dialog as wide as itself, wider than a phone.
++pub(crate) fn wrapping_check(text: &str) -> gtk::CheckButton {
++    let label = gtk::Label::new(Some(text));
++    label.set_wrap(true);
++    // An address may be longer than the line.
++    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
++    label.set_xalign(0.0);
++    let check = gtk::CheckButton::new();
++    check.set_child(Some(&label));
++    check
++}
+ 
+ /// An `adw::MessageDialog` that keeps the narrow GNOME width whatever the
+ /// length of its heading. Every message dialog in the app is made here.
+@@ -60,6 +87,24 @@ pub(crate) fn message_dialog(
+             pending.push(c);
+         }
+     }
++    // What a dialog asks for under its text, and some dialogs themselves,
++    // have a width of their own. Over a window with less room than that, a
++    // phone's, they take what there is.
++    dialog.connect_realize(|dialog| {
++        let Some(room) = dialog
++            .transient_for()
++            .map(|p| p.width())
++            .filter(|w| *w > 0)
++        else {
++            return;
++        };
++        if dialog.width_request() > room {
++            dialog.set_width_request(room);
++        }
++        if let Some(extra) = dialog.extra_child() {
++            cap_width(&extra, room - 2 * PADDING);
++        }
++    });
+     // Buttons too wide for a row at the dialog's width (three, as a rule)
+     // make libadwaita open it as wide as their row, but with the height it
+     // has at its own width, where they stack: the stacked buttons' height

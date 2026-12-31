@@ -1,0 +1,35 @@
+Description: the first-run window on a phone on its side
+ It needed 700 pixels of height, so its button was out of reach.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/welcome.rs b/src/ui/welcome.rs
+index 528d0d4a..d47e1092 100644
+--- a/src/ui/welcome.rs
++++ b/src/ui/welcome.rs
+@@ -111,6 +111,7 @@ impl Component for Welcome {
+     fn init_root() -> Self::Root {
+         let win = adw::Window::new();
+         win.set_default_size(600, 700);
++        win.set_size_request(360, 294);
+         win.add_css_class("welcome-window");
+         win.set_title(Some(i18n("Welcome to Hylki").as_str()));
+         win
+@@ -313,6 +314,17 @@ impl Component for Welcome {
+         dots.set_carousel(Some(&carousel));
+         dots.set_margin_bottom(14);
+         content.append(&dots);
++        // A phone on its side, or one with large text, has no height to
++        // spare: the wordmark and the dots go, and the page has the room.
++        let low = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
++            adw::BreakpointConditionLengthType::MaxHeight,
++            500.0,
++            adw::LengthUnit::Sp,
++        ));
++        low.add_setter(&wordmark_box, "visible", Some(&false.to_value()));
++        low.add_setter(&dots, "visible", Some(&false.to_value()));
++        low.add_setter(&footer_next, "margin-top", Some(&6.to_value()));
++        root.add_breakpoint(low);
+         {
+             let btn = footer_next.clone();
+             let s = sender.clone();

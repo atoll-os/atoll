@@ -1,0 +1,67 @@
+Description: sheets fit a phone at large text
+ Long choices and shortcuts made them up to 469 pixels wide in German.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/app/list_header.rs b/src/app/list_header.rs
+index 591ad025..34109a39 100644
+--- a/src/app/list_header.rs
++++ b/src/app/list_header.rs
+@@ -154,6 +154,7 @@ impl DateRange {
+         let ends = [toggle(DateBound::From), toggle(DateBound::To)];
+         ends[1].1.set_group(Some(&ends[0].1));
+         let clear = gtk::Button::with_label(&i18n("Clear Dates"));
++        clear.set_can_shrink(true);
+         clear.add_css_class("flat");
+         clear.set_halign(gtk::Align::Start);
+         let this = Rc::new(Self {
+diff --git a/src/app/palette.rs b/src/app/palette.rs
+index 2d2666f2..efbcee6d 100644
+--- a/src/app/palette.rs
++++ b/src/app/palette.rs
+@@ -563,6 +563,9 @@ impl AppModel {
+                 let row = adw::ActionRow::builder().title(what).build();
+                 let key = key.replace(" or ", &alternative);
+                 let label = gtk::Label::new(Some(key.as_str()));
++                // The longest take a second line on a phone.
++                label.set_wrap(true);
++                label.set_justify(gtk::Justification::Right);
+                 label.add_css_class("shortcut-key");
+                 label.set_valign(gtk::Align::Center);
+                 row.add_suffix(&label);
+diff --git a/src/ui/context_menu/sheet.rs b/src/ui/context_menu/sheet.rs
+index bb84c090..6a4141df 100644
+--- a/src/ui/context_menu/sheet.rs
++++ b/src/ui/context_menu/sheet.rs
+@@ -80,6 +80,7 @@ pub(crate) fn present(
+             sheet.set_show_drag_handle(true);
+         }
+     });
++    wrap_checks(child.as_ref());
+     dialog.set_child(Some(child));
+     if let Some(height) = sheet_height(parent.upcast_ref(), child.upcast_ref()) {
+         dialog.set_content_height(height);
+@@ -106,6 +107,23 @@ pub(crate) fn present(
+     dialog.present(Some(parent));
+ }
+ 
++/// Let the labels of the checks in `widget` wrap: a popover is as wide as
++/// its longest choice, a sheet no wider than the phone.
++fn wrap_checks(widget: &gtk::Widget) {
++    let in_check = widget.is::<gtk::CheckButton>();
++    let mut child = widget.first_child();
++    while let Some(c) = child {
++        match c.downcast_ref::<gtk::Label>().filter(|_| in_check) {
++            Some(label) => {
++                label.set_wrap(true);
++                label.set_xalign(0.0);
++            }
++            None => wrap_checks(&c),
++        }
++        child = c.next_sibling();
++    }
++}
++
+ /// The sheet's height: its content's, but never so tall that there is no
+ /// strip of the window left above it to tap to close it. A tenth of the
+ /// window stays clear; libadwaita alone leaves 30 pixels on a phone.

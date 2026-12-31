@@ -1,0 +1,236 @@
+Description: select messages by touch
+ There was no way without a keyboard. A long press opens the menu of a
+ message; "Select" there starts a selection, and taps add to it.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/po/de.po b/po/de.po
+index 6ef3751a..a84072af 100644
+--- a/po/de.po
++++ b/po/de.po
+@@ -1824,6 +1824,9 @@ msgstr "Ab dieser Nachricht als ungelesen markieren"
+ msgid "Remove Every Tag"
+ msgstr "Alle Tags entfernen"
+ 
++msgid "Select"
++msgstr "Auswählen"
++
+ msgid "Select This Row"
+ msgstr "Diese Zeile auswählen"
+ 
+diff --git a/po/hylki.pot b/po/hylki.pot
+index 656094c5..db74c6c7 100644
+--- a/po/hylki.pot
++++ b/po/hylki.pot
+@@ -1694,6 +1694,9 @@ msgstr ""
+ msgid "Remove Every Tag"
+ msgstr ""
+ 
++msgid "Select"
++msgstr ""
++
+ msgid "Select This Row"
+ msgstr ""
+ 
+diff --git a/src/ui/message_list/component.rs b/src/ui/message_list/component.rs
+index 3c69f140..bcddbb51 100644
+--- a/src/ui/message_list/component.rs
++++ b/src/ui/message_list/component.rs
+@@ -526,6 +526,8 @@ impl SimpleComponent for MessageList {
+             MessageListInput::SelectWhere(filter) => self.on_select_where(filter, &sender),
+             MessageListInput::SetNavDirection(delta) => self.on_set_nav_direction(delta),
+             MessageListInput::ToggleSelection => self.on_toggle_selection(&sender),
++            MessageListInput::StartSelecting(key) => self.on_start_selecting(key, &sender),
++            MessageListInput::TapSelected(key) => self.on_tap_selected(key),
+             MessageListInput::SetQuickFilters { filters, contacts } => {
+                 self.on_set_quick_filters(filters, contacts)
+             }
+diff --git a/src/ui/message_list/menus.rs b/src/ui/message_list/menus.rs
+index f7c4ceed..60242cb5 100644
+--- a/src/ui/message_list/menus.rs
++++ b/src/ui/message_list/menus.rs
+@@ -121,7 +121,21 @@ impl MessageList {
+                 ),
+             ],
+         ];
++        // Ctrl and Shift are out of a finger's reach: on a phone the menu
++        // starts a selection, which taps then add to.
++        let mut select = Vec::new();
++        if crate::ui::context_menu::sheet_wanted(&self.list_view) {
++            let s = sender.input_sender().clone();
++            let key = (msg.account_id, msg.id);
++            select.push(
++                MenuEntry::new(i18n("Select"), move || {
++                    let _ = s.send(MessageListInput::StartSelecting(key));
++                })
++                .icon("object-select-symbolic"),
++            );
++        }
+         let sections = vec![
++            select,
+             self.reply_section(&item),
+             move_section,
+             flag_section,
+diff --git a/src/ui/message_list/nav.rs b/src/ui/message_list/nav.rs
+index 4253daad..8f3d5895 100644
+--- a/src/ui/message_list/nav.rs
++++ b/src/ui/message_list/nav.rs
+@@ -111,6 +111,7 @@ impl MessageList {
+ 
+     /// End Gmail's checking (#392): the row now selected, if it is one, opens.
+     pub(super) fn stop_checking(&mut self, sender: &ComponentSender<Self>) {
++        self.shared.taps_select.set(false);
+         if std::mem::take(&mut self.checking) {
+             let _ = sender.output(MessageListOutput::Checked(None));
+             // Told even when GTK's selection stays as it was: a lone checked
+diff --git a/src/ui/message_list/on_selection.rs b/src/ui/message_list/on_selection.rs
+index 85db401c..bdae4707 100644
+--- a/src/ui/message_list/on_selection.rs
++++ b/src/ui/message_list/on_selection.rs
+@@ -102,6 +102,10 @@ impl MessageList {
+             self.late_select = None;
+         }
+         let _ = sender.output(MessageListOutput::SelectionKeys(self.slots_at(&positions)));
++        // The last row taken out, or all of them filed: taps open again.
++        if keys.is_empty() && self.shared.taps_select.get() {
++            self.stop_checking(sender);
++        }
+         if self.checking {
+             // Checked rows are not opened, one or many (#392).
+             self.selected_id = None;
+@@ -323,6 +327,34 @@ impl MessageList {
+         }
+     }
+ 
++    pub(super) fn on_start_selecting(&mut self, key: (u32, u32), sender: &ComponentSender<Self>) {
++        let Some(pos) = self.position_of(key) else {
++            return;
++        };
++        self.checking = true;
++        self.shared.taps_select.set(true);
++        self.selected_id = None;
++        self.shared.selection.select_item(pos, true);
++        sender.input(MessageListInput::SelectionChanged);
++    }
++
++    pub(super) fn on_tap_selected(&mut self, key: (u32, u32)) {
++        let Some(pos) = self.position_of(key) else {
++            return;
++        };
++        let selection = &self.shared.selection;
++        if selection.is_selected(pos) {
++            selection.unselect_item(pos);
++        } else {
++            selection.select_item(pos, false);
++        }
++    }
++
++    fn position_of(&self, key: (u32, u32)) -> Option<u32> {
++        let at = self.shown.iter().position(|m| (m.account_id, m.id) == key);
++        at.and_then(|p| u32::try_from(p).ok())
++    }
++
+     pub(super) fn on_toggle_selection(&mut self, sender: &ComponentSender<Self>) {
+         // The row the keyboard is on, or the first selected one.
+         let Some(pos) = self
+diff --git a/src/ui/message_list/rows.rs b/src/ui/message_list/rows.rs
+index cb5f10f5..7d4cd719 100644
+--- a/src/ui/message_list/rows.rs
++++ b/src/ui/message_list/rows.rs
+@@ -752,6 +752,7 @@ impl MessageList {
+         // (#540). The keys GTK moves by itself keep the next rows in view.
+         let key = gtk::EventControllerKey::new();
+         let s = input.clone();
++        let taps = shared.clone();
+         let shared = shared.clone();
+         let view = list.downgrade();
+         key.connect_key_pressed(move |_, keyval, _, state| {
+@@ -784,7 +785,12 @@ impl MessageList {
+         click.set_button(0);
+         click.set_propagation_phase(gtk::PropagationPhase::Capture);
+         let s = input.clone();
++        let selecting = taps.clone();
+         click.connect_pressed(move |gesture, _, _, _| {
++            // The row takes the tap (`Row::wire`).
++            if selecting.taps_select.get() {
++                return;
++            }
+             let extend = gesture.current_button() != gtk::gdk::BUTTON_PRIMARY
+                 || gesture.current_event_state().intersects(
+                     gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK,
+@@ -797,6 +803,9 @@ impl MessageList {
+         // rows it clears the selection, as the bulk bar's button does.
+         let s = input.clone();
+         click.connect_released(move |gesture, _, x, y| {
++            if taps.taps_select.get() {
++                return;
++            }
+             let plain = gesture.current_button() == gtk::gdk::BUTTON_PRIMARY
+                 && !gesture.current_event_state().intersects(
+                     gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK,
+diff --git a/src/ui/message_list/types.rs b/src/ui/message_list/types.rs
+index bbe382eb..b9da2698 100644
+--- a/src/ui/message_list/types.rs
++++ b/src/ui/message_list/types.rs
+@@ -341,6 +341,11 @@ pub(crate) enum MessageListInput {
+     MoveSelection(i32),
+     /// Add or remove the focused row from the selection, without opening it.
+     ToggleSelection,
++    /// Select the row of this message without opening it, and let taps add
++    /// rows to the selection and take them out (a phone's row menu).
++    StartSelecting((u32, u32)),
++    /// A tap on this message's row while taps select.
++    TapSelected((u32, u32)),
+     /// Put keyboard focus on the list (so the arrow keys work again),
+     /// deliberately scrolling back to the selected row — the "back to list"
+     /// shortcut.
+diff --git a/src/ui/message_row/row.rs b/src/ui/message_row/row.rs
+index 609c7820..a80eb819 100644
+--- a/src/ui/message_row/row.rs
++++ b/src/ui/message_row/row.rs
+@@ -253,6 +253,23 @@ impl Row {
+             });
+         }
+         self.w.host.add_controller(hold);
++        // While taps select, one anywhere on the row does, its buttons
++        // too; claimed at its end, so a scroll or a swipe is still one.
++        let tap = gtk::GestureClick::new();
++        tap.set_button(gtk::gdk::BUTTON_PRIMARY);
++        tap.set_propagation_phase(gtk::PropagationPhase::Capture);
++        {
++            let weak = self.me.clone();
++            tap.connect_released(move |g, _, _, _| {
++                let Some(row) = weak.upgrade() else { return };
++                let selecting = row.shared().is_some_and(|s| s.taps_select.get());
++                if let Some(data) = row.data().filter(|_| selecting) {
++                    g.set_state(gtk::EventSequenceState::Claimed);
++                    row.send(MessageListInput::TapSelected((data.msg.account_id, data.msg.id)));
++                }
++            });
++        }
++        self.w.host.add_controller(tap);
+ 
+         // Drag a message onto a sidebar folder to move it there. The payload
+         // carries one (account, source folder, UID, id) group per message —
+diff --git a/src/ui/message_row/shared.rs b/src/ui/message_row/shared.rs
+index b7b83a9f..7507d179 100644
+--- a/src/ui/message_row/shared.rs
++++ b/src/ui/message_row/shared.rs
+@@ -151,6 +151,9 @@ pub(crate) struct RowShared {
+     spare: RefCell<Vec<Rc<Row>>>,
+     /// The row Gmail's j/k cursor is on (#392), drawn with its own outline.
+     pub(super) cursor: Cell<Option<(u32, u32)>>,
++    /// A tap adds its row to the selection or takes it out, begun from a
++    /// phone's row menu, and opens nothing.
++    pub(crate) taps_select: Cell<bool>,
+     /// Conversations shown on rows whose size nobody has asked about yet.
+     wanted: RefCell<Vec<(u32, String)>>,
+     wanted_queued: Cell<bool>,
+@@ -190,6 +193,7 @@ impl RowShared {
+             rows: RefCell::new(HashMap::new()),
+             spare: RefCell::new(Vec::new()),
+             cursor: Cell::new(None),
++            taps_select: Cell::new(false),
+             wanted: RefCell::new(Vec::new()),
+             wanted_queued: Cell::new(false),
+             unfinished: RefCell::new(Vec::new()),

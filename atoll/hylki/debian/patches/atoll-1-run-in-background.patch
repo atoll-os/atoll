@@ -6,10 +6,10 @@ Author: The Atoll authors
 Forwarded: not-needed
 
 diff --git a/src/config/privacy.rs b/src/config/privacy.rs
-index e31a07c6..b8e5d4aa 100644
+index 19d3d5cf..1ebfe110 100644
 --- a/src/config/privacy.rs
 +++ b/src/config/privacy.rs
-@@ -1016,7 +1016,7 @@ impl Default for PrivacyFile {
+@@ -1043,7 +1043,7 @@ impl Default for PrivacyFile {
              gmail_keys: false,
              key_changes: KeyChanges::default(),
              keep_downloads_days: 0,

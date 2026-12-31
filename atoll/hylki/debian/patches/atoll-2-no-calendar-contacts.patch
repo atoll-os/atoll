@@ -6,10 +6,10 @@ Author: The Atoll authors
 Forwarded: not-needed
 
 diff --git a/src/config/privacy.rs b/src/config/privacy.rs
-index b8e5d4aa..a78a708e 100644
+index 1ebfe110..20cf08c7 100644
 --- a/src/config/privacy.rs
 +++ b/src/config/privacy.rs
-@@ -862,7 +862,7 @@ impl Default for PrivacyFile {
+@@ -886,7 +886,7 @@ impl Default for PrivacyFile {
              filters_enabled: true,
              tags_enabled: true,
              contacts_placement: SectionPlacement::Footer,
@@ -18,7 +18,7 @@ index b8e5d4aa..a78a708e 100644
              contacts_footer_default_applied: true,
              chevrons_left: default_chevrons_left(),
              account_click_folds: false,
-@@ -934,7 +934,7 @@ impl Default for PrivacyFile {
+@@ -958,7 +958,7 @@ impl Default for PrivacyFile {
              notification_buttons: default_notification_buttons(),
              verification_codes: VerificationCodes::default(),
              show_attachments: true,

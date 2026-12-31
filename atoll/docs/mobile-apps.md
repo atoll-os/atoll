@@ -317,7 +317,9 @@ Tested in a container with a tone as the microphone, and with a finger in Atoll'
 
 [Hylki](https://github.com/hyprlab/hylki) is an email client for GNOME with a layout for phones since its 2.0 (December 2026).
 `atoll/hylki` builds its release with a short patch series, as upstream's own package does not let you send a message
-from a phone in German: "New Message" shows nothing, and "Send" is past the edge of the screen. `atoll-apps`
+from a phone in German: "New Message" shows nothing, and "Send" is past the edge of the screen. Since 2.4.0-1+atoll1 the
+series is for the other views too (settings, previews, a message file, the first-run window on its side), and for a finger: a
+tap opens an attachment, and "Select" in the menu of a held message selects several. `atoll-apps`
 recommends it since 0.1.46, new images have it, and `mailto:` links and message files open in it where nothing else was
 chosen (the role `mail` in `atoll/session/apps`). It can be removed alone. Curlew stays the app for texts.
 

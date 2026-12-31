@@ -2,10 +2,10 @@ Description: fit the first-run window to a phone
  It was 520 pixels wide in German, with Back and Close off the screen. Titles
  wrap, two buttons stack, and the margins shrink with the window.
 Author: The Atoll authors
-Upstream (hylki, file by hand): fix(welcome): fit the wizard to a phone (#728)
+Forwarded: https://github.com/hyprlab/hylki/pull/927
 
 diff --git a/src/ui/welcome/pages.rs b/src/ui/welcome/pages.rs
-index e4ce381f..a19160d1 100644
+index d740e6ee..561e791c 100644
 --- a/src/ui/welcome/pages.rs
 +++ b/src/ui/welcome/pages.rs
 @@ -17,18 +17,27 @@ pub(super) fn scrolled(inner: &gtk::Box) -> gtk::ScrolledWindow {
@@ -49,7 +49,7 @@ index e4ce381f..a19160d1 100644
      l
  }
  
-@@ -260,7 +271,11 @@ pub(super) fn build_goa_page(
+@@ -262,7 +273,11 @@ pub(super) fn build_goa_page(
      goa_status.set_justify(gtk::Justification::Center);
      goa_status.set_visible(false);
      goa_pg.append(&goa_status);

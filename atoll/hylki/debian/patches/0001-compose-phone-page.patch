@@ -4,7 +4,7 @@ Description: show a new message on a phone
  reader's page now comes with the composer, and the list comes back when it
  closes. The cursor is set once the composer is drawn.
 Author: The Atoll authors
-Upstream (hylki, file by hand): fix(compose): show a new message on a phone (#728)
+Forwarded: https://github.com/hyprlab/hylki/pull/924
 
 diff --git a/src/app/compose_host.rs b/src/app/compose_host.rs
 index 13811c2c..eaab8503 100644
