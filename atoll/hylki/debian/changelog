@@ -1,3 +1,10 @@
+hylki (2.4.0-1+atoll2) unstable; urgency=medium
+
+  * The send options fit a phone with large text: their buttons were cut at
+    the edge (0014).
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 31 Dec 2026 20:00:00 +0100
+
 hylki (2.4.0-1+atoll1) unstable; urgency=medium
 
   * Hylki 2.4.0: invitations from an event, contacts of online accounts

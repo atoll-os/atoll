@@ -1,20 +1,9 @@
 Description: sheets fit a phone at large text
- Long choices and shortcuts made them up to 469 pixels wide in German.
+ At a text size of 150 % the shortcuts were 469 pixels wide in German and the
+ send options 388. Choices and buttons wrap, and so do the longest keys.
 Author: The Atoll authors
 Forwarded: no, to be filed
 
-diff --git a/src/app/list_header.rs b/src/app/list_header.rs
-index 591ad025..34109a39 100644
---- a/src/app/list_header.rs
-+++ b/src/app/list_header.rs
-@@ -154,6 +154,7 @@ impl DateRange {
-         let ends = [toggle(DateBound::From), toggle(DateBound::To)];
-         ends[1].1.set_group(Some(&ends[0].1));
-         let clear = gtk::Button::with_label(&i18n("Clear Dates"));
-+        clear.set_can_shrink(true);
-         clear.add_css_class("flat");
-         clear.set_halign(gtk::Align::Start);
-         let this = Rc::new(Self {
 diff --git a/src/app/palette.rs b/src/app/palette.rs
 index 2d2666f2..efbcee6d 100644
 --- a/src/app/palette.rs
@@ -30,14 +19,14 @@ index 2d2666f2..efbcee6d 100644
                  label.set_valign(gtk::Align::Center);
                  row.add_suffix(&label);
 diff --git a/src/ui/context_menu/sheet.rs b/src/ui/context_menu/sheet.rs
-index bb84c090..6a4141df 100644
+index bb84c090..88e34205 100644
 --- a/src/ui/context_menu/sheet.rs
 +++ b/src/ui/context_menu/sheet.rs
 @@ -80,6 +80,7 @@ pub(crate) fn present(
              sheet.set_show_drag_handle(true);
          }
      });
-+    wrap_checks(child.as_ref());
++    wrap_choices(child.as_ref());
      dialog.set_child(Some(child));
      if let Some(height) = sheet_height(parent.upcast_ref(), child.upcast_ref()) {
          dialog.set_content_height(height);
@@ -45,18 +34,18 @@ index bb84c090..6a4141df 100644
      dialog.present(Some(parent));
  }
  
-+/// Let the labels of the checks in `widget` wrap: a popover is as wide as
-+/// its longest choice, a sheet no wider than the phone.
-+fn wrap_checks(widget: &gtk::Widget) {
-+    let in_check = widget.is::<gtk::CheckButton>();
++/// Let the labels of the checks and buttons in `widget` wrap: a popover is
++/// as wide as its longest choice, a sheet no wider than the phone.
++fn wrap_choices(widget: &gtk::Widget) {
++    let choice = widget.is::<gtk::CheckButton>() || widget.is::<gtk::Button>();
 +    let mut child = widget.first_child();
 +    while let Some(c) = child {
-+        match c.downcast_ref::<gtk::Label>().filter(|_| in_check) {
++        match c.downcast_ref::<gtk::Label>().filter(|_| choice) {
 +            Some(label) => {
 +                label.set_wrap(true);
 +                label.set_xalign(0.0);
 +            }
-+            None => wrap_checks(&c),
++            None => wrap_choices(&c),
 +        }
 +        child = c.next_sibling();
 +    }
