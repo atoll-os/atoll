@@ -1,0 +1,42 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_HOME = $(CURDIR)/debian/cargo
+ID = co.hyprlab.Hylki
+SHARE = debian/hylki/usr/share
+JOBS = $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),1)
+
+%:
+	dh $@
+
+# the crates are in the source package (orig-vendor), so the build needs no network
+override_dh_auto_configure:
+	mkdir -p $(CARGO_HOME)
+	sed 's|^directory = "|&$(CURDIR)/|' vendor/config.toml > $(CARGO_HOME)/config.toml
+
+override_dh_auto_build:
+	cargo build --release --locked --offline --bin hylki -j $(JOBS)
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+
+# the crates' Cargo.toml.orig stay: cargo checks every file of a crate against its checksums
+override_dh_clean:
+	dh_clean -Xvendor/
+
+# what upstream's tools/build-packages.sh installs, without its apt sources: they would bring upstream's package over
+# this one, and the app's updater is on only where they are (src/desktop/updates/packages.rs)
+override_dh_auto_install:
+	install -Dm755 target/release/hylki debian/hylki/usr/bin/hylki
+	mkdir -p $(SHARE)/applications $(SHARE)/metainfo
+	msgfmt --desktop --template=data/$(ID).desktop -d po -o $(SHARE)/applications/$(ID).desktop
+	install -m644 data/$(ID).Calendar.desktop $(SHARE)/applications/
+	msgfmt --xml --template=data/$(ID).metainfo.xml -d po -o $(SHARE)/metainfo/$(ID).metainfo.xml
+	set -e; for po in po/*.po; do \
+		d=$(SHARE)/locale/$$(basename $$po .po)/LC_MESSAGES; mkdir -p $$d; msgfmt -o $$d/hylki.mo $$po; \
+	done
+	set -e; for s in 256x256 512x512; do \
+		install -Dm644 data/icons/hicolor/$$s/apps/$(ID).png $(SHARE)/icons/hicolor/$$s/apps/$(ID).png; \
+	done
+	install -Dm644 data/icons/hicolor/scalable/apps/$(ID).svg $(SHARE)/icons/hicolor/scalable/apps/$(ID).svg
+	install -Dm644 data/icons/hicolor/symbolic/apps/$(ID)-symbolic.svg $(SHARE)/icons/hicolor/symbolic/apps/$(ID)-symbolic.svg

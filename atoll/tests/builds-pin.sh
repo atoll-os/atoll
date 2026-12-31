@@ -64,7 +64,7 @@ FORKS="gnome-clocks=51.0-1+atoll11=51.0-1+b1 gnome-weather=50.0-3+atoll5=50.0-4 
 	gnome-control-center-data=1:51.1-2+atoll14=1:51.1-3"
 FORKS="$FORKS gnome-snapshot=51.0-2+atoll5=51.0-2+b1
 	gnome-calculator=1:51.1-1+atoll2=1:51.1-1+b1 showtime=50.1.1-1+atoll1=50.1.1-2 gnome-sound-recorder=43~beta-6+atoll1=43~beta-7
-	vocalis=1.0.0+git20261226-0+atoll1=1.0.1-1 libssc2=0.4.4-2.1+atoll1=0.4.4-2.1+b1"
+	vocalis=1.0.0+git20261226-0+atoll1=1.0.1-1 hylki=2.3.2-1+atoll1=2.3.3-1 libssc2=0.4.4-2.1+atoll1=0.4.4-2.1+b1"
 for f in $FORKS; do repo debian Debian "${f%%=*}=${f##*=}"; done
 AU=4.6.2-16+atoll1
 IP=3.9-1+vibeos4+atoll1

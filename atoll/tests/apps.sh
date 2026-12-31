@@ -74,6 +74,14 @@ want=$(sed -nE 's/^(Recommends:)? +curlew \(>= ([^)]*)\),$/\2/p' "$ctl")
 dpkg --compare-versions "${want:-0}" ge 0.4.0-1 && ok "atoll-apps recommends curlew >= $want" || fail "atoll-apps recommends curlew ${want:-of any version}, not 0.4.0-1 or newer"
 img=$(awk '$1 == "pkg" && $2 == "curlew" { print $3 }' "$here/../image/archive-builds.atoll")
 dpkg --compare-versions "${img:-0}" ge "${want:-0.4.0-1}" && ok "the image has curlew $img" || fail "archive-builds.atoll has curlew at ${img:-no version}, atoll-apps recommends $want"
+[ "$(rows viewer | awk '$1 == "mail" {print $3, $4, $6}')" = "hylki co.hyprlab.Hylki.desktop x-scheme-handler/mailto,message/rfc822" ] && ok "Hylki is the default for email (mailto: links and message files), and can be removed alone" || fail "no mail row for Hylki with mailto: and message/rfc822"
+# Atoll's build: upstream's own package does not send from a phone
+want=$(sed -nE 's/^(Recommends:)? +hylki \(>= ([^)]*\+atoll[0-9]+)\),$/\2/p' "$ctl")
+[ -n "$want" ] && ok "atoll-apps recommends Atoll's hylki >= $want" || fail "no versioned hylki Recommends"
+v=$(sed -n 's/^VERSION=//p' "$here/../hylki/build.sh")
+dpkg --compare-versions "${v:-0}" ge "${want:-1}" && ok "hylki/build.sh builds $v, not older" || fail "hylki/build.sh's VERSION ${v:-(none)} is older than the Recommends $want"
+img=$(awk '$1 == "pkg" && $2 == "hylki" { print $3 }' "$here/../image/archive-builds.atoll")
+dpkg --compare-versions "${img:-0}" ge "${want:-1}" && ok "the image has hylki $img" || fail "archive-builds.atoll has hylki at ${img:-no version}, atoll-apps recommends $want"
 [ "$(rows switch | awk '$1 == "compass" {print $3, $4, $5}')" = "atoll-compass eu.jumplink.Compass.desktop vibeos.Compass.desktop" ] && ok "Atoll's Compass has the place of VibeOS's" || fail "no compass row for atoll-compass"
 [ "$(rows switch | awk '$1 == "recorder" {print $3, $4, $5}')" = "vocalis app.drey.Vocalis.desktop vibeos.Dictate.desktop" ] && ok "Vocalis has the place of VibeOS's Dictate" || fail "no recorder row for vocalis"
 # no fork, so not in the list of forks above
@@ -191,6 +199,10 @@ check "without Curlew, sms: links have no default of Atoll's" "! grep -q 'scheme
 entry Curlew curlew 'x-scheme-handler/sms;x-scheme-handler/smsto;' > "$A/eu.jumplink.curlew.desktop"
 run
 check "with it, sms: and smsto: are Curlew's" "grep -qx 'x-scheme-handler/sms=eu.jumplink.curlew.desktop;' '$L' && grep -qx 'x-scheme-handler/smsto=eu.jumplink.curlew.desktop;' '$L'"
+check "without Hylki, mailto: links and message files have no default of Atoll's" "! grep -q 'mailto\|rfc822' '$L'"
+entry Hylki hylki 'x-scheme-handler/mailto;message/rfc822;' > "$A/co.hyprlab.Hylki.desktop"
+run
+check "with it, both are Hylki's" "grep -qx 'x-scheme-handler/mailto=co.hyprlab.Hylki.desktop;' '$L' && grep -qx 'message/rfc822=co.hyprlab.Hylki.desktop;' '$L'"
 check "and VibeOS's Messages, which has the older texts, stays shown" "[ ! -e '$D/applications/vibeos.Messaging.desktop' ]"
 rm "$A/org.gnome.Epiphany.desktop"
 run
@@ -236,7 +248,7 @@ check "another session named like it: nothing" "[ \"\$(dirs XDG_SESSION_DESKTOP=
 if [ "${1:-}" = --apt ]; then
 	echo "apt (Debian sid):"
 	# Debian has none of these: with one of them apt stops, and the checks below would see an empty plan
-	own='curlew|atoll-compass|vocalis'
+	own='curlew|atoll-compass|vocalis|hylki'
 	apps=$(grep -vxE "$own" "$t/apps" | tr '\n' ' ')
 	p=$(apt-get -s install --no-install-recommends $apps firefox-esr firefox-esr-mobile-config | sed -n 's/^Inst \([^ ]*\).*/\1/p' | tr '\n' ' ')
 	[ -n "$p" ] || [ -n "$(apt-cache policy firefox-esr-mobile-config | sed -n 's/ *Candidate: //p')" ] && ok "apt resolves the apps and Firefox ESR" || fail "apt cannot resolve them"

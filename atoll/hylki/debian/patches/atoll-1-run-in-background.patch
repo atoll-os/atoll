@@ -1,0 +1,20 @@
+Description: Atoll: keep running after the window is closed
+ For the trial on a phone: without it new mail is only announced while the
+ window is open. It is a default for a new installation; Settings, System has
+ the switch. Drop this patch to have upstream's default back.
+Author: The Atoll authors
+Forwarded: not-needed
+
+diff --git a/src/config/privacy.rs b/src/config/privacy.rs
+index e31a07c6..b8e5d4aa 100644
+--- a/src/config/privacy.rs
++++ b/src/config/privacy.rs
+@@ -1016,7 +1016,7 @@ impl Default for PrivacyFile {
+             gmail_keys: false,
+             key_changes: KeyChanges::default(),
+             keep_downloads_days: 0,
+-            run_in_background: false,
++            run_in_background: true,
+             autostart: false,
+             start_fullscreen: false,
+             reading_pane: ReadingPane::Right,

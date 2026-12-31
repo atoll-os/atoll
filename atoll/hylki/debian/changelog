@@ -1,0 +1,9 @@
+hylki (2.3.2-1+atoll1) unstable; urgency=medium
+
+  * Atoll's first build of Hylki, from the release tag v2.3.2, for a trial.
+  * A phone's width: the composer shows and has Send in sight, the reader is
+    no wider than the window (0001 to 0005, meant for upstream).
+  * Runs on in the background; no Calendar and Contacts pages (atoll-1, -2).
+  * Without upstream's apt sources, and so without its updater.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Wed, 30 Dec 2026 12:00:00 +0100
