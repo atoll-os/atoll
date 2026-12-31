@@ -1,0 +1,254 @@
+Description: group headers stack where narrow
+ The buttons beside a group title left its text a column of single words.
+ They go under it where they take more than half of the width.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui.rs b/src/ui.rs
+index f32e4f87..82aecb3f 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -40,6 +40,7 @@ pub(crate) mod flat_calendar;
+ pub(crate) mod folder_mark;
+ pub(crate) mod folder_picker;
+ pub(crate) mod grab_pill;
++mod group_header;
+ mod icon_picker;
+ pub(crate) mod initials;
+ pub(crate) mod keymap;
+diff --git a/src/ui/accounts.rs b/src/ui/accounts.rs
+index 7a0234e3..19da5e18 100644
+--- a/src/ui/accounts.rs
++++ b/src/ui/accounts.rs
+@@ -198,6 +198,38 @@ pub(crate) struct AccountsWindow {
+     alias_dialog: Option<AliasDialog>,
+ }
+ 
++/// The editor's header while its window is narrow, a phone's: Remove is an
++/// icon, and the title, which the form's first heading repeats, goes.
++fn fit_where_narrow(header: &adw::HeaderBar, remove: &gtk::Button) {
++    let remove = remove.clone();
++    let dress = move |header: &adw::HeaderBar, narrow: bool| {
++        let label = i18n("Remove");
++        header.set_show_title(!narrow);
++        if narrow {
++            remove.set_icon_name("user-trash-symbolic");
++        } else {
++            remove.set_label(&label);
++        }
++        remove.set_tooltip_text(narrow.then_some(label.as_str()));
++    };
++    let watched = std::cell::Cell::new(false);
++    header.connect_map(move |header| {
++        let Some(window) = header.root().and_downcast::<adw::Window>() else {
++            return;
++        };
++        dress(header, window.current_breakpoint().is_some());
++        if watched.replace(true) {
++            return;
++        }
++        let (dress, header) = (dress.clone(), header.downgrade());
++        window.connect_current_breakpoint_notify(move |window| {
++            if let Some(header) = header.upgrade() {
++                dress(&header, window.current_breakpoint().is_some());
++            }
++        });
++    });
++}
++
+ #[relm4::component(pub(crate))]
+ impl Component for AccountsWindow {
+     type Init = AccountsInit;
+@@ -268,6 +300,7 @@ impl Component for AccountsWindow {
+ 
+                     #[wrap(Some)]
+                     set_child = &adw::ToolbarView {
++                        #[name = "editor_header"]
+                         add_top_bar = &adw::HeaderBar {
+                             // The window's close button lives here while the
+                             // editor is up (the shared header hides), so it
+@@ -326,6 +359,12 @@ impl Component for AccountsWindow {
+         let editor_form = &form.page;
+         let widgets = view_output!();
+         prepare_editor_page(&widgets, &sender);
++        widgets.nav.connect_visible_page_notify(|nav| {
++            if let Some(page) = nav.visible_page() {
++                super::group_header::stack_where_narrow(&page);
++            }
++        });
++        fit_where_narrow(&widgets.editor_header, &widgets.remove_btn);
+         tracing::debug!(
+             "settings window: accounts view built in {:?}",
+             t_init.elapsed()
+diff --git a/src/ui/group_header.rs b/src/ui/group_header.rs
+new file mode 100644
+index 00000000..200a2bf5
+--- /dev/null
++++ b/src/ui/group_header.rs
+@@ -0,0 +1,142 @@
++//! The header of a settings group with buttons at its end: beside the title
++//! and the description while they leave those half the width, under them
++//! where they do not. On a phone a description beside two buttons was a
++//! column of one word a line.
++
++use adw::prelude::*;
++use gtk::glib;
++
++/// Between the text and the buttons, as libadwaita has it.
++const GAP: i32 = 6;
++
++/// Let the header of every group in `page` that has buttons stack.
++pub(crate) fn stack_where_narrow(page: &impl IsA<gtk::Widget>) {
++    let page = page.as_ref();
++    if let Some(group) = page.downcast_ref::<adw::PreferencesGroup>() {
++        let header = group.header_suffix().and_then(|s| s.parent());
++        if let Some(header) = header {
++            if header.layout_manager().is_some_and(|l| l.is::<gtk::BoxLayout>()) {
++                header.set_layout_manager(Some(HeaderLayout::default()));
++            }
++        }
++        return;
++    }
++    let mut child = page.first_child();
++    while let Some(c) = child {
++        stack_where_narrow(&c);
++        child = c.next_sibling();
++    }
++}
++
++/// Whether buttons `buttons` wide go under the text in a header of `width`.
++fn stacked(buttons: i32, width: i32) -> bool {
++    width >= 0 && buttons * 2 > width
++}
++
++glib::wrapper! {
++    struct HeaderLayout(ObjectSubclass<imp::HeaderLayout>) @extends gtk::LayoutManager;
++}
++
++impl Default for HeaderLayout {
++    fn default() -> Self {
++        glib::Object::new()
++    }
++}
++
++mod imp {
++    use super::{stacked, GAP};
++    use gtk::glib;
++    use gtk::prelude::*;
++    use gtk::subclass::prelude::*;
++    use gtk::Orientation::{Horizontal, Vertical};
++
++    #[derive(Default)]
++    pub(super) struct HeaderLayout;
++
++    /// The text, and the buttons while they are shown.
++    fn parts(header: &gtk::Widget) -> Option<(gtk::Widget, Option<gtk::Widget>)> {
++        let text = header.first_child()?;
++        let buttons = text.next_sibling().filter(|b| b.should_layout());
++        Some((text, buttons))
++    }
++
++    #[glib::object_subclass]
++    impl ObjectSubclass for HeaderLayout {
++        const NAME: &'static str = "HylkiGroupHeaderLayout";
++        type Type = super::HeaderLayout;
++        type ParentType = gtk::LayoutManager;
++    }
++
++    impl ObjectImpl for HeaderLayout {}
++
++    impl LayoutManagerImpl for HeaderLayout {
++        fn request_mode(&self, _: &gtk::Widget) -> gtk::SizeRequestMode {
++            gtk::SizeRequestMode::HeightForWidth
++        }
++
++        fn measure(
++            &self,
++            header: &gtk::Widget,
++            orientation: gtk::Orientation,
++            for_size: i32,
++        ) -> (i32, i32, i32, i32) {
++            let Some((text, buttons)) = parts(header) else {
++                return (0, 0, -1, -1);
++            };
++            let Some(buttons) = buttons else {
++                let (min, natural, _, _) = text.measure(orientation, for_size);
++                return (min, natural, -1, -1);
++            };
++            let (min_width, width, _, _) = buttons.measure(Horizontal, -1);
++            if orientation == Horizontal {
++                let (min, natural, _, _) = text.measure(Horizontal, -1);
++                return (min.max(min_width), natural + GAP + width, -1, -1);
++            }
++            let height = |w: &gtk::Widget, width: i32| w.measure(Vertical, width).1;
++            let all = if stacked(width, for_size) {
++                height(&text, for_size) + GAP + height(&buttons, for_size)
++            } else {
++                let rest = if for_size < 0 { -1 } else { for_size - width - GAP };
++                height(&text, rest).max(height(&buttons, width))
++            };
++            (all, all, -1, -1)
++        }
++
++        fn allocate(&self, header: &gtk::Widget, width: i32, height: i32, _baseline: i32) {
++            let Some((text, buttons)) = parts(header) else {
++                return;
++            };
++            let place = |w: &gtk::Widget, x: i32, y: i32, width: i32, height: i32| {
++                w.size_allocate(&gtk::Allocation::new(x, y, width, height), -1);
++            };
++            let Some(buttons) = buttons else {
++                place(&text, 0, 0, width, height);
++                return;
++            };
++            let wide = buttons.measure(Horizontal, -1).1;
++            if stacked(wide, width) {
++                let top = text.measure(Vertical, width).1;
++                place(&text, 0, 0, width, top);
++                place(&buttons, 0, top + GAP, width, height - top - GAP);
++                return;
++            }
++            let rest = width - wide - GAP;
++            let rtl = header.direction() == gtk::TextDirection::Rtl;
++            let (text_x, buttons_x) = if rtl { (wide + GAP, 0) } else { (0, rest + GAP) };
++            place(&text, text_x, 0, rest, height);
++            place(&buttons, buttons_x, 0, wide, height);
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::stacked;
++
++    #[test]
++    fn buttons_go_under_the_text_where_they_take_more_than_half() {
++        assert!(stacked(174, 336));
++        assert!(!stacked(174, 560));
++        assert!(!stacked(174, -1), "asked for no width in particular");
++    }
++}
+diff --git a/src/ui/preferences/lazy.rs b/src/ui/preferences/lazy.rs
+index 67c8627b..626259ae 100644
+--- a/src/ui/preferences/lazy.rs
++++ b/src/ui/preferences/lazy.rs
+@@ -198,6 +198,7 @@ pub(super) fn show_only(stack: &gtk::Stack, name: &str) {
+     let Some(shown) = stack.child_by_name(name) else {
+         return;
+     };
++    crate::ui::group_header::stack_where_narrow(&shown);
+     shown.set_visible(true);
+     stack.set_visible_child(&shown);
+     let mut child = stack.first_child();
+diff --git a/src/ui/preferences/navigation.rs b/src/ui/preferences/navigation.rs
+index 55d86622..12282acc 100644
+--- a/src/ui/preferences/navigation.rs
++++ b/src/ui/preferences/navigation.rs
+@@ -363,6 +363,7 @@ impl Preferences {
+         for group in &groups {
+             page.add(group);
+         }
++        crate::ui::group_header::stack_where_narrow(panel);
+     }
+ 
+     /// Show category `id`. `again` is a click on the category already

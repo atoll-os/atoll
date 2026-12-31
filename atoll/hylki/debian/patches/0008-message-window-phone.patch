@@ -1,0 +1,343 @@
+Description: a message in its own window fits a phone
+ A message file (.eml) opened in a window 566 pixels wide, cut on both sides.
+ The bar folds where it does not fit, whatever the language and the text size.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/message_window/component.rs b/src/ui/message_window/component.rs
+index 6b11929f..c7449904 100644
+--- a/src/ui/message_window/component.rs
++++ b/src/ui/message_window/component.rs
+@@ -2,7 +2,7 @@
+ //! `update`.
+ 
+ use super::content::title_text;
+-use super::toolbar::{build_toolbar, Toolbar};
++use super::toolbar::{build_toolbar, up_to, Toolbar};
+ use super::types::{MessageWindowInit, MessageWindowInput, MessageWindowOutput};
+ use super::MessageWindow;
+ use crate::ui::attachment_drawer::{AttachmentDrawer, DrawerInit, DrawerOutput};
+@@ -136,11 +136,8 @@ impl Component for MessageWindow {
+                 buttons: Vec::new(),
+                 overflow: gtk::Button::new(),
+                 spinner: gtk::Spinner::new(),
+-                breakpoint: adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+-                    adw::BreakpointConditionLengthType::MaxWidth,
+-                    0.0,
+-                    adw::LengthUnit::Px,
+-                )),
++                breakpoint: adw::Breakpoint::new(up_to(0)),
++                phone: adw::Breakpoint::new(up_to(0)),
+             },
+             single_key: init.single_key,
+             gmail_keys: init.gmail_keys,
+@@ -148,25 +145,25 @@ impl Component for MessageWindow {
+ 
+         let widgets = view_output!();
+         model.bar = build_toolbar(&widgets.header, &model.place, &sender);
+-        let move_to = model.button(crate::config::ToolbarItem::MoveTo);
+-        if let (Some(label), Some(b)) = (&model.import_label, move_to) {
+-            b.set_child(Some(&crate::ui::file_list::import_content(label)));
+-            b.set_tooltip_text(None);
+-        }
++        model.show_import_label(true);
+         model.content = widgets.content.clone();
+         {
++            root.add_breakpoint(model.bar.breakpoint.clone());
++            // After the toolbar's: of two that apply, the last is in force.
++            root.add_breakpoint(model.bar.phone.clone());
+             let s = sender.input_sender().clone();
+-            model.bar.breakpoint.connect_apply(move |_| {
+-                let _ = s.send(MessageWindowInput::SetCollapsed(true));
++            root.connect_current_breakpoint_notify(move |_| {
++                let _ = s.send(MessageWindowInput::Reshaped);
+             });
++            // Another message of its window may have left it otherwise.
+             let s = sender.input_sender().clone();
+-            model.bar.breakpoint.connect_unapply(move |_| {
+-                let _ = s.send(MessageWindowInput::SetCollapsed(false));
++            root.connect_map(move |_| {
++                let _ = s.send(MessageWindowInput::Reshaped);
+             });
+-            root.add_breakpoint(model.bar.breakpoint.clone());
+         }
+         model.place.set_title(&title_text(&model.msg));
+         model.settle(&sender);
++        model.follow_text_size(&sender);
+         // Behind another message of its window the page is unmapped, and
+         // its reader holds still until it is back.
+         for (aside, when) in [(false, "map"), (true, "unmap")] {
+@@ -337,9 +334,10 @@ impl Component for MessageWindow {
+                 self.view.emit(MessageViewInput::SetAttachedShown(on));
+             }
+             MessageWindowInput::FitFold => self.fit_fold(),
+-            MessageWindowInput::SetCollapsed(on) => {
+-                self.collapsed = on;
+-                self.sync_toolbar();
++            MessageWindowInput::Reshaped => self.sync_shape(),
++            MessageWindowInput::TextSize => {
++                self.fit_min_width();
++                self.fit_fold();
+             }
+             MessageWindowInput::Drawer(input) => self.drawer.emit(input),
+             MessageWindowInput::Lightbox { items, start } => {
+diff --git a/src/ui/message_window/on_inputs.rs b/src/ui/message_window/on_inputs.rs
+index 953ac17a..2a313a91 100644
+--- a/src/ui/message_window/on_inputs.rs
++++ b/src/ui/message_window/on_inputs.rs
+@@ -36,6 +36,8 @@ impl MessageWindow {
+         self.place.on_sidebar(move || {
+             let _ = s.send(MessageWindowInput::FitFold);
+         });
++        // The window may be another than before.
++        sender.input(MessageWindowInput::Reshaped);
+     }
+ 
+     pub(super) fn on_invite_action(
+diff --git a/src/ui/message_window/place.rs b/src/ui/message_window/place.rs
+index 9a4534f0..8ebd435c 100644
+--- a/src/ui/message_window/place.rs
++++ b/src/ui/message_window/place.rs
+@@ -64,6 +64,14 @@ impl Place {
+         }
+     }
+ 
++    /// The width the page needs in the desktop layout: a shared window keeps
++    /// its sidebar beside the page while there is that much for it.
++    pub(super) fn set_desktop_width(&self, width: i32) {
++        if let Self::Tab(tabs, id) = self {
++            tabs.set_desktop_width(*id, width);
++        }
++    }
++
+     /// The message is the one its window shows.
+     pub(crate) fn is_shown(&self) -> bool {
+         match self {
+diff --git a/src/ui/message_window/tabs.rs b/src/ui/message_window/tabs.rs
+index bf08e1f9..5cd6d794 100644
+--- a/src/ui/message_window/tabs.rs
++++ b/src/ui/message_window/tabs.rs
+@@ -36,6 +36,8 @@ struct Tab {
+     focus: RefCell<Option<Rc<dyn Fn()>>>,
+     sidebar: RefCell<Option<Rc<dyn Fn()>>>,
+     closed: Box<dyn Fn()>,
++    /// The width its page needs in the desktop layout.
++    desktop_width: Cell<i32>,
+ }
+ 
+ pub(crate) struct MessageTabs {
+@@ -258,6 +260,7 @@ impl MessageTabs {
+             focus: RefCell::default(),
+             sidebar: RefCell::default(),
+             closed,
++            desktop_width: Cell::new(0),
+         }));
+         self.list.append(&row);
+         self.sync_sidebar_once_sized();
+@@ -449,6 +452,13 @@ impl MessageTabs {
+         self.fit();
+     }
+ 
++    pub(super) fn set_desktop_width(&self, id: u32, width: i32) {
++        if let Some(tab) = self.tab(id) {
++            tab.desktop_width.set(width);
++            self.fit();
++        }
++    }
++
+     pub(super) fn set_subject(&self, id: u32, subject: &str) {
+         let Some(tab) = self.tab(id) else { return };
+         tab.subject.set_label(subject);
+@@ -528,14 +538,15 @@ impl MessageTabs {
+     /// not its content's: keep it, and the width the sidebar folds at, at
+     /// what the page on show needs.
+     fn fit(&self) {
+-        let page = self
+-            .selected()
+-            .and_then(|id| self.tab(id))
++        let tab = self.selected().and_then(|id| self.tab(id));
++        let page = tab
++            .as_ref()
+             .and_then(|t| t.page.child())
+             .map_or(0, |p| p.width_request());
+         self.window
+             .set_size_request(page.max(PAGE_MIN.0), PAGE_MIN.1);
+-        self.breakpoint.set_condition(Some(&collapse_below(page)));
++        let beside = page.max(tab.map_or(0, |t| t.desktop_width.get()));
++        self.breakpoint.set_condition(Some(&collapse_below(beside)));
+     }
+ }
+ 
+diff --git a/src/ui/message_window/toolbar.rs b/src/ui/message_window/toolbar.rs
+index 3c865093..7ebe9e47 100644
+--- a/src/ui/message_window/toolbar.rs
++++ b/src/ui/message_window/toolbar.rs
+@@ -5,10 +5,12 @@ use super::types::{MessageWindowInput, MessageWindowOutput};
+ use super::{MessageWindow, Place};
+ use crate::config::ToolbarItem;
+ use crate::i18n::i18n;
+-use crate::ui::context_menu::{show_context_menu, MenuEntry};
++use crate::ui::attachment_drawer::AttachmentDrawerInput;
++use crate::ui::context_menu::{show_context_menu, MenuEntry, PHONE_CLASS};
+ use crate::ui::keymap::{keys_tooltip, Command, Shortcut};
+ use crate::ui::message_actions::MessageAction;
+ use adw::prelude::*;
++use gtk::glib;
+ use relm4::prelude::*;
+ 
+ /// The header's buttons, one per toolbar item, packed in the saved order.
+@@ -18,6 +20,8 @@ pub(super) struct Toolbar {
+     pub(super) overflow: gtk::Button,
+     pub(super) spinner: gtk::Spinner,
+     pub(super) breakpoint: adw::Breakpoint,
++    /// The page is too narrow for the reader as a desktop window shows it.
++    pub(super) phone: adw::Breakpoint,
+ }
+ 
+ /// One flat icon button for each toolbar item, with the main window's icons
+@@ -107,11 +111,29 @@ pub(super) fn build_toolbar(
+         buttons,
+         overflow,
+         spinner,
+-        breakpoint: adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+-            adw::BreakpointConditionLengthType::MaxWidth,
+-            0.0,
+-            adw::LengthUnit::Px,
+-        )),
++        breakpoint: adw::Breakpoint::new(up_to(0)),
++        phone: adw::Breakpoint::new(up_to(0)),
++    }
++}
++
++/// A page of `width` pixels or less.
++pub(super) fn up_to(width: i32) -> adw::BreakpointCondition {
++    adw::BreakpointCondition::new_length(
++        adw::BreakpointConditionLengthType::MaxWidth,
++        f64::from(width),
++        adw::LengthUnit::Px,
++    )
++}
++
++/// The phone layout's width at the least: a sheet's, under which libadwaita
++/// presents a dialog as one.
++const PHONE_BELOW: i32 = 450;
++
++fn set_phone(window: &adw::Window, on: bool) {
++    if on {
++        window.add_css_class(PHONE_CLASS);
++    } else {
++        window.remove_css_class(PHONE_CLASS);
+     }
+ }
+ 
+@@ -119,19 +141,75 @@ impl MessageWindow {
+     /// With breakpoints the page's minimum width is its own size request,
+     /// not its content's, and narrower content is cut off at the right. The
+     /// toolbar folds to fit, but the reader and the drawer's header cannot,
+-    /// so the page is kept at least as wide as they need. Measured once
+-    /// the drawer has taken in its files.
++    /// so the page is kept at least as wide as they need. That is what they
++    /// need in the phone layout, which takes over where the desktop's no
++    /// longer fits. Measured once the drawer has taken in its files.
+     pub(super) fn fit_min_width(&self) {
+         let page = self.page.clone();
+         let content = self.content.clone();
++        let place = self.place.clone();
++        let breakpoint = self.bar.phone.clone();
+         let fit = move || {
+-            let need = content.measure(gtk::Orientation::Horizontal, -1).0;
+-            page.set_size_request(need.max(360), 294);
++            let window = place.window();
++            let need = |phone: bool| {
++                set_phone(window, phone);
++                content.measure(gtk::Orientation::Horizontal, -1).0
++            };
++            let was = window.has_css_class(PHONE_CLASS);
++            let (wide, narrow) = (need(false), need(true));
++            set_phone(window, was);
++            let wide = wide.max(PHONE_BELOW);
++            breakpoint.set_condition(Some(&up_to(wide - 1)));
++            place.set_desktop_width(wide);
++            page.set_size_request(narrow.max(360), 294);
+         };
+         fit();
+         gtk::glib::idle_add_local_once(fit);
+     }
+ 
++    /// Measure again when the text size changes while the window is open.
++    pub(super) fn follow_text_size(&self, sender: &ComponentSender<Self>) {
++        let s = sender.input_sender().clone();
++        self.page.settings().connect_closure(
++            "notify::gtk-xft-dpi",
++            true,
++            glib::closure_local!(
++                #[watch(rename_to = _page)]
++                self.page,
++                move |_: gtk::Settings, _: gtk::glib::ParamSpec| {
++                    let _ = s.send(MessageWindowInput::TextSize);
++                }
++            ),
++        );
++    }
++
++    /// The page's shape, from the breakpoint in force: the toolbar's right
++    /// group folds, and the window takes the phone layout's class, which the
++    /// reader's bars and the menus go by.
++    pub(super) fn sync_shape(&mut self) {
++        let current = self.page.current_breakpoint();
++        let phone = current.as_ref() == Some(&self.bar.phone);
++        set_phone(self.place.window(), phone);
++        self.show_import_label(!phone);
++        self.drawer.emit(AttachmentDrawerInput::SetPhone(phone));
++        self.collapsed = current.is_some();
++        self.sync_toolbar();
++    }
++
++    /// Move To… stands for the import in a mail file's window, and says so
++    /// where there is room for the words.
++    pub(super) fn show_import_label(&self, on: bool) {
++        let (Some(label), Some(b)) = (&self.import_label, self.button(ToolbarItem::MoveTo)) else {
++            return;
++        };
++        if on {
++            b.set_child(Some(&crate::ui::file_list::import_content(label)));
++        } else {
++            b.set_icon_name(crate::ui::file_list::IMPORT_ICON);
++        }
++        b.set_tooltip_text((!on).then_some(label.as_str()));
++    }
++
+     pub(super) fn button(&self, item: ToolbarItem) -> Option<&gtk::Button> {
+         self.bar
+             .buttons
+@@ -204,11 +282,7 @@ impl MessageWindow {
+         }
+         self.bar
+             .breakpoint
+-            .set_condition(Some(&adw::BreakpointCondition::new_length(
+-                adw::BreakpointConditionLengthType::MaxWidth,
+-                f64::from(need + 24),
+-                adw::LengthUnit::Px,
+-            )));
++            .set_condition(Some(&up_to(need + 24)));
+     }
+ 
+     /// Whether the right group is in the ⋯ menu: by choice, or for want of
+diff --git a/src/ui/message_window/types.rs b/src/ui/message_window/types.rs
+index ad7dffa5..415594aa 100644
+--- a/src/ui/message_window/types.rs
++++ b/src/ui/message_window/types.rs
+@@ -137,8 +137,11 @@ pub(crate) enum MessageWindowInput {
+     /// The sidebar beside the page came or went: the toolbar folds at
+     /// another width.
+     FitFold,
+-    /// The window crossed the width the whole toolbar needs.
+-    SetCollapsed(bool),
++    /// The page crossed the width the whole toolbar needs, or the one its
++    /// phone layout starts at.
++    Reshaped,
++    /// The text size changed.
++    TextSize,
+     /// Hand this to the attachment drawer (a deletion's progress, #289).
+     Drawer(AttachmentDrawerInput),
+     /// Show the lightbox over these previewable attachments.

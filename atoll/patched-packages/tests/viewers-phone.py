@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """viewers-phone.py: what viewers-phone.sh asks the app in front, through AT-SPI (the names a screen reader says).
 What waits looks again and again until it has its answer. It gives up after $LIMIT seconds (60) and ends with 3.
+With $WINDOW it looks only at windows with that in their title, wherever they are.
 
   look         wait until nothing on the screen has moved for half a second, then say what is there. First line: how
                far right the furthest button, label or entry reaches, in px, and what it is. Second line: the height of
@@ -22,6 +23,7 @@ import gi
 gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, GLib
 
+WINDOW = os.environ.get('WINDOW')
 WIDGETS = ('button', 'toggle button', 'menu button', 'entry', 'text', 'label', 'spin button')
 
 
@@ -36,6 +38,12 @@ def on_screen(node, depth=0):
             yield from on_screen(child, depth + 1)
 
 
+def windows(app):
+    """the windows of APP whose title has $WINDOW in it"""
+    all_of_them = (app.get_child_at_index(i) for i in range(app.get_child_count()))
+    return [w for w in all_of_them if w is not None and WINDOW in (w.get_name() or '')]
+
+
 def widgets(roles=WIDGETS):
     desktop = Atspi.get_desktop(0)
     # who looks twice must not see what it remembers from the first time
@@ -44,7 +52,7 @@ def widgets(roles=WIDGETS):
         app = desktop.get_child_at_index(i)
         if app is None or 'portal' in (app.get_name() or ''):
             continue
-        for node in on_screen(app):
+        for node in on_screen(app) if not WINDOW else (n for w in windows(app) for n in on_screen(w)):
             if node.get_role_name() not in roles:
                 continue
             box = node.get_extents(Atspi.CoordType.WINDOW)

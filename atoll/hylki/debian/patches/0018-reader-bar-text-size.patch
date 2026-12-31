@@ -1,0 +1,63 @@
+Description: the remote content bar follows the text size
+ With the text made larger while a message is open its two buttons stayed side
+ by side, and the reader was 443 pixels wide.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/message_view/component.rs b/src/ui/message_view/component.rs
+index 808db96f..88964184 100644
+--- a/src/ui/message_view/component.rs
++++ b/src/ui/message_view/component.rs
+@@ -8,6 +8,7 @@ use super::MessageView;
+ use crate::i18n::{i18n, i18n_f};
+ use crate::ui::keymap::{follow, held_is_default, Command, Shortcut};
+ use adw::prelude::*;
++use gtk::glib;
+ use relm4::prelude::*;
+ 
+ #[relm4::component(pub(crate))]
+@@ -810,9 +811,6 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
+     let lay_out = {
+         let (bar, buttons) = (bar.clone(), buttons.clone());
+         move |phone: bool| {
+-            if phone == bar.has_css_class("narrow") {
+-                return;
+-            }
+             let (along, spacing, halign, indent) = if phone {
+                 // The shield's 18 pixels and the gap after it.
+                 (gtk::Orientation::Vertical, 4, gtk::Align::Start, 26)
+@@ -836,6 +834,7 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
+             }
+         }
+     };
++    let relay_out = lay_out.clone();
+     // Once in the window, not when first drawn: until a message has remote
+     // content the bar is not shown, but the reader still counts its width,
+     // and one row of it drew the whole reader past a phone's edge.
+@@ -845,8 +844,25 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
+         };
+         lay_out(crate::ui::context_menu::sheet_wanted(bar));
+         let lay_out = lay_out.clone();
++        let bar = bar.downgrade();
+         root.connect_notify_local(Some("css-classes"), move |root, _| {
+-            lay_out(root.has_css_class(crate::ui::context_menu::PHONE_CLASS));
++            let phone = root.has_css_class(crate::ui::context_menu::PHONE_CLASS);
++            if bar.upgrade().is_some_and(|b| b.has_css_class("narrow") != phone) {
++                lay_out(phone);
++            }
+         });
+     });
++    // Which of the two the buttons' width asks for changes with the text
++    // size, also while the reader is open.
++    bar.settings().connect_closure(
++        "notify::gtk-xft-dpi",
++        true,
++        glib::closure_local!(
++            #[watch]
++            bar,
++            move |_: gtk::Settings, _: gtk::glib::ParamSpec| {
++                relay_out(crate::ui::context_menu::sheet_wanted(bar));
++            }
++        ),
++    );
+ }

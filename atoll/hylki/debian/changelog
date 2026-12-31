@@ -1,3 +1,18 @@
+hylki (2.4.0-1+atoll1) unstable; urgency=medium
+
+  * Hylki 2.4.0: invitations from an event, contacts of online accounts
+    without Evolution, a PDF attachment is previewed whole.
+  * More views fit a phone, also with large text: a message file in its own
+    window, the question where a shared file goes, the settings and the
+    account editor, the previews of attachments and of a print, the
+    first-run window on its side (0007 to 0014, meant for upstream).
+  * By touch: a tap opens an attachment (0015), and "Select" in the menu of
+    a held message starts selecting several (0016). A mouse works as before.
+  * The composer and the reader follow a change of the text size (0017, 0018).
+  * 0001 to 0006 are filed upstream.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Thu, 31 Dec 2026 18:00:00 +0100
+
 hylki (2.3.2-1+atoll1) unstable; urgency=medium
 
   * Atoll's first build of Hylki, from the release tag v2.3.2, for a trial.

@@ -1,0 +1,92 @@
+Description: the composer follows the text size
+ It measured its bar once: with the text made larger while it is open Send was
+ cut off on a phone on its side. A long address in From gives way.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/compose/host.rs b/src/ui/compose/host.rs
+index a9b4129e..4996a45f 100644
+--- a/src/ui/compose/host.rs
++++ b/src/ui/compose/host.rs
+@@ -12,6 +12,7 @@ use super::ComposeWidgets;
+ use crate::i18n::i18n;
+ use crate::ui::context_menu::{show_context_menu, MenuEntry};
+ use adw::prelude::*;
++use gtk::glib;
+ use relm4::prelude::*;
+ 
+ /// The narrowest the compose pane goes (its `adw::BreakpointBin` floor).
+@@ -513,6 +514,7 @@ pub(super) fn fold_on_first_map(
+     let tight = model.tight_fold.clone();
+     let header: gtk::Widget = widgets.header.clone().upcast();
+     let measured = std::rc::Rc::new(std::cell::Cell::new(false));
++    let s = sender.input_sender().clone();
+     root.connect_map(move |root| {
+         if measured.replace(true) {
+             return;
+@@ -533,19 +535,44 @@ pub(super) fn fold_on_first_map(
+             need as f64 + 24.0
+         };
+         // The last one added wins where both match.
+-        root.add_breakpoint(adw::Breakpoint::new(max_width(threshold)));
++        let fold = adw::Breakpoint::new(max_width(threshold));
++        root.add_breakpoint(fold.clone());
+         root.add_breakpoint(tight.clone());
++        // Larger text later needs a wider pane, by no more than the text
++        // grew: the icons stay as they are.
++        let settings = root.settings();
++        let measured_at = settings.gtk_xft_dpi().max(1);
++        let (s, tight) = (s.clone(), tight.clone());
++        settings.connect_closure(
++            "notify::gtk-xft-dpi",
++            true,
++            glib::closure_local!(
++                #[watch]
++                root,
++                move |settings: gtk::Settings, _: glib::ParamSpec| {
++                    let grown = f64::from(settings.gtk_xft_dpi()) / f64::from(measured_at);
++                    fold.set_condition(Some(&max_width(threshold * grown.max(1.0))));
++                    // The narrow header's own need is measured again.
++                    s.emit(ComposeInput::SetFold(fold_of(root, &tight)));
++                }
++            ),
++        );
+     });
+     let (s, tight) = (sender.input_sender().clone(), model.tight_fold.clone());
+     root.connect_current_breakpoint_notify(move |root| {
+-        s.emit(ComposeInput::SetFold(match root.current_breakpoint() {
+-            None => HeaderFold::Full,
+-            Some(b) if b == tight => HeaderFold::Tight,
+-            Some(_) => HeaderFold::Narrow,
+-        }));
++        s.emit(ComposeInput::SetFold(fold_of(root, &tight)));
+     });
+ }
+ 
++/// The fold of the breakpoint in force.
++fn fold_of(root: &adw::BreakpointBin, tight: &adw::Breakpoint) -> HeaderFold {
++    match root.current_breakpoint() {
++        None => HeaderFold::Full,
++        Some(b) if b == *tight => HeaderFold::Tight,
++        Some(_) => HeaderFold::Narrow,
++    }
++}
++
+ /// The breakpoint of [`HeaderFold::Tight`], which matches nothing until the
+ /// narrow header has been measured.
+ pub(super) fn tight_fold() -> adw::Breakpoint {
+diff --git a/src/ui/compose/send.rs b/src/ui/compose/send.rs
+index 34852899..cb7cf2b3 100644
+--- a/src/ui/compose/send.rs
++++ b/src/ui/compose/send.rs
+@@ -792,7 +792,9 @@ impl Compose {
+             if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+                 let label = gtk::Label::new(None);
+                 label.set_xalign(0.0);
+-                label.set_ellipsize(gtk::pango::EllipsizeMode::None);
++                // Whole where there is room; on a phone it gives way in the
++                // middle, between the name and the domain.
++                label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+                 item.set_child(Some(&label));
+             }
+         });

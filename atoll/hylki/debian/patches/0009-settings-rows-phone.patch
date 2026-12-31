@@ -1,0 +1,236 @@
+Description: the rows of the settings fit a phone
+ The value of a choice row did not wrap and held whole pages up to 478 pixels
+ wide (686 with large text): values and Close were past the edge.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/accounts/form.rs b/src/ui/accounts/form.rs
+index 6a44f2ab..7bc0529a 100644
+--- a/src/ui/accounts/form.rs
++++ b/src/ui/accounts/form.rs
+@@ -79,7 +79,11 @@ pub(crate) fn non_ellipsizing_factory() -> gtk::SignalListItemFactory {
+         if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+             let label = gtk::Label::new(None);
+             label.set_xalign(0.0);
+-            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
++            // Whole, or on two lines where a phone has no room for one.
++            label.set_wrap(true);
++            label.set_lines(2);
++            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
++            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+             label.set_margin_start(6);
+             label.set_margin_end(6);
+             item.set_child(Some(&label));
+@@ -93,6 +97,7 @@ pub(crate) fn non_ellipsizing_factory() -> gtk::SignalListItemFactory {
+                 .map(|o| o.string())
+                 .unwrap_or_default();
+             if let Some(label) = item.child().and_downcast::<gtk::Label>() {
++                label.set_width_chars(text.chars().count().min(9) as i32);
+                 label.set_label(&text);
+             }
+         }
+diff --git a/src/ui/accounts/form_page.rs b/src/ui/accounts/form_page.rs
+index e752841b..6ae74804 100644
+--- a/src/ui/accounts/form_page.rs
++++ b/src/ui/accounts/form_page.rs
+@@ -54,6 +54,8 @@ impl AccountsWindow {
+         header.set_show_end_title_buttons(true);
+         let save_btn = gtk::Button::with_label(verb);
+         save_btn.add_css_class("suggested-action");
++        // The verb can be as long as the title beside it.
++        save_btn.set_can_shrink(true);
+         {
+             let nav = nav.clone();
+             let save = save.clone();
+diff --git a/src/ui/accounts/pages/form.rs b/src/ui/accounts/pages/form.rs
+index eab52c63..a3c52cc3 100644
+--- a/src/ui/accounts/pages/form.rs
++++ b/src/ui/accounts/pages/form.rs
+@@ -481,6 +481,7 @@ impl EditorForm {
+                             #[name = "mode_glyph_btn"]
+                             gtk::ToggleButton {
+                                 set_label: &i18n("Initials or emoji"),
++                                set_can_shrink: true,
+                                 set_active: true,
+                             },
+                             #[name = "mode_picture_btn"]
+diff --git a/src/ui/accounts/pages/smart.rs b/src/ui/accounts/pages/smart.rs
+index f74b9375..c5cbac5a 100644
+--- a/src/ui/accounts/pages/smart.rs
++++ b/src/ui/accounts/pages/smart.rs
+@@ -26,6 +26,7 @@ impl SmartPage {
+                     #[wrap(Some)]
+                     set_header_suffix = &gtk::Button {
+                         set_label: &i18n("Add Smart Folder…"),
++                        set_can_shrink: true,
+                         set_valign: gtk::Align::Start,
+                         set_margin_start: 24,
+                         connect_clicked => AccountsInput::AddSmartFolder,
+diff --git a/src/ui/accounts/providers.rs b/src/ui/accounts/providers.rs
+index 329b0546..d0ffadca 100644
+--- a/src/ui/accounts/providers.rs
++++ b/src/ui/accounts/providers.rs
+@@ -201,7 +201,10 @@ pub(crate) fn provider_factory() -> gtk::SignalListItemFactory {
+             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+             let label = gtk::Label::new(None);
+             label.set_xalign(0.0);
+-            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
++            // Whole where there is room; the mark before it tells the rest,
++            // after a word or so of the name.
++            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
++            label.set_width_chars(9);
+             bx.append(&gtk::Image::new());
+             bx.append(&label);
+             item.set_child(Some(&bx));
+diff --git a/src/ui/contact_sources.rs b/src/ui/contact_sources.rs
+index 604e1c84..eaea1f43 100644
+--- a/src/ui/contact_sources.rs
++++ b/src/ui/contact_sources.rs
+@@ -281,6 +281,7 @@ impl SimpleComponent for ContactSources {
+                                         },
+                                         gtk::Button {
+                                             set_label: &i18n("Add Address Book…"),
++                                            set_can_shrink: true,
+                                             connect_clicked => ContactSourcesInput::Add,
+                                         },
+                                     },
+diff --git a/src/ui/folder_mark.rs b/src/ui/folder_mark.rs
+index 87ff84eb..3a8fd166 100644
+--- a/src/ui/folder_mark.rs
++++ b/src/ui/folder_mark.rs
+@@ -81,14 +81,21 @@ pub(crate) fn editor_rows(
+     let emoji_btn = gtk::MenuButton::new();
+     emoji_btn.set_valign(gtk::Align::Center);
+     emoji_btn.set_label(&i18n("Emoji…"));
+-    row.add_suffix(&emoji_btn);
++    // One under the other where a phone has no room for them side by side.
++    let buttons = adw::WrapBox::new();
++    buttons.set_child_spacing(6);
++    buttons.set_line_spacing(6);
++    buttons.set_align(1.0);
++    buttons.set_valign(gtk::Align::Center);
++    buttons.append(&emoji_btn);
+     let symbol_btn = gtk::MenuButton::new();
+     symbol_btn.set_valign(gtk::Align::Center);
+     symbol_btn.set_label(&i18n("Symbol…"));
+-    row.add_suffix(&symbol_btn);
++    buttons.append(&symbol_btn);
+     let remove = gtk::Button::with_label(&i18n("Remove"));
+     remove.set_valign(gtk::Align::Center);
+-    row.add_suffix(&remove);
++    buttons.append(&remove);
++    row.add_suffix(&buttons);
+     group.add(&row);
+ 
+     let show = {
+diff --git a/src/ui/preferences/chips.rs b/src/ui/preferences/chips.rs
+index 7534e611..6a122ff3 100644
+--- a/src/ui/preferences/chips.rs
++++ b/src/ui/preferences/chips.rs
+@@ -172,6 +172,8 @@ pub(super) fn zone_column(title: &str, hint: &str) -> gtk::Box {
+     hint.add_css_class("caption");
+     hint.set_halign(gtk::Align::Start);
+     hint.set_valign(gtk::Align::Baseline);
++    hint.set_wrap(true);
++    hint.set_xalign(0.0);
+     heading.append(&hint);
+     column.append(&heading);
+     column
+diff --git a/src/ui/preferences/keys_editor.rs b/src/ui/preferences/keys_editor.rs
+index 7c87efde..213a7c20 100644
+--- a/src/ui/preferences/keys_editor.rs
++++ b/src/ui/preferences/keys_editor.rs
+@@ -114,6 +114,7 @@ pub(super) fn open(parent: &impl IsA<gtk::Widget>, scheme: Scheme, changed: impl
+     let rows: Rc<RefCell<Vec<Row>>> = Rc::default();
+     let restore = gtk::Button::builder()
+         .label(i18n("Restore Defaults"))
++        .can_shrink(true)
+         .halign(gtk::Align::Center)
+         .build();
+     restore.add_css_class("pill");
+diff --git a/src/ui/preferences/pages/appearance.rs b/src/ui/preferences/pages/appearance.rs
+index ff04f82b..40f10d02 100644
+--- a/src/ui/preferences/pages/appearance.rs
++++ b/src/ui/preferences/pages/appearance.rs
+@@ -100,6 +100,7 @@ impl AppearancePage {
+ 
+                         gtk::Button {
+                             set_label: &i18n("Restore Defaults"),
++                            set_can_shrink: true,
+                             set_halign: gtk::Align::End,
+                             set_valign: gtk::Align::Center,
+                             connect_clicked => PrefInput::ToolbarRestore,
+diff --git a/src/ui/preferences/pages/list.rs b/src/ui/preferences/pages/list.rs
+index 327ac05e..bbe4578c 100644
+--- a/src/ui/preferences/pages/list.rs
++++ b/src/ui/preferences/pages/list.rs
+@@ -254,6 +254,7 @@ impl ListPage {
+ 
+                         gtk::Button {
+                             set_label: &i18n("Restore Defaults"),
++                            set_can_shrink: true,
+                             set_halign: gtk::Align::End,
+                             set_valign: gtk::Align::Center,
+                             connect_clicked => PrefInput::HoverRestore,
+@@ -298,6 +299,7 @@ impl ListPage {
+ 
+                         gtk::Button {
+                             set_label: &i18n("Restore Defaults"),
++                            set_can_shrink: true,
+                             set_halign: gtk::Align::End,
+                             set_valign: gtk::Align::Center,
+                             connect_clicked => PrefInput::ColumnRestore,
+diff --git a/src/ui/preferences/rows.rs b/src/ui/preferences/rows.rs
+index 944af970..12d62e71 100644
+--- a/src/ui/preferences/rows.rs
++++ b/src/ui/preferences/rows.rs
+@@ -39,7 +39,7 @@ pub(super) fn middle_ellipsize(row: &adw::ComboRow) {
+                 label.set_xalign(if selected { 1.0 } else { 0.0 });
+                 if selected {
+                     label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+-                    label.set_width_chars(24);
++                    label.set_width_chars(12);
+                 }
+                 item.set_child(Some(&label));
+             }
+@@ -175,6 +175,7 @@ pub(super) fn compose_font_setup(
+             }
+         });
+     }
++    no_truncate(row);
+     row.set_list_factory(Some(&list));
+     fill(row, &state);
+ 
+@@ -223,14 +224,18 @@ impl Preferences {
+ /// the selected-value display with an ellipsizing label — and rebuilds
+ /// it on every selection change, so fixing the widget after the fact
+ /// doesn't stick ("Follow system" → "Follow s…"). Give every combo a
+-/// plain factory whose labels never ellipsize; the short row titles
+-/// yield the space instead.
++/// plain factory whose labels ask for their whole width; the short row
++/// titles yield the space instead. Where both do not fit, on a phone, the
++/// value takes two lines, all the row has the height for.
+ pub(super) fn no_truncate(row: &adw::ComboRow) {
+     let factory = gtk::SignalListItemFactory::new();
+     factory.connect_setup(|_, item| {
+         if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+             let label = gtk::Label::new(None);
+             label.set_xalign(0.0);
++            label.set_wrap(true);
++            label.set_lines(2);
++            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+             item.set_child(Some(&label));
+         }
+     });
+@@ -242,7 +247,10 @@ pub(super) fn no_truncate(row: &adw::ComboRow) {
+             item.child().and_downcast::<gtk::Label>(),
+             item.item().and_downcast::<gtk::StringObject>(),
+         ) {
+-            label.set_label(&s.string());
++            let text = s.string();
++            // Two lines of three letters say nothing.
++            label.set_width_chars(text.chars().count().min(9) as i32);
++            label.set_label(&text);
+         }
+     });
+     row.set_factory(Some(&factory));

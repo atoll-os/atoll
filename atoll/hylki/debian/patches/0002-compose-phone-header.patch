@@ -4,10 +4,10 @@ Description: keep Send on a phone's screen
  measures, the save actions go into the menu, Cancel is an icon and the window
  controls are left out.
 Author: The Atoll authors
-Upstream (hylki, file by hand): fix(compose): keep Send on a phone's screen (#624, #728)
+Forwarded: https://github.com/hyprlab/hylki/pull/926
 
 diff --git a/src/ui/compose.rs b/src/ui/compose.rs
-index ec8421ca..48bcfa35 100644
+index 48e0f8cf..11473391 100644
 --- a/src/ui/compose.rs
 +++ b/src/ui/compose.rs
 @@ -43,7 +43,7 @@ mod types;
@@ -16,10 +16,10 @@ index ec8421ca..48bcfa35 100644
  use format::{markdown_body, session_zoom, theme_switch, zoom_chip, SHOWCASE_PLAIN_LOG};
 -use host::{fold_on_first_map, set_toggle_icon, size_for_host, COMPOSE_MIN_WIDTH};
 +use host::{fold_on_first_map, set_toggle_icon, size_for_host, tight_fold, COMPOSE_MIN_WIDTH};
- pub(crate) use keys::composer_key;
+ pub(crate) use keys::{composer_key, BodyEdit};
+ pub(crate) use merge_fields::FieldTarget;
  pub(crate) use messages::{ComposeInput, ComposeOutput};
- pub(crate) use model::Compose;
-@@ -93,15 +93,27 @@ impl Component for Compose {
+@@ -94,15 +94,27 @@ impl Component for Compose {
  
                          pack_start = &gtk::Button {
                              set_label: &i18n("Cancel"),
@@ -49,7 +49,7 @@ index ec8421ca..48bcfa35 100644
                              gtk::Button {
                                  set_label: &if model.template { i18n("Save Template") } else { i18n("Save Draft") },
                                  set_tooltip_text: Some(
-@@ -592,6 +604,8 @@ impl Component for Compose {
+@@ -593,6 +605,8 @@ impl Component for Compose {
              fields_shown: crate::config::load_privacy().reply_fields,
              custom_from: false,
              narrow: false,
@@ -58,7 +58,7 @@ index ec8421ca..48bcfa35 100644
              // Files handed in from outside are something to lose: closing
              // asks first, as it would once the user had attached them.
              fields_dirty: handed_files,
-@@ -688,11 +702,10 @@ impl Component for Compose {
+@@ -689,11 +703,10 @@ impl Component for Compose {
              &widgets.toolbar_root,
              &widgets.header,
              &widgets.editor_holder,
@@ -72,7 +72,7 @@ index ec8421ca..48bcfa35 100644
  
          model.show_initial_rows(&widgets, &prefill);
  
-@@ -786,7 +799,7 @@ impl Component for Compose {
+@@ -787,7 +800,7 @@ impl Component for Compose {
                          .set_visible(!(self.compact && !self.windowed) || on);
                  }
  
@@ -316,7 +316,7 @@ index 6ad0da77..a9b4129e 100644
 +    )
  }
 diff --git a/src/ui/compose/messages.rs b/src/ui/compose/messages.rs
-index e2f2a905..2d9eac49 100644
+index 5885dc94..21064b85 100644
 --- a/src/ui/compose/messages.rs
 +++ b/src/ui/compose/messages.rs
 @@ -1,5 +1,6 @@

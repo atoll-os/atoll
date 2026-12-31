@@ -4,5 +4,17 @@
 0004-sidebar-phone-width.patch
 0005-reader-large-text.patch
 0006-welcome-phone-width.patch
+0007-dialogs-phone-width.patch
+0008-message-window-phone.patch
+0009-settings-rows-phone.patch
+0010-group-headers-stack.patch
+0011-lightbox-phone-width.patch
+0012-print-preview-phone.patch
+0013-welcome-low.patch
+0014-sheets-large-text.patch
+0015-attachments-touch.patch
+0016-select-by-touch.patch
+0017-compose-text-size.patch
+0018-reader-bar-text-size.patch
 atoll-1-run-in-background.patch
 atoll-2-no-calendar-contacts.patch

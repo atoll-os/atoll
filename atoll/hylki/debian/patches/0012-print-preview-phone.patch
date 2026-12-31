@@ -1,0 +1,149 @@
+Description: the print preview fits a phone
+ Its bar was 414 pixels wide and a page was drawn at its printed size. A page
+ takes the width now; a tap shows it at the printed size.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/print_preview.rs b/src/ui/print_preview.rs
+index 01c901d8..5de27035 100644
+--- a/src/ui/print_preview.rs
++++ b/src/ui/print_preview.rs
+@@ -427,6 +427,8 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+         .title(i18n("Print Preview"))
+         .default_width(900)
+         .default_height(900)
++        .width_request(360)
++        .height_request(294)
+         .build();
+ 
+     // The PDF on screen, which Save as PDF copies; deleted with the window.
+@@ -461,8 +463,8 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+         .spacing(18)
+         .margin_top(24)
+         .margin_bottom(24)
+-        .margin_start(16)
+-        .margin_end(16)
++        .margin_start(DESK_MARGIN)
++        .margin_end(DESK_MARGIN)
+         .build();
+     let scroller = gtk::ScrolledWindow::builder().child(&pages).build();
+     scroller.add_css_class("print-desk");
+@@ -510,6 +512,29 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+     toolbar.set_content(Some(&toasts));
+     win.set_content(Some(&toolbar));
+ 
++    // The two labels and the title are wider than a phone.
++    let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
++        adw::BreakpointConditionLengthType::MaxWidth,
++        500.0,
++        adw::LengthUnit::Sp,
++    ));
++    for (button, icon, label) in [
++        (&print_btn, "printer-symbolic", i18n("Print…")),
++        (&save_btn, "document-save-symbolic", i18n("Save as PDF…")),
++    ] {
++        let (b, tip) = (button.clone(), label.clone());
++        narrow.connect_apply(move |_| {
++            b.set_icon_name(icon);
++            b.set_tooltip_text(Some(&tip));
++        });
++        let b = button.clone();
++        narrow.connect_unapply(move |_| {
++            b.set_label(&label);
++            b.set_tooltip_text(None);
++        });
++    }
++    win.add_breakpoint(narrow);
++
+     // Escape closes it, as it does the shortcuts window.
+     let keys = gtk::EventControllerKey::new();
+     let closer = win.clone();
+@@ -528,6 +553,7 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+         .with(|l| l.borrow().as_ref().map(|(_, page)| page.clone()))
+         .unwrap_or_default();
+     let scale = f64::from(win.scale_factor().max(1));
++    let sheets = Sheets::new(&scroller);
+     render_pdf(html, &paper, job_name, move |result| {
+         if closed.get() {
+             if let Ok(path) = result {
+@@ -550,10 +576,10 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+                     // height and draws the page smaller.
+                     let picture = gtk::Picture::for_paintable(&texture);
+                     picture.set_can_shrink(true);
+-                    picture.set_size_request(width.round() as i32, height.round() as i32);
+                     picture.set_halign(gtk::Align::Center);
+                     picture.add_css_class("print-page");
+                     pages.append(&picture);
++                    sheets.add(picture, width, height);
+                 }
+                 save_btn.set_sensitive(true);
+                 stack.set_visible_child_name("pages");
+@@ -568,6 +594,68 @@ pub(super) fn open(parent: &gtk::Window, html: &str, job_name: &str) {
+     });
+ }
+ 
++/// The margin beside the pages.
++const DESK_MARGIN: i32 = 16;
++
++/// The pages on the desk, at their printed size or, in a window narrower
++/// than the paper, at the window's width. There a click brings the printed
++/// size, to read by, and another the whole page back.
++#[derive(Clone)]
++struct Sheets {
++    pages: Rc<RefCell<Vec<(gtk::Picture, f64, f64)>>>,
++    /// The width there is, and whether a click asked for the printed size.
++    room: Rc<Cell<f64>>,
++    whole: Rc<Cell<bool>>,
++}
++
++impl Sheets {
++    fn new(scroller: &gtk::ScrolledWindow) -> Self {
++        let sheets = Self {
++            pages: Rc::default(),
++            room: Rc::new(Cell::new(f64::MAX)),
++            whole: Rc::new(Cell::new(true)),
++        };
++        let s = sheets.clone();
++        scroller.hadjustment().connect_page_size_notify(move |a| {
++            let room = a.page_size() - f64::from(2 * DESK_MARGIN);
++            if room > 0.0 && room != s.room.replace(room) {
++                // The window is being laid out: the new sizes come after.
++                let s = s.clone();
++                glib::idle_add_local_once(move || s.fit());
++            }
++        });
++        sheets
++    }
++
++    fn add(&self, picture: gtk::Picture, width: f64, height: f64) {
++        let click = gtk::GestureClick::new();
++        let s = self.clone();
++        click.connect_released(move |_, n, _, _| {
++            if n == 1 && width > s.room.get() {
++                s.whole.set(!s.whole.get());
++                s.fit();
++            }
++        });
++        picture.add_controller(click);
++        self.pages.borrow_mut().push((picture, width, height));
++        self.fit();
++    }
++
++    fn fit(&self) {
++        for (picture, width, height) in self.pages.borrow().iter() {
++            let scale = if self.whole.get() {
++                (self.room.get() / width).min(1.0)
++            } else {
++                1.0
++            };
++            picture.set_size_request(
++                (width * scale).round() as i32,
++                (height * scale).round() as i32,
++            );
++        }
++    }
++}
++
+ /// Every page of the PDF at `path` as a texture, with the page's width and
+ /// height on screen in logical pixels. Drawn at `scale` device pixels per logical one,
+ /// so text is sharp on a high-density display.

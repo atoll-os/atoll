@@ -12,8 +12,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 debs=$(cd "${1:?usage: test.sh DEBDIR}" && pwd)
 arch=$(dpkg --print-architecture)
 case $arch in
-amd64) sha=af761bf6944d89f020fd7364190f8ff725ee34cc1978fc7dac2eec771d2ee14f ;;
-arm64) sha=3237e2e160b15960eb3d0a32a122a0e4c07a96c67235532aa4986d6af5af2958 ;;
+amd64) sha=a3891017cd23c949cec81c8ad50f53c2e9c432d1c6eff10d6ca0cf1f66fedd7a ;;
+arm64) sha=84cb853610151c5d43c745a5958dc453484806563926d0e24e7b2e045e7f859d ;;
 *) echo "test.sh: no upstream package for $arch" >&2; exit 1 ;;
 esac
 up=$(sed -n 's/^UPSTREAM=//p' "$here/build.sh")

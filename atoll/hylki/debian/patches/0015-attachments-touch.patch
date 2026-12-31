@@ -1,0 +1,245 @@
+Description: attachments open with a tap
+ It took a double click. For a finger only: the mouse keeps its two clicks. On
+ a phone a tile is larger, with a Download button of 36 pixels always there.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/styles.css b/src/styles.css
+index d3012906..bd96eb23 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -2407,6 +2407,13 @@ pdfpages {
+ .drawer-action image {
+   -gtk-icon-size: 12px;
+ }
++.touch-actions .drawer-action {
++  opacity: 1;
++  padding: 10px;
++}
++.touch-actions .drawer-action image {
++  -gtk-icon-size: 16px;
++}
+ 
+ /* The attachment drawer's list view: one full-width row per file. */
+ .drawer-list-row {
+diff --git a/src/ui.rs b/src/ui.rs
+index 82aecb3f..cf315e17 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -77,6 +77,7 @@ mod theme_picker;
+ pub(crate) mod thumbnails;
+ pub(crate) mod toast_countdown;
+ mod tool_flow;
++mod touch;
+ mod translation_page;
+ mod web_signin;
+ pub(crate) mod welcome;
+diff --git a/src/ui/attachment_drawer.rs b/src/ui/attachment_drawer.rs
+index 7ce6ae6f..1e42c70f 100644
+--- a/src/ui/attachment_drawer.rs
++++ b/src/ui/attachment_drawer.rs
+@@ -556,7 +556,12 @@ impl SimpleComponent for AttachmentDrawer {
+             }
+             AttachmentDrawerInput::SetItems(items) => self.set_items(items, &sender),
+             AttachmentDrawerInput::SetNarrow(narrow) => self.narrow = narrow,
+-            AttachmentDrawerInput::SetPhone(phone) => self.phone = phone,
++            AttachmentDrawerInput::SetPhone(phone) => {
++                if self.phone != phone {
++                    self.phone = phone;
++                    self.rebuild_unless_fading(&sender);
++                }
++            }
+             AttachmentDrawerInput::SettleEmpty(gen) => {
+                 if gen == self.empty_gen {
+                     self.apply_items(Vec::new(), &sender);
+diff --git a/src/ui/attachment_drawer/actions.rs b/src/ui/attachment_drawer/actions.rs
+index 67dc2c35..a1d5d785 100644
+--- a/src/ui/attachment_drawer/actions.rs
++++ b/src/ui/attachment_drawer/actions.rs
+@@ -11,6 +11,9 @@ use crate::ui::context_menu::{show_context_menu, MenuEntry};
+ use adw::prelude::*;
+ use relm4::prelude::*;
+ 
++/// The smallest thumbnail on a phone: three to a row.
++const PHONE_THUMB: i32 = 92;
++
+ impl AttachmentDrawer {
+     /// The top-level window this drawer lives in (for modal children / dialogs).
+     pub(super) fn window(&self) -> Option<gtk::Window> {
+@@ -56,7 +59,13 @@ impl AttachmentDrawer {
+             let cell = if self.list_view {
+                 build_list_row(i, att, deleting, sender)
+             } else {
+-                build_cell(i, att, self.thumb, deleting, sender)
++                // On a phone with room for a finger beside its button.
++                let thumb = if self.phone {
++                    self.thumb.max(PHONE_THUMB)
++                } else {
++                    self.thumb
++                };
++                build_cell(i, att, thumb, deleting, self.phone, sender)
+             };
+             self.flow.insert(&cell, -1);
+         }
+diff --git a/src/ui/attachment_drawer/cells.rs b/src/ui/attachment_drawer/cells.rs
+index a5dfb8bc..e3ff3158 100644
+--- a/src/ui/attachment_drawer/cells.rs
++++ b/src/ui/attachment_drawer/cells.rs
+@@ -8,6 +8,7 @@ use crate::ui::thumbnails::{
+     icon_color_class, icon_for, is_pdf_name, spawn_thumbnail_render, texture_from,
+     thumbnail_texture, Thumbnail,
+ };
++use crate::ui::touch::{by_finger, on_tap};
+ use adw::prelude::*;
+ use gtk::glib;
+ use relm4::prelude::*;
+@@ -74,6 +75,7 @@ pub(super) fn build_cell(
+     att: &Attachment,
+     thumb: i32,
+     deleting: bool,
++    phone: bool,
+     sender: &ComponentSender<AttachmentDrawer>,
+ ) -> gtk::FlowBoxChild {
+     let cell = gtk::Box::new(gtk::Orientation::Vertical, 4);
+@@ -138,10 +140,16 @@ pub(super) fn build_cell(
+             .emit(AttachmentDrawerInput::Download(index))
+     });
+     actions.append(&download);
+-    let open = action_btn("document-open-symbolic", &i18n("Open"));
+-    let s = sender.clone();
+-    open.connect_clicked(move |_| s.input_sender().emit(AttachmentDrawerInput::Open(index)));
+-    actions.append(&open);
++    // On a phone a tap on the thumbnail opens it, and what is left of these
++    // is there without a pointer over it, in a finger's size.
++    if phone {
++        actions.add_css_class("touch-actions");
++    } else {
++        let open = action_btn("document-open-symbolic", &i18n("Open"));
++        let s = sender.clone();
++        open.connect_clicked(move |_| s.input_sender().emit(AttachmentDrawerInput::Open(index)));
++        actions.append(&open);
++    }
+     // An attached public key (#133): one click puts it in the keyring.
+     if is_key_attachment(att) {
+         let import = action_btn("channel-secure-symbolic", &i18n("Import OpenPGP key"));
+@@ -205,8 +213,9 @@ pub(super) fn build_cell(
+     child
+ }
+ 
+-/// Double-click (primary): the drawer's activation gesture — previewable
+-/// types open the lightbox, everything else its default application.
++/// Double-click (primary), or a tap: the drawer's activation gesture —
++/// previewable types open the lightbox, everything else its default
++/// application.
+ fn add_double_click_open(
+     child: &gtk::FlowBoxChild,
+     index: usize,
+@@ -215,13 +224,18 @@ fn add_double_click_open(
+     let dbl = gtk::GestureClick::new();
+     dbl.set_button(gtk::gdk::BUTTON_PRIMARY);
+     let s = sender.clone();
+-    dbl.connect_pressed(move |_, n, _, _| {
+-        if n == 2 {
++    dbl.connect_pressed(move |g, n, _, _| {
++        if n == 2 && !by_finger(g) {
+             s.input_sender()
+                 .emit(AttachmentDrawerInput::Activate(index));
+         }
+     });
+     child.add_controller(dbl);
++    let s = sender.clone();
++    on_tap(child, move || {
++        s.input_sender()
++            .emit(AttachmentDrawerInput::Activate(index));
++    });
+ }
+ 
+ /// One row of the drawer's list view: type icon, filename, size, and the same
+diff --git a/src/ui/attachments_gallery/cell.rs b/src/ui/attachments_gallery/cell.rs
+index ca5a6860..de9abbe4 100644
+--- a/src/ui/attachments_gallery/cell.rs
++++ b/src/ui/attachments_gallery/cell.rs
+@@ -21,6 +21,7 @@ pub(super) fn build_cell(
+     item: &GalleryItem,
+     width: i32,
+     deleting: bool,
++    phone: bool,
+     sender: &ComponentSender<AttachmentsGallery>,
+ ) -> gtk::Widget {
+     let cell = gtk::Box::new(gtk::Orientation::Vertical, 6);
+@@ -59,7 +60,9 @@ pub(super) fn build_cell(
+     if deleting {
+         cell.add_css_class("attachment-deleting");
+         thumb_overlay.add_overlay(&deleting_veil(true));
+-    } else {
++    } else if !phone {
++        // They show under a pointer. A finger would press them unseen, and
++        // has them in the item's menu.
+         thumb_overlay.add_overlay(&actions);
+     }
+ 
+diff --git a/src/ui/attachments_gallery/items.rs b/src/ui/attachments_gallery/items.rs
+index 45d0d457..cdf2bcfd 100644
+--- a/src/ui/attachments_gallery/items.rs
++++ b/src/ui/attachments_gallery/items.rs
+@@ -230,6 +230,7 @@ impl AttachmentsGallery {
+                     item,
+                     self.cell_width(),
+                     deleting,
++                    self.phone,
+                     sender,
+                 ));
+             }
+diff --git a/src/ui/compose/attachments.rs b/src/ui/compose/attachments.rs
+index 268a3baf..3963afb7 100644
+--- a/src/ui/compose/attachments.rs
++++ b/src/ui/compose/attachments.rs
+@@ -538,13 +538,17 @@ fn add_open_and_menu(
+     double.set_button(gtk::gdk::BUTTON_PRIMARY);
+     {
+         let open = open.clone();
+-        double.connect_pressed(move |_, n, _, _| {
+-            if n == 2 {
++        double.connect_pressed(move |g, n, _, _| {
++            if n == 2 && !crate::ui::touch::by_finger(g) {
+                 open();
+             }
+         });
+     }
+     chip.add_controller(double);
++    {
++        let open = open.clone();
++        crate::ui::touch::on_tap(chip, move || open());
++    }
+     let right = gtk::GestureClick::new();
+     right.set_button(gtk::gdk::BUTTON_SECONDARY);
+     {
+diff --git a/src/ui/touch.rs b/src/ui/touch.rs
+new file mode 100644
+index 00000000..0cc918e6
+--- /dev/null
++++ b/src/ui/touch.rs
+@@ -0,0 +1,23 @@
++//! Taps: what a finger does where a mouse has a double click.
++
++use gtk::prelude::*;
++
++/// Whether the press `gesture` is about came from a finger.
++pub(crate) fn by_finger(gesture: &gtk::GestureClick) -> bool {
++    gesture
++        .current_event_device()
++        .is_some_and(|d| d.source() == gtk::gdk::InputSource::Touchscreen)
++}
++
++/// A single tap on `widget` runs `open`, which a mouse reaches with a double
++/// click. A tap on a button inside, a scroll and a hold are none.
++pub(crate) fn on_tap(widget: &impl IsA<gtk::Widget>, open: impl Fn() + 'static) {
++    let tap = gtk::GestureClick::new();
++    tap.set_touch_only(true);
++    tap.connect_released(move |_, n, _, _| {
++        if n == 1 {
++            open();
++        }
++    });
++    widget.add_controller(tap);
++}

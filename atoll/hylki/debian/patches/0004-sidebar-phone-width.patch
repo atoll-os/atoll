@@ -2,7 +2,7 @@ Description: fit the drawer to a phone at large text
  The closed sidebar's width follows the text size and counts for the window: at
  1.5 everything was drawn past the edge. It stops at 320 pixels now.
 Author: The Atoll authors
-Upstream (hylki, file by hand): fix(sidebar): fit the drawer to a phone at large text (#728)
+Forwarded: https://github.com/hyprlab/hylki/pull/928
 
 diff --git a/src/app/account_rail.rs b/src/app/account_rail.rs
 index c933b052..abdd74a7 100644

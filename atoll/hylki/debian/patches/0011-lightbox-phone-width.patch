@@ -1,0 +1,21 @@
+Description: the preview of an attachment fits a phone
+ The hidden "No preview available" on one line made it 372 pixels wide in
+ German, 500 with large text: Close, Next and Download were cut.
+Author: The Atoll authors
+Forwarded: no, to be filed
+
+diff --git a/src/ui/lightbox.rs b/src/ui/lightbox.rs
+index 6a4e0c5c..000766ae 100644
+--- a/src/ui/lightbox.rs
++++ b/src/ui/lightbox.rs
+@@ -207,6 +207,10 @@ impl Component for Lightbox {
+                         },
+                         gtk::Label {
+                             set_label: &i18n("No preview available"),
++                            // The stack is as wide as its widest page, and
++                            // this one shows on none but its own.
++                            set_wrap: true,
++                            set_justify: gtk::Justification::Center,
+                             add_css_class: "title-3",
+                         },
+                     },
