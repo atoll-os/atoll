@@ -1,0 +1,39 @@
+Description: fit the drawer to a phone at large text
+ The closed sidebar's width follows the text size and counts for the window: at
+ 1.5 everything was drawn past the edge. It stops at 320 pixels now.
+Author: The Atoll authors
+Upstream (hylki, file by hand): fix(sidebar): fit the drawer to a phone at large text (#728)
+
+diff --git a/src/app/account_rail.rs b/src/app/account_rail.rs
+index c933b052..abdd74a7 100644
+--- a/src/app/account_rail.rs
++++ b/src/app/account_rail.rs
+@@ -99,10 +99,13 @@ impl AppModel {
+ 
+     /// The floating sidebar's width: the docked one's, so pinning it open
+     /// moves nothing, but the usual one in the phone layout, where a wider
+-    /// drawer would cover the page it opens over.
++    /// drawer would cover the page it opens over. It grows with the text no
++    /// further than a phone is wide: the window counts it, open or not, and
++    /// everything was drawn past the edge.
+     pub(super) fn peek_sidebar_width(&self) -> f64 {
+         if self.phone.on {
+             self.usual_sidebar_width()
++                .min(super::phone::PHONE_DRAWER_WIDTH)
+         } else {
+             self.sidebar_width()
+         }
+diff --git a/src/app/phone.rs b/src/app/phone.rs
+index 8d59c66a..c815e3ce 100644
+--- a/src/app/phone.rs
++++ b/src/app/phone.rs
+@@ -35,6 +35,9 @@ pub(super) const PHONE_HEIGHT: i32 = 294;
+ /// The reader's floor in the phone layout. Under the window's, so a border
+ /// or the split's handle never pushes it past the edge.
+ const PHONE_PANE_WIDTH: i32 = 320;
++/// The widest the sidebar's drawer opens: some of the page beneath it stays
++/// in sight, to tap and close it.
++pub(super) const PHONE_DRAWER_WIDTH: f64 = 320.0;
+ 
+ pub(crate) struct Phone {
+     /// The window is in the phone layout.

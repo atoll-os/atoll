@@ -1,0 +1,163 @@
+Description: show a new message on a phone
+ New Message and mailto: links opened the composer in the reader while the
+ phone layout kept the list on screen, so nothing seemed to happen. The
+ reader's page now comes with the composer, and the list comes back when it
+ closes. The cursor is set once the composer is drawn.
+Author: The Atoll authors
+Upstream (hylki, file by hand): fix(compose): show a new message on a phone (#728)
+
+diff --git a/src/app/compose_host.rs b/src/app/compose_host.rs
+index 13811c2c..eaab8503 100644
+--- a/src/app/compose_host.rs
++++ b/src/app/compose_host.rs
+@@ -43,6 +43,8 @@ pub(super) struct ReaderCompose {
+     /// A draft opened by selecting its row, which the list keeps selected,
+     /// by (account, id).
+     pub(super) list_draft: Option<(u32, u32)>,
++    /// Begun at the list in the phone layout, which comes back when it closes.
++    pub(super) from_list: bool,
+ }
+ 
+ /// A composer's id and its component.
+@@ -315,6 +317,7 @@ impl AppModel {
+             None => {
+                 // inline → window: unparent from the revealer, then host in a window.
+                 self.clear_compose_slots();
++                self.leave_phone_composer(&r);
+                 self.reader_overflow_btn
+                     .set_visible(self.reader_overflow_wanted());
+                 let window = self.compose_window_host(&widget, id, sender);
+@@ -341,7 +344,11 @@ impl AppModel {
+             }
+         }
+         r.controller.emit(ComposeInput::FocusInitial);
++        let inline = r.window.is_none();
+         self.reader_compose = Some(r);
++        if inline {
++            self.show_phone_composer();
++        }
+     }
+ 
+     /// Tear down a composer by id (from a Close output or a window's close-request).
+@@ -354,6 +361,9 @@ impl AppModel {
+             return;
+         }
+         if let Some(r) = self.reader_compose.take_if(|r| r.id == id) {
++            if r.window.is_none() {
++                self.leave_phone_composer(&r);
++            }
+             match r.window {
+                 Some(window) => {
+                     window.set_content(None::<&gtk::Widget>);
+diff --git a/src/app/compose_open.rs b/src/app/compose_open.rs
+index 750cedb1..1fcbeb44 100644
+--- a/src/app/compose_open.rs
++++ b/src/app/compose_open.rs
+@@ -286,6 +286,8 @@ impl AppModel {
+             self.open_inline_compose(m.account_id, prefill, None, !keeps_list, sender);
+             if let Some(r) = self.reader_compose.as_mut() {
+                 r.list_draft = Some((m.account_id, m.id));
++                // The reader holds nothing else to go back to on a phone.
++                r.from_list = true;
+             }
+         } else {
+             self.open_compose(m.account_id, prefill, sender);
+diff --git a/src/app/phone.rs b/src/app/phone.rs
+index 50ee28bb..8d59c66a 100644
+--- a/src/app/phone.rs
++++ b/src/app/phone.rs
+@@ -22,6 +22,7 @@ use relm4::prelude::*;
+ use crate::config;
+ use crate::i18n::i18n;
+ 
++use super::compose_host::ReaderCompose;
+ use super::model::AppModel;
+ use super::msg::AppMsg;
+ use super::reader_toolbar::{detach, ReaderToolbarWidgets};
+@@ -191,6 +192,12 @@ impl AppModel {
+         }
+         // A message being written in the reader stays on screen.
+         self.phone.reading = on && self.reader_compose.is_some();
++        // Over an empty reader it closes to the list, as on a window opened
++        // by a mailto: link.
++        let empty = self.current.is_none();
++        if let Some(r) = self.reader_compose.as_mut().filter(|_| on) {
++            r.from_list = empty;
++        }
+         // The drawer stands in for the docked sidebar.
+         if let Some(split) = &self.sidebar_split {
+             split.set_show_sidebar(!on);
+@@ -232,6 +239,22 @@ impl AppModel {
+         }
+     }
+ 
++    /// The composer in the reader's slot needs the reader's page: on the
++    /// list's it would be open and out of sight. Several messages selected
++    /// in the list do not keep it there, as they do a message.
++    pub(super) fn show_phone_composer(&mut self) {
++        if self.phone.on && !self.showing_contacts {
++            self.phone.reading = true;
++        }
++    }
++
++    /// Composer `r` leaves the reader: back to the list it was begun at.
++    pub(super) fn leave_phone_composer(&mut self, r: &ReaderCompose) {
++        if r.from_list && !self.showing_contacts {
++            self.set_phone_page(false);
++        }
++    }
++
+     /// The back button and the bottom bar, as the layout and Focus Mode
+     /// say. Cheap enough for every update.
+     pub(super) fn sync_phone_chrome(&self) {
+diff --git a/src/app/split_reply.rs b/src/app/split_reply.rs
+index 160cedde..7afc2478 100644
+--- a/src/app/split_reply.rs
++++ b/src/app/split_reply.rs
+@@ -221,6 +221,14 @@ impl AppModel {
+         // A sent reply still settling into the conversation lands at once:
+         // the new composer opens over the pane as it really is.
+         self.send_morph.finish();
++        // A new message begun at the list on a phone goes back there when it
++        // closes, and so does one that takes its place in the slot.
++        let from_list = focus.is_none()
++            && (!self.reader_pane_shown()
++                || self
++                    .reader_compose
++                    .as_ref()
++                    .is_some_and(|r| r.from_list && r.window.is_none()));
+         // Supersede any composer already in the reader slot first.
+         self.release_reader_compose();
+         let (id, mut init) = self.build_compose_init(account_id, prefill, false, true);
+@@ -245,7 +253,12 @@ impl AppModel {
+             window: None,
+             answering: focus,
+             list_draft: None,
++            from_list,
+         });
++        // A draft selected in the list opens its page on the tap itself.
++        if take_keys {
++            self.show_phone_composer();
++        }
+         // A fresh composer has nothing to take back yet; the last one's
+         // labels must not carry over into its menu.
+         self.compose_history = (None, None);
+@@ -388,7 +401,17 @@ impl AppModel {
+         let s = slot.clone();
+         gtk::glib::idle_add_local_once(move || s.set_reveal_child(true));
+         if take_keys {
+-            controller.emit(ComposeInput::FocusInitial);
++            // The cursor waits until the composer is drawn: on a phone its
++            // page only now takes the list's place, and a field that is not
++            // on screen yet takes no focus.
++            let compose = controller.sender().clone();
++            widget.add_tick_callback(move |bin, _| {
++                if !bin.child().is_some_and(|c| c.is_mapped()) {
++                    return gtk::glib::ControlFlow::Continue;
++                }
++                compose.emit(ComposeInput::FocusInitial);
++                gtk::glib::ControlFlow::Break
++            });
+         }
+     }
+ }

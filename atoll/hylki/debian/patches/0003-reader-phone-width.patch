@@ -1,0 +1,23 @@
+Description: fit a phone from the first message on
+ The remote content bar took its two rows when it was first drawn, but the
+ reader counts its width before that too: in German every message was 422
+ pixels wide until one with remote content had been opened.
+Author: The Atoll authors
+Upstream (hylki, file by hand): fix(reader): fit a phone from the first message on (#728)
+
+diff --git a/src/ui/message_view/component.rs b/src/ui/message_view/component.rs
+index 7906ffeb..b69d1b8d 100644
+--- a/src/ui/message_view/component.rs
++++ b/src/ui/message_view/component.rs
+@@ -812,7 +812,10 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
+             }
+         }
+     };
+-    bar.connect_realize(move |bar| {
++    // Once in the window, not when first drawn: until a message has remote
++    // content the bar is not shown, but the reader still counts its width,
++    // and one row of it drew the whole reader past a phone's edge.
++    bar.connect_root_notify(move |bar| {
+         let Some(root) = bar.root() else {
+             return;
+         };

@@ -73,6 +73,9 @@ maps       switch  gnome-maps        org.gnome.Maps.desktop        vibeos.Navi.d
 # not read what VibeOS's Messages has stored, so older texts stay there. Atoll's image has no Messages any more
 # (image/replaced.atoll); a phone that has it keeps it, shown next to Curlew.
 messaging  viewer  curlew            eu.jumplink.curlew.desktop    vibeos.Messaging.desktop   x-scheme-handler/sms,x-scheme-handler/smsto
+# Email: Hylki, Atoll's build of it (atoll/hylki). Curlew does mail too, but stays the app for texts. Without the
+# row GNOME Web opens a message file (.eml).
+mail       viewer  hylki             co.hyprlab.Hylki.desktop      -                          x-scheme-handler/mailto,message/rfc822
 # The viewers: what opens a file tapped in Files. The types are the names GLib gives real files (a .heic is image/heif, a
 # .wav audio/vnd.wave), and only those that need a line: for pictures, PDFs and text Debian's own list
 # (gnome-session-common's gnome-mimeapps.list) names these apps already. For videos and sound VibeOS's
