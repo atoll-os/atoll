@@ -62,7 +62,7 @@ podman run --rm -v "$PWD":/src:Z debian:sid sh /src/atoll/hylki/test.sh /src/out
 Set `UPSTREAM`, `SHA` and `VERSION` in `build.sh`, the two hashes of upstream's packages in `test.sh`, and add the version to
 `debian/changelog`. Drop the patches upstream has taken.
 
-Hylki's own unit tests do not run in the package build. With the whole series 2156 pass and three fail
+Hylki's own unit tests do not run in the package build. With the whole series 2295 pass and three fail
 (`config::snapshot_tests`: `privacy_defaults_differ_only_in_the_applied_flags`, `privacy_toml`, `settings_bundle`): they
 write down the defaults that Atoll's two patches change.
 
