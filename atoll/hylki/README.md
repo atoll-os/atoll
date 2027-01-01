@@ -30,9 +30,10 @@ patch series.
 | `0016-select-by-touch` | "Select" in the menu of a held message, then taps select more | to be filed |
 | `0017-compose-text-size` | the composer fits after the text size changed while it is open | to be filed, on top of #926 |
 | `0018-reader-bar-text-size` | the same for the reader | to be filed, on top of #929 |
-| `0019-compose-cursor-kept` | the cursor stays in a new message while its bar folds, so letters are no shortcuts | to be filed |
+| `0019-compose-cursor-kept` | the cursor stays in a new message, and letters typed while it is out of one are no shortcuts | to be filed |
 | `atoll-1-run-in-background` | goes on for new mail when its window is closed | Atoll's own |
 | `atoll-2-no-calendar-contacts` | no Calendar and Contacts pages: GNOME's apps have them | Atoll's own |
+| `atoll-3-no-single-keys-on-phone` | single keys are no shortcuts in the phone layout, nor in any while a message is written | Atoll's own |
 
 Atoll's two change defaults of a new installation; the switches in Hylki's settings are still there. Upstream's package
 differs in one more thing: it adds upstream's apt source, which would bring upstream's package over this one. Without it
