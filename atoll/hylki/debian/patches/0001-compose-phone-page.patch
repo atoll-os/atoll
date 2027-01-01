@@ -1,15 +1,24 @@
 Description: show a new message on a phone
  New Message and mailto: links opened the composer in the reader while the
- phone layout kept the list on screen, so nothing seemed to happen. The
- reader's page now comes with the composer, and the list comes back when it
- closes. The cursor is set once the composer is drawn.
-Author: The Atoll authors
+ phone layout kept the list on screen, so nothing seemed to happen. Upstream's
+ version of Atoll's patch, without its changelog, credits and manual.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/a488a7fa0daafc678c233b5ec0e4d31809648c06
 Forwarded: https://github.com/hyprlab/hylki/pull/924
+Applied-Upstream: after 2.4.0
 
 diff --git a/src/app/compose_host.rs b/src/app/compose_host.rs
-index 13811c2c..eaab8503 100644
+index 13811c2c..3fc65fc9 100644
 --- a/src/app/compose_host.rs
 +++ b/src/app/compose_host.rs
+@@ -12,7 +12,7 @@ use crate::ui::message_view::MessageViewInput;
+ 
+ use super::model::AppModel;
+ use super::msg::AppMsg;
+-use super::split_reply::{set_split_shrink, split_reply_height};
++use super::split_reply::{focus_once_shown, set_split_shrink, split_reply_height};
+ use super::AppModelWidgets;
+ 
+ /// A standalone compose window (New Message, compose-to, edit-draft, or a
 @@ -43,6 +43,8 @@ pub(super) struct ReaderCompose {
      /// A draft opened by selecting its row, which the list keeps selected,
      /// by (account, id).
@@ -27,11 +36,17 @@ index 13811c2c..eaab8503 100644
                  self.reader_overflow_btn
                      .set_visible(self.reader_overflow_wanted());
                  let window = self.compose_window_host(&widget, id, sender);
-@@ -341,7 +344,11 @@ impl AppModel {
+@@ -340,8 +343,16 @@ impl AppModel {
+                 r.controller.emit(ComposeInput::SetWindowed(false));
              }
          }
-         r.controller.emit(ComposeInput::FocusInitial);
+-        r.controller.emit(ComposeInput::FocusInitial);
 +        let inline = r.window.is_none();
++        if inline {
++            focus_once_shown(&r.controller);
++        } else {
++            r.controller.emit(ComposeInput::FocusInitial);
++        }
          self.reader_compose = Some(r);
 +        if inline {
 +            self.show_phone_composer();
@@ -39,7 +54,7 @@ index 13811c2c..eaab8503 100644
      }
  
      /// Tear down a composer by id (from a Close output or a window's close-request).
-@@ -354,6 +361,9 @@ impl AppModel {
+@@ -354,6 +365,9 @@ impl AppModel {
              return;
          }
          if let Some(r) = self.reader_compose.take_if(|r| r.id == id) {
@@ -63,7 +78,7 @@ index 750cedb1..1fcbeb44 100644
          } else {
              self.open_compose(m.account_id, prefill, sender);
 diff --git a/src/app/phone.rs b/src/app/phone.rs
-index 50ee28bb..8d59c66a 100644
+index 50ee28bb..72ebd6e4 100644
 --- a/src/app/phone.rs
 +++ b/src/app/phone.rs
 @@ -22,6 +22,7 @@ use relm4::prelude::*;
@@ -87,7 +102,7 @@ index 50ee28bb..8d59c66a 100644
          // The drawer stands in for the docked sidebar.
          if let Some(split) = &self.sidebar_split {
              split.set_show_sidebar(!on);
-@@ -232,6 +239,22 @@ impl AppModel {
+@@ -232,6 +239,24 @@ impl AppModel {
          }
      }
  
@@ -96,6 +111,8 @@ index 50ee28bb..8d59c66a 100644
 +    /// in the list do not keep it there, as they do a message.
 +    pub(super) fn show_phone_composer(&mut self) {
 +        if self.phone.on && !self.showing_contacts {
++            // The drawer has a New Message of its own, and would cover it.
++            self.close_sidebar_peek();
 +            self.phone.reading = true;
 +        }
 +    }
@@ -111,7 +128,7 @@ index 50ee28bb..8d59c66a 100644
      /// say. Cheap enough for every update.
      pub(super) fn sync_phone_chrome(&self) {
 diff --git a/src/app/split_reply.rs b/src/app/split_reply.rs
-index 160cedde..7afc2478 100644
+index 160cedde..c6ef6fb6 100644
 --- a/src/app/split_reply.rs
 +++ b/src/app/split_reply.rs
 @@ -221,6 +221,14 @@ impl AppModel {
@@ -142,22 +159,39 @@ index 160cedde..7afc2478 100644
          // A fresh composer has nothing to take back yet; the last one's
          // labels must not carry over into its menu.
          self.compose_history = (None, None);
-@@ -388,7 +401,17 @@ impl AppModel {
+@@ -388,7 +401,34 @@ impl AppModel {
          let s = slot.clone();
          gtk::glib::idle_add_local_once(move || s.set_reveal_child(true));
          if take_keys {
 -            controller.emit(ComposeInput::FocusInitial);
-+            // The cursor waits until the composer is drawn: on a phone its
-+            // page only now takes the list's place, and a field that is not
-+            // on screen yet takes no focus.
-+            let compose = controller.sender().clone();
-+            widget.add_tick_callback(move |bin, _| {
-+                if !bin.child().is_some_and(|c| c.is_mapped()) {
-+                    return gtk::glib::ControlFlow::Continue;
-+                }
-+                compose.emit(ComposeInput::FocusInitial);
-+                gtk::glib::ControlFlow::Break
-+            });
++            focus_once_shown(controller);
          }
      }
  }
++
++/// Give a composer that has just been put over the pane the cursor once it
++/// is on screen, which a phone's page only now brings it to: a field that is
++/// not drawn takes none. A narrow composer also leaves the screen for a
++/// frame as its breakpoint folds the toolbar, and loses the cursor again, so
++/// it is given each time the composer comes up while it opens.
++pub(super) fn focus_once_shown(controller: &Controller<Compose>) {
++    const OPENING: std::time::Duration = std::time::Duration::from_millis(500);
++    let compose = controller.sender().clone();
++    let shown = std::cell::Cell::new(false);
++    let since = std::cell::Cell::new(None::<std::time::Instant>);
++    controller.widget().add_tick_callback(move |bin, _| {
++        let now = bin.child().is_some_and(|c| c.is_mapped());
++        if now && !shown.get() {
++            compose.emit(ComposeInput::FocusInitial);
++            if since.get().is_none() {
++                since.set(Some(std::time::Instant::now()));
++            }
++        }
++        shown.set(now);
++        if now && since.get().is_some_and(|t| t.elapsed() > OPENING) {
++            gtk::glib::ControlFlow::Break
++        } else {
++            gtk::glib::ControlFlow::Continue
++        }
++    });
++}

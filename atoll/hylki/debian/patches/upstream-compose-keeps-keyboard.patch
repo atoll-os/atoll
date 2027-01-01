@@ -1,0 +1,25 @@
+Description: keep the keyboard in a composer that replaces another
+ The close of a replaced composer handed the keyboard to the message list.
+ What was typed in the new one ran as the list's shortcuts and archived or
+ deleted mail. Without its changelog.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/d850b97f1fc371962acc9fa1b0b35150d6a38dc6
+Applied-Upstream: after 2.4.0
+
+diff --git a/src/app/compose_host.rs b/src/app/compose_host.rs
+index 3fc65fc9..aabb9714 100644
+--- a/src/app/compose_host.rs
++++ b/src/app/compose_host.rs
+@@ -424,7 +424,12 @@ impl AppModel {
+         match msg {
+             AppMsg::ComposeClosed(id) => {
+                 self.close_compose(id);
+-                self.message_list.emit(MessageListInput::ReclaimFocus);
++                // One that was replaced is done only now, saved or not: the
++                // keyboard is the new one's, and the list's keys would act
++                // on mail with what is typed there.
++                if self.reader_compose.as_ref().is_none_or(|r| r.window.is_some()) {
++                    self.message_list.emit(MessageListInput::ReclaimFocus);
++                }
+             }
+ 
+             AppMsg::ComposeCloseRequested(id) => {

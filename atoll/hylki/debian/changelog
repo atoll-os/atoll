@@ -1,3 +1,14 @@
+hylki (2.4.0-1+atoll3) unstable; urgency=high
+
+  * Typing in a new message could archive or delete mail: when it took the
+    place of one being written, the message list got the keyboard, and what
+    was typed next ran as its shortcuts (from upstream, after 2.4.0). On a
+    phone the cursor also fell out while the composer's bar folded (0019).
+  * 0001 in the version upstream has taken: the sidebar closes for a new
+    message, and the cursor is in it also where the composer is narrow.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Fri, 01 Jan 2027 10:00:00 +0100
+
 hylki (2.4.0-1+atoll2) unstable; urgency=medium
 
   * The send options fit a phone with large text: their buttons were cut at
