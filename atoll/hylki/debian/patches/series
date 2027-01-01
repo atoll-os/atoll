@@ -1,4 +1,5 @@
 0001-compose-phone-page.patch
+upstream-compose-keeps-keyboard.patch
 0002-compose-phone-header.patch
 0003-reader-phone-width.patch
 0004-sidebar-phone-width.patch
@@ -16,5 +17,6 @@
 0016-select-by-touch.patch
 0017-compose-text-size.patch
 0018-reader-bar-text-size.patch
+0019-compose-cursor-kept.patch
 atoll-1-run-in-background.patch
 atoll-2-no-calendar-contacts.patch

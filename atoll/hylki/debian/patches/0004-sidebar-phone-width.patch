@@ -24,7 +24,7 @@ index c933b052..abdd74a7 100644
              self.sidebar_width()
          }
 diff --git a/src/app/phone.rs b/src/app/phone.rs
-index 8d59c66a..c815e3ce 100644
+index 72ebd6e4..2ff20274 100644
 --- a/src/app/phone.rs
 +++ b/src/app/phone.rs
 @@ -35,6 +35,9 @@ pub(super) const PHONE_HEIGHT: i32 = 294;

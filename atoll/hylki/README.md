@@ -11,7 +11,8 @@ patch series.
 
 | Patch | For | Upstream |
 | --- | --- | --- |
-| `0001-compose-phone-page` | New Message and `mailto:` show the composer on a phone, with the cursor in it | [#924](https://github.com/hyprlab/hylki/pull/924) |
+| `0001-compose-phone-page` | New Message and `mailto:` show the composer on a phone, with the cursor in it | [#924](https://github.com/hyprlab/hylki/pull/924), taken after 2.4.0: this is upstream's version |
+| `upstream-compose-keeps-keyboard` | the keyboard stays in a new message that replaces another, and off the list's shortcuts | [d850b97f](https://github.com/hyprlab/hylki/commit/d850b97f1fc371962acc9fa1b0b35150d6a38dc6), after 2.4.0 |
 | `0002-compose-phone-header` | "Send" stays on the screen, whatever the language and the text size | [#926](https://github.com/hyprlab/hylki/pull/926) |
 | `0003-reader-phone-width` | the reader is no wider than the phone from the first message on | [#925](https://github.com/hyprlab/hylki/pull/925) |
 | `0004-sidebar-phone-width` | with large text the window is no wider than the phone | [#928](https://github.com/hyprlab/hylki/pull/928) |
@@ -29,6 +30,7 @@ patch series.
 | `0016-select-by-touch` | "Select" in the menu of a held message, then taps select more | to be filed |
 | `0017-compose-text-size` | the composer fits after the text size changed while it is open | to be filed, on top of #926 |
 | `0018-reader-bar-text-size` | the same for the reader | to be filed, on top of #929 |
+| `0019-compose-cursor-kept` | the cursor stays in a new message while its bar folds, so letters are no shortcuts | to be filed |
 | `atoll-1-run-in-background` | goes on for new mail when its window is closed | Atoll's own |
 | `atoll-2-no-calendar-contacts` | no Calendar and Contacts pages: GNOME's apps have them | Atoll's own |
 
