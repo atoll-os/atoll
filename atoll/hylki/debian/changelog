@@ -1,3 +1,15 @@
+hylki (2.4.0-1+atoll4) unstable; urgency=high
+
+  * +atoll3 did not close every way in which typing in a message could archive
+    or delete mail: a key tapped as one draft took another's place, and a word
+    typed after turning the phone, still ran as shortcuts. Letters and Delete
+    do nothing now while the cursor is out of an open composer (0019).
+  * In the phone layout single keys are no shortcuts at all, also where the
+    settings have them on, and in no layout while a message is written in the
+    window (atoll-3). A wide window without one is as before.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Fri, 01 Jan 2027 14:00:00 +0100
+
 hylki (2.4.0-1+atoll3) unstable; urgency=high
 
   * Typing in a new message could archive or delete mail: when it took the

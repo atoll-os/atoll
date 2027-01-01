@@ -1,0 +1,138 @@
+Description: Atoll: no single-key shortcuts on a phone
+ The on-screen keyboard types into whatever has the focus, and a composer can
+ lose it, as when the phone is turned. In the phone layout single keys and
+ Gmail's do nothing now, whatever the settings say, and in any layout not while
+ a message is being written in the window: a phone on its side can have the
+ wide one. Delete outside a text field does nothing then either, but on a row
+ of the list in the wide layout. Keys with Ctrl, Escape and the arrows work as
+ before.
+Author: The Atoll authors
+Forwarded: not-needed
+
+diff --git a/src/app/shortcuts.rs b/src/app/shortcuts.rs
+index 9a1ef529..c07d9e45 100644
+--- a/src/app/shortcuts.rs
++++ b/src/app/shortcuts.rs
+@@ -16,8 +16,9 @@ use crate::ui::preferences::PrefOutput;
+ 
+ use super::flags::read_label;
+ use crate::ui::keymap::{
+-    self, focus_in_compose, focus_is_text, focus_takes_keys, gmail_sequence, gmail_shortcut_for,
+-    reader_keeps, shortcut_for, without_caps_lock, GoTarget, Shortcut, WindowCompose,
++    self, draft_open, focus_in_compose, focus_is_text, focus_takes_keys, gmail_sequence,
++    gmail_shortcut_for, no_single_keys, reader_keeps, shortcut_for, without_caps_lock, GoTarget,
++    Shortcut, WindowCompose,
+ };
+ 
+ use super::model::AppModel;
+@@ -635,7 +636,10 @@ impl AppModel {
+             if let Some(done) = always_on_key(&s, &window, keyval, shift, &shortcut) {
+                 return done;
+             }
+-            if !enabled.get() || focus_is_text(&window) || focus_in_compose(&window) {
++            if !enabled.get() || no_single_keys(&window) {
++                return gtk::glib::Propagation::Proceed;
++            }
++            if focus_is_text(&window) || focus_in_compose(&window) {
+                 return gtk::glib::Propagation::Proceed;
+             }
+             if focus_takes_keys(&window) && reader_keeps(keyval) {
+@@ -738,6 +742,9 @@ fn always_on_key(
+         && !focus_is_text(window)
+         && !focus_in_compose(window)
+     {
++        if draft_open(window) {
++            return Some(gtk::glib::Propagation::Stop);
++        }
+         s.input(shortcut(if shift {
+             Shortcut::DeleteForever
+         } else {
+diff --git a/src/ui/keymap.rs b/src/ui/keymap.rs
+index 39aa8055..cc5b1801 100644
+--- a/src/ui/keymap.rs
++++ b/src/ui/keymap.rs
+@@ -326,6 +326,40 @@ pub(crate) fn focus_in_compose(window: &adw::ApplicationWindow) -> bool {
+     false
+ }
+ 
++/// Whether single keys do nothing in this window: in the phone layout, and
++/// in any layout while a message is being written in it. The on-screen
++/// keyboard types into whatever has the focus, and a composer that lost it
++/// would turn a word into shortcuts that archive and delete mail. A phone on
++/// its side can have the wide layout, so the layout alone does not tell.
++pub(crate) fn no_single_keys(window: &impl IsA<gtk::Widget>) -> bool {
++    window.has_css_class(crate::ui::context_menu::PHONE_CLASS) || draft_open(window)
++}
++
++/// Whether a message is being written inside this window.
++pub(crate) fn draft_open(window: &impl IsA<gtk::Widget>) -> bool {
++    fn holds_draft(w: &gtk::Widget) -> bool {
++        if w.has_css_class("compose-pane") || w.has_css_class("inline-compose-surface") {
++            return true;
++        }
++        let mut child = w.first_child();
++        while let Some(c) = child {
++            if holds_draft(&c) {
++                return true;
++            }
++            child = c.next_sibling();
++        }
++        false
++    }
++    holds_draft(window.upcast_ref())
++}
++
++/// Whether Delete and Backspace on a row of the list leave its mail alone:
++/// in the phone layout while a message is being written. Beside the list of
++/// a wide window the row was picked on purpose.
++pub(crate) fn draft_holds_list(window: &impl IsA<gtk::Widget>) -> bool {
++    window.has_css_class(crate::ui::context_menu::PHONE_CLASS) && draft_open(window)
++}
++
+ fn focus_matches(window: &impl IsA<gtk::Window>, include_web_view: bool) -> bool {
+     let Some(focus) = gtk::prelude::GtkWindowExt::focus(window) else {
+         return false;
+diff --git a/src/ui/message_list/rows.rs b/src/ui/message_list/rows.rs
+index 7d4cd719..248a4ca1 100644
+--- a/src/ui/message_list/rows.rs
++++ b/src/ui/message_list/rows.rs
+@@ -759,6 +759,14 @@ impl MessageList {
+             if let (Some(delta), Some(list)) = (row_key(keyval), view.upgrade()) {
+                 show_ahead(&list, &shared, None, delta);
+             }
++            let deletes = matches!(
++                keyval,
++                gtk::gdk::Key::Delete | gtk::gdk::Key::KP_Delete | gtk::gdk::Key::BackSpace
++            );
++            let window = view.upgrade().and_then(|l| l.root());
++            if deletes && window.is_some_and(|w| crate::ui::keymap::draft_holds_list(&w)) {
++                return gtk::glib::Propagation::Stop;
++            }
+             let shift = state.contains(gtk::gdk::ModifierType::SHIFT_MASK);
+             if shift && matches!(keyval, gtk::gdk::Key::Delete | gtk::gdk::Key::KP_Delete) {
+                 let _ = s.send(MessageListInput::Bulk(BulkAction::DeleteForever));
+diff --git a/src/ui/message_window/keys.rs b/src/ui/message_window/keys.rs
+index ff790d90..dd4c830d 100644
+--- a/src/ui/message_window/keys.rs
++++ b/src/ui/message_window/keys.rs
+@@ -169,13 +169,19 @@ pub(super) fn key_controller(
+         }
+         // Delete and Shift+Delete too, as in the list (#486).
+         if matches!(keyval, Key::Delete | Key::KP_Delete) {
++            if crate::ui::keymap::draft_open(window) {
++                return gtk::glib::Propagation::Stop;
++            }
+             return key(if shift {
+                 Shortcut::DeleteForever
+             } else {
+                 Shortcut::Delete
+             });
+         }
+-        if !single_key.get() || matches!(keyval, Key::Shift_L | Key::Shift_R) {
++        if !single_key.get()
++            || crate::ui::keymap::no_single_keys(window)
++            || matches!(keyval, Key::Shift_L | Key::Shift_R)
++        {
+             return gtk::glib::Propagation::Proceed;
+         }
+         if crate::ui::keymap::focus_takes_keys(window) && crate::ui::keymap::reader_keeps(keyval) {

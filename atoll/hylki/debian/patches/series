@@ -20,3 +20,4 @@ upstream-compose-keeps-keyboard.patch
 0019-compose-cursor-kept.patch
 atoll-1-run-in-background.patch
 atoll-2-no-calendar-contacts.patch
+atoll-3-no-single-keys-on-phone.patch
