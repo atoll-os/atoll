@@ -15,12 +15,14 @@
 //   I  a reason that lingers: held until its time is over, not longer for being ended again, for good when it is back
 //   K  the charger: a reason only with the key 'nothing' and UPower's OnBattery false; the cable pulled, the key
 //      changed or UPower gone end it at once, and the power key suspends again; the tile says it, and is not on for it
+//   L  media without sound: a player that says it plays holds for SILENT_MS after the last sound, and again with sound or
+//      when it is started anew; nothing is left behind
 //   J  media: a player that plays holds; paused or stopped it lingers PAUSE_LINGER_MS, gone GONE_LINGER_MS; two players
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {APP_ID, Charger, GONE_LINGER_MS, MediaPlayers, PAUSE_LINGER_MS, REASON, StayAwake, SUSPEND, holders, logind,
-    sessionManager} from '../shell-atoll/stayawake.js';
+import {APP_ID, Charger, GONE_LINGER_MS, MediaPlayers, PAUSE_LINGER_MS, REASON, SILENT_CHECK_MS, SILENT_MS,
+    StayAwake, SUSPEND, holders, logind, sessionManager} from '../shell-atoll/stayawake.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -457,6 +459,49 @@ class Player {
     idle.quit();
     check('J a pause is over before gsd-power\'s 300 s, and longer than two minutes',
         PAUSE_LINGER_MS < 300000 && PAUSE_LINGER_MS >= 120000 && GONE_LINGER_MS < PAUSE_LINGER_MS);
+}
+
+// ---- L ----
+{
+    const t = rig();
+    const time = t.clock;
+    let sound = true;
+    const on = () => t.part._reasons.get('media')?.until === Infinity;
+    const run = async ms => {
+        for (let left = ms; left > 0; left -= SILENT_CHECK_MS)
+            await time.advance(Math.min(left, SILENT_CHECK_MS));
+    };
+    const one = new Player('silent');
+    await own(one.bus, one.name);
+    const media = new MediaPlayers((...args) => t.part.want('media', ...args), {sounding: () => sound, clock: time});
+    one.set('Playing');
+    await until(on);
+    await run(8 * 3600 * 1000);
+    check('L eight hours with sound: held', on() && t.part.awake);
+    sound = false;
+    await run(SILENT_MS - SILENT_CHECK_MS);
+    check('L the sound gone for less than SILENT_MS: still held', on());
+    await run(2 * SILENT_CHECK_MS);
+    check('L no sound for SILENT_MS: not held, though it says it plays', !t.part.awake && one.status === 'Playing');
+    check('L and the inhibitor is given back', t.inhibitors.length === 0);
+    sound = true;
+    await run(SILENT_CHECK_MS);
+    check('L the sound is back: held', on());
+    sound = false;
+    await run(SILENT_MS + SILENT_CHECK_MS);
+    check('L gone again: not held', !t.part.awake);
+    one.set('Paused');
+    await until(() => media._heard === null);
+    check('L the pause of a silent one does not hold', !t.part.awake);
+    check('L nothing is looked at while nothing plays', time.timers.size === 0);
+    one.set('Playing');
+    check('L started anew: held, before any sound', await until(on));
+    media.destroy();
+    check('L destroy leaves no timer', media._cancelCheck === null && time.timers.size === 0,
+        `${time.timers.size}`);
+    t.part.destroy();
+    one.quit();
+    check('L a hole shorter than gsd-power\'s 300 s', SILENT_MS < 300000 && SILENT_CHECK_MS < SILENT_MS);
 }
 
 // ---- K ----
