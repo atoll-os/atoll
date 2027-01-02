@@ -1,0 +1,21 @@
+Description: the close button stays on a phone's screen
+ A side panel dragged wide held the window wider than the phone.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/a4c2f9ddcbacd785ee50a3ff441c5fad22d27078
+Applied-Upstream: 2.5.0-beta.1
+
+diff --git a/src/app/phone.rs b/src/app/phone.rs
+index 4246d07b..51571786 100644
+--- a/src/app/phone.rs
++++ b/src/app/phone.rs
+@@ -208,6 +208,11 @@ impl AppModel {
+         if let Some(split) = &self.sidebar_split {
+             split.set_show_sidebar(!on);
+         }
++        // The panel on the right is never shown on a phone, but put away it
++        // still held the window to the width it was last dragged to.
++        if let Some(frame) = self.side_panel_stack.get().and_then(|s| s.parent()) {
++            frame.set_visible(!on);
++        }
+         crate::ui::cover_slot::set_floor(
+             &self.reader_compose_revealer,
+             if on {

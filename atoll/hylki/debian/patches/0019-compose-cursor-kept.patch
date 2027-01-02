@@ -2,16 +2,17 @@ Description: keep typing in a composer off the shortcuts
  A composer leaves the screen for a moment when it replaces another, folds its
  bar or changes layout. The keyboard falls to the pane around it, and letters
  typed there ran as shortcuts that archived or deleted mail. Letters and Delete
- do nothing there now while a composer is open, and the check that gives an
- opening composer its cursor looks for the lost cursor itself.
+ do nothing now while a composer covers the reader, unless the message list has
+ the keyboard. The check that gives an opening composer its cursor looks for
+ the lost cursor itself.
 Author: The Atoll authors
 Forwarded: no, to be filed
 
 diff --git a/src/app/shortcuts.rs b/src/app/shortcuts.rs
-index 705365bd..9a1ef529 100644
+index d7fa3f1f..e951bd89 100644
 --- a/src/app/shortcuts.rs
 +++ b/src/app/shortcuts.rs
-@@ -587,6 +587,27 @@ impl AppModel {
+@@ -592,6 +592,33 @@ impl AppModel {
          let window = root.clone();
          let enabled = self.single_key.clone();
          let gmail = self.gmail_keys.clone();
@@ -23,29 +24,36 @@ index 705365bd..9a1ef529 100644
 +            self.reader_split_top.clone(),
 +            self.reader_split_bottom.clone(),
 +        ];
++        let list: gtk::Widget = self.message_list.widget().clone().upcast();
 +        let cursor_lost = {
 +            let window = root.clone();
 +            move || {
 +                let focus = gtk::prelude::GtkWindowExt::focus(&window);
++                let in_list = focus
++                    .as_ref()
++                    .is_some_and(|f| *f == list || f.is_ancestor(&list));
 +                let around = |slot: &gtk::Revealer| {
 +                    focus.as_ref().is_none_or(|f| slot.is_ancestor(f))
 +                };
++                // One that covers the reader leaves the list to work in. A
++                // split reply leaves the message it answers, too.
 +                covers
 +                    .iter()
-+                    .any(|s| crate::ui::cover_slot::child(s).is_some() && around(s))
++                    .any(|s| crate::ui::cover_slot::child(s).is_some() && !in_list)
 +                    || splits.iter().any(|s| s.child().is_some() && around(s))
 +            }
 +        };
          let probe = self.message_list.model().selection_probe();
          // A tag key carries the rows selected as it is pressed (#416).
          let shortcut = move |action: Shortcut| match action {
-@@ -605,6 +626,12 @@ impl AppModel {
+@@ -610,6 +637,13 @@ impl AppModel {
              if let Some(done) = modifier_key(&s, &window, keyval, state) {
                  return done;
              }
-+            // A composer that opens, or takes another's place, has the cursor
-+            // a moment later. Until then the keyboard is at the pane around
-+            // it, where what is typed would archive or delete mail (#728).
++            // A composer loses the cursor as it takes another's place or its
++            // layout changes. The keyboard is then at the pane around it or
++            // at a button, where what is typed would archive or delete mail
++            // (#728).
 +            if keyval != gtk::gdk::Key::Escape && cursor_lost() {
 +                return gtk::glib::Propagation::Proceed;
 +            }

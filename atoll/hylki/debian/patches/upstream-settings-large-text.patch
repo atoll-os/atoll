@@ -1,0 +1,949 @@
+Description: every page of the settings fits a phone with large text
+ Wide values and buttons go under their title.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/9d4d781d47328a97aba9a57d7e2561a185f9a57c
+Applied-Upstream: 2.5.0-beta.1
+
+diff --git a/src/ui/accounts/action_editor.rs b/src/ui/accounts/action_editor.rs
+index 85f1c498..002dab64 100644
+--- a/src/ui/accounts/action_editor.rs
++++ b/src/ui/accounts/action_editor.rs
+@@ -313,6 +313,7 @@ impl ActionList {
+         self.group.add(&forward);
+         self.group.add(&move_to.account);
+         self.group.add(&move_to.folder);
++        crate::ui::tight::fit(&self.group);
+         {
+             let list = self.clone();
+             trash.connect_clicked(move |_| {
+diff --git a/src/ui/accounts/condition_editor.rs b/src/ui/accounts/condition_editor.rs
+index 503fa146..56f8304d 100644
+--- a/src/ui/accounts/condition_editor.rs
++++ b/src/ui/accounts/condition_editor.rs
+@@ -206,6 +206,7 @@ where
+             .map(|last| last.as_ref().group.clone().upcast())
+             .unwrap_or_else(|| self.anchor.clone());
+         self.page_box.insert_child_after(&c.group, Some(&after));
++        crate::ui::tight::fit(&c.group);
+         {
+             let conds = self.conds.clone();
+             let page_box = self.page_box.clone();
+diff --git a/src/ui/accounts/form.rs b/src/ui/accounts/form.rs
+index ff0e58d0..6a44f2ab 100644
+--- a/src/ui/accounts/form.rs
++++ b/src/ui/accounts/form.rs
+@@ -6,7 +6,6 @@ use super::providers::{
+     ProviderKind,
+ };
+ use super::*;
+-use crate::ui::tight;
+ 
+ /// Stop a row's subtitle from squeezing out the row's value.
+ ///
+@@ -101,40 +100,6 @@ pub(crate) fn non_ellipsizing_factory() -> gtk::SignalListItemFactory {
+     factory
+ }
+ 
+-/// The factory for a `ComboRow`'s own value: whole beside a long subtitle,
+-/// which the stock one lets squeeze it to a letter, and cut short only past
+-/// `VALUE_WIDTH`, so that a long folder name does not hold the page wide.
+-pub(super) fn value_factory() -> gtk::SignalListItemFactory {
+-    let factory = gtk::SignalListItemFactory::new();
+-    factory.connect_setup(|_, item| {
+-        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+-            let label = gtk::Label::new(None);
+-            label.set_xalign(0.0);
+-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+-            // Its font is known once it is on screen.
+-            label.connect_map(|label| tight::hold_width(label, VALUE_WIDTH));
+-            item.set_child(Some(&label));
+-        }
+-    });
+-    factory.connect_bind(|_, item| {
+-        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+-            return;
+-        };
+-        if let (Some(label), Some(s)) = (
+-            item.child().and_downcast::<gtk::Label>(),
+-            item.item().and_downcast::<gtk::StringObject>(),
+-        ) {
+-            label.set_label(&s.string());
+-            tight::hold_width(&label, VALUE_WIDTH);
+-        }
+-    });
+-    factory
+-}
+-
+-/// The pixels of a combo row's value that are always shown: all a phone has
+-/// for it under the row's title.
+-const VALUE_WIDTH: i32 = 260;
+-
+ pub(super) fn display_name(acc: &AccountConfig) -> String {
+     if acc.name.trim().is_empty() {
+         acc.email.clone()
+diff --git a/src/ui/accounts/form_page.rs b/src/ui/accounts/form_page.rs
+index e752841b..ebf85320 100644
+--- a/src/ui/accounts/form_page.rs
++++ b/src/ui/accounts/form_page.rs
+@@ -65,6 +65,8 @@ impl AccountsWindow {
+         }
+         header.pack_end(&save_btn);
+ 
++        crate::ui::tight::fit(content);
++        crate::ui::tight::spare_title(&header, &save_btn);
+         let view = adw::ToolbarView::new();
+         view.add_top_bar(&header);
+         view.set_content(Some(content));
+diff --git a/src/ui/accounts/pages/form.rs b/src/ui/accounts/pages/form.rs
+index 2258544d..3dc614d4 100644
+--- a/src/ui/accounts/pages/form.rs
++++ b/src/ui/accounts/pages/form.rs
+@@ -59,7 +59,6 @@ pub(in crate::ui::accounts) struct EditorForm {
+     pub(in crate::ui::accounts) gravatar_row: adw::SwitchRow,
+     pub(in crate::ui::accounts) mode_glyph_btn: gtk::ToggleButton,
+     pub(in crate::ui::accounts) mode_picture_btn: gtk::ToggleButton,
+-    pub(in crate::ui::accounts) circle_row: adw::ActionRow,
+     pub(in crate::ui::accounts) emoji_row: adw::ActionRow,
+     pub(in crate::ui::accounts) emoji_clear_btn: gtk::Button,
+     /// Whether the emoji shown is in one color, `None` with no emoji: the
+@@ -474,7 +473,6 @@ impl EditorForm {
+                     // What the circle shows (#162): initials or
+                     // an emoji, or a picture. The row below
+                     // follows the choice.
+-                    #[name = "circle_row"]
+                     adw::ActionRow {
+                         set_title: &i18n("Circle shows"),
+                         add_suffix = &gtk::Box {
+@@ -937,7 +935,6 @@ impl EditorForm {
+             gravatar_row,
+             mode_glyph_btn,
+             mode_picture_btn,
+-            circle_row,
+             emoji_row,
+             emoji_clear_btn,
+             emoji_style,
+diff --git a/src/ui/accounts/setup.rs b/src/ui/accounts/setup.rs
+index c9699e0a..a841c838 100644
+--- a/src/ui/accounts/setup.rs
++++ b/src/ui/accounts/setup.rs
+@@ -4,8 +4,8 @@
+ 
+ use super::account_list::importable_goa_accounts;
+ use super::form::{
+-    age_labels, auto_empty_labels, left_justify_wrapping_labels, row_matches, value_factory,
+-    wrap_subtitle, CLEAN_LISTS_DAYS,
++    age_labels, auto_empty_labels, left_justify_wrapping_labels, row_matches, wrap_subtitle,
++    CLEAN_LISTS_DAYS,
+ };
+ use super::reorder::scroll_at_edges;
+ use super::*;
+@@ -226,20 +226,21 @@ pub(super) fn prepare_editor_page(
+         .sync_create()
+         .build();
+     let form = &widgets.form;
+-    // Every row with a value or buttons that can be too wide for a phone.
++    // Folder names can be long: the values are cut short past a width.
+     for row in crate::ui::tight::all::<adw::ComboRow>(form.page.upcast_ref()) {
+         if row != form.provider_row {
+             // The list that drops down keeps the look it has.
+             if row.list_factory().is_none() {
+                 row.set_list_factory(row.factory().as_ref());
+             }
+-            row.set_factory(Some(&value_factory()));
++            row.set_factory(Some(&crate::ui::tight::value_factory(Some(
++                crate::ui::tight::VALUE_WIDTH,
++            ))));
++        } else if row.list_factory().is_none() {
++            row.set_list_factory(row.factory().as_ref());
+         }
+-        crate::ui::tight::stack_row(&row);
+-    }
+-    for row in [&form.circle_row, &form.emoji_row, &form.picture_row] {
+-        crate::ui::tight::stack_row(row);
+     }
++    crate::ui::tight::fit(&form.page);
+     // The bar tells as much at two thirds of its width.
+     crate::ui::tight::follow(&form.quota_bar, |bar, tight| {
+         bar.set_width_request(if tight { 100 } else { 160 });
+@@ -248,11 +249,7 @@ pub(super) fn prepare_editor_page(
+         &widgets.editor_header,
+         &widgets.save_btn,
+         &widgets.remove_btn,
+-        "user-trash-symbolic",
+     );
+-    for group in [&widgets.form.aliases_group, &widgets.form.signatures_group] {
+-        crate::ui::tight::stack_heading(group);
+-    }
+     // Long enough for the hint, short enough that the combo's own value
+     // is not what gets shortened instead.
+     wrap_subtitle(&widgets.form.folder_sent_copy_row, 34);
+diff --git a/src/ui/calendar_settings/accounts.rs b/src/ui/calendar_settings/accounts.rs
+index e83ba01b..11859d6f 100644
+--- a/src/ui/calendar_settings/accounts.rs
++++ b/src/ui/calendar_settings/accounts.rs
+@@ -261,6 +261,8 @@ impl Accounts {
+         list.set_selection_mode(gtk::SelectionMode::None);
+         let none = gtk::Label::new(Some(&i18n("No accounts with calendars")));
+         none.add_css_class("dim-label");
++        none.set_wrap(true);
++        none.set_justify(gtk::Justification::Center);
+         none.set_margin_top(12);
+         none.set_margin_bottom(12);
+         list.set_placeholder(Some(&none));
+@@ -289,7 +291,9 @@ impl Accounts {
+         remove_btn.add_css_class("destructive-action");
+         header.pack_end(&save_btn);
+         header.pack_end(&remove_btn);
++        crate::ui::tight::spare_header(&header, &save_btn, &remove_btn);
+         let slot = adw::Bin::new();
++        crate::ui::tight::fit_slot(&slot);
+         let clamp = adw::Clamp::new();
+         clamp.set_maximum_size(640);
+         clamp.set_tightening_threshold(480);
+diff --git a/src/ui/cloud_accounts.rs b/src/ui/cloud_accounts.rs
+index b7e35fe9..eeee66d3 100644
+--- a/src/ui/cloud_accounts.rs
++++ b/src/ui/cloud_accounts.rs
+@@ -148,6 +148,8 @@ impl SimpleComponent for CloudAccounts {
+                                     #[name = "empty"]
+                                     gtk::Label {
+                                         set_label: &i18n("No cloud accounts yet."),
++                                        set_wrap: true,
++                                        set_justify: gtk::Justification::Center,
+                                         add_css_class: "dim-label",
+                                         set_margin_top: 12,
+                                     },
+@@ -165,10 +167,12 @@ impl SimpleComponent for CloudAccounts {
+ 
+                     #[wrap(Some)]
+                     set_child = &adw::ToolbarView {
++                        #[name = "editor_header"]
+                         add_top_bar = &adw::HeaderBar {
+                             // The window's close button lives here while the
+                             // editor is up (the shared header hides).
+                             set_show_end_title_buttons: true,
++                            #[name = "save_btn"]
+                             pack_end = &gtk::Button {
+                                 set_label: &i18n("Save"),
+                                 add_css_class: "suggested-action",
+@@ -214,6 +218,14 @@ impl SimpleComponent for CloudAccounts {
+             mark.set_tooltip_text(Some(service.name));
+             widgets.brands.append(&mark);
+         }
++        // The text beside them names them all.
++        crate::ui::tight::hide(&widgets.brands);
++        crate::ui::tight::fit_slot(&widgets.editor_slot);
++        crate::ui::tight::spare_header(
++            &widgets.editor_header,
++            &widgets.save_btn,
++            &widgets.remove_btn,
++        );
+         let mut model = CloudAccounts {
+             accounts: cloud::load_accounts(),
+             probed: std::collections::HashSet::new(),
+diff --git a/src/ui/cloud_accounts/editor.rs b/src/ui/cloud_accounts/editor.rs
+index df50e08e..9a05d18d 100644
+--- a/src/ui/cloud_accounts/editor.rs
++++ b/src/ui/cloud_accounts/editor.rs
+@@ -82,6 +82,7 @@ impl EditorRows {
+             }
+         });
+         kind.set_factory(Some(&factory));
++        kind.set_list_factory(Some(&factory));
+         kind.set_selected(account.service_index().unwrap_or(0) as u32);
+         // The service's mark over the form, following the picker.
+         let header_mark = gtk::Image::new();
+diff --git a/src/ui/contact_sources.rs b/src/ui/contact_sources.rs
+index e5b2d36a..f496cf9c 100644
+--- a/src/ui/contact_sources.rs
++++ b/src/ui/contact_sources.rs
+@@ -364,6 +364,7 @@ impl SimpleComponent for ContactSources {
+ 
+                     #[wrap(Some)]
+                     set_child = &adw::ToolbarView {
++                        #[name = "editor_header"]
+                         add_top_bar = &adw::HeaderBar {
+                             set_show_end_title_buttons: true,
+                             #[name = "save_btn"]
+@@ -410,6 +411,12 @@ impl SimpleComponent for ContactSources {
+     ) -> ComponentParts<Self> {
+         let widgets = view_output!();
+         crate::ui::tight::stack_heading(&widgets.books_group);
++        crate::ui::tight::fit_slot(&widgets.editor_slot);
++        crate::ui::tight::spare_header(
++            &widgets.editor_header,
++            &widgets.save_btn,
++            &widgets.remove_btn,
++        );
+         let model = ContactSources {
+             sources: Vec::new(),
+             books: Vec::new(),
+diff --git a/src/ui/pgp_keys.rs b/src/ui/pgp_keys.rs
+index b3b80971..35e5b3fb 100644
+--- a/src/ui/pgp_keys.rs
++++ b/src/ui/pgp_keys.rs
+@@ -239,6 +239,7 @@ impl Component for PgpKeys {
+                                 connect_clicked => PgpKeysInput::Fetch,
+                             },
+                         },
++                        #[name = "search_line"]
+                         gtk::Box {
+                             set_spacing: 6,
+                             set_margin_bottom: 12,
+@@ -249,6 +250,7 @@ impl Component for PgpKeys {
+                                     sender.input(PgpKeysInput::SearchOthers(e.text().to_string()));
+                                 },
+                             },
++                            #[name = "show_filter"]
+                             gtk::DropDown {
+                                 set_valign: gtk::Align::Center,
+                                 set_model: Some(&KeyShow::choices()),
+@@ -347,6 +349,7 @@ impl Component for PgpKeys {
+             }
+             widgets.page_bin.add_breakpoint(narrow);
+         }
++        crate::ui::tight::stack_line(&widgets.search_line, &widgets.show_filter);
+ 
+         // The composer and the reader change what this page lists while the
+         // Settings window sits hidden, so each visit reads it again.
+@@ -503,6 +506,14 @@ impl Component for PgpKeys {
+                     self.show_keys(own, others, &sender);
+                     self.show_accepted(accepted, &sender);
+                     self.show_extra(extra, &sender);
++                    for list in [
++                        &self.own_list,
++                        &self.others_list,
++                        &self.accepted_list,
++                        &self.smime_list,
++                    ] {
++                        crate::ui::tight::fit(list);
++                    }
+                 }
+                 return;
+             }
+diff --git a/src/ui/preferences/chips.rs b/src/ui/preferences/chips.rs
+index 7534e611..4c55298d 100644
+--- a/src/ui/preferences/chips.rs
++++ b/src/ui/preferences/chips.rs
+@@ -90,6 +90,13 @@ impl ChipZones {
+         chip.append(&image);
+         let text = gtk::Label::new(Some(&i18n(label)));
+         text.add_css_class("caption");
++        // A long name holds a phone's page wider than its screen.
++        text.set_wrap_mode(gtk::pango::WrapMode::WordChar);
++        text.set_justify(gtk::Justification::Center);
++        crate::ui::tight::follow(&text, |text, tight| {
++            text.set_wrap(tight);
++            text.set_max_width_chars(if tight { 22 } else { -1 });
++        });
+         chip.append(&text);
+         self.draggable(&chip, key, true);
+         chip
+@@ -172,7 +179,10 @@ pub(super) fn zone_column(title: &str, hint: &str) -> gtk::Box {
+     hint.add_css_class("caption");
+     hint.set_halign(gtk::Align::Start);
+     hint.set_valign(gtk::Align::Baseline);
++    hint.set_wrap(true);
++    hint.set_xalign(0.0);
+     heading.append(&hint);
++    crate::ui::tight::stack_line(&heading, &hint);
+     column.append(&heading);
+     column
+ }
+diff --git a/src/ui/preferences/hover_editor.rs b/src/ui/preferences/hover_editor.rs
+index 41c8d2d6..265c344d 100644
+--- a/src/ui/preferences/hover_editor.rs
++++ b/src/ui/preferences/hover_editor.rs
+@@ -168,6 +168,7 @@ fn sample_row() -> (gtk::Box, gtk::Box) {
+     let name = gtk::Label::new(Some("Ada Lovelace"));
+     name.set_xalign(0.0);
+     name.set_hexpand(true);
++    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+     name.add_css_class("message-sender");
+     top.append(&name);
+     let date = gtk::Label::new(Some(&crate::datefmt::time(crate::datefmt::now())));
+diff --git a/src/ui/preferences/init_layout.rs b/src/ui/preferences/init_layout.rs
+index 103428e8..a0a120d0 100644
+--- a/src/ui/preferences/init_layout.rs
++++ b/src/ui/preferences/init_layout.rs
+@@ -27,6 +27,7 @@ impl Preferences {
+                     PrefInput::EditAccountEncryption(email)
+                 }
+             });
++        crate::ui::tight::fit(pgp.widget());
+         self.slot("openpgp").set_child(Some(pgp.widget()));
+         self.pgp_keys = Some(pgp);
+     }
+@@ -50,6 +51,7 @@ impl Preferences {
+                     PrefInput::CloudEditorOpen(open)
+                 }
+             });
++        crate::ui::tight::fit(cloud.widget());
+         self.slot("cloud").set_child(Some(cloud.widget()));
+         self.cloud = Some(cloud);
+     }
+@@ -60,8 +62,9 @@ impl Preferences {
+             return;
+         }
+         self.translation_built = true;
+-        self.slot("translation")
+-            .set_child(Some(&crate::ui::translation_page::build()));
++        let page = crate::ui::translation_page::build();
++        crate::ui::tight::fit(&page);
++        self.slot("translation").set_child(Some(&page));
+     }
+ 
+     /// Settings → Calendars (#715). Its first switch is Settings → Sidebar
+@@ -96,6 +99,7 @@ impl Preferences {
+                 }),
+             },
+         );
++        crate::ui::tight::fit(&calendar);
+         self.slot("calendar").set_child(Some(&calendar));
+         self.calendar_accounts = Some(accounts);
+         self.calendar_switch = Some(calendar_switch);
+@@ -120,6 +124,7 @@ impl Preferences {
+                 enabled: init.contacts_enabled,
+             })
+             .forward(view.inner.input_sender(), PrefInput::Contacts);
++        crate::ui::tight::fit(contacts.widget());
+         self.slot("contacts").set_child(Some(contacts.widget()));
+         self.contacts = Some(contacts);
+         self.bind_footer_switches();
+diff --git a/src/ui/preferences/init_message_rows.rs b/src/ui/preferences/init_message_rows.rs
+index 2c5ec3a8..5ae606a0 100644
+--- a/src/ui/preferences/init_message_rows.rs
++++ b/src/ui/preferences/init_message_rows.rs
+@@ -187,8 +187,7 @@ impl Preferences {
+         p.paste_plain_row.set_active(init.paste_plain);
+         p.return_paragraph_row.set_active(init.return_paragraph);
+         // "Always collapsed" in full, not ellipsized beside the description.
+-        p.toolbar_row
+-            .set_factory(Some(&crate::ui::accounts::non_ellipsizing_factory()));
++        no_truncate(&p.toolbar_row);
+         p.toolbar_row.set_selected(u32::from(init.toolbar_expanded));
+         p.compose_format_row.set_model(Some(&gtk::StringList::new(&[
+             &i18n("Rich text"),
+diff --git a/src/ui/preferences/lazy.rs b/src/ui/preferences/lazy.rs
+index 67c8627b..d5d95568 100644
+--- a/src/ui/preferences/lazy.rs
++++ b/src/ui/preferences/lazy.rs
+@@ -146,6 +146,7 @@ impl Preferences {
+         };
+         view.ready.set(ready);
+         self.init = Some(init);
++        crate::ui::tight::fit(&page);
+         // In the stack hidden, until `show_only` shows it.
+         page.set_visible(false);
+         stack.add_named(&page, Some(id));
+diff --git a/src/ui/preferences/navigation.rs b/src/ui/preferences/navigation.rs
+index 55d86622..ed304229 100644
+--- a/src/ui/preferences/navigation.rs
++++ b/src/ui/preferences/navigation.rs
+@@ -334,6 +334,7 @@ impl Preferences {
+         let Some(slot) = &self.accounts_slot else {
+             return;
+         };
++        crate::ui::tight::fit(panel);
+         let toasts = adw::ToastOverlay::new();
+         toasts.set_child(Some(panel));
+         slot.set_child(Some(&toasts));
+diff --git a/src/ui/preferences/rows.rs b/src/ui/preferences/rows.rs
+index 64e52a0f..a76c1f83 100644
+--- a/src/ui/preferences/rows.rs
++++ b/src/ui/preferences/rows.rs
+@@ -176,6 +176,9 @@ pub(super) fn compose_font_setup(
+         });
+     }
+     row.set_list_factory(Some(&list));
++    row.set_factory(Some(&crate::ui::tight::value_factory(Some(
++        crate::ui::tight::VALUE_WIDTH,
++    ))));
+     fill(row, &state);
+ 
+     row.connect_selected_notify(move |row| {
+@@ -223,27 +226,10 @@ impl Preferences {
+ /// the selected-value display with an ellipsizing label — and rebuilds
+ /// it on every selection change, so fixing the widget after the fact
+ /// doesn't stick ("Follow system" → "Follow s…"). Give every combo a
+-/// plain factory whose labels never ellipsize; the short row titles
+-/// yield the space instead.
++/// factory whose labels show the whole value; the short row titles yield
++/// the space instead. Only a phone is too narrow for some of them.
+ pub(super) fn no_truncate(row: &adw::ComboRow) {
+-    let factory = gtk::SignalListItemFactory::new();
+-    factory.connect_setup(|_, item| {
+-        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+-            let label = gtk::Label::new(None);
+-            label.set_xalign(0.0);
+-            item.set_child(Some(&label));
+-        }
+-    });
+-    factory.connect_bind(|_, item| {
+-        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+-            return;
+-        };
+-        if let (Some(label), Some(s)) = (
+-            item.child().and_downcast::<gtk::Label>(),
+-            item.item().and_downcast::<gtk::StringObject>(),
+-        ) {
+-            label.set_label(&s.string());
+-        }
+-    });
++    let factory = crate::ui::tight::value_factory(None);
+     row.set_factory(Some(&factory));
++    row.set_list_factory(Some(&factory));
+ }
+diff --git a/src/ui/tight.rs b/src/ui/tight.rs
+index a7adb842..936f5f51 100644
+--- a/src/ui/tight.rs
++++ b/src/ui/tight.rs
+@@ -16,22 +16,186 @@ pub(crate) const CLASS: &str = "tight";
+ const BESIDE_MAX: i32 = 168;
+ /// What a page has on the narrowest phone.
+ const PAGE_WIDTH: i32 = 336;
++/// And what a row on it has for its title and what is beside that.
++const ROW_WIDTH: i32 = 296;
++/// Less than this beside a title stays there, whatever the title: a switch,
++/// an arrow, two small buttons.
++const BESIDE_MIN: i32 = 100;
++/// What a row's subtitle wants, to be read as sentences.
++const SUBTITLE_WIDTH: i32 = 180;
++/// The pixels of a combo row's value that are always shown: all a phone has
++/// for it under the row's title.
++pub(crate) const VALUE_WIDTH: i32 = 250;
+ 
+ fn is_tight(w: &impl IsA<gtk::Widget>) -> bool {
+     w.root().is_some_and(|root| root.has_css_class(CLASS))
+ }
+ 
++/// The width `w` asks for, given all it wants.
++fn natural_width(w: &impl IsA<gtk::Widget>) -> i32 {
++    w.measure(gtk::Orientation::Horizontal, -1).1
++}
++
+ /// Which way words and `beside`, what stands at their end, go in a tight
+-/// window or a wider one. `words` is the width the words cannot do without.
+-fn way(beside: &impl IsA<gtk::Widget>, words: i32, tight: bool) -> gtk::Orientation {
+-    let beside = beside.measure(gtk::Orientation::Horizontal, -1).1;
+-    if tight && (beside > BESIDE_MAX || words + beside > PAGE_WIDTH) {
++/// window: `words` is the width the words cannot do without, `room` what
++/// there is for both.
++fn way(beside: &impl IsA<gtk::Widget>, words: i32, room: i32) -> gtk::Orientation {
++    let beside = natural_width(beside);
++    if beside > BESIDE_MAX || (beside > BESIDE_MIN && words + beside > room) {
+         gtk::Orientation::Vertical
+     } else {
+         gtk::Orientation::Horizontal
+     }
+ }
+ 
++/// The widest of `label`'s words: narrower than that, it breaks inside one.
++/// An address is not counted, which breaks well enough.
++fn widest_word(label: &gtk::Label) -> i32 {
++    label
++        .text()
++        .split_whitespace()
++        .filter(|word| !word.contains('@'))
++        .map(|word| label.create_pango_layout(Some(word)).pixel_size().0)
++        .max()
++        .unwrap_or(0)
++}
++
++/// Whether `w` is met for the first time by the function that `mark` stands
++/// for: a page is fitted again when rows are added to it.
++fn first_time(w: &impl IsA<gtk::Widget>, mark: &str) -> bool {
++    let first = !w.has_css_class(mark);
++    w.add_css_class(mark);
++    first
++}
++
++/// Have every heading and row in `root` make do with a tight window: wide
++/// values and buttons go under the words, and long titles wrap. Call it once
++/// a page is built, and again for rows that come later.
++pub(crate) fn fit(root: &impl IsA<gtk::Widget>) {
++    let root = root.upcast_ref::<gtk::Widget>();
++    for group in all::<adw::PreferencesGroup>(root) {
++        wrap_title(&group);
++        stack_heading(&group);
++    }
++    for row in all::<adw::ActionRow>(root) {
++        if row.is::<adw::SwitchRow>() {
++            continue;
++        }
++        if let Some(combo) = row.downcast_ref::<adw::ComboRow>() {
++            // One with a list of its own has a value of its own too.
++            if combo.list_factory().is_none() {
++                // The list that drops down keeps the look it has.
++                combo.set_list_factory(combo.factory().as_ref());
++                combo.set_factory(Some(&value_factory(Some(VALUE_WIDTH))));
++            }
++        }
++        stack_row(&row);
++    }
++    // A button on the page itself, under or over its rows.
++    for button in all::<gtk::Button>(root) {
++        let inside = |class: &str| {
++            std::iter::successors(button.parent(), |w| w.parent()).any(|w| w.has_css_class(class))
++        };
++        if button.label().is_some() && !inside("tight-row") && !inside("tight-heading") {
++            follow(&button, |button, tight| wrap_button(button, tight));
++        }
++    }
++}
++
++/// Let a button's words go on to a second line, or keep them on one.
++fn wrap_button(button: &gtk::Button, wrap: bool) {
++    if let Some(words) = button.child().and_downcast::<gtk::Label>() {
++        words.set_wrap(wrap);
++        words.set_justify(gtk::Justification::Center);
++    }
++}
++
++/// [`fit`] whatever page `slot` is given, each time.
++pub(crate) fn fit_slot(slot: &adw::Bin) {
++    slot.connect_child_notify(|slot| fit(slot));
++}
++
++/// Let a group's title go on to another line in a tight window.
++fn wrap_title(group: &adw::PreferencesGroup) {
++    let title = all::<gtk::Label>(group.upcast_ref())
++        .into_iter()
++        .find(|l| l.has_css_class("heading") && l.label() == group.title());
++    let Some(title) = title.filter(|t| first_time(t, "tight-title")) else {
++        return;
++    };
++    let ellipsize = title.ellipsize();
++    follow(&title, move |title, tight| {
++        title.set_wrap(tight);
++        title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
++        title.set_ellipsize(if tight {
++            gtk::pango::EllipsizeMode::None
++        } else {
++            ellipsize
++        });
++    });
++}
++
++/// The factory for a `ComboRow`'s own value: whole beside a long subtitle,
++/// which the stock one lets squeeze it to a letter. Past `most` pixels it is
++/// cut short, so that a long folder name does not hold the page wide; with
++/// `None` only a tight window does that.
++pub(crate) fn value_factory(most: Option<i32>) -> gtk::SignalListItemFactory {
++    let show = move |label: &gtk::Label, tight: bool| {
++        if let Some(most) = most.or(tight.then_some(VALUE_WIDTH)) {
++            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
++            // A phone shows the rest of it on the next lines.
++            label.set_wrap(tight);
++            label.set_lines(if tight { 3 } else { -1 });
++            hold_width(label, most);
++        } else {
++            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
++            label.set_wrap(false);
++            label.set_lines(-1);
++            label.set_width_request(-1);
++        }
++    };
++    let factory = gtk::SignalListItemFactory::new();
++    factory.connect_setup(move |_, item| {
++        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
++            let label = gtk::Label::new(None);
++            label.set_xalign(0.0);
++            // Its font is known once it is on screen.
++            follow(&label, show);
++            item.set_child(Some(&label));
++        }
++    });
++    factory.connect_bind(move |_, item| {
++        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
++            return;
++        };
++        if let (Some(label), Some(s)) = (
++            item.child().and_downcast::<gtk::Label>(),
++            item.item().and_downcast::<gtk::StringObject>(),
++        ) {
++            label.set_label(&s.string());
++            show(&label, is_tight(&label));
++        }
++    });
++    factory
++}
++
++/// Put `beside` under the other words in `line` in a tight window, unless
++/// it is narrow enough to leave them room.
++pub(crate) fn stack_line(line: &gtk::Box, beside: &impl IsA<gtk::Widget>) {
++    let beside = beside.upcast_ref::<gtk::Widget>().downgrade();
++    follow(line, move |line, tight| {
++        let Some(beside) = beside.upgrade() else {
++            return;
++        };
++        let words = line.first_child().map_or(0, |w| natural_width(&w));
++        line.set_orientation(if tight {
++            way(&beside, words, ROW_WIDTH)
++        } else {
++            gtk::Orientation::Horizontal
++        });
++    });
++}
++
+ /// Call `apply` with whether the window `widget` is in is tight, now and
+ /// each time that changes, and when the widget is shown again: the text size
+ /// may have changed meanwhile.
+@@ -75,10 +239,7 @@ pub(crate) fn hide(widget: &impl IsA<gtk::Widget>) {
+ pub(crate) fn two_lines(label: &gtk::Label) {
+     label.set_xalign(0.0);
+     label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+-    // An address broken in two must not look like one with a hyphen in it.
+-    let plain = gtk::pango::AttrList::new();
+-    plain.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+-    label.set_attributes(Some(&plain));
++    no_hyphens(label);
+     let text = label.label();
+     follow(label, move |label, tight| {
+         if tight {
+@@ -91,6 +252,13 @@ pub(crate) fn two_lines(label: &gtk::Label) {
+     });
+ }
+ 
++/// An address broken in two must not look like one with a hyphen in it.
++fn no_hyphens(label: &gtk::Label) {
++    let plain = gtk::pango::AttrList::new();
++    plain.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
++    label.set_attributes(Some(&plain));
++}
++
+ /// `text` with a place to break its line after each `@` and `.` inside a
+ /// word, where an address reads best in two.
+ fn with_breaks(text: &str) -> String {
+@@ -110,8 +278,7 @@ fn with_breaks(text: &str) -> String {
+ /// to a letter.
+ pub(crate) fn hold_width(label: &gtk::Label, most: i32) {
+     label.set_width_request(-1);
+-    let natural = label.measure(gtk::Orientation::Horizontal, -1).1;
+-    label.set_width_request(natural.min(most));
++    label.set_width_request(natural_width(label).min(most));
+ }
+ 
+ /// Every widget of type `T` in `root`, `root` itself included.
+@@ -125,18 +292,58 @@ pub(crate) fn all<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> Vec<T> {
+     found
+ }
+ 
+-/// Let the words of the buttons in `w` be cut short once they are under the
+-/// words they belong to: there only a page narrower than they are does it.
+-fn shrink_buttons(w: &gtk::Widget, way: gtk::Orientation) {
++/// The class of a line of buttons that [`ease_buttons`] turned on end.
++const PILED: &str = "tight-piled";
++
++/// Let the words of the buttons in `w` wrap once they are under the words
++/// they belong to: there only a page narrower than they are makes them. A
++/// font's name is cut short instead.
++fn ease_buttons(w: &gtk::Widget, way: gtk::Orientation) {
++    let under = way == gtk::Orientation::Vertical;
+     for button in all::<gtk::Button>(w) {
+-        button.set_can_shrink(way == gtk::Orientation::Vertical);
++        wrap_button(&button, under);
+     }
++    // Two that are too wide side by side even so go over each other.
++    for line in all::<gtk::Box>(w) {
++        if line.has_css_class(PILED) {
++            line.remove_css_class(PILED);
++            line.set_orientation(gtk::Orientation::Horizontal);
++        }
++        let least = line.measure(gtk::Orientation::Horizontal, -1).0;
++        if under
++            && line.orientation() == gtk::Orientation::Horizontal
++            && only_buttons(&line)
++            && least > ROW_WIDTH
++        {
++            line.add_css_class(PILED);
++            line.set_orientation(gtk::Orientation::Vertical);
++        }
++    }
++    for font in all::<gtk::FontDialogButton>(w) {
++        if let Some(name) = all::<gtk::Label>(font.upcast_ref()).first() {
++            name.set_ellipsize(if under {
++                gtk::pango::EllipsizeMode::End
++            } else {
++                gtk::pango::EllipsizeMode::None
++            });
++        }
++    }
++}
++
++/// Whether `line` has two or more buttons and nothing else.
++fn only_buttons(line: &gtk::Box) -> bool {
++    let mut parts = std::iter::successors(line.first_child(), |w| w.next_sibling());
++    line.first_child() != line.last_child()
++        && parts.all(|w| w.is::<gtk::Button>() || w.is::<gtk::MenuButton>())
+ }
+ 
+ /// Put the buttons of `group`'s heading under it in a tight window, unless
+ /// they are narrow enough to leave the words room.
+ pub(crate) fn stack_heading(group: &adw::PreferencesGroup) {
+-    let Some(suffix) = group.header_suffix() else {
++    let Some(suffix) = group
++        .header_suffix()
++        .filter(|s| first_time(s, "tight-heading"))
++    else {
+         return;
+     };
+     let (margin, align) = (suffix.margin_start(), suffix.halign());
+@@ -144,20 +351,23 @@ pub(crate) fn stack_heading(group: &adw::PreferencesGroup) {
+         let Some(heading) = suffix.parent().and_downcast::<gtk::Box>() else {
+             return;
+         };
+-        // The title does not wrap; the description under it does.
+-        let title = all::<gtk::Label>(heading.upcast_ref())
+-            .into_iter()
+-            .find(|l| l.has_css_class("heading"))
+-            .map_or(0, |l| l.measure(gtk::Orientation::Horizontal, -1).1);
+         // As it stands beside the title, whatever it has now.
+         suffix.set_margin_start(margin);
+-        let way = way(suffix, title, tight);
++        let way = if tight {
++            let title = all::<gtk::Label>(heading.upcast_ref())
++                .into_iter()
++                .find(|l| l.has_css_class("heading"))
++                .map_or(0, |title| natural_width(&title));
++            way(suffix, title, PAGE_WIDTH)
++        } else {
++            gtk::Orientation::Horizontal
++        };
+         let (margin, top, align) = match way {
+             gtk::Orientation::Vertical => (0, 6, gtk::Align::Start),
+             _ => (margin, 0, align),
+         };
+         heading.set_orientation(way);
+-        shrink_buttons(suffix, way);
++        ease_buttons(suffix, way);
+         suffix.set_margin_start(margin);
+         suffix.set_margin_top(top);
+         suffix.set_halign(align);
+@@ -168,6 +378,9 @@ pub(crate) fn stack_heading(group: &adw::PreferencesGroup) {
+ /// they are narrow enough to leave the title room.
+ pub(crate) fn stack_row(row: &impl IsA<adw::ActionRow>) {
+     let row = row.upcast_ref::<adw::ActionRow>();
++    if !first_time(row, "tight-row") {
++        return;
++    }
+     let part = |class: &str| {
+         all::<gtk::Box>(row.upcast_ref())
+             .into_iter()
+@@ -179,13 +392,42 @@ pub(crate) fn stack_row(row: &impl IsA<adw::ActionRow>) {
+     };
+     let apply = {
+         let suffixes = suffixes.downgrade();
+-        move |_: &adw::ActionRow, tight: bool| {
++        // A subtitle kept to one line by choice has the room for it there.
++        let one_line = row.subtitle_lines() == 1;
++        move |row: &adw::ActionRow, tight: bool| {
++            if one_line {
++                row.set_subtitle_lines(if tight { 3 } else { 1 });
++            }
+             if let Some(suffixes) = suffixes.upgrade() {
+-                let way = way(&suffixes, 0, tight);
++                let way = if tight {
++                    let labels = all::<gtk::Label>(header.upcast_ref());
++                    let words = |class: &str| {
++                        labels
++                            .iter()
++                            .find(|l| l.has_css_class(class) && !l.label().is_empty())
++                    };
++                    if let Some(address) = words("title").filter(|l| l.text().contains('@')) {
++                        no_hyphens(address);
++                    }
++                    let title = words("title").map_or(0, widest_word);
++                    let subtitle = words("subtitle").map_or(0, |_| SUBTITLE_WIDTH);
++                    way(&suffixes, title.max(subtitle), ROW_WIDTH)
++                } else {
++                    gtk::Orientation::Horizontal
++                };
+                 header.set_orientation(way);
+-                shrink_buttons(suffixes.upcast_ref(), way);
++                ease_buttons(suffixes.upcast_ref(), way);
+                 let under = way == gtk::Orientation::Vertical;
+                 suffixes.set_margin_bottom(if under { 6 } else { 0 });
++                // The arrow of a row that opens something stays at its end.
++                if let Some(arrow) = suffixes.last_child().and_downcast::<gtk::Image>() {
++                    arrow.set_hexpand(under);
++                    arrow.set_halign(if under {
++                        gtk::Align::End
++                    } else {
++                        gtk::Align::Fill
++                    });
++                }
+             }
+         }
+     };
+@@ -219,36 +461,50 @@ pub(crate) fn stack_row(row: &impl IsA<adw::ActionRow>) {
+ /// The narrowest phone.
+ const PHONE_WIDTH: i32 = 360;
+ 
+-/// Make room in a header bar with `first` at its end and `second` before it:
+-/// in a tight window where their words do not fit, `second` shows `icon`, and
+-/// where that is not enough the title goes.
+-pub(crate) fn spare_header(
+-    header: &adw::HeaderBar,
+-    first: &gtk::Button,
+-    second: &gtk::Button,
+-    icon: &'static str,
+-) {
+-    let words = second.label().unwrap_or_default();
+-    let (first, second) = (first.downgrade(), second.downgrade());
++/// Make room in an editor's header bar, with `save` at its end and `remove`
++/// before it: in a tight window where their words do not fit, `remove` shows
++/// a trash can, and where that is not enough the title goes.
++pub(crate) fn spare_header(header: &adw::HeaderBar, save: &gtk::Button, remove: &gtk::Button) {
++    let words = remove.label().unwrap_or_default();
++    let (save, remove) = (save.downgrade(), remove.downgrade());
+     follow(header, move |header, tight| {
+-        let (Some(first), Some(second)) = (first.upgrade(), second.upgrade()) else {
++        let (Some(save), Some(remove)) = (save.upgrade(), remove.upgrade()) else {
+             return;
+         };
+         // Measured with everything whole, whatever shows now.
+         header.set_show_title(true);
+-        second.set_label(&words);
+-        second.set_tooltip_text(None);
+-        first.set_can_shrink(false);
+-        let fits = || header.measure(gtk::Orientation::Horizontal, -1).0 <= PHONE_WIDTH;
+-        if tight && !fits() {
+-            second.set_icon_name(icon);
+-            second.set_tooltip_text(Some(&words));
+-            header.set_show_title(fits());
++        remove.set_label(&words);
++        remove.set_tooltip_text(None);
++        save.set_can_shrink(false);
++        if tight && !header_fits(header) {
++            remove.set_icon_name("user-trash-symbolic");
++            remove.set_tooltip_text(Some(&words));
++            header.set_show_title(header_fits(header));
+         }
+-        first.set_can_shrink(tight);
++        save.set_can_shrink(tight);
+     });
+ }
+ 
++/// Make room in a header bar with only `save` at its end: in a tight window
++/// where the two do not fit, the title goes.
++pub(crate) fn spare_title(header: &adw::HeaderBar, save: &gtk::Button) {
++    let save = save.downgrade();
++    follow(header, move |header, tight| {
++        let Some(save) = save.upgrade() else {
++            return;
++        };
++        header.set_show_title(true);
++        save.set_can_shrink(false);
++        header.set_show_title(!tight || header_fits(header));
++        save.set_can_shrink(tight);
++    });
++}
++
++/// Whether the narrowest phone has room for everything in `header`.
++fn header_fits(header: &adw::HeaderBar) -> bool {
++    header.measure(gtk::Orientation::Horizontal, -1).0 <= PHONE_WIDTH
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

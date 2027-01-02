@@ -7,7 +7,7 @@ Forwarded: https://github.com/hyprlab/hylki/pull/924
 Applied-Upstream: after 2.4.0
 
 diff --git a/src/app/compose_host.rs b/src/app/compose_host.rs
-index 13811c2c..3fc65fc9 100644
+index 72eb2c67..aabb9714 100644
 --- a/src/app/compose_host.rs
 +++ b/src/app/compose_host.rs
 @@ -12,7 +12,7 @@ use crate::ui::message_view::MessageViewInput;

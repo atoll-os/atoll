@@ -1,3 +1,16 @@
+hylki (2.4.1-1+atoll1) unstable; urgency=high
+
+  * Hylki 2.4.1, against lost mail: moving or dropping a message could move
+    another one with the same number, and removing an account during a move
+    put other mail in Trash.
+  * The phone patches upstream has taken are now upstream's versions, and with
+    them: switches large enough for a finger, all pages of the settings and
+    the accounts fit at large text, and so does the date above a message.
+  * From the phone to the wide layout while writing a message: letters typed
+    there are no shortcuts either (0019).
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sat, 02 Jan 2027 10:00:00 +0100
+
 hylki (2.4.0-1+atoll4) unstable; urgency=high
 
   * +atoll3 did not close every way in which typing in a message could archive

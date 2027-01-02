@@ -1,8 +1,7 @@
-Description: fit the drawer to a phone at large text
- The closed sidebar's width follows the text size and counts for the window: at
- 1.5 everything was drawn past the edge. It stops at 320 pixels now.
-Author: The Atoll authors
-Forwarded: https://github.com/hyprlab/hylki/pull/928
+Description: with large text the window is no wider than a phone
+ The closed sidebar asked for more width than the screen has.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/83ad8a15d949460432b33326c04c30b033426e87
+Applied-Upstream: 2.5.0-beta.1
 
 diff --git a/src/app/account_rail.rs b/src/app/account_rail.rs
 index c933b052..abdd74a7 100644
@@ -24,7 +23,7 @@ index c933b052..abdd74a7 100644
              self.sidebar_width()
          }
 diff --git a/src/app/phone.rs b/src/app/phone.rs
-index 72ebd6e4..2ff20274 100644
+index 938e84da..b237946c 100644
 --- a/src/app/phone.rs
 +++ b/src/app/phone.rs
 @@ -35,6 +35,9 @@ pub(super) const PHONE_HEIGHT: i32 = 294;
@@ -35,5 +34,5 @@ index 72ebd6e4..2ff20274 100644
 +/// in sight, to tap and close it.
 +pub(super) const PHONE_DRAWER_WIDTH: f64 = 320.0;
  
- pub(crate) struct Phone {
-     /// The window is in the phone layout.
+ /// The class of a window other than the main one at a phone's width: its
+ /// switches are GNOME's size (see styles.css). Not the main window's own

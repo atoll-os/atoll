@@ -8,9 +8,9 @@
 set -eu
 
 # Hylki's tag vUPSTREAM and the sha256 of GitHub's tarball of it; VERSION is UPSTREAM plus the packaging's revision
-UPSTREAM=2.4.0
-SHA=9e75224187887738b50c70a09f52f9f7d8ac426da345fc6b8605248567cad5b0
-VERSION=2.4.0-1+atoll4
+UPSTREAM=2.4.1
+SHA=4f4f9455d7aa18ec11d68ce8447b3851650e7ad82aa9c701fff82f57abb659bd
+VERSION=2.4.1-1+atoll1
 URL=https://github.com/hyprlab/hylki/archive/refs/tags/v$UPSTREAM.tar.gz
 
 here=$(cd "$(dirname "$0")" && pwd)

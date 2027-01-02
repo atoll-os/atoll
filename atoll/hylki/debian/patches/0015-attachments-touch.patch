@@ -5,10 +5,10 @@ Author: The Atoll authors
 Forwarded: no, to be filed
 
 diff --git a/src/styles.css b/src/styles.css
-index d3012906..bd96eb23 100644
+index 8cc71c2b..b0c3338f 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -2407,6 +2407,13 @@ pdfpages {
+@@ -2406,6 +2406,13 @@ pdfpages {
  .drawer-action image {
    -gtk-icon-size: 12px;
  }
@@ -23,11 +23,11 @@ index d3012906..bd96eb23 100644
  /* The attachment drawer's list view: one full-width row per file. */
  .drawer-list-row {
 diff --git a/src/ui.rs b/src/ui.rs
-index 82aecb3f..cf315e17 100644
+index c6fd3aa2..019a11ad 100644
 --- a/src/ui.rs
 +++ b/src/ui.rs
-@@ -77,6 +77,7 @@ mod theme_picker;
- pub(crate) mod thumbnails;
+@@ -77,6 +77,7 @@ pub(crate) mod thumbnails;
+ pub(crate) mod tight;
  pub(crate) mod toast_countdown;
  mod tool_flow;
 +mod touch;
