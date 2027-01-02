@@ -1,11 +1,10 @@
-Description: fit the reader to a phone at large text
- The remote content bar's buttons go one under the other where they do not fit,
- and a long account address and the source bar's label are shortened.
-Author: The Atoll authors
-Forwarded: https://github.com/hyprlab/hylki/pull/929
+Description: an open message fits a phone with large text
+ Also with a long account address.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/1e26166940c926b708bfa420371533e6eb5b4d61
+Applied-Upstream: 2.5.0-beta.1
 
 diff --git a/src/ui/message_view/component.rs b/src/ui/message_view/component.rs
-index 1b5418ab..808db96f 100644
+index 1b5418ab..5c953761 100644
 --- a/src/ui/message_view/component.rs
 +++ b/src/ui/message_view/component.rs
 @@ -93,6 +93,7 @@ impl Component for MessageView {
@@ -37,7 +36,7 @@ index 1b5418ab..808db96f 100644
  /// The remote content bar in two rows on a phone: the words, then the
  /// buttons, lined up under the words. Read from the window's class, which
  /// the phone layout sets, so a message's own window keeps one row.
-@@ -813,6 +821,12 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
+@@ -813,6 +821,20 @@ fn narrow_remote_alert(bar: &gtk::Box, buttons: &gtk::Box) {
              };
              bar.set_orientation(along);
              bar.set_spacing(spacing);
@@ -46,6 +45,14 @@ index 1b5418ab..808db96f 100644
 +            buttons.set_orientation(gtk::Orientation::Horizontal);
 +            if phone && buttons.measure(gtk::Orientation::Horizontal, -1).1 > NARROW_BUTTONS_WIDTH {
 +                buttons.set_orientation(gtk::Orientation::Vertical);
++            }
++            // A label wider than the phone by itself is shortened.
++            let mut button = buttons.first_child();
++            while let Some(widget) = button {
++                button = widget.next_sibling();
++                if let Ok(widget) = widget.downcast::<gtk::Button>() {
++                    widget.set_can_shrink(phone);
++                }
 +            }
              buttons.set_halign(halign);
              buttons.set_margin_start(indent);

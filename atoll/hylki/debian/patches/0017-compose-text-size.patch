@@ -5,7 +5,7 @@ Author: The Atoll authors
 Forwarded: no, to be filed
 
 diff --git a/src/ui/compose/host.rs b/src/ui/compose/host.rs
-index a9b4129e..4996a45f 100644
+index 5e412191..f0b54d41 100644
 --- a/src/ui/compose/host.rs
 +++ b/src/ui/compose/host.rs
 @@ -12,6 +12,7 @@ use super::ComposeWidgets;
@@ -16,7 +16,7 @@ index a9b4129e..4996a45f 100644
  use relm4::prelude::*;
  
  /// The narrowest the compose pane goes (its `adw::BreakpointBin` floor).
-@@ -513,6 +514,7 @@ pub(super) fn fold_on_first_map(
+@@ -533,6 +534,7 @@ pub(super) fn fold_on_first_map(
      let tight = model.tight_fold.clone();
      let header: gtk::Widget = widgets.header.clone().upcast();
      let measured = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -24,7 +24,7 @@ index a9b4129e..4996a45f 100644
      root.connect_map(move |root| {
          if measured.replace(true) {
              return;
-@@ -533,19 +535,44 @@ pub(super) fn fold_on_first_map(
+@@ -553,19 +555,44 @@ pub(super) fn fold_on_first_map(
              need as f64 + 24.0
          };
          // The last one added wins where both match.
@@ -76,10 +76,10 @@ index a9b4129e..4996a45f 100644
  /// narrow header has been measured.
  pub(super) fn tight_fold() -> adw::Breakpoint {
 diff --git a/src/ui/compose/send.rs b/src/ui/compose/send.rs
-index 34852899..cb7cf2b3 100644
+index 25b880ab..3831d359 100644
 --- a/src/ui/compose/send.rs
 +++ b/src/ui/compose/send.rs
-@@ -792,7 +792,9 @@ impl Compose {
+@@ -797,7 +797,9 @@ impl Compose {
              if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
                  let label = gtk::Label::new(None);
                  label.set_xalign(0.0);

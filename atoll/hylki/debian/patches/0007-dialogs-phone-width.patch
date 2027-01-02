@@ -32,7 +32,7 @@ index 85998f92..dc58dc20 100644
                  "Also delete the {n} messages from {addr}",
                  n as u32,
 diff --git a/src/ui/dialog.rs b/src/ui/dialog.rs
-index a4c7646d..3341cbe0 100644
+index bad95a97..25f2d606 100644
 --- a/src/ui/dialog.rs
 +++ b/src/ui/dialog.rs
 @@ -23,8 +23,35 @@ use crate::i18n::i18n;

@@ -4,7 +4,7 @@ Author: The Atoll authors
 Forwarded: no, to be filed
 
 diff --git a/src/ui/welcome.rs b/src/ui/welcome.rs
-index 528d0d4a..d47e1092 100644
+index 7e14d12f..d9ce2100 100644
 --- a/src/ui/welcome.rs
 +++ b/src/ui/welcome.rs
 @@ -111,6 +111,7 @@ impl Component for Welcome {
@@ -15,7 +15,7 @@ index 528d0d4a..d47e1092 100644
          win.add_css_class("welcome-window");
          win.set_title(Some(i18n("Welcome to Hylki").as_str()));
          win
-@@ -313,6 +314,17 @@ impl Component for Welcome {
+@@ -314,6 +315,17 @@ impl Component for Welcome {
          dots.set_carousel(Some(&carousel));
          dots.set_margin_bottom(14);
          content.append(&dots);

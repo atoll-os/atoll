@@ -1,0 +1,153 @@
+Description: switches have GNOME's usual size on a phone
+ They are easier to hit with a finger. The settings patches build on it.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/49f4d718c9007911a32f060808fa18fc3aabee27
+Applied-Upstream: 2.5.0-beta.1
+
+diff --git a/src/app/phone.rs b/src/app/phone.rs
+index 51571786..938e84da 100644
+--- a/src/app/phone.rs
++++ b/src/app/phone.rs
+@@ -36,6 +36,16 @@ pub(super) const PHONE_HEIGHT: i32 = 294;
+ /// or the split's handle never pushes it past the edge.
+ const PHONE_PANE_WIDTH: i32 = 320;
+ 
++/// The class of a window other than the main one at a phone's width: its
++/// switches are GNOME's size (see styles.css). Not the main window's own
++/// class, which says that menus open as sheets.
++const PHONE_WIDTH_CLASS: &str = "phone-width";
++/// The class of a window that has been wider than that.
++const HAD_ROOM_CLASS: &str = "had-room";
++/// The widest a window is at a phone's width: where Settings folds to one
++/// pane.
++const PHONE_WIDTH_MAX: i32 = 640;
++
+ pub(crate) struct Phone {
+     /// The window is in the phone layout.
+     pub(super) on: bool,
+@@ -99,6 +109,49 @@ pub(super) fn narrower_than(width: i32) -> adw::BreakpointCondition {
+     )
+ }
+ 
++/// Mark `window` as at a phone's width or not. A narrow window is, beside a
++/// main window in the phone layout (`phone`) or once it has been wider: a
++/// dialog that is small on a desktop too is not.
++fn mark_phone_width(window: &gtk::Window, phone: bool) {
++    let width = window.width();
++    if width > PHONE_WIDTH_MAX {
++        window.add_css_class(HAD_ROOM_CLASS);
++    }
++    // Before it is laid out the width is 0, and the main window's layout is
++    // the best guess.
++    if width <= PHONE_WIDTH_MAX && (phone || window.has_css_class(HAD_ROOM_CLASS)) {
++        window.add_css_class(PHONE_WIDTH_CLASS);
++    } else {
++        window.remove_css_class(PHONE_WIDTH_CLASS);
++    }
++}
++
++/// Keep every window marked as its width changes, those open now and those
++/// still to come. `phone` is the main window's layout.
++fn follow_widths(phone: Rc<Cell<bool>>) {
++    let each = move |model: &gtk::gio::ListModel, from: u32, count: u32| {
++        for w in (from..from + count).filter_map(|i| model.item(i).and_downcast::<gtk::Window>()) {
++            mark_phone_width(&w, phone.get());
++            let phone = phone.clone();
++            // A window realized again has a new surface.
++            w.connect_realize(move |w| {
++                let Some(surface) = w.surface() else {
++                    return;
++                };
++                let (window, phone) = (w.downgrade(), phone.clone());
++                surface.connect_layout(move |_, _, _| {
++                    if let Some(w) = window.upgrade() {
++                        mark_phone_width(&w, phone.get());
++                    }
++                });
++            });
++        }
++    };
++    let windows = gtk::Window::toplevels();
++    each(&windows, 0, windows.n_items());
++    windows.connect_items_changed(move |model, from, _, added| each(model, from, added));
++}
++
+ impl AppModel {
+     /// The reader's bottom bar, the way back, and the keys and mouse
+     /// button that go back as a navigation view's do.
+@@ -116,6 +169,7 @@ impl AppModel {
+         // Alt+Left and the mouse's back button go back to the list from
+         // a message; anywhere else they step back to the one read before.
+         self.install_history_keys(root);
++        follow_widths(self.phone.laid_out.clone());
+     }
+ 
+     /// The reading pane in effect: the one beside the list in the phone
+@@ -190,6 +244,12 @@ impl AppModel {
+             self.window
+                 .remove_css_class(crate::ui::context_menu::PHONE_CLASS);
+         }
++        let windows = gtk::Window::toplevels();
++        for w in
++            (0..windows.n_items()).filter_map(|i| windows.item(i).and_downcast::<gtk::Window>())
++        {
++            mark_phone_width(&w, on);
++        }
+         // A composer's narrowest header has the window's controls only off a
+         // phone.
+         if let Some(r) = &self.reader_compose {
+diff --git a/src/styles.css b/src/styles.css
+index d3012906..5ac15cd0 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -23,16 +23,21 @@ button.focus-disable-pill:active {
+ 
+ /* ---- Switches ---- */
+ 
+-/* A smaller switch than libadwaita's 20px knob, everywhere. GTK sizes the
+-   track from the knob (twice its width), so the knob is all that changes.
+-   The hidden on/off status icons count towards that size as well, so they
+-   shrink with the knob or their 16px would hold the switch at its old size. */
+-switch > slider {
++/* A smaller switch than libadwaita's 20px knob, on a desktop's widths. GTK
++   sizes the track from the knob (twice its width), so the knob is all that
++   changes. The hidden on/off status icons count towards that size as well, so
++   they shrink with the knob or their 16px would hold the switch at its old
++   size.
++   At a phone's width they keep libadwaita's size, which a finger can hit: the
++   main window in its phone layout (.phone), any other window as narrow
++   (.phone-width, see app/phone.rs), and Settings folded to one pane
++   (.one-pane), which a larger text size does sooner. */
++window:not(.phone):not(.phone-width):not(.one-pane) switch > slider {
+   min-width: 14px;
+   min-height: 14px;
+ }
+ 
+-switch > image {
++window:not(.phone):not(.phone-width):not(.one-pane) switch > image {
+   -gtk-icon-size: 14px;
+ }
+ 
+diff --git a/src/ui/preferences/init_layout.rs b/src/ui/preferences/init_layout.rs
+index a782c443..4e820a30 100644
+--- a/src/ui/preferences/init_layout.rs
++++ b/src/ui/preferences/init_layout.rs
+@@ -258,6 +258,19 @@ impl Preferences {
+             "show-end-title-buttons",
+             Some(&true.to_value()),
+         );
++        // Its switches are GNOME's size then (see styles.css).
++        let window = root.downgrade();
++        narrow.connect_apply(move |_| {
++            if let Some(w) = window.upgrade() {
++                w.add_css_class("one-pane");
++            }
++        });
++        let window = root.downgrade();
++        narrow.connect_unapply(move |_| {
++            if let Some(w) = window.upgrade() {
++                w.remove_css_class("one-pane");
++            }
++        });
+         root.add_breakpoint(narrow);
+     }
+ 

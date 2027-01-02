@@ -1,9 +1,8 @@
-Description: fit a phone from the first message on
- The remote content bar took its two rows when it was first drawn, but the
- reader counts its width before that too: in German every message was 422
- pixels wide until one with remote content had been opened.
-Author: The Atoll authors
-Forwarded: https://github.com/hyprlab/hylki/pull/925
+Description: a message fits a phone from the first one on
+ The bar for remote content asked for its whole width in one row, shown or not,
+ until a message with remote content had been opened.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/afe450eda43b796a85cecf0e85560e37a5c8d411
+Applied-Upstream: 2.5.0-beta.1
 
 diff --git a/src/ui/message_view/component.rs b/src/ui/message_view/component.rs
 index 2c94bf76..1b5418ab 100644

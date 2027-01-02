@@ -1,11 +1,88 @@
-Description: fit the first-run window to a phone
- It was 520 pixels wide in German, with Back and Close off the screen. Titles
- wrap, two buttons stack, and the margins shrink with the window.
-Author: The Atoll authors
-Forwarded: https://github.com/hyprlab/hylki/pull/927
+Description: the first-run window fits a phone
+ The right side of its pages and its close button were cut off.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/9381edfc203efd0f5c1ad1f4d138ebec1d229a8d
+Applied-Upstream: 2.5.0-beta.1
 
+diff --git a/src/ui/accounts/providers.rs b/src/ui/accounts/providers.rs
+index 329b0546..166b3b0a 100644
+--- a/src/ui/accounts/providers.rs
++++ b/src/ui/accounts/providers.rs
+@@ -194,14 +194,14 @@ pub(crate) fn brand_for_goa(provider: &str) -> &'static str {
+ /// envelope) before its name, in the row and in the list that drops down.
+ /// Shared with the welcome wizard's picker, which lists a subset by the
+ /// same labels.
+-pub(crate) fn provider_factory() -> gtk::SignalListItemFactory {
++pub(crate) fn provider_factory(ellipsize: gtk::pango::EllipsizeMode) -> gtk::SignalListItemFactory {
+     let factory = gtk::SignalListItemFactory::new();
+-    factory.connect_setup(|_, item| {
++    factory.connect_setup(move |_, item| {
+         if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+             let label = gtk::Label::new(None);
+             label.set_xalign(0.0);
+-            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
++            label.set_ellipsize(ellipsize);
+             bx.append(&gtk::Image::new());
+             bx.append(&label);
+             item.set_child(Some(&bx));
+diff --git a/src/ui/accounts/setup.rs b/src/ui/accounts/setup.rs
+index feccb3fc..9c4ab501 100644
+--- a/src/ui/accounts/setup.rs
++++ b/src/ui/accounts/setup.rs
+@@ -269,7 +269,7 @@ pub(super) fn fill_editor_choices(widgets: &AccountsWindowWidgets) {
+     widgets
+         .form
+         .provider_row
+-        .set_factory(Some(&provider_factory()));
++        .set_factory(Some(&provider_factory(gtk::pango::EllipsizeMode::None)));
+ 
+     // Push override choices mirror AccountConfig::push (None / Some(true)
+     // / Some(false), in that order).
+diff --git a/src/ui/preferences.rs b/src/ui/preferences.rs
+index 98b56047..06a70fe0 100644
+--- a/src/ui/preferences.rs
++++ b/src/ui/preferences.rs
+@@ -51,7 +51,8 @@ use pages::{
+     FocusPage,
+     GeneralPage, ListPage, PrivacyPage, ReadingPage, SidebarPage, SystemPage,
+ };
+-use rows::{compose_font_setup, middle_ellipsize, widen_combo_value, widen_page};
++pub(crate) use rows::widen_combo_value;
++use rows::{compose_font_setup, middle_ellipsize, widen_page};
+ pub(crate) use search::{scroll_to, NOT_SEARCHED};
+ 
+ /// The tags of the Contacts and Calendars accounts' pages, which open over
+diff --git a/src/ui/preferences/rows.rs b/src/ui/preferences/rows.rs
+index 944af970..64e52a0f 100644
+--- a/src/ui/preferences/rows.rs
++++ b/src/ui/preferences/rows.rs
+@@ -72,7 +72,7 @@ pub(super) fn middle_ellipsize(row: &adw::ComboRow) {
+ /// ("Account of the current folder") reads whole instead of trailing off.
+ /// The value label is the row's only descendant label showing the
+ /// selected string; nothing else in the row is touched.
+-pub(super) fn widen_combo_value(row: &adw::ComboRow, extra: i32) {
++pub(crate) fn widen_combo_value(row: &adw::ComboRow, extra: i32) {
+     let Some(want) = row
+         .selected_item()
+         .and_downcast::<gtk::StringObject>()
+diff --git a/src/ui/welcome.rs b/src/ui/welcome.rs
+index 528d0d4a..75b699be 100644
+--- a/src/ui/welcome.rs
++++ b/src/ui/welcome.rs
+@@ -164,7 +164,10 @@ impl Component for Welcome {
+         let labels: Vec<&str> = wizard_providers().map(|p| p.wizard_label()).collect();
+         provider_row.set_model(Some(&gtk::StringList::new(&labels)));
+         // The providers' marks before their names, as in Settings.
+-        provider_row.set_factory(Some(&crate::ui::accounts::provider_factory()));
++        // Shortened where a phone at large text has no room (#728).
++        provider_row.set_factory(Some(&crate::ui::accounts::provider_factory(
++            gtk::pango::EllipsizeMode::End,
++        )));
+         // Default to the plain IMAP/POP3 entry.
+         let manual = wizard_providers()
+             .position(|p| p.wizard_is_manual())
 diff --git a/src/ui/welcome/pages.rs b/src/ui/welcome/pages.rs
-index d740e6ee..561e791c 100644
+index d740e6ee..90c11653 100644
 --- a/src/ui/welcome/pages.rs
 +++ b/src/ui/welcome/pages.rs
 @@ -17,18 +17,27 @@ pub(super) fn scrolled(inner: &gtk::Box) -> gtk::ScrolledWindow {
@@ -40,16 +117,18 @@ index d740e6ee..561e791c 100644
      outer
  }
  
-@@ -36,6 +45,8 @@ pub(super) fn title(text: &str) -> gtk::Label {
+@@ -36,6 +45,10 @@ pub(super) fn title(text: &str) -> gtk::Label {
      let l = gtk::Label::new(Some(text));
      l.add_css_class("welcome-title");
      l.set_halign(gtk::Align::Center);
 +    l.set_justify(gtk::Justification::Center);
 +    l.set_wrap(true);
++    // One long word is broken where a phone at large text has no room for it.
++    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
      l
  }
  
-@@ -262,7 +273,11 @@ pub(super) fn build_goa_page(
+@@ -262,7 +275,11 @@ pub(super) fn build_goa_page(
      goa_status.set_justify(gtk::Justification::Center);
      goa_status.set_visible(false);
      goa_pg.append(&goa_status);
@@ -62,3 +141,36 @@ index d740e6ee..561e791c 100644
      goa_links.set_halign(gtk::Align::Center);
      // 4px more: a button's edge has none of a text line's leading.
      goa_links.set_margin_top(GOA_GAP + 4);
+@@ -271,6 +288,8 @@ pub(super) fn build_goa_page(
+     for b in [&open_goa, &rescan] {
+         b.add_css_class("pill");
+         b.add_css_class("welcome-secondary");
++        // Wider than a phone by itself in some languages at large text.
++        b.set_can_shrink(true);
+     }
+     {
+         let s = sender.clone();
+@@ -360,6 +379,14 @@ pub(super) fn build_personalize_page(carousel: &adw::Carousel) -> PersonalizePag
+         i18n("2 lines").as_str(),
+     ])));
+     preview_row.set_selected(crate::config::load_preview_lines().min(2));
++    // On a phone the choice was cut to "1 l…" beside its one-line subtitle.
++    preview_row.connect_map(|row| crate::ui::preferences::widen_combo_value(row, 0));
++    preview_row.connect_selected_notify(|row| {
++        let row = row.clone();
++        gtk::glib::idle_add_local_once(move || {
++            crate::ui::preferences::widen_combo_value(&row, 0);
++        });
++    });
+     let sw_avatars = adw::SwitchRow::new();
+     sw_avatars.set_title(&i18n("Show sender avatars"));
+     sw_avatars.set_subtitle(&i18n("Colorful initials beside each message"));
+@@ -377,6 +404,8 @@ pub(super) fn build_personalize_page(carousel: &adw::Carousel) -> PersonalizePag
+     let icon_hdr = gtk::Label::new(Some(i18n("Pick your app icon").as_str()));
+     icon_hdr.add_css_class("welcome-section");
+     icon_hdr.set_halign(gtk::Align::Start);
++    icon_hdr.set_xalign(0.0);
++    icon_hdr.set_wrap(true);
+     icon_hdr.set_margin_top(6);
+     pers.append(&icon_hdr);
+     // With an icon set outside Hylki on the launcher (#252), nothing is

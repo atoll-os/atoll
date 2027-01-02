@@ -10,7 +10,7 @@ Author: The Atoll authors
 Forwarded: not-needed
 
 diff --git a/src/app/shortcuts.rs b/src/app/shortcuts.rs
-index 9a1ef529..c07d9e45 100644
+index e951bd89..c2bcded8 100644
 --- a/src/app/shortcuts.rs
 +++ b/src/app/shortcuts.rs
 @@ -16,8 +16,9 @@ use crate::ui::preferences::PrefOutput;
@@ -25,7 +25,7 @@ index 9a1ef529..c07d9e45 100644
  };
  
  use super::model::AppModel;
-@@ -635,7 +636,10 @@ impl AppModel {
+@@ -647,7 +648,10 @@ impl AppModel {
              if let Some(done) = always_on_key(&s, &window, keyval, shift, &shortcut) {
                  return done;
              }
@@ -37,7 +37,7 @@ index 9a1ef529..c07d9e45 100644
                  return gtk::glib::Propagation::Proceed;
              }
              if focus_takes_keys(&window) && reader_keeps(keyval) {
-@@ -738,6 +742,9 @@ fn always_on_key(
+@@ -750,6 +754,9 @@ fn always_on_key(
          && !focus_is_text(window)
          && !focus_in_compose(window)
      {

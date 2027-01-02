@@ -1,16 +1,31 @@
-Description: keep Send on a phone's screen
- With labels longer than English, or large text, the folded header still needed
- up to 573 pixels and Send was past the edge. Below the width that header
- measures, the save actions go into the menu, Cancel is an icon and the window
- controls are left out.
-Author: The Atoll authors
-Forwarded: https://github.com/hyprlab/hylki/pull/926
+Description: Send stays on a phone's screen
+ A composer too narrow for Cancel, Save Draft and Send side by side has Cancel
+ as an icon and Save Draft in its menu.
+Origin: upstream, https://github.com/hyprlab/hylki/commit/364d8111c66b952ac0295bf67050c949440d5eb7
+Applied-Upstream: 2.5.0-beta.1
 
+diff --git a/src/app/phone.rs b/src/app/phone.rs
+index 72ebd6e4..4246d07b 100644
+--- a/src/app/phone.rs
++++ b/src/app/phone.rs
+@@ -190,6 +190,12 @@ impl AppModel {
+             self.window
+                 .remove_css_class(crate::ui::context_menu::PHONE_CLASS);
+         }
++        // A composer's narrowest header has the window's controls only off a
++        // phone.
++        if let Some(r) = &self.reader_compose {
++            r.controller
++                .emit(crate::ui::compose::ComposeInput::PhoneLayout);
++        }
+         // A message being written in the reader stays on screen.
+         self.phone.reading = on && self.reader_compose.is_some();
+         // Over an empty reader it closes to the list, as on a window opened
 diff --git a/src/ui/compose.rs b/src/ui/compose.rs
-index 48e0f8cf..11473391 100644
+index f772de68..83c11d91 100644
 --- a/src/ui/compose.rs
 +++ b/src/ui/compose.rs
-@@ -43,7 +43,7 @@ mod types;
+@@ -44,7 +44,7 @@ mod types;
  use cloud::not_signed_in;
  pub(crate) use format::forget_zoom;
  use format::{markdown_body, session_zoom, theme_switch, zoom_chip, SHOWCASE_PLAIN_LOG};
@@ -19,7 +34,7 @@ index 48e0f8cf..11473391 100644
  pub(crate) use keys::{composer_key, BodyEdit};
  pub(crate) use merge_fields::FieldTarget;
  pub(crate) use messages::{ComposeInput, ComposeOutput};
-@@ -94,15 +94,27 @@ impl Component for Compose {
+@@ -95,15 +95,27 @@ impl Component for Compose {
  
                          pack_start = &gtk::Button {
                              set_label: &i18n("Cancel"),
@@ -49,7 +64,7 @@ index 48e0f8cf..11473391 100644
                              gtk::Button {
                                  set_label: &if model.template { i18n("Save Template") } else { i18n("Save Draft") },
                                  set_tooltip_text: Some(
-@@ -593,6 +605,8 @@ impl Component for Compose {
+@@ -596,6 +608,8 @@ impl Component for Compose {
              fields_shown: crate::config::load_privacy().reply_fields,
              custom_from: false,
              narrow: false,
@@ -58,13 +73,13 @@ index 48e0f8cf..11473391 100644
              // Files handed in from outside are something to lose: closing
              // asks first, as it would once the user had attached them.
              fields_dirty: handed_files,
-@@ -689,11 +703,10 @@ impl Component for Compose {
+@@ -692,11 +706,10 @@ impl Component for Compose {
              &widgets.toolbar_root,
              &widgets.header,
              &widgets.editor_holder,
 -            model.windowed,
 -            model.decorations,
-+            model.window_controls(),
++            model.window_controls(&root),
          );
  
 -        fold_on_first_map(&root, &widgets, &sender);
@@ -72,17 +87,33 @@ index 48e0f8cf..11473391 100644
  
          model.show_initial_rows(&widgets, &prefill);
  
-@@ -787,7 +800,7 @@ impl Component for Compose {
+@@ -790,7 +803,9 @@ impl Component for Compose {
                          .set_visible(!(self.compact && !self.windowed) || on);
                  }
  
 -                ComposeInput::SetNarrow(narrow) => self.on_set_narrow(narrow, widgets, root),
 +                ComposeInput::SetFold(fold) => self.on_set_fold(fold, widgets, root),
++
++                ComposeInput::PhoneLayout => self.on_phone_layout(widgets, root),
  
                  ComposeInput::OverflowMenu => self.on_overflow_menu(widgets, &sender),
  
+@@ -844,9 +859,11 @@ impl Component for Compose {
+                     let _ = sender.output(ComposeOutput::ToggleWindow(self.compose_id));
+                 }
+ 
+-                ComposeInput::SetDecorations(on) => self.on_set_decorations(on, widgets),
++                ComposeInput::SetDecorations(on) => self.on_set_decorations(on, widgets, root),
+ 
+-                ComposeInput::SetWindowed(windowed) => self.on_set_windowed(windowed, widgets),
++                ComposeInput::SetWindowed(windowed) => {
++                    self.on_set_windowed(windowed, widgets, root)
++                }
+ 
+                 ComposeInput::FocusInitial => self.focus_initial(widgets),
+ 
 diff --git a/src/ui/compose/host.rs b/src/ui/compose/host.rs
-index 6ad0da77..a9b4129e 100644
+index 6ad0da77..5e412191 100644
 --- a/src/ui/compose/host.rs
 +++ b/src/ui/compose/host.rs
 @@ -20,6 +20,17 @@ pub(super) const COMPOSE_MIN_WIDTH: i32 = 360;
@@ -127,23 +158,32 @@ index 6ad0da77..a9b4129e 100644
  }
  
  /// Set the inline/window toggle button's icon + tooltip for the current host.
-@@ -133,6 +141,15 @@ fn confirm_discard_dialog(
+@@ -133,6 +141,24 @@ fn confirm_discard_dialog(
  }
  
  impl Compose {
 +    /// Whether the header carries the window's controls. A split reply
 +    /// beneath the reader leaves the reader's own header in place, and a
 +    /// second set mid-pane would be wrong. In a window of its own the header
-+    /// is the window's, close button and all. Folded to a phone's width it
-+    /// has no room for them, and Cancel leaves the composer.
-+    pub(super) fn window_controls(&self) -> bool {
-+        (self.windowed || self.decorations) && !self.tight
++    /// is the window's, close button and all. On a phone the last fold has no
++    /// room for them, and Cancel leaves the composer; a narrow pane on a
++    /// desktop has, and the window would be left without a close button.
++    pub(super) fn window_controls(&self, root: &adw::BreakpointBin) -> bool {
++        (self.windowed || self.decorations)
++            && !(self.tight && crate::ui::context_menu::sheet_wanted(root))
++    }
++
++    /// Handles [`ComposeInput::PhoneLayout`].
++    pub(super) fn on_phone_layout(&mut self, widgets: &ComposeWidgets, root: &adw::BreakpointBin) {
++        if self.tight {
++            self.on_set_fold(HeaderFold::Tight, widgets, root);
++        }
 +    }
 +
      /// Where the cursor starts: in To while the message is addressed to
      /// nobody, in Subject once it is addressed but untitled, and in the body
      /// when both are filled in, which is every reply. A new message used to
-@@ -251,26 +268,37 @@ impl Compose {
+@@ -251,26 +277,38 @@ impl Compose {
          row.grab_focus();
      }
  
@@ -169,7 +209,7 @@ index 6ad0da77..a9b4129e 100644
 +            &widgets.toolbar_root,
 +            &widgets.header,
 +            &widgets.editor_holder,
-+            self.window_controls(),
++            self.window_controls(root),
 +        );
 +        // Folded all the way, the header is as narrow as it gets: the pane
 +        // goes no narrower, so a small window stops shrinking rather than
@@ -184,6 +224,7 @@ index 6ad0da77..a9b4129e 100644
 -                    .0
 -                    .max(COMPOSE_MIN_WIDTH)
 +            let width = header.measure(gtk::Orientation::Horizontal, -1).0;
++            tracing::debug!("compose fold: {fold:?} header needs {width}");
 +            // What the narrow header needs depends on the language and the
 +            // text size: below it, the next step.
 +            if fold == HeaderFold::Narrow && root.current_breakpoint().as_ref() != Some(&tight) {
@@ -194,7 +235,7 @@ index 6ad0da77..a9b4129e 100644
              } else {
                  COMPOSE_MIN_WIDTH
              };
-@@ -289,9 +317,30 @@ impl Compose {
+@@ -289,9 +327,30 @@ impl Compose {
              MenuEntry::new(&label, move || s.input_sender().emit(msg()))
                  .icon(format!("{icon}-symbolic"))
          };
@@ -228,7 +269,7 @@ index 6ad0da77..a9b4129e 100644
          let mut attach = vec![entry(i18n("Attach files"), "mail-attachment", || {
              ComposeInput::AttachFiles
          })];
-@@ -359,7 +408,7 @@ impl Compose {
+@@ -359,7 +418,7 @@ impl Compose {
              btn,
              (btn.width() / 2) as f64,
              btn.height() as f64,
@@ -237,27 +278,49 @@ index 6ad0da77..a9b4129e 100644
          );
      }
  
-@@ -381,8 +430,7 @@ impl Compose {
+@@ -375,27 +434,35 @@ impl Compose {
+     }
+ 
+     /// Handles [`ComposeInput::SetDecorations`].
+-    pub(super) fn on_set_decorations(&mut self, on: bool, widgets: &ComposeWidgets) {
++    pub(super) fn on_set_decorations(
++        &mut self,
++        on: bool,
++        widgets: &ComposeWidgets,
++        root: &adw::BreakpointBin,
++    ) {
+         self.decorations = on;
+         size_for_host(
              &widgets.toolbar_root,
              &widgets.header,
              &widgets.editor_holder,
 -            self.windowed,
 -            on,
-+            self.window_controls(),
++            self.window_controls(root),
          );
      }
  
-@@ -394,8 +442,7 @@ impl Compose {
+     /// Handles [`ComposeInput::SetWindowed`].
+-    pub(super) fn on_set_windowed(&mut self, windowed: bool, widgets: &ComposeWidgets) {
++    pub(super) fn on_set_windowed(
++        &mut self,
++        windowed: bool,
++        widgets: &ComposeWidgets,
++        root: &adw::BreakpointBin,
++    ) {
+         self.windowed = windowed;
+         set_toggle_icon(&widgets.toggle_btn, windowed);
+         size_for_host(
              &widgets.toolbar_root,
              &widgets.header,
              &widgets.editor_holder,
 -            windowed,
 -            self.decorations,
-+            self.window_controls(),
++            self.window_controls(root),
          );
          // A compact reply grows its field rows back in a window (and
          // sheds them again if it returns inline).
-@@ -454,6 +501,7 @@ impl Compose {
+@@ -454,6 +521,7 @@ impl Compose {
  pub(super) fn fold_on_first_map(
      root: &adw::BreakpointBin,
      widgets: &ComposeWidgets,
@@ -265,7 +328,7 @@ index 6ad0da77..a9b4129e 100644
      sender: &ComponentSender<Compose>,
  ) {
      // Fold the toolbar once the pane is narrower than the full row (as
-@@ -462,7 +510,7 @@ pub(super) fn fold_on_first_map(
+@@ -462,7 +530,7 @@ pub(super) fn fold_on_first_map(
      // window controls it carries inline only exist (and measure) with
      // one. A later host move changes that by a few dozen pixels; the
      // first host's threshold is kept, which only ever folds early.
@@ -274,7 +337,7 @@ index 6ad0da77..a9b4129e 100644
      let header: gtk::Widget = widgets.header.clone().upcast();
      let measured = std::rc::Rc::new(std::cell::Cell::new(false));
      root.connect_map(move |root| {
-@@ -484,15 +532,30 @@ pub(super) fn fold_on_first_map(
+@@ -484,15 +552,30 @@ pub(super) fn fold_on_first_map(
          } else {
              need as f64 + 24.0
          };
@@ -291,7 +354,7 @@ index 6ad0da77..a9b4129e 100644
 +        // The last one added wins where both match.
 +        root.add_breakpoint(adw::Breakpoint::new(max_width(threshold)));
 +        root.add_breakpoint(tight.clone());
-     });
++    });
 +    let (s, tight) = (sender.input_sender().clone(), model.tight_fold.clone());
 +    root.connect_current_breakpoint_notify(move |root| {
 +        s.emit(ComposeInput::SetFold(match root.current_breakpoint() {
@@ -299,8 +362,8 @@ index 6ad0da77..a9b4129e 100644
 +            Some(b) if b == tight => HeaderFold::Tight,
 +            Some(_) => HeaderFold::Narrow,
 +        }));
-+    });
-+}
+     });
+ }
 +
 +/// The breakpoint of [`HeaderFold::Tight`], which matches nothing until the
 +/// narrow header has been measured.
@@ -314,32 +377,35 @@ index 6ad0da77..a9b4129e 100644
 +        px,
 +        adw::LengthUnit::Px,
 +    )
- }
++}
 diff --git a/src/ui/compose/messages.rs b/src/ui/compose/messages.rs
-index 5885dc94..21064b85 100644
+index 6aa8883a..eb326b03 100644
 --- a/src/ui/compose/messages.rs
 +++ b/src/ui/compose/messages.rs
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  //! What the composer is told, and what it tells its host.
  
+ use super::accounts_moved::AccountIds;
 +use super::host::HeaderFold;
  use super::translate::TranslateHow;
  use super::types::{Field, OwnMail, SigPlace};
  use crate::config::ComposeFormat;
-@@ -27,7 +28,7 @@ pub(crate) enum ComposeInput {
-     ShowFields(bool),
+@@ -30,7 +31,9 @@ pub(crate) enum ComposeInput {
+     AccountsMoved(AccountIds),
      /// The pane crossed its width breakpoint: fold the toolbar into the ⋯
      /// menu, or spread it out again.
 -    SetNarrow(bool),
 +    SetFold(HeaderFold),
++    /// The window went to the phone layout or left it.
++    PhoneLayout,
      /// The folded toolbar's ⋯ button: the actions as a menu.
      OverflowMenu,
      /// Cloud attachments (#144): pick files to upload and share.
 diff --git a/src/ui/compose/model.rs b/src/ui/compose/model.rs
-index 56da660c..9ca633ba 100644
+index 723b6e3f..058be4e8 100644
 --- a/src/ui/compose/model.rs
 +++ b/src/ui/compose/model.rs
-@@ -90,6 +90,11 @@ pub(crate) struct Compose {
+@@ -96,6 +96,11 @@ pub(crate) struct Compose {
      /// Send and the fields chevron folds into the ⋯ menu (like the reader's
      /// header), so the window controls at the end never leave the canvas.
      pub(super) narrow: bool,
