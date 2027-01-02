@@ -38,6 +38,9 @@ export const POWER_KEYCODE = 124;
 export const PAUSE_LINGER_MS = 180 * 1000;
 // After the player is gone: it may be starting again, but nobody can press play on it
 export const GONE_LINGER_MS = 30 * 1000;
+// A player that says it plays while no sound runs: long enough for a stream to load again after a hole in the network
+export const SILENT_MS = 180 * 1000;
+export const SILENT_CHECK_MS = 30 * 1000;
 
 const SM = ['org.gnome.SessionManager', '/org/gnome/SessionManager', 'org.gnome.SessionManager'];
 const LOGIND = ['org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager'];
@@ -278,11 +281,20 @@ export class StayAwake {
 // PlaybackStatus is "Playing". The audio of an app without MPRIS is not seen. How the players are watched (the bus's
 // names for them, a proxy per player) is from VibeOS's extension/idleinhibit.js (https://github.com/pulpoff/vibeos),
 // GPL-2.0-or-later; its rules for the screen are not carried over.
+//
+// A player's word alone is not enough: GNOME Podcasts 26.0 still said "Playing" eight hours after its stream had ended
+// with an error, which cost a night's battery (journal of the 6T, 2027-01-01). So while one plays, the sound is looked
+// at too; without any for SILENT_MS the reason ends, and it is back with the sound or when something is played anew.
 export class MediaPlayers {
     // want(on, lingerMs): something plays, or nothing does any more
-    constructor(want, bus = Gio.DBus.session) {
+    // sounding() => an output runs; true as well where that is not known
+    constructor(want, {bus = Gio.DBus.session, sounding = () => true, clock: time = clock} = {}) {
         this._want = want;
         this._bus = bus;
+        this._sounding = sounding;
+        this._clock = time;
+        this._heard = null;             // when sound ran last, or the playing began; null while nothing plays
+        this._cancelCheck = null;
         this._players = new Map();      // its bus name: {cancellable, proxy, id}
         this._last = null;              // the player that plays, or the last one that did
         this._handlers = new Set();
@@ -356,8 +368,28 @@ export class MediaPlayers {
         const plays = [...this._players].find(([, {proxy}]) =>
             proxy?.get_cached_property('PlaybackStatus')?.unpack() === 'Playing')?.[0];
         this._last = plays ?? this._last;
+        if (plays) {
+            this._listen();
+            return;
+        }
+        this._cancelCheck?.();
+        this._cancelCheck = null;
+        this._heard = null;
         if (this._last)
-            this._want(!!plays, this._players.has(this._last) ? PAUSE_LINGER_MS : GONE_LINGER_MS);
+            this._want(false, this._players.has(this._last) ? PAUSE_LINGER_MS : GONE_LINGER_MS);
+    }
+
+    // something says it plays: the reason holds while sound runs, and looks again until nothing plays
+    _listen() {
+        const now = this._clock.now();
+        if (this._heard === null || this._sounding())
+            this._heard = now;
+        this._want(now - this._heard < SILENT_MS, 0);
+        this._cancelCheck?.();
+        this._cancelCheck = this._clock.later(SILENT_CHECK_MS, () => {
+            this._cancelCheck = null;
+            this._listen();
+        });
     }
 
     destroy() {

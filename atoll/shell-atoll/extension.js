@@ -39,7 +39,7 @@ import {KeyPreview} from './keypreview.js';
 import {LocationTile} from './locationtile.js';
 import {TouchFocusKeyboard} from './oskfocus.js';
 import {NoWindowMipmaps} from './mipmaps.js';
-import {withMixer} from './mixer.js';
+import {soundRuns, withMixer} from './mixer.js';
 import {AccountRecheck} from './onlineaccounts.js';
 import {OutputPlace, Outputs} from './outputs.js';
 import {RingScreen, incomingCalls} from './ringscreen.js';
@@ -300,7 +300,10 @@ const PARTS = [
             appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
         });
         const charger = plugged && new Charger(on => part.want('charger', on), plugged);
-        const media = new MediaPlayers((on, lingerMs) => part.want('media', on, lingerMs));
+        let mixer = null;
+        const noMixer = withMixer(m => (mixer = m));
+        const media = new MediaPlayers((on, lingerMs) => part.want('media', on, lingerMs),
+            {sounding: () => soundRuns(mixer)});
         const nm = extension._parts[extension._running.indexOf('hotspot')]?.nm;
         const hotspot = () => part.want('hotspot', !!nm.active());
         const unwatch = nm?.onChanged(hotspot);
@@ -312,6 +315,7 @@ const PARTS = [
             media,                      // callpause pauses them
             destroy() {
                 unwatch?.();
+                noMixer();
                 charger?.destroy();
                 media.destroy();
                 part.destroy();

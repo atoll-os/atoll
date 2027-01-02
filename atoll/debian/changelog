@@ -1,3 +1,12 @@
+atoll (0.1.47) unstable; urgency=medium
+
+  * An app that says it plays without any sound for three minutes no longer
+    keeps the phone awake. A podcast whose stream had ended with an error did
+    so for eight hours, until the battery of a OnePlus 6T was empty. Not yet
+    tested on a phone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sat, 02 Jan 2027 10:30:00 +0100
+
 atoll (0.1.46) unstable; urgency=medium
 
   * Hold a tile of the quick settings to open its page in Settings: Wi-Fi,
