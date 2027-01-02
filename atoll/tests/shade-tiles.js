@@ -90,6 +90,9 @@ export async function run() {
     await until(running, 30000);
     check('unlocked, shell@atoll running', !Main.screenShield.locked && running());
     check('the shadetiles part runs', ext().stateObj._running.includes('shadetiles'));
+    // the shell fills its quick settings in the background, on a busy machine after the extension has started
+    check('the quick settings have their tiles', await until(() =>
+        ['dark-style', 'atoll.stay-awake'].every(id => allIds().includes(id)), 30000));
     await settle();
     say('INFO', `monitor ${Main.layoutManager.primaryMonitor.width}x${Main.layoutManager.primaryMonitor.height}, tiles ${allIds().join(' ')}`);
 
